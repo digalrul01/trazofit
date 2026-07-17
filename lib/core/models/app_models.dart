@@ -2810,7 +2810,7 @@ List<Routine> seedRoutines(List<Exercise> exercises) {
       notes: 'Pecho, hombro y tríceps con descansos generosos.',
       isTemplate: true,
       updatedAt: now,
-      exercises: const [
+      exercises: [
         RoutineExercise(
           id: 'push_1',
           exerciseId: benchPressId,
@@ -2839,7 +2839,7 @@ List<Routine> seedRoutines(List<Exercise> exercises) {
       notes: 'Trabajo pesado y volumen controlado.',
       isTemplate: true,
       updatedAt: now,
-      exercises: const [
+      exercises: [
         RoutineExercise(
           id: 'legs_1',
           exerciseId: squatId,

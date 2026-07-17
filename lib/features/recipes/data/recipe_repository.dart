@@ -78,7 +78,7 @@ class Recipe {
   final RecipeMacroSummary macros;
 
   FoodProduct toFoodProduct() {
-    final factor = servingGrams <= 0 ? 1 : 100 / servingGrams;
+    final factor = servingGrams <= 0 ? 1.0 : 100.0 / servingGrams;
     return FoodProduct(
       id: 'recipe_$id',
       barcode: '',
