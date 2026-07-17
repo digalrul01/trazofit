@@ -1,0 +1,1157 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../../../../app/router/app_router.dart';
+import '../../../../app/theme/app_theme.dart';
+import '../../../../core/models/app_models.dart';
+import '../../../../shared/widgets/app_components.dart';
+import '../../data/local_food_catalog.dart';
+import '../../data/nutrition_ocr_service.dart';
+import '../../data/open_food_facts_service.dart';
+import '../../../home/presentation/controllers/app_controller.dart';
+
+class FoodScannerPage extends ConsumerStatefulWidget {
+  const FoodScannerPage({super.key});
+
+  @override
+  ConsumerState<FoodScannerPage> createState() => _FoodScannerPageState();
+}
+
+class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
+  final _scanner = MobileScannerController(
+    formats: const [BarcodeFormat.ean13, BarcodeFormat.ean8, BarcodeFormat.upcA],
+  );
+  bool _busy = false;
+  String? _message;
+
+  @override
+  void dispose() {
+    _scanner.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go(AppRoutes.nutrition),
+        ),
+        title: const Text('Escanear alimento'),
+      ),
+      body: Stack(
+        children: [
+          MobileScanner(
+            controller: _scanner,
+            onDetect: _onDetect,
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black.withValues(alpha: 0.58),
+                      Colors.transparent,
+                      Colors.black.withValues(alpha: 0.68),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Center(
+            child: Container(
+              width: 260,
+              height: 180,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: Colors.white, width: 3),
+              ),
+            ),
+          ),
+          Positioned(
+            left: AppSpacing.lg,
+            right: AppSpacing.lg,
+            bottom: AppSpacing.xl,
+            child: Container(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Apunta al código de barras',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    _message ??
+                        'Trazofit consultará Open Food Facts y rellenará los macros automáticamente.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  if (_busy) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    const LinearProgressIndicator(),
+                  ],
+                  const SizedBox(height: AppSpacing.sm),
+                  TextButton.icon(
+                    onPressed: () => context.push(AppRoutes.newFoodProduct),
+                    icon: const Icon(Icons.add_a_photo_outlined),
+                    label: const Text('Crear producto manual'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _onDetect(BarcodeCapture capture) async {
+    if (_busy) {
+      return;
+    }
+    final barcode = capture.barcodes
+        .map((item) => item.rawValue)
+        .whereType<String>()
+        .firstOrNull;
+    if (barcode == null || barcode.trim().isEmpty) {
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _message = 'Buscando $barcode...';
+    });
+    await HapticFeedback.selectionClick();
+    await _scanner.stop();
+    try {
+      final product =
+          await ref.read(foodApiServiceProvider).findByBarcode(barcode);
+      if (!mounted) return;
+      if (product == null) {
+        setState(() {
+          _busy = false;
+          _message = 'No hemos encontrado ese alimento. Prueba con búsqueda manual.';
+        });
+        await _scanner.start();
+        return;
+      }
+      await HapticFeedback.mediumImpact();
+      if (mounted) {
+        context.push(AppRoutes.foodLog, extra: product);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _message = 'No se pudo consultar la base de datos. Inténtalo otra vez.';
+      });
+      await _scanner.start();
+    }
+  }
+}
+
+class FoodSearchPage extends ConsumerStatefulWidget {
+  const FoodSearchPage({super.key});
+
+  @override
+  ConsumerState<FoodSearchPage> createState() => _FoodSearchPageState();
+}
+
+class _FoodSearchPageState extends ConsumerState<FoodSearchPage> {
+  final _search = TextEditingController();
+  Timer? _debounce;
+  List<FoodProduct> _results = const [];
+  bool _loading = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(trazofitControllerProvider);
+    final query = _search.text.trim().toLowerCase();
+    final customFoods = state.customFoods.where((food) {
+      if (query.isEmpty) {
+        return true;
+      }
+      return food.name.toLowerCase().contains(query) ||
+          food.brand.toLowerCase().contains(query);
+    }).toList();
+    final localFoods = LocalFoodCatalog.search(_search.text).where((food) {
+      return !customFoods.any((custom) => custom.id == food.id) &&
+          !_results.any((remote) => remote.id == food.id);
+    }).toList();
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go(AppRoutes.nutrition),
+        ),
+        title: const Text('Buscar alimento'),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          children: [
+            TextField(
+              controller: _search,
+              autofocus: true,
+              textInputAction: TextInputAction.search,
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                labelText: 'Nombre del alimento',
+              ),
+              onChanged: _onQueryChanged,
+              onSubmitted: _searchNow,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            OutlinedButton.icon(
+              onPressed: () => context.push(AppRoutes.newFoodProduct),
+              icon: const Icon(Icons.add_a_photo_outlined),
+              label: const Text('Crear producto con cámara'),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            if (customFoods.isNotEmpty) ...[
+              const AppSectionHeader(title: 'Mis productos'),
+              const SizedBox(height: AppSpacing.sm),
+              ...customFoods.take(8).map(_FoodResultTile.new),
+              const SizedBox(height: AppSpacing.lg),
+            ],
+            if (state.favoriteFoods.isNotEmpty) ...[
+              const AppSectionHeader(title: 'Favoritos'),
+              const SizedBox(height: AppSpacing.sm),
+              ...state.favoriteFoods.take(5).map(_FoodResultTile.new),
+              const SizedBox(height: AppSpacing.lg),
+            ],
+            if (state.recentFoods.isNotEmpty) ...[
+              const AppSectionHeader(title: 'Recientes'),
+              const SizedBox(height: AppSpacing.sm),
+              ...state.recentFoods.take(5).map(_FoodResultTile.new),
+              const SizedBox(height: AppSpacing.lg),
+            ],
+            if (_loading) const LinearProgressIndicator(),
+            if (_error != null)
+              _OfflineSearchNotice(
+                message: _error!,
+                onCreateStandard: () => _showStandardFoodSheet(),
+              ),
+            if (localFoods.isNotEmpty) ...[
+              const AppSectionHeader(
+                title: 'Alimentos frecuentes',
+                subtitle: 'Valores medios para registrar rápido sin conexión.',
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              ...localFoods.take(10).map(_FoodResultTile.new),
+              const SizedBox(height: AppSpacing.lg),
+            ],
+            if (!_loading &&
+                _results.isEmpty &&
+                customFoods.isEmpty &&
+                localFoods.isEmpty &&
+                _error == null &&
+                query.length >= 2)
+              EmptyState(
+                title: 'No aparece ese alimento',
+                message:
+                    'Puedes crear una estimación rápida por categoría o usar dos fotos de la etiqueta.',
+                action: Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: _showStandardFoodSheet,
+                      icon: const Icon(Icons.auto_awesome),
+                      label: const Text('Usar estándar'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => context.push(AppRoutes.newFoodProduct),
+                      icon: const Icon(Icons.add_a_photo_outlined),
+                      label: const Text('Con cámara'),
+                    ),
+                  ],
+                ),
+              ),
+            if (_results.isNotEmpty) ...[
+              const AppSectionHeader(title: 'Resultados'),
+              const SizedBox(height: AppSpacing.sm),
+              ..._results.map(_FoodResultTile.new),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _onQueryChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 420), () {
+      _searchNow(value);
+    });
+  }
+
+  Future<void> _searchNow(String query) async {
+    final clean = query.trim();
+    if (clean.length < 2) {
+      setState(() {
+        _results = const [];
+        _error = null;
+      });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final results = await ref.read(foodApiServiceProvider).searchByName(clean);
+      if (!mounted) return;
+      setState(() {
+        _results = results;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _results = const [];
+        _error =
+            'No hay conexión con la base externa. Puedes usar alimentos frecuentes o crear una estimación estándar.';
+      });
+    }
+  }
+
+  Future<void> _showStandardFoodSheet() async {
+    final query = _search.text.trim();
+    final product = await showModalBottomSheet<FoodProduct>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        return SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.lg,
+              AppSpacing.xl,
+            ),
+            children: [
+              Text(
+                'Crear con valores estándar',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Elige la categoría más parecida. Luego podrás ajustar gramos y guardar el alimento.',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              ...LocalFoodCatalog.categories.map(
+                (category) => Card(
+                  child: ListTile(
+                    title: Text(category.label),
+                    subtitle: Text(
+                      '${category.caloriesPer100g.round()} kcal · P ${category.proteinPer100g.toStringAsFixed(1)} · C ${category.carbsPer100g.toStringAsFixed(1)} · G ${category.fatPer100g.toStringAsFixed(1)} / 100 g',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      Navigator.of(context).pop(
+                        LocalFoodCatalog.standardProductFor(
+                          name: query,
+                          category: category,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (product == null) {
+      return;
+    }
+    final saved =
+        await ref.read(trazofitControllerProvider.notifier).saveCustomFood(product);
+    if (mounted) {
+      context.push(AppRoutes.foodLog, extra: saved);
+    }
+  }
+}
+
+class _OfflineSearchNotice extends StatelessWidget {
+  const _OfflineSearchNotice({
+    required this.message,
+    required this.onCreateStandard,
+  });
+
+  final String message;
+  final VoidCallback onCreateStandard;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: AppColors.primary.withValues(alpha: 0.08),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.wifi_off_outlined, color: AppColors.primaryDark),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Usando modo rápido',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(message, style: Theme.of(context).textTheme.bodyMedium),
+                  const SizedBox(height: AppSpacing.sm),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: onCreateStandard,
+                      icon: const Icon(Icons.auto_awesome),
+                      label: const Text('Crear estimación'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class CreateFoodProductPage extends ConsumerStatefulWidget {
+  const CreateFoodProductPage({super.key});
+
+  @override
+  ConsumerState<CreateFoodProductPage> createState() =>
+      _CreateFoodProductPageState();
+}
+
+class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
+  final _picker = ImagePicker();
+  final _name = TextEditingController();
+  final _brand = TextEditingController();
+  final _serving = TextEditingController(text: '100');
+  final _calories = TextEditingController();
+  final _fat = TextEditingController();
+  final _carbs = TextEditingController();
+  final _sugars = TextEditingController();
+  final _fiber = TextEditingController();
+  final _protein = TextEditingController();
+  final _salt = TextEditingController();
+  final _sodium = TextEditingController();
+  String _frontImagePath = '';
+  String _nutritionImagePath = '';
+  bool _extracting = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _brand.dispose();
+    _serving.dispose();
+    _calories.dispose();
+    _fat.dispose();
+    _carbs.dispose();
+    _sugars.dispose();
+    _fiber.dispose();
+    _protein.dispose();
+    _salt.dispose();
+    _sodium.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canExtract =
+        _frontImagePath.isNotEmpty && _nutritionImagePath.isNotEmpty;
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go(AppRoutes.nutrition),
+        ),
+        title: const Text('Nuevo producto'),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          children: [
+            const AppSectionHeader(
+              title: 'Mis productos',
+              subtitle:
+                  'Haz dos fotos, revisa los datos y guárdalo para reutilizarlo.',
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Row(
+              children: [
+                Expanded(
+                  child: _PhotoCaptureCard(
+                    title: 'Frontal',
+                    subtitle: 'Nombre y marca',
+                    imagePath: _frontImagePath,
+                    onTap: () => _pickImage(front: true),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: _PhotoCaptureCard(
+                    title: 'Nutrición',
+                    subtitle: 'Tabla de valores',
+                    imagePath: _nutritionImagePath,
+                    onTap: () => _pickImage(front: false),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            FilledButton.icon(
+              onPressed: canExtract && !_extracting ? _extractFromImages : null,
+              icon: _extracting
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.document_scanner_outlined),
+              label: Text(_extracting ? 'Leyendo etiqueta...' : 'Extraer datos'),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            AppTextField(controller: _name, label: 'Nombre del producto'),
+            const SizedBox(height: AppSpacing.md),
+            AppTextField(controller: _brand, label: 'Marca'),
+            const SizedBox(height: AppSpacing.md),
+            AppTextField(
+              controller: _serving,
+              label: 'Porción en gramos',
+              keyboardType: TextInputType.number,
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            Text(
+              'Valores por 100 g',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            _MacroFieldGrid(
+              fields: [
+                _MacroFieldData('kcal', _calories),
+                _MacroFieldData('Grasas', _fat),
+                _MacroFieldData('Carbs', _carbs),
+                _MacroFieldData('Azúcares', _sugars),
+                _MacroFieldData('Fibra', _fiber),
+                _MacroFieldData('Proteína', _protein),
+                _MacroFieldData('Sal', _salt),
+                _MacroFieldData('Sodio', _sodium),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            FilledButton.icon(
+              onPressed: _saveProduct,
+              icon: const Icon(Icons.check),
+              label: const Text('Guardar y registrar'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickImage({required bool front}) async {
+    final picked = await _picker.pickImage(
+      source: ImageSource.camera,
+      imageQuality: 88,
+      maxWidth: 1600,
+    );
+    if (picked == null) {
+      return;
+    }
+    final directory = await getApplicationDocumentsDirectory();
+    final prefix = front ? 'front' : 'nutrition';
+    final saved = await File(picked.path).copy(
+      '${directory.path}/trazofit_food_${prefix}_${DateTime.now().microsecondsSinceEpoch}.jpg',
+    );
+    setState(() {
+      if (front) {
+        _frontImagePath = saved.path;
+      } else {
+        _nutritionImagePath = saved.path;
+      }
+    });
+  }
+
+  Future<void> _extractFromImages() async {
+    setState(() => _extracting = true);
+    try {
+      final draft = await ref.read(nutritionOcrServiceProvider).extractDraft(
+            frontImagePath: _frontImagePath,
+            nutritionImagePath: _nutritionImagePath,
+          );
+      _applyDraft(draft);
+      await HapticFeedback.selectionClick();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'No se pudo leer la etiqueta. Puedes rellenarlo manualmente.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _extracting = false);
+      }
+    }
+  }
+
+  void _applyDraft(NutritionOcrDraft draft) {
+    setState(() {
+      if (_name.text.trim().isEmpty) _name.text = draft.name;
+      if (_brand.text.trim().isEmpty) _brand.text = draft.brand;
+      _setIfPositive(_serving, draft.servingQuantityG);
+      _setIfPositive(_calories, draft.calories);
+      _setIfPositive(_fat, draft.fatG);
+      _setIfPositive(_carbs, draft.carbsG);
+      _setIfPositive(_sugars, draft.sugarsG);
+      _setIfPositive(_fiber, draft.fiberG);
+      _setIfPositive(_protein, draft.proteinG);
+      _setIfPositive(_salt, draft.saltG);
+      _setIfPositive(_sodium, draft.sodiumG);
+    });
+  }
+
+  void _setIfPositive(TextEditingController controller, double value) {
+    if (value > 0) {
+      controller.text = value.toStringAsFixed(value % 1 == 0 ? 0 : 1);
+    }
+  }
+
+  Future<void> _saveProduct() async {
+    final name = _name.text.trim();
+    if (name.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Añade un nombre de producto válido.')),
+      );
+      return;
+    }
+
+    final serving = _number(_serving.text, fallback: 100);
+    final product = FoodProduct(
+      id: 'custom-${DateTime.now().microsecondsSinceEpoch}',
+      barcode: '',
+      name: name,
+      brand: _brand.text.trim(),
+      imageUrl: '',
+      caloriesPer100g: _number(_calories.text),
+      proteinPer100g: _number(_protein.text),
+      carbsPer100g: _number(_carbs.text),
+      fatPer100g: _number(_fat.text),
+      servingQuantityG: serving <= 0 ? 100 : serving,
+      servingLabel: '${(serving <= 0 ? 100 : serving).toStringAsFixed(0)} g',
+      sugarsPer100g: _number(_sugars.text),
+      fiberPer100g: _number(_fiber.text),
+      saltPer100g: _number(_salt.text),
+      sodiumPer100g: _number(_sodium.text),
+      isUserCreated: true,
+      localFrontImagePath: _frontImagePath,
+      localNutritionImagePath: _nutritionImagePath,
+    );
+    final saved =
+        await ref.read(trazofitControllerProvider.notifier).saveCustomFood(product);
+    await HapticFeedback.mediumImpact();
+    if (mounted) {
+      context.go(AppRoutes.foodLog, extra: saved);
+    }
+  }
+
+  double _number(String value, {double fallback = 0}) {
+    return double.tryParse(value.trim().replaceAll(',', '.')) ?? fallback;
+  }
+}
+
+class _PhotoCaptureCard extends StatelessWidget {
+  const _PhotoCaptureCard({
+    required this.title,
+    required this.subtitle,
+    required this.imagePath,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final String imagePath;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      child: Ink(
+        height: 148,
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        decoration: BoxDecoration(
+          color: AppColors.background,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: imagePath.isNotEmpty
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                child: Image.file(File(imagePath), fit: BoxFit.cover),
+              )
+            : Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.add_a_photo_outlined, color: AppColors.primary),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+                  Text(
+                    subtitle,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+class _MacroFieldData {
+  const _MacroFieldData(this.label, this.controller);
+
+  final String label;
+  final TextEditingController controller;
+}
+
+class _MacroFieldGrid extends StatelessWidget {
+  const _MacroFieldGrid({required this.fields});
+
+  final List<_MacroFieldData> fields;
+
+  @override
+  Widget build(BuildContext context) {
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: fields.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisExtent: 76,
+        crossAxisSpacing: AppSpacing.sm,
+        mainAxisSpacing: AppSpacing.sm,
+      ),
+      itemBuilder: (context, index) {
+        final field = fields[index];
+        return TextField(
+          controller: field.controller,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(labelText: field.label),
+        );
+      },
+    );
+  }
+}
+
+class FoodLogEditorPage extends ConsumerStatefulWidget {
+  const FoodLogEditorPage({super.key, required this.product});
+
+  final FoodProduct? product;
+
+  @override
+  ConsumerState<FoodLogEditorPage> createState() => _FoodLogEditorPageState();
+}
+
+class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
+  final _grams = TextEditingController();
+  final _servings = TextEditingController(text: '1');
+  String _mode = 'grams';
+  MealType _mealType = MealType.lunch;
+
+  FoodProduct get product => widget.product!;
+
+  @override
+  void initState() {
+    super.initState();
+    final serving = widget.product?.servingQuantityG ?? 100;
+    _grams.text = serving.toStringAsFixed(0);
+  }
+
+  @override
+  void dispose() {
+    _grams.dispose();
+    _servings.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final product = widget.product;
+    if (product == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Registrar alimento')),
+        body: const EmptyState(
+          title: 'Alimento no disponible',
+          message: 'Vuelve a escanear o buscar el alimento.',
+        ),
+      );
+    }
+
+    final grams = _currentGrams();
+    final servings = grams / max(1, product.servingQuantityG);
+    final factor = grams / 100;
+    final calories = product.caloriesPer100g * factor;
+    final protein = product.proteinPer100g * factor;
+    final carbs = product.carbsPer100g * factor;
+    final fat = product.fatPer100g * factor;
+    final isFavorite = ref
+        .watch(trazofitControllerProvider)
+        .favoriteFoods
+        .any((food) => food.id == product.id);
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go(AppRoutes.nutrition),
+        ),
+        title: const Text('Registrar alimento'),
+        actions: [
+          IconButton(
+            tooltip: isFavorite ? 'Quitar favorito' : 'Guardar favorito',
+            onPressed: () async {
+              await HapticFeedback.selectionClick();
+              await ref
+                  .read(trazofitControllerProvider.notifier)
+                  .toggleFavoriteFood(product);
+            },
+            icon: Icon(isFavorite ? Icons.star : Icons.star_border),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          children: [
+            Row(
+              children: [
+                _FoodImage(food: product, size: 82),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        product.name,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      if (product.brand.trim().isNotEmpty)
+                        Text(product.brand, style: Theme.of(context).textTheme.bodyMedium),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        '${product.caloriesPer100g.round()} kcal · P ${product.proteinPer100g.toStringAsFixed(1)} · C ${product.carbsPer100g.toStringAsFixed(1)} · G ${product.fatPer100g.toStringAsFixed(1)} / 100 g',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            Text('Comida', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: MealType.values
+                  .map(
+                    (meal) => ChoiceChip(
+                      label: Text(meal.shortLabel),
+                      selected: _mealType == meal,
+                      onSelected: (_) => setState(() => _mealType = meal),
+                    ),
+                  )
+                  .toList(),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'grams', label: Text('Gramos')),
+                ButtonSegment(value: 'servings', label: Text('Raciones')),
+              ],
+              selected: {_mode},
+              onSelectionChanged: (value) {
+                setState(() => _mode = value.first);
+              },
+            ),
+            const SizedBox(height: AppSpacing.md),
+            if (_mode == 'grams')
+              TextField(
+                controller: _grams,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Cantidad en gramos'),
+                onChanged: (_) => setState(() {}),
+              )
+            else
+              TextField(
+                controller: _servings,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Raciones',
+                  helperText: '1 ración = ${product.servingLabel}',
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                _QuickAmount(label: '100 g', onTap: () => _setGrams(100)),
+                _QuickAmount(
+                  label: product.servingLabel,
+                  onTap: () => _setGrams(product.servingQuantityG),
+                ),
+                _QuickAmount(label: '200 g', onTap: () => _setGrams(200)),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            _ConsumedMacrosCard(
+              grams: grams,
+              servings: servings,
+              calories: calories,
+              protein: protein,
+              carbs: carbs,
+              fat: fat,
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            FilledButton.icon(
+              onPressed: grams <= 0
+                  ? null
+                  : () async {
+                      await HapticFeedback.mediumImpact();
+                      await ref.read(trazofitControllerProvider.notifier).logFood(
+                            product: product,
+                            mealType: _mealType,
+                            quantityGrams: grams,
+                            servings: servings,
+                          );
+                      if (context.mounted) context.go(AppRoutes.nutrition);
+                    },
+              icon: const Icon(Icons.check),
+              label: const Text('Registrar en hoy'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  double _currentGrams() {
+    if (_mode == 'servings') {
+      final servings =
+          double.tryParse(_servings.text.replaceAll(',', '.')) ?? 0;
+      return servings * max(1, product.servingQuantityG);
+    }
+    return double.tryParse(_grams.text.replaceAll(',', '.')) ?? 0;
+  }
+
+  void _setGrams(double grams) {
+    setState(() {
+      _mode = 'grams';
+      _grams.text = grams.toStringAsFixed(grams % 1 == 0 ? 0 : 1);
+    });
+  }
+}
+
+class _FoodResultTile extends StatelessWidget {
+  const _FoodResultTile(this.food);
+
+  final FoodProduct food;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: ListTile(
+        onTap: () => context.push(AppRoutes.foodLog, extra: food),
+        leading: _FoodImage(food: food, size: 48),
+        title: Text(food.name),
+        subtitle: Text(
+          '${food.caloriesPer100g.round()} kcal · P ${food.proteinPer100g.toStringAsFixed(1)} g · ${food.servingLabel}',
+        ),
+        trailing: const Icon(Icons.chevron_right),
+      ),
+    );
+  }
+}
+
+class _ConsumedMacrosCard extends StatelessWidget {
+  const _ConsumedMacrosCard({
+    required this.grams,
+    required this.servings,
+    required this.calories,
+    required this.protein,
+    required this.carbs,
+    required this.fat,
+  });
+
+  final double grams;
+  final double servings;
+  final double calories;
+  final double protein;
+  final double carbs;
+  final double fat;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Macros calculados', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              '${grams.toStringAsFixed(0)} g · ${servings.toStringAsFixed(2)} raciones',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              children: [
+                _MacroPill(label: 'kcal', value: calories.round().toString()),
+                _MacroPill(label: 'P', value: protein.toStringAsFixed(1)),
+                _MacroPill(label: 'C', value: carbs.toStringAsFixed(1)),
+                _MacroPill(label: 'G', value: fat.toStringAsFixed(1)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MacroPill extends StatelessWidget {
+  const _MacroPill({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        margin: const EdgeInsets.only(right: AppSpacing.xs),
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          children: [
+            Text(value, style: const TextStyle(fontWeight: FontWeight.w900)),
+            Text(label, style: Theme.of(context).textTheme.bodyMedium),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickAmount extends StatelessWidget {
+  const _QuickAmount({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ActionChip(
+      label: Text(label),
+      onPressed: onTap,
+      avatar: const Icon(Icons.add, size: 16),
+    );
+  }
+}
+
+class _FoodImage extends StatelessWidget {
+  const _FoodImage({required this.food, required this.size});
+
+  final FoodProduct food;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.28),
+      child: food.localFrontImagePath.isNotEmpty
+          ? Image.file(
+              File(food.localFrontImagePath),
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => _fallback(),
+            )
+          : food.hasImage
+          ? Image.network(
+              food.imageUrl,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => _fallback(),
+            )
+          : _fallback(),
+    );
+  }
+
+  Widget _fallback() {
+    return Container(
+      width: size,
+      height: size,
+      color: AppColors.primary.withValues(alpha: 0.1),
+      child: const Icon(Icons.restaurant, color: AppColors.primaryDark),
+    );
+  }
+}

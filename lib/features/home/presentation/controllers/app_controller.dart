@@ -1,0 +1,1203 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../../core/data/app_repository.dart';
+import '../../../../core/models/app_models.dart';
+import '../../../../core/notifications/notification_service.dart';
+import '../../../../core/providers/app_providers.dart';
+
+final appRepositoryProvider = Provider<AppRepository>((ref) {
+  return IsarAppRepository();
+});
+
+final notificationServiceProvider = Provider<NotificationService>((ref) {
+  return NotificationService();
+});
+
+final trazofitControllerProvider =
+    StateNotifierProvider<TrazofitController, AppState>((ref) {
+  final controller = TrazofitController(
+    repository: ref.watch(appRepositoryProvider),
+    notifications: ref.watch(notificationServiceProvider),
+    supabaseClient: ref.watch(supabaseClientProvider),
+    authRedirectUrl: ref.watch(appConfigProvider).authRedirectUrl,
+  );
+  unawaited(controller.load());
+  return controller;
+});
+
+final restTimerProvider =
+    StateNotifierProvider<RestTimerController, RestTimerState>((ref) {
+  return RestTimerController(ref.watch(notificationServiceProvider));
+});
+
+class TrazofitController extends StateNotifier<AppState> {
+  TrazofitController({
+    required AppRepository repository,
+    required NotificationService notifications,
+    required SupabaseClient? supabaseClient,
+    required String authRedirectUrl,
+  })  : _repository = repository,
+        _notifications = notifications,
+        _supabaseClient = supabaseClient,
+        _authRedirectUrl = authRedirectUrl,
+        super(AppState.loading());
+
+  final AppRepository _repository;
+  final NotificationService _notifications;
+  final SupabaseClient? _supabaseClient;
+  final String _authRedirectUrl;
+  final _uuid = const Uuid();
+
+  Future<void> load() async {
+    final loaded = await _repository.load();
+    final supabaseUser = _supabaseClient?.auth.currentUser;
+    if (supabaseUser != null) {
+      final email = supabaseUser.email ?? loaded.pendingVerificationEmail ?? 'user@trazofit.local';
+      if (!_isSupabaseEmailVerified(supabaseUser)) {
+        state = loaded.copyWith(
+          bootstrapped: true,
+          authMode: AuthMode.pendingVerification,
+          pendingVerificationEmail: email,
+          clearError: true,
+        );
+        await _persist();
+        return;
+      }
+      state = loaded.copyWith(
+        bootstrapped: true,
+        authMode: AuthMode.signedIn,
+        profile: loaded.profile ??
+            _newProfile(email: email, name: email.split('@').first),
+        clearPendingVerificationEmail: true,
+        clearError: true,
+      );
+      await _persist();
+      return;
+    }
+    state = loaded.copyWith(
+      bootstrapped: true,
+      authMode: loaded.authMode == AuthMode.pendingVerification
+          ? AuthMode.pendingVerification
+          : AuthMode.signedOut,
+    );
+  }
+
+  Future<void> signInWithEmail(String email, String password) async {
+    await _runAuthAction(() async {
+      final normalizedEmail = email.trim();
+      if (normalizedEmail.isEmpty || password.length < 6) {
+        throw AuthException('Email valido y password de 6 caracteres.');
+      }
+
+      if (_supabaseClient != null) {
+        final response = await _supabaseClient.auth.signInWithPassword(
+          email: normalizedEmail,
+          password: password,
+        );
+        final user = response.user ?? _supabaseClient.auth.currentUser;
+        if (user != null && !_isSupabaseEmailVerified(user)) {
+          await _supabaseClient.auth.signOut();
+          state = state.copyWith(
+            authMode: AuthMode.pendingVerification,
+            clearProfile: true,
+            pendingVerificationEmail: normalizedEmail,
+            noticeMessage:
+                'Te hemos enviado el enlace de verificación. Revisa tu correo antes de entrar.',
+            clearError: true,
+          );
+          await _persist();
+          return;
+        }
+      }
+
+      state = state.copyWith(
+        authMode: AuthMode.signedIn,
+        profile: state.profile ??
+            _newProfile(
+              email: normalizedEmail,
+              name: normalizedEmail.split('@').first,
+            ),
+        clearPendingVerificationEmail: true,
+        clearNotice: true,
+        clearError: true,
+      );
+      await _persist();
+    });
+  }
+
+  Future<void> registerWithEmail(String email, String password) async {
+    await _runAuthAction(() async {
+      final normalizedEmail = email.trim();
+      if (normalizedEmail.isEmpty || password.length < 6) {
+        throw AuthException('Email valido y password de 6 caracteres.');
+      }
+
+      if (_supabaseClient != null) {
+        final response = await _supabaseClient.auth.signUp(
+          email: normalizedEmail,
+          password: password,
+          emailRedirectTo: _authRedirectUrl,
+        );
+        final user = response.user;
+        if (user != null && !_isSupabaseEmailVerified(user)) {
+          state = state.copyWith(
+            authMode: AuthMode.pendingVerification,
+            clearProfile: true,
+            pendingVerificationEmail: normalizedEmail,
+            noticeMessage:
+                'Cuenta creada. Te hemos mandado un correo para verificarla antes de iniciar sesión.',
+            clearError: true,
+          );
+          await _persist();
+          return;
+        }
+      }
+
+      state = state.copyWith(
+        authMode: AuthMode.signedIn,
+        profile: _newProfile(
+          email: normalizedEmail,
+          name: normalizedEmail.split('@').first,
+        ),
+        nutritionGoal: calculateNutritionGoal(
+          _newProfile(
+            email: normalizedEmail,
+            name: normalizedEmail.split('@').first,
+          ),
+        ),
+        clearPendingVerificationEmail: true,
+        clearNotice: true,
+        clearError: true,
+      );
+      await _persist();
+    });
+  }
+
+  Future<void> resendVerificationEmail() async {
+    final email = state.pendingVerificationEmail?.trim() ?? '';
+    if (email.isEmpty) {
+      state = state.copyWith(
+        errorMessage: 'No hay ningún correo pendiente de verificar.',
+        clearNotice: true,
+      );
+      return;
+    }
+
+    await _runAuthAction(() async {
+      if (_supabaseClient != null) {
+        await _supabaseClient.auth.resend(
+          type: OtpType.signup,
+          email: email,
+          emailRedirectTo: _authRedirectUrl,
+        );
+      }
+      state = state.copyWith(
+        authMode: AuthMode.pendingVerification,
+        pendingVerificationEmail: email,
+        noticeMessage:
+            'Te hemos reenviado el correo de verificación a $email.',
+        clearError: true,
+      );
+      await _persist();
+    });
+  }
+
+  Future<void> refreshAuthStatus() async {
+    if (_supabaseClient == null) {
+      return;
+    }
+    final user = _supabaseClient.auth.currentUser;
+    if (user != null && _isSupabaseEmailVerified(user)) {
+      final email = user.email ?? state.pendingVerificationEmail ?? 'user@trazofit.local';
+      state = state.copyWith(
+        authMode: AuthMode.signedIn,
+        profile: state.profile ??
+            _newProfile(email: email, name: email.split('@').first),
+        clearPendingVerificationEmail: true,
+        noticeMessage: 'Correo verificado. Ya puedes entrenar.',
+        clearError: true,
+      );
+      await _persist();
+    }
+  }
+
+  Future<void> signInWithGoogle() async {
+    await _runAuthAction(() async {
+      if (_supabaseClient != null) {
+        await _supabaseClient.auth.signInWithOAuth(OAuthProvider.google);
+        return;
+      }
+      state = state.copyWith(
+        authMode: AuthMode.signedIn,
+        profile: state.profile ??
+            _newProfile(email: 'google@trazofit.local', name: 'Google user'),
+        clearError: true,
+      );
+      await _persist();
+    });
+  }
+
+  Future<void> signInWithApple() async {
+    await _runAuthAction(() async {
+      if (_supabaseClient != null) {
+        await _supabaseClient.auth.signInWithOAuth(OAuthProvider.apple);
+        return;
+      }
+      state = state.copyWith(
+        authMode: AuthMode.signedIn,
+        profile: state.profile ??
+            _newProfile(email: 'apple@trazofit.local', name: 'Apple user'),
+        clearError: true,
+      );
+      await _persist();
+    });
+  }
+
+  Future<void> logout() async {
+    if (_supabaseClient != null) {
+      await _supabaseClient.auth.signOut();
+    }
+    state = state.copyWith(
+      authMode: AuthMode.signedOut,
+      clearProfile: true,
+      clearPendingVerificationEmail: true,
+      clearNotice: true,
+      clearError: true,
+    );
+    await _persist();
+  }
+
+  Future<void> completeOnboarding({
+    required String displayName,
+    required Sex sex,
+    required int age,
+    required double heightCm,
+    required double weightKg,
+    required FitnessGoal goal,
+    required TrainingLevel level,
+    required ActivityLevel activityLevel,
+    required int trainingDaysPerWeek,
+    required String trainingTime,
+    required Set<HabitKind> enabledHabits,
+  }) async {
+    final current = state.profile ??
+        _newProfile(email: 'local@trazofit.app', name: displayName);
+    final profile = current.copyWith(
+      displayName: displayName.trim().isEmpty ? 'Atleta' : displayName.trim(),
+      username: _usernameFrom(displayName.trim().isEmpty ? 'atleta' : displayName),
+      sex: sex,
+      age: age,
+      heightCm: heightCm,
+      weightKg: weightKg,
+      goal: goal,
+      level: level,
+      activityLevel: activityLevel,
+      trainingDaysPerWeek: trainingDaysPerWeek,
+      trainingTime: trainingTime,
+      onboardingCompleted: true,
+    );
+    final nutritionGoal = calculateNutritionGoal(profile);
+    final habits = _syncNutritionHabitTargets(
+      state.habits
+          .map((habit) => habit.copyWith(enabled: enabledHabits.contains(habit.kind)))
+          .toList(),
+      nutritionGoal,
+    );
+    state = state.copyWith(
+      authMode: AuthMode.signedIn,
+      profile: profile,
+      habits: habits,
+      nutritionGoal: nutritionGoal,
+      bodyMetrics: [
+        ...state.bodyMetrics,
+        BodyMetric(day: dateKey(DateTime.now()), weightKg: weightKg),
+      ],
+      clearError: true,
+    );
+    await _persist();
+  }
+
+  Future<void> updateProfile(UserProfile profile) async {
+    final nutritionGoal = calculateNutritionGoal(profile);
+    state = state.copyWith(
+      profile: profile,
+      nutritionGoal: nutritionGoal,
+      habits: _syncNutritionHabitTargets(state.habits, nutritionGoal),
+      clearError: true,
+    );
+    await _persist();
+  }
+
+  Exercise? exerciseById(String id) {
+    return state.exercises.where((exercise) => exercise.id == id).firstOrNull;
+  }
+
+  Routine? routineById(String id) {
+    return state.routines.where((routine) => routine.id == id).firstOrNull;
+  }
+
+  Future<void> saveRoutine(Routine routine) async {
+    final exists = state.routines.any((item) => item.id == routine.id);
+    final next = exists
+        ? state.routines
+            .map((item) => item.id == routine.id ? routine : item)
+            .toList()
+        : [...state.routines, routine];
+    state = state.copyWith(routines: next, clearError: true);
+    await _persist();
+  }
+
+  Future<void> deleteRoutine(String routineId) async {
+    state = state.copyWith(
+      routines: state.routines.where((routine) => routine.id != routineId).toList(),
+    );
+    await _persist();
+  }
+
+  Future<void> duplicateRoutine(String routineId) async {
+    final routine = routineById(routineId);
+    if (routine == null) {
+      return;
+    }
+    final copy = routine.copyWith(
+      id: _uuid.v4(),
+      name: '${routine.name} copia',
+      isTemplate: false,
+      updatedAt: DateTime.now(),
+      exercises: routine.exercises
+          .map((item) => item.copyWith(id: _uuid.v4()))
+          .toList(),
+    );
+    await saveRoutine(copy);
+  }
+
+  Future<WorkoutSession?> startWorkout(String routineId) async {
+    final routine = routineById(routineId);
+    if (routine == null) {
+      return null;
+    }
+    final sets = <WorkoutSetEntry>[];
+    final orderedExercises = [...routine.exercises]
+      ..sort((a, b) => a.order.compareTo(b.order));
+    for (final item in orderedExercises) {
+      final exercise = exerciseById(item.exerciseId);
+      if (exercise == null) {
+        continue;
+      }
+      final last = lastCompletedSetForExercise(exercise.id);
+      final total = item.warmupSets + item.workingSets;
+      for (var index = 0; index < total; index++) {
+        final warmup = index < item.warmupSets;
+        sets.add(
+          WorkoutSetEntry(
+            id: _uuid.v4(),
+            exerciseId: exercise.id,
+            exerciseName: exercise.name,
+            setNumber: index + 1,
+            isWarmup: warmup,
+            weightKg: warmup
+                ? max<double>(0, (last?.weightKg ?? 0) * 0.55)
+                : last?.weightKg ?? 0,
+            reps: warmup
+                ? max(5, item.targetRepsMax)
+                : last?.reps ?? item.targetRepsMax,
+            restSeconds: item.restSeconds,
+            completed: false,
+            completedAt: null,
+          ),
+        );
+      }
+    }
+    final session = WorkoutSession(
+      id: _uuid.v4(),
+      routineId: routine.id,
+      routineName: routine.name,
+      startedAt: DateTime.now(),
+      completedAt: null,
+      sets: sets,
+      notes: '',
+    );
+    state = state.copyWith(activeSession: session, clearError: true);
+    await _persist();
+    return session;
+  }
+
+  Future<void> updateWorkoutSet({
+    required String setId,
+    double? weightKg,
+    int? reps,
+  }) async {
+    final session = state.activeSession;
+    if (session == null) {
+      return;
+    }
+    final sets = session.sets
+        .map((set) => set.id == setId
+            ? set.copyWith(weightKg: weightKg, reps: reps)
+            : set)
+        .toList();
+    state = state.copyWith(activeSession: session.copyWith(sets: sets));
+    await _persist();
+  }
+
+  Future<int?> toggleSetCompleted(String setId) async {
+    final session = state.activeSession;
+    if (session == null) {
+      return null;
+    }
+    int? restSeconds;
+    final sets = session.sets.map((set) {
+      if (set.id != setId) {
+        return set;
+      }
+      final completed = !set.completed;
+      if (completed) {
+        restSeconds = set.restSeconds;
+      }
+      return set.copyWith(
+        completed: completed,
+        completedAt: completed ? DateTime.now() : null,
+        clearCompletedAt: !completed,
+      );
+    }).toList();
+    state = state.copyWith(activeSession: session.copyWith(sets: sets));
+    await _persist();
+    return restSeconds;
+  }
+
+  Future<WorkoutSession?> finishWorkout() async {
+    final session = state.activeSession;
+    if (session == null) {
+      return null;
+    }
+    final completed = session.copyWith(
+      completedAt: DateTime.now(),
+      personalRecords: _buildPersonalRecords(session),
+    );
+    state = state.copyWith(
+      clearActiveSession: true,
+      completedSessions: [completed, ...state.completedSessions],
+      clearError: true,
+    );
+    await _persist();
+    return completed;
+  }
+
+  Future<void> updateCompletedWorkoutDetails({
+    required String sessionId,
+    String? photoPath,
+    String? comment,
+    WorkoutPrivacy? privacy,
+    bool syncSharePost = false,
+  }) async {
+    WorkoutSession? updatedSession;
+    final sessions = state.completedSessions.map((session) {
+      if (session.id != sessionId) {
+        return session;
+      }
+      updatedSession = session.copyWith(
+        photoPath: photoPath,
+        comment: comment,
+        privacy: privacy,
+      );
+      return updatedSession!;
+    }).toList();
+
+    var posts = [...state.workoutPosts];
+    if (syncSharePost && updatedSession != null) {
+      posts = _syncWorkoutPost(posts, updatedSession!);
+    }
+    state = state.copyWith(
+      completedSessions: sessions,
+      workoutPosts: posts,
+    );
+    await _persist();
+  }
+
+  Future<void> discardWorkout() async {
+    state = state.copyWith(clearActiveSession: true);
+    await _persist();
+  }
+
+  WorkoutSetEntry? lastCompletedSetForExercise(String exerciseId) {
+    final sets = state.completedSessions
+        .expand((session) => session.sets)
+        .where((set) => set.exerciseId == exerciseId && set.completed)
+        .toList();
+    if (sets.isEmpty) {
+      return null;
+    }
+    sets.sort((a, b) => (b.completedAt ?? DateTime(0))
+        .compareTo(a.completedAt ?? DateTime(0)));
+    return sets.first;
+  }
+
+  WorkoutSetEntry? personalRecordForExercise(String exerciseId) {
+    final sets = state.completedSessions
+        .expand((session) => session.sets)
+        .where((set) => set.exerciseId == exerciseId && set.completed)
+        .toList();
+    if (sets.isEmpty) {
+      return null;
+    }
+    sets.sort((a, b) => b.volume.compareTo(a.volume));
+    return sets.first;
+  }
+
+  Future<void> setHabitValue(HabitKind kind, int value) async {
+    final today = dateKey(DateTime.now());
+    final habit = state.habits.where((item) => item.kind == kind).firstOrNull;
+    final logs = [...state.habitLogs];
+    final index = logs.indexWhere((log) => log.kind == kind && log.day == today);
+    final previousValue = index >= 0 ? logs[index].value : 0;
+    var safeValue = max(0, value);
+    if (habit != null && kind != HabitKind.weightCheck) {
+      safeValue = min(safeValue, habit.target);
+    }
+    if (index >= 0) {
+      logs[index] = logs[index].copyWith(value: safeValue);
+    } else {
+      logs.add(HabitLog(kind: kind, day: today, value: safeValue));
+    }
+    state = state.copyWith(habitLogs: logs);
+    if (habit != null && previousValue < habit.target && safeValue >= habit.target) {
+      await _notifications.showHabitCompleted(habit.title);
+    }
+    await _persist();
+  }
+
+  Future<void> toggleHabitEnabled(HabitKind kind, bool enabled) async {
+    state = state.copyWith(
+      habits: state.habits
+          .map((habit) => habit.kind == kind ? habit.copyWith(enabled: enabled) : habit)
+          .toList(),
+    );
+    await _persist();
+  }
+
+  Future<void> updateHabitReminder(
+    HabitKind kind, {
+    required bool enabled,
+    required String time,
+    List<int>? days,
+    String? message,
+  }) async {
+    final habits = state.habits.map((habit) {
+      if (habit.kind != kind) {
+        return habit;
+      }
+      return habit.copyWith(
+        remindersEnabled: enabled,
+        reminderTime: time,
+        reminderDays: days,
+        reminderMessage: message,
+      );
+    }).toList();
+    state = state.copyWith(habits: habits);
+    await _persist();
+
+    final habit = habits.firstWhere((item) => item.kind == kind);
+    final parts = time.split(':');
+    final hour = int.tryParse(parts.first) ?? 9;
+    final minute = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
+    final body = habit.reminderMessage.trim().isEmpty
+        ? 'Pepe te lo recuerda: ${habit.title.toLowerCase()} suma.'
+        : habit.reminderMessage.trim();
+    await _notifications.cancel(7000 + kind.index);
+    await _notifications.cancelReminderSeries(baseId: 7000 + kind.index * 10);
+    if (enabled) {
+      final selectedDays =
+          habit.reminderDays.isEmpty ? const [1, 2, 3, 4, 5, 6, 7] : habit.reminderDays;
+      if (selectedDays.length == 7) {
+        await _notifications.scheduleDailyReminder(
+          id: 7000 + kind.index * 10,
+          title: habit.title,
+          body: body,
+          hour: hour,
+          minute: minute,
+        );
+      } else {
+        for (final day in selectedDays) {
+          await _notifications.scheduleWeeklyReminder(
+            id: 7000 + kind.index * 10 + day,
+            title: habit.title,
+            body: body,
+            weekday: day,
+            hour: hour,
+            minute: minute,
+          );
+        }
+      }
+    }
+  }
+
+  int habitValueToday(HabitKind kind) {
+    final today = dateKey(DateTime.now());
+    return state.habitLogs
+            .where((log) => log.kind == kind && log.day == today)
+            .firstOrNull
+            ?.value ??
+        0;
+  }
+
+  int habitValueThisWeek(HabitKind kind) {
+    final now = DateTime.now();
+    final weekStart = now.subtract(Duration(days: now.weekday - 1));
+    return state.habitLogs.where((log) {
+      if (log.kind != kind) {
+        return false;
+      }
+      final day = DateTime.tryParse(log.day);
+      if (day == null) {
+        return false;
+      }
+      return !day.isBefore(DateTime(weekStart.year, weekStart.month, weekStart.day));
+    }).fold<int>(0, (sum, log) => sum + log.value);
+  }
+
+  double habitAdherenceLast7Days() {
+    final enabled = state.habits.where((habit) => habit.enabled).toList();
+    if (enabled.isEmpty) {
+      return 0;
+    }
+    var possible = 0;
+    var done = 0;
+    for (var offset = 0; offset < 7; offset++) {
+      final day = dateKey(DateTime.now().subtract(Duration(days: offset)));
+      for (final habit in enabled.where((habit) => !habit.weekly)) {
+        possible++;
+        final value = state.habitLogs
+                .where((log) => log.kind == habit.kind && log.day == day)
+                .firstOrNull
+                ?.value ??
+            0;
+        if (value >= habit.target) {
+          done++;
+        }
+      }
+    }
+    return possible == 0 ? 0 : done / possible;
+  }
+
+  Future<void> updateNutrition(NutritionGoal goal) async {
+    state = state.copyWith(nutritionGoal: goal);
+    await _persist();
+  }
+
+  Future<void> addBodyWeight(double weightKg, {String notes = ''}) async {
+    final today = dateKey(DateTime.now());
+    final metrics = [
+      ...state.bodyMetrics.where((metric) => metric.day != today),
+      BodyMetric(
+        day: today,
+        weightKg: weightKg,
+        notes: notes.trim(),
+      ),
+    ]..sort((a, b) => a.day.compareTo(b.day));
+    final habitLogs = [...state.habitLogs];
+    final weightLogIndex = habitLogs.indexWhere(
+      (log) => log.kind == HabitKind.weightCheck && log.day == today,
+    );
+    if (weightLogIndex >= 0) {
+      habitLogs[weightLogIndex] = habitLogs[weightLogIndex].copyWith(value: 1);
+    } else {
+      habitLogs.add(
+        HabitLog(
+          kind: HabitKind.weightCheck,
+          day: today,
+          value: 1,
+        ),
+      );
+    }
+    final profile = state.profile?.copyWith(weightKg: weightKg);
+    final nutritionGoal =
+        profile == null ? state.nutritionGoal : calculateNutritionGoal(profile);
+    state = state.copyWith(
+      bodyMetrics: metrics,
+      habitLogs: habitLogs,
+      profile: profile,
+      nutritionGoal: nutritionGoal,
+      habits: _syncNutritionHabitTargets(state.habits, nutritionGoal),
+    );
+    await _notifications.showHabitCompleted('Registrar peso');
+    await _persist();
+  }
+
+  Future<void> logFood({
+    required FoodProduct product,
+    required MealType mealType,
+    required double quantityGrams,
+    required double servings,
+  }) async {
+    final safeGrams = max<double>(0, quantityGrams);
+    final factor = safeGrams / 100;
+    final entry = FoodLogEntry(
+      id: _uuid.v4(),
+      product: product,
+      loggedAt: DateTime.now(),
+      mealType: mealType,
+      quantityGrams: safeGrams,
+      servings: max<double>(0, servings),
+      calories: product.caloriesPer100g * factor,
+      proteinG: product.proteinPer100g * factor,
+      carbsG: product.carbsPer100g * factor,
+      fatG: product.fatPer100g * factor,
+    );
+    state = state.copyWith(
+      foodLogs: [entry, ...state.foodLogs],
+      recentFoods: _upsertRecentFood(product),
+      clearError: true,
+    );
+    await _persist();
+  }
+
+  Future<void> deleteFoodLog(String id) async {
+    state = state.copyWith(
+      foodLogs: state.foodLogs.where((entry) => entry.id != id).toList(),
+    );
+    await _persist();
+  }
+
+  Future<void> toggleFavoriteFood(FoodProduct product) async {
+    final exists = state.favoriteFoods.any((food) => food.id == product.id);
+    state = state.copyWith(
+      favoriteFoods: exists
+          ? state.favoriteFoods.where((food) => food.id != product.id).toList()
+          : [product, ...state.favoriteFoods],
+    );
+    await _persist();
+  }
+
+  Future<void> toggleFavoriteRecipe(String recipeId) async {
+    final next = [...state.favoriteRecipeIds];
+    if (next.contains(recipeId)) {
+      next.remove(recipeId);
+    } else {
+      next.insert(0, recipeId);
+    }
+    state = state.copyWith(favoriteRecipeIds: next);
+    await _persist();
+  }
+
+  bool isFavoriteRecipe(String recipeId) {
+    return state.favoriteRecipeIds.contains(recipeId);
+  }
+
+  Future<void> toggleFollowFriend(String friendId) async {
+    state = state.copyWith(
+      friends: state.friends.map((friend) {
+        if (friend.id != friendId) {
+          return friend;
+        }
+        return friend.copyWith(following: !friend.following);
+      }).toList(),
+    );
+    await _persist();
+  }
+
+  List<WorkoutSharePost> visibleWorkoutPosts() {
+    final visibleFriendIds = state.friends
+        .where((friend) => friend.following)
+        .map((friend) => friend.id)
+        .toSet();
+    final profileId = state.profile?.id;
+    final posts = state.workoutPosts.where((post) {
+      if (profileId != null && post.authorId == profileId) {
+        return true;
+      }
+      if (post.privacy == WorkoutPrivacy.public) {
+        return true;
+      }
+      if (post.privacy == WorkoutPrivacy.friends &&
+          visibleFriendIds.contains(post.authorId)) {
+        return true;
+      }
+      return false;
+    }).toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return posts;
+  }
+
+  Future<FoodProduct> saveCustomFood(FoodProduct product) async {
+    final stored = product.isUserCreated
+        ? product
+        : FoodProduct(
+            id: product.id,
+            barcode: product.barcode,
+            name: product.name,
+            brand: product.brand,
+            imageUrl: product.imageUrl,
+            caloriesPer100g: product.caloriesPer100g,
+            proteinPer100g: product.proteinPer100g,
+            carbsPer100g: product.carbsPer100g,
+            fatPer100g: product.fatPer100g,
+            servingQuantityG: product.servingQuantityG,
+            servingLabel: product.servingLabel,
+            sugarsPer100g: product.sugarsPer100g,
+            fiberPer100g: product.fiberPer100g,
+            saltPer100g: product.saltPer100g,
+            sodiumPer100g: product.sodiumPer100g,
+            isUserCreated: true,
+            localFrontImagePath: product.localFrontImagePath,
+            localNutritionImagePath: product.localNutritionImagePath,
+          );
+    state = state.copyWith(
+      customFoods: [
+        stored,
+        ...state.customFoods.where((food) => food.id != stored.id),
+      ],
+      recentFoods: _upsertRecentFood(stored),
+      clearError: true,
+    );
+    await _persist();
+    return stored;
+  }
+
+  bool isFavoriteFood(String foodId) {
+    return state.favoriteFoods.any((food) => food.id == foodId);
+  }
+
+  List<FoodLogEntry> foodLogsForDay(DateTime date) {
+    final day = dateKey(date);
+    return state.foodLogs.where((entry) => entry.day == day).toList();
+  }
+
+  FoodMacroTotals foodTotalsForDay(DateTime date) {
+    final logs = foodLogsForDay(date);
+    return FoodMacroTotals(
+      calories: logs.fold<double>(0, (sum, item) => sum + item.calories),
+      proteinG: logs.fold<double>(0, (sum, item) => sum + item.proteinG),
+      carbsG: logs.fold<double>(0, (sum, item) => sum + item.carbsG),
+      fatG: logs.fold<double>(0, (sum, item) => sum + item.fatG),
+    );
+  }
+
+  List<FoodProduct> _upsertRecentFood(FoodProduct product) {
+    return [
+      product,
+      ...state.recentFoods.where((food) => food.id != product.id),
+    ].take(12).toList();
+  }
+
+  List<FitnessHabit> _syncNutritionHabitTargets(
+    List<FitnessHabit> habits,
+    NutritionGoal goal,
+  ) {
+    return habits.map((habit) {
+      if (habit.kind == HabitKind.water) {
+        return habit.copyWith(target: goal.waterMl);
+      }
+      if (habit.kind == HabitKind.protein) {
+        return habit.copyWith(target: goal.proteinG);
+      }
+      return habit;
+    }).toList();
+  }
+
+  UserProfile _newProfile({required String email, required String name}) {
+    return UserProfile(
+      id: _uuid.v4(),
+      email: email,
+      displayName: name,
+      username: _usernameFrom(name),
+      bio: '',
+      photoUrl: '',
+      sex: Sex.other,
+      age: 28,
+      heightCm: 175,
+      weightKg: 75,
+      goal: FitnessGoal.recomposition,
+      level: TrainingLevel.intermediate,
+      activityLevel: ActivityLevel.moderate,
+      trainingDaysPerWeek: 4,
+      trainingTime: '18:30',
+      isPrivate: true,
+      onboardingCompleted: false,
+    );
+  }
+
+  String _usernameFrom(String input) {
+    final clean = input
+        .toLowerCase()
+        .replaceAll(RegExp('[^a-z0-9]+'), '_')
+        .replaceAll(RegExp('_+'), '_')
+        .replaceAll(RegExp('^_|_\$'), '');
+    return clean.isEmpty ? 'atleta' : clean;
+  }
+
+  Future<void> _runAuthAction(Future<void> Function() action) async {
+    try {
+      state = state.copyWith(clearError: true, clearNotice: true);
+      await action();
+    } on AuthException catch (error) {
+      state = state.copyWith(errorMessage: error.message);
+    } catch (error) {
+      state = state.copyWith(errorMessage: 'No se pudo completar la acción.');
+    }
+  }
+
+  bool _isSupabaseEmailVerified(User user) {
+    return user.emailConfirmedAt != null;
+  }
+
+  Future<void> _persist() async {
+    await _repository.save(state.copyWith(bootstrapped: true));
+  }
+
+  List<PersonalRecord> _buildPersonalRecords(WorkoutSession session) {
+    final previousSessions = state.completedSessions;
+    final records = <PersonalRecord>[];
+    final completedSets = session.sets.where((set) => set.completed).toList();
+
+    final previousSessionBestVolume = previousSessions.fold<double>(
+      0,
+      (best, item) => max(best, item.totalVolume),
+    );
+    if (session.totalVolume > previousSessionBestVolume) {
+      records.add(
+        PersonalRecord(
+          exerciseId: session.routineId,
+          exerciseName: session.routineName,
+          type: 'session_volume',
+          value: '${session.totalVolume.round()} kg',
+          highlight: 'Mayor volumen total de sesión',
+        ),
+      );
+    }
+
+    final previousSessionBestDuration = previousSessions.fold<Duration>(
+      Duration.zero,
+      (best, item) => item.elapsed > best ? item.elapsed : best,
+    );
+    if (session.elapsed > previousSessionBestDuration) {
+      records.add(
+        PersonalRecord(
+          exerciseId: session.routineId,
+          exerciseName: session.routineName,
+          type: 'session_duration',
+          value: _formatDuration(session.elapsed),
+          highlight: 'Sesión más larga hasta ahora',
+        ),
+      );
+    }
+
+    for (final set in completedSets) {
+      final previousSets = previousSessions
+          .expand((item) => item.sets)
+          .where((item) => item.completed && item.exerciseId == set.exerciseId)
+          .toList();
+
+      final previousBestWeight = previousSets.fold<double>(
+        0,
+        (best, item) => max(best, item.weightKg),
+      );
+      if (set.weightKg > previousBestWeight) {
+        records.add(
+          PersonalRecord(
+            exerciseId: set.exerciseId,
+            exerciseName: set.exerciseName,
+            type: 'weight',
+            value: '${set.weightKg.toStringAsFixed(1)} kg x ${set.reps}',
+            highlight: 'Nuevo PR de peso',
+          ),
+        );
+      }
+
+      final previousBestReps = previousSets.fold<int>(
+        0,
+        (best, item) => max(best, item.reps),
+      );
+      if (set.reps > previousBestReps) {
+        records.add(
+          PersonalRecord(
+            exerciseId: set.exerciseId,
+            exerciseName: set.exerciseName,
+            type: 'reps',
+            value: '${set.reps} reps con ${set.weightKg.toStringAsFixed(1)} kg',
+            highlight: 'Nuevo PR de repeticiones',
+          ),
+        );
+      }
+
+      final previousBestVolume = previousSets.fold<double>(
+        0,
+        (best, item) => max(best, item.volume),
+      );
+      if (set.volume > previousBestVolume) {
+        records.add(
+          PersonalRecord(
+            exerciseId: set.exerciseId,
+            exerciseName: set.exerciseName,
+            type: 'volume',
+            value: '${set.volume.round()} kg',
+            highlight: 'Nuevo PR de volumen',
+          ),
+        );
+      }
+    }
+
+    final unique = <String, PersonalRecord>{};
+    for (final record in records) {
+      unique['${record.exerciseId}_${record.type}'] = record;
+    }
+    return unique.values.toList();
+  }
+
+  List<WorkoutSharePost> _syncWorkoutPost(
+    List<WorkoutSharePost> existing,
+    WorkoutSession session,
+  ) {
+    final profile = state.profile;
+    if (profile == null) {
+      return existing;
+    }
+
+    if (session.privacy == WorkoutPrivacy.privateOnly) {
+      return existing
+          .where((post) => post.workoutSessionId != session.id)
+          .toList();
+    }
+
+    final post = WorkoutSharePost(
+      id: 'post_${session.id}',
+      workoutSessionId: session.id,
+      authorId: profile.id,
+      authorName: profile.displayName,
+      authorUsername: profile.username,
+      authorPhotoUrl: profile.photoUrl,
+      routineName: session.routineName,
+      createdAt: session.completedAt ?? DateTime.now(),
+      durationSeconds: session.elapsed.inSeconds,
+      volumeKg: session.totalVolume,
+      personalRecordCount: session.personalRecords.length,
+      comment: session.comment,
+      photoPath: session.photoPath,
+      privacy: session.privacy,
+    );
+
+    return [
+      post,
+      ...existing.where((item) => item.workoutSessionId != session.id),
+    ];
+  }
+
+  String _formatDuration(Duration duration) {
+    final hours = duration.inHours;
+    final minutes = duration.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
+    if (hours > 0) {
+      return '$hours:$minutes:$seconds';
+    }
+    return '$minutes:$seconds';
+  }
+}
+
+class RestTimerState {
+  const RestTimerState({
+    required this.totalSeconds,
+    required this.remainingSeconds,
+    required this.running,
+  });
+
+  final int totalSeconds;
+  final int remainingSeconds;
+  final bool running;
+
+  bool get active => totalSeconds > 0 && remainingSeconds > 0;
+
+  double get progress {
+    if (totalSeconds == 0) {
+      return 0;
+    }
+    return remainingSeconds / totalSeconds;
+  }
+
+  String get label {
+    final minutes = remainingSeconds ~/ 60;
+    final seconds = remainingSeconds % 60;
+    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+  }
+
+  RestTimerState copyWith({
+    int? totalSeconds,
+    int? remainingSeconds,
+    bool? running,
+  }) {
+    return RestTimerState(
+      totalSeconds: totalSeconds ?? this.totalSeconds,
+      remainingSeconds: remainingSeconds ?? this.remainingSeconds,
+      running: running ?? this.running,
+    );
+  }
+
+  static const idle = RestTimerState(
+    totalSeconds: 0,
+    remainingSeconds: 0,
+    running: false,
+  );
+}
+
+class RestTimerController extends StateNotifier<RestTimerState> {
+  RestTimerController(this._notifications) : super(RestTimerState.idle);
+
+  final NotificationService _notifications;
+  Timer? _timer;
+
+  void start(int seconds) {
+    _timer?.cancel();
+    if (seconds <= 0) {
+      state = RestTimerState.idle;
+      return;
+    }
+    state = RestTimerState(
+      totalSeconds: seconds,
+      remainingSeconds: seconds,
+      running: true,
+    );
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!state.running) {
+        return;
+      }
+      final next = state.remainingSeconds - 1;
+      if (next <= 0) {
+        _timer?.cancel();
+        state = RestTimerState.idle;
+        unawaited(_notifications.showWorkoutRestDone());
+      } else {
+        state = state.copyWith(remainingSeconds: next);
+      }
+    });
+  }
+
+  void pause() {
+    state = state.copyWith(running: false);
+  }
+
+  void resume() {
+    if (state.remainingSeconds > 0) {
+      state = state.copyWith(running: true);
+    }
+  }
+
+  void reset() {
+    if (state.totalSeconds > 0) {
+      start(state.totalSeconds);
+    }
+  }
+
+  void skip() {
+    _timer?.cancel();
+    state = RestTimerState.idle;
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+}
