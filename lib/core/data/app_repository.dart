@@ -81,6 +81,7 @@ class SharedPrefsAppRepository implements AppRepository {
     final catalogById = {
       for (final exercise in dataset.exercises) exercise.id: exercise,
     };
+    final exerciseLanguage = state.profile?.exerciseLanguage.code ?? 'es';
 
     String remapExerciseId(String exerciseId) {
       if (catalogById.containsKey(exerciseId)) {
@@ -102,7 +103,8 @@ class SharedPrefsAppRepository implements AppRepository {
       final nextExercise = catalogById[nextId];
       return set.copyWith(
         exerciseId: nextId,
-        exerciseName: nextExercise?.name ?? set.exerciseName,
+        exerciseName:
+            nextExercise?.nameForLanguage(exerciseLanguage) ?? set.exerciseName,
       );
     }
 
@@ -111,7 +113,8 @@ class SharedPrefsAppRepository implements AppRepository {
       final nextExercise = catalogById[nextId];
       return PersonalRecord(
         exerciseId: nextId,
-        exerciseName: nextExercise?.name ?? record.exerciseName,
+        exerciseName:
+            nextExercise?.nameForLanguage(exerciseLanguage) ?? record.exerciseName,
         type: record.type,
         value: record.value,
         highlight: record.highlight,

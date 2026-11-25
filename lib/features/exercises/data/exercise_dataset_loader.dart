@@ -45,6 +45,11 @@ class AssetExerciseDatasetLoader {
 
   Exercise _mapExercise(Map<String, dynamic> json) {
     final name = json['name']?.toString() ?? 'Ejercicio';
+    final canonicalName = _formatExerciseName(name);
+    final nameTranslations = {
+      'en': canonicalName,
+      'es': _spanishExerciseName(name),
+    };
     final bodyPart = json['body_part']?.toString() ?? json['category']?.toString() ?? '';
     final equipmentRaw = json['equipment']?.toString() ?? '';
     final targetRaw = json['target']?.toString() ?? '';
@@ -78,7 +83,9 @@ class AssetExerciseDatasetLoader {
 
     return Exercise(
       id: json['id']?.toString() ?? '',
-      name: _formatExerciseName(name),
+      name: canonicalName,
+      nameTranslations: nameTranslations,
+      searchAliases: _buildSearchAliases(name, nameTranslations),
       muscleGroup: muscleGroup,
       type: type,
       description: _buildDescription(
@@ -315,6 +322,234 @@ String _formatExerciseName(String value) {
       })
       .join(' ');
 }
+
+List<String> _buildSearchAliases(
+  String sourceName,
+  Map<String, String> translations,
+) {
+  final aliases = <String>{sourceName, ...translations.values};
+  final spanish = translations['es'] ?? '';
+
+  if (spanish.contains('press de banca')) {
+    aliases.addAll(const ['press banca', 'banca', 'bench press']);
+  }
+  if (spanish.contains('peso muerto')) {
+    aliases.addAll(const ['peso muerto', 'deadlift']);
+  }
+  if (spanish.contains('sentadilla')) {
+    aliases.addAll(const ['sentadilla', 'squat']);
+  }
+  if (spanish.contains('dominada')) {
+    aliases.addAll(const ['dominada', 'pull up', 'pull-up']);
+  }
+  if (spanish.contains('jalón')) {
+    aliases.addAll(const ['jalón', 'jalon', 'pulldown']);
+  }
+  if (spanish.contains('remo')) {
+    aliases.addAll(const ['remo', 'row']);
+  }
+
+  return aliases.toList();
+}
+
+String _spanishExerciseName(String source) {
+  var translated = source
+      .toLowerCase()
+      .replaceAll('Â°', '°')
+      .replaceAll('(male)', '(hombre)')
+      .replaceAll('(female)', '(mujer)')
+      .replaceAll('v. ', 'variante ');
+
+  for (final entry in _spanishNamePhrases) {
+    translated = translated.replaceAll(entry.key, entry.value);
+  }
+  for (final entry in _spanishNameTokens) {
+    translated = translated.replaceAll(entry.key, entry.value);
+  }
+
+  translated = _moveLeadingEquipmentToEnd(translated)
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .replaceAll(' - ', ' ')
+      .trim();
+
+  if (translated.isEmpty) {
+    return _formatExerciseName(source);
+  }
+  return '${translated[0].toUpperCase()}${translated.substring(1)}';
+}
+
+String _moveLeadingEquipmentToEnd(String value) {
+  const equipment = {
+    'barra': 'con barra',
+    'mancuernas': 'con mancuernas',
+    'kettlebell': 'con kettlebell',
+    'banda elástica': 'con banda elástica',
+    'polea': 'en polea',
+    'máquina smith': 'en máquina Smith',
+    'máquina': 'en máquina',
+    'peso corporal': 'con peso corporal',
+  };
+
+  for (final entry in equipment.entries) {
+    final prefix = '${entry.key} ';
+    if (value.startsWith(prefix)) {
+      return '${value.substring(prefix.length)} ${entry.value}';
+    }
+  }
+  return value;
+}
+
+final _spanishNamePhrases = <MapEntry<String, String>>[
+  const MapEntry('close-grip bench press', 'press de banca con agarre cerrado'),
+  const MapEntry('wide-grip bench press', 'press de banca con agarre ancho'),
+  const MapEntry('incline bench press', 'press de banca inclinado'),
+  const MapEntry('decline bench press', 'press de banca declinado'),
+  const MapEntry('bench press', 'press de banca'),
+  const MapEntry('chest press', 'press de pecho'),
+  const MapEntry('shoulder press', 'press de hombros'),
+  const MapEntry('military press', 'press militar'),
+  const MapEntry('overhead press', 'press militar'),
+  const MapEntry('pallof press', 'press Pallof'),
+  const MapEntry('front squat', 'sentadilla frontal'),
+  const MapEntry('back squat', 'sentadilla trasera'),
+  const MapEntry('hack squat', 'sentadilla hack'),
+  const MapEntry('box squat', 'sentadilla a caja'),
+  const MapEntry('jump squat', 'sentadilla con salto'),
+  const MapEntry('split squat', 'sentadilla dividida'),
+  const MapEntry('overhead squat', 'sentadilla por encima de la cabeza'),
+  const MapEntry('leg press', 'prensa de piernas'),
+  const MapEntry('leg extension', 'extensión de piernas'),
+  const MapEntry('leg curl', 'curl femoral'),
+  const MapEntry('leg raise', 'elevación de piernas'),
+  const MapEntry('calf raise', 'elevación de gemelos'),
+  const MapEntry('hip thrust', 'empuje de cadera'),
+  const MapEntry('hip lift', 'elevación de cadera'),
+  const MapEntry('glute bridge', 'puente de glúteos'),
+  const MapEntry('hip abduction', 'abducción de cadera'),
+  const MapEntry('hip adduction', 'aducción de cadera'),
+  const MapEntry('hip internal rotation', 'rotación interna de cadera'),
+  const MapEntry('hip external rotation', 'rotación externa de cadera'),
+  const MapEntry('romanian deadlift', 'peso muerto rumano'),
+  const MapEntry('stiff leg deadlift', 'peso muerto con piernas rígidas'),
+  const MapEntry('straight leg deadlift', 'peso muerto con piernas rectas'),
+  const MapEntry('sumo deadlift', 'peso muerto sumo'),
+  const MapEntry('deadlift', 'peso muerto'),
+  const MapEntry('good morning', 'buenos días'),
+  const MapEntry('back extension', 'hiperextensión lumbar'),
+  const MapEntry('reverse hyperextension', 'hiperextensión inversa'),
+  const MapEntry('lat pulldown', 'jalón al pecho'),
+  const MapEntry('pull down', 'jalón'),
+  const MapEntry('pulldown', 'jalón'),
+  const MapEntry('pull-up', 'dominada'),
+  const MapEntry('pull up', 'dominada'),
+  const MapEntry('chin-up', 'dominada supina'),
+  const MapEntry('chin up', 'dominada supina'),
+  const MapEntry('push-up', 'flexión'),
+  const MapEntry('push up', 'flexión'),
+  const MapEntry('triceps dip', 'fondo de tríceps'),
+  const MapEntry('chest dip', 'fondo de pecho'),
+  const MapEntry('russian twist', 'giro ruso'),
+  const MapEntry('bicycle crunch', 'crunch bicicleta'),
+  const MapEntry('side crunch', 'crunch lateral'),
+  const MapEntry('sit-up', 'abdominal'),
+  const MapEntry('crunch', 'crunch abdominal'),
+  const MapEntry('v-up', 'abdominal en V'),
+  const MapEntry('plank', 'plancha'),
+  const MapEntry('lateral raise', 'elevación lateral'),
+  const MapEntry('front raise', 'elevación frontal'),
+  const MapEntry('rear delt raise', 'elevación de deltoide posterior'),
+  const MapEntry('rear delt row', 'remo de deltoide posterior'),
+  const MapEntry('face pull', 'face pull'),
+  const MapEntry('upright row', 'remo al mentón'),
+  const MapEntry('bent over row', 'remo inclinado'),
+  const MapEntry('seated row', 'remo sentado'),
+  const MapEntry('one arm row', 'remo a una mano'),
+  const MapEntry('preacher curl', 'curl predicador'),
+  const MapEntry('concentration curl', 'curl de concentración'),
+  const MapEntry('hammer curl', 'curl martillo'),
+  const MapEntry('reverse curl', 'curl inverso'),
+  const MapEntry('wrist curl', 'curl de muñeca'),
+  const MapEntry('biceps curl', 'curl de bíceps'),
+  const MapEntry('triceps extension', 'extensión de tríceps'),
+  const MapEntry('skull crusher', 'rompecráneos'),
+  const MapEntry('pull through', 'tirón entre piernas'),
+  const MapEntry('step-up', 'subida al banco'),
+  const MapEntry('side bend', 'flexión lateral'),
+  const MapEntry('toe touch', 'toque de puntas'),
+  const MapEntry('ankle circles', 'círculos de tobillo'),
+  const MapEntry('air bike', 'bicicleta en el aire'),
+  const MapEntry('back lever', 'palanca dorsal'),
+];
+
+final _spanishNameTokens = <MapEntry<String, String>>[
+  const MapEntry('barbell', 'barra'),
+  const MapEntry('dumbbell', 'mancuernas'),
+  const MapEntry('kettlebell', 'kettlebell'),
+  const MapEntry('resistance band', 'banda elástica'),
+  const MapEntry('band', 'banda elástica'),
+  const MapEntry('cable', 'polea'),
+  const MapEntry('lever', 'máquina'),
+  const MapEntry('smith', 'máquina smith'),
+  const MapEntry('body weight', 'peso corporal'),
+  const MapEntry('stability ball', 'fitball'),
+  const MapEntry('medicine ball', 'balón medicinal'),
+  const MapEntry('exercise ball', 'fitball'),
+  const MapEntry('assisted', 'asistido'),
+  const MapEntry('alternating', 'alterno'),
+  const MapEntry('alternate', 'alterno'),
+  const MapEntry('single leg', 'a una pierna'),
+  const MapEntry('one leg', 'a una pierna'),
+  const MapEntry('two legs', 'a dos piernas'),
+  const MapEntry('one arm', 'a una mano'),
+  const MapEntry('two arm', 'a dos manos'),
+  const MapEntry('close grip', 'agarre cerrado'),
+  const MapEntry('wide grip', 'agarre ancho'),
+  const MapEntry('underhand', 'agarre supino'),
+  const MapEntry('overhand', 'agarre prono'),
+  const MapEntry('reverse grip', 'agarre inverso'),
+  const MapEntry('neutral grip', 'agarre neutro'),
+  const MapEntry('incline', 'inclinado'),
+  const MapEntry('decline', 'declinado'),
+  const MapEntry('standing', 'de pie'),
+  const MapEntry('seated', 'sentado'),
+  const MapEntry('lying', 'tumbado'),
+  const MapEntry('prone', 'boca abajo'),
+  const MapEntry('supine', 'boca arriba'),
+  const MapEntry('kneeling', 'de rodillas'),
+  const MapEntry('hanging', 'colgado'),
+  const MapEntry('floor', 'suelo'),
+  const MapEntry('bench', 'banco'),
+  const MapEntry('back', 'espalda'),
+  const MapEntry('front', 'frontal'),
+  const MapEntry('rear', 'posterior'),
+  const MapEntry('side', 'lateral'),
+  const MapEntry('chest', 'pecho'),
+  const MapEntry('shoulder', 'hombro'),
+  const MapEntry('biceps', 'bíceps'),
+  const MapEntry('triceps', 'tríceps'),
+  const MapEntry('glutes', 'glúteos'),
+  const MapEntry('gluteus', 'glúteo'),
+  const MapEntry('hamstring', 'isquiotibiales'),
+  const MapEntry('quadriceps', 'cuádriceps'),
+  const MapEntry('quads', 'cuádriceps'),
+  const MapEntry('adductor', 'aductor'),
+  const MapEntry('abductor', 'abductor'),
+  const MapEntry('wrist', 'muñeca'),
+  const MapEntry('forearm', 'antebrazo'),
+  const MapEntry('shrug', 'encogimiento'),
+  const MapEntry('fly', 'aperturas'),
+  const MapEntry('row', 'remo'),
+  const MapEntry('curl', 'curl'),
+  const MapEntry('extension', 'extensión'),
+  const MapEntry('raise', 'elevación'),
+  const MapEntry('squat', 'sentadilla'),
+  const MapEntry('lunge', 'zancada'),
+  const MapEntry('rotation', 'rotación'),
+  const MapEntry('stretch', 'estiramiento'),
+  const MapEntry('jump', 'salto'),
+  const MapEntry('twist', 'giro'),
+  const MapEntry('press', 'press'),
+];
 
 String _formatEquipmentLabel(String value) {
   if (value.trim().isEmpty) {

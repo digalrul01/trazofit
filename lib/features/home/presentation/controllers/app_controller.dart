@@ -382,6 +382,7 @@ class TrazofitController extends StateNotifier<AppState> {
       return null;
     }
     final sets = <WorkoutSetEntry>[];
+    final exerciseLanguage = state.profile?.exerciseLanguage.code ?? 'es';
     final orderedExercises = [...routine.exercises]
       ..sort((a, b) => a.order.compareTo(b.order));
     for (final item in orderedExercises) {
@@ -397,7 +398,7 @@ class TrazofitController extends StateNotifier<AppState> {
           WorkoutSetEntry(
             id: _uuid.v4(),
             exerciseId: exercise.id,
-            exerciseName: exercise.name,
+            exerciseName: exercise.nameForLanguage(exerciseLanguage),
             setNumber: index + 1,
             isWarmup: warmup,
             weightKg: warmup

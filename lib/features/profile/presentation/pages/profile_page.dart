@@ -214,9 +214,11 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   final _picker = ImagePicker();
   Sex _sex = Sex.other;
   FitnessGoal _goal = FitnessGoal.recomposition;
-  TrainingLevel _level = TrainingLevel.intermediate;
-  ActivityLevel _activityLevel = ActivityLevel.moderate;
-  bool _private = true;
+    TrainingLevel _level = TrainingLevel.intermediate;
+    ActivityLevel _activityLevel = ActivityLevel.moderate;
+    ExerciseCatalogLanguage _exerciseLanguage =
+        ExerciseCatalogLanguage.spanish;
+    bool _private = true;
   String _photoPath = '';
   bool _savingPhoto = false;
 
@@ -238,6 +240,8 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     _goal = profile?.goal ?? FitnessGoal.recomposition;
     _level = profile?.level ?? TrainingLevel.intermediate;
     _activityLevel = profile?.activityLevel ?? ActivityLevel.moderate;
+    _exerciseLanguage =
+        profile?.exerciseLanguage ?? ExerciseCatalogLanguage.spanish;
     _private = profile?.isPrivate ?? true;
     _photoPath = profile?.photoUrl ?? '';
   }
@@ -367,6 +371,23 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                   setState(() => _activityLevel = value ?? _activityLevel),
             ),
             const SizedBox(height: AppSpacing.md),
+            DropdownButtonFormField<ExerciseCatalogLanguage>(
+              value: _exerciseLanguage,
+              decoration: const InputDecoration(
+                labelText: 'Idioma del catálogo de ejercicios',
+              ),
+              items: ExerciseCatalogLanguage.values
+                  .map(
+                    (item) => DropdownMenuItem(
+                      value: item,
+                      child: Text(item.label),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) =>
+                  setState(() => _exerciseLanguage = value ?? _exerciseLanguage),
+            ),
+            const SizedBox(height: AppSpacing.md),
             SwitchListTile(
               value: _private,
               onChanged: (value) => setState(() => _private = value),
@@ -395,6 +416,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                               goal: _goal,
                               level: _level,
                               activityLevel: _activityLevel,
+                              exerciseLanguage: _exerciseLanguage,
                               isPrivate: _private,
                             ),
                           );

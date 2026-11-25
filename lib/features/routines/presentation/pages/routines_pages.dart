@@ -158,6 +158,7 @@ class RoutineDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final language = ref.watch(trazofitControllerProvider).profile?.exerciseLanguage.code ?? 'es';
     final controller = ref.watch(trazofitControllerProvider.notifier);
     final routine = controller.routineById(routineId);
     if (routine == null) {
@@ -253,6 +254,7 @@ class RoutineDetailPage extends ConsumerWidget {
                 exercise: exercise,
                 last: last,
                 pr: pr,
+                language: language,
               );
             }),
           ],
@@ -268,12 +270,14 @@ class _RoutineExerciseCard extends StatelessWidget {
     required this.exercise,
     required this.last,
     required this.pr,
+    required this.language,
   });
 
   final RoutineExercise item;
   final Exercise exercise;
   final WorkoutSetEntry? last;
   final WorkoutSetEntry? pr;
+  final String language;
 
   @override
   Widget build(BuildContext context) {
@@ -300,7 +304,7 @@ class _RoutineExerciseCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            exercise.name,
+                            exercise.nameForLanguage(language),
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                           const SizedBox(height: 3),
@@ -503,17 +507,22 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(trazofitControllerProvider);
-    final query = _exerciseQuery.trim().toLowerCase();
+    final language = state.profile?.exerciseLanguage.code ?? 'es';
+    final queryTerms = _exerciseQuery
+        .toLowerCase()
+        .split(RegExp(r'[^a-záéíóúüñ0-9]+'))
+        .where((term) => term.isNotEmpty && term != 'de' && term != 'con')
+        .toList();
     final filteredExercises = state.exercises.where((exercise) {
-      if (query.isEmpty) return true;
+      if (queryTerms.isEmpty) return true;
       final text = [
-        exercise.name,
+        ...exercise.searchTermsForLanguage(language),
         exercise.muscleGroup.label,
         exercise.equipment,
         ...exercise.primaryMuscles,
       ].join(' ').toLowerCase();
-      return text.contains(query);
-    }).take(query.isEmpty ? 8 : 30).toList();
+      return queryTerms.every(text.contains);
+    }).take(queryTerms.isEmpty ? 8 : 30).toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -563,6 +572,7 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
             ...filteredExercises.map(
               (exercise) => _ExercisePickerTile(
                 exercise: exercise,
+                language: language,
                 onAdd: () => _addExercise(exercise),
               ),
             ),
@@ -584,6 +594,7 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
                   key: ValueKey(item.id),
                   item: item,
                   exercise: exercise,
+                  language: language,
                   onRemove: () => setState(() => _items.removeAt(index)),
                   onChanged: (next) => _replace(index, next),
                 );
@@ -660,9 +671,14 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
 }
 
 class _ExercisePickerTile extends StatelessWidget {
-  const _ExercisePickerTile({required this.exercise, required this.onAdd});
+  const _ExercisePickerTile({
+    required this.exercise,
+    required this.language,
+    required this.onAdd,
+  });
 
   final Exercise exercise;
+  final String language;
   final VoidCallback onAdd;
 
   @override
@@ -676,7 +692,7 @@ class _ExercisePickerTile extends StatelessWidget {
       ),
       child: ListTile(
         leading: _ExerciseAvatar(exercise: exercise),
-        title: Text(exercise.name),
+        title: Text(exercise.nameForLanguage(language)),
         subtitle: Text('${exercise.muscleGroup.label} · ${exercise.equipment}'),
         trailing: IconButton.filledTonal(
           onPressed: onAdd,
@@ -692,12 +708,14 @@ class _RoutineEditorItem extends StatelessWidget {
     super.key,
     required this.item,
     required this.exercise,
+    required this.language,
     required this.onRemove,
     required this.onChanged,
   });
 
   final RoutineExercise item;
   final Exercise? exercise;
+  final String language;
   final VoidCallback onRemove;
   final ValueChanged<RoutineExercise> onChanged;
 
@@ -717,7 +735,7 @@ class _RoutineEditorItem extends StatelessWidget {
                 if (exercise != null) const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Text(
-                    exercise?.name ?? 'Ejercicio',
+                    exercise?.nameForLanguage(language) ?? 'Ejercicio',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),

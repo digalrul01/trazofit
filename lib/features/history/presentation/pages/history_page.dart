@@ -16,6 +16,7 @@ class HistoryPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(trazofitControllerProvider);
     final sessions = state.completedSessions;
+    final language = state.profile?.exerciseLanguage.code ?? 'es';
 
     return Scaffold(
       appBar: AppBar(title: const Text('Historial')),
@@ -126,7 +127,7 @@ class HistoryPage extends ConsumerWidget {
                     }
                     return ListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: Text(exercise.name),
+                      title: Text(exercise.nameForLanguage(language)),
                       subtitle: Text(
                         '${pr.weightKg.toStringAsFixed(1)} kg x ${pr.reps}',
                       ),

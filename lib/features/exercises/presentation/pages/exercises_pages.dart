@@ -23,10 +23,11 @@ class _ExercisesPageState extends ConsumerState<ExercisesPage> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(trazofitControllerProvider);
+    final language = state.profile?.exerciseLanguage.code ?? 'es';
+    final queryTerms = _searchTerms(_query);
     final exercises = state.exercises.where((exercise) {
-      final query = _query.trim().toLowerCase();
       final searchable = [
-        exercise.name,
+        ...exercise.searchTermsForLanguage(language),
         exercise.muscleGroup.label,
         exercise.type.label,
         exercise.equipment,
@@ -34,8 +35,8 @@ class _ExercisesPageState extends ConsumerState<ExercisesPage> {
         exercise.bodyPart,
         ...exercise.primaryMuscles,
         ...exercise.secondaryMuscles,
-      ].join(' ').toLowerCase();
-      final matchesQuery = query.isEmpty || searchable.contains(query);
+      ].join(' ');
+      final matchesQuery = _matchesSearch(searchable, queryTerms);
       final matchesGroup = _group == null || exercise.muscleGroup == _group;
       return matchesQuery && matchesGroup;
     }).toList();
@@ -95,7 +96,7 @@ class _ExercisesPageState extends ConsumerState<ExercisesPage> {
                   child: ListTile(
                     onTap: () => context.push('/exercises/${exercise.id}'),
                     leading: _ExerciseThumb(exercise: exercise),
-                    title: Text(exercise.name),
+                    title: Text(exercise.nameForLanguage(language)),
                     subtitle: Text(
                       '${exercise.muscleGroup.label} · ${exercise.equipment}',
                     ),
@@ -124,6 +125,8 @@ class _ExerciseDetailPageState extends ConsumerState<ExerciseDetailPage> {
 
   @override
   Widget build(BuildContext context) {
+    final appLanguage = ref.watch(trazofitControllerProvider).profile?.exerciseLanguage.code ??
+        Localizations.localeOf(context).languageCode;
     final controller = ref.watch(trazofitControllerProvider.notifier);
     final exercise = controller.exerciseById(widget.exerciseId);
     if (exercise == null) {
@@ -136,8 +139,7 @@ class _ExerciseDetailPageState extends ConsumerState<ExerciseDetailPage> {
     }
     final last = controller.lastCompletedSetForExercise(exercise.id);
     final pr = controller.personalRecordForExercise(exercise.id);
-    final localeLanguage = Localizations.localeOf(context).languageCode;
-    final selectedLanguage = _selectedLanguage ?? localeLanguage;
+    final selectedLanguage = _selectedLanguage ?? appLanguage;
     final availableLanguages = exercise.availableInstructionLanguages;
     final instructions = exercise.instructionsForLanguage(selectedLanguage);
 
@@ -149,7 +151,7 @@ class _ExerciseDetailPageState extends ConsumerState<ExerciseDetailPage> {
               ? context.pop()
               : context.go(AppRoutes.exercises),
         ),
-        title: Text(exercise.name),
+        title: Text(exercise.nameForLanguage(appLanguage)),
       ),
       body: SafeArea(
         child: ListView(
@@ -379,4 +381,52 @@ String _bodyPartLabel(String bodyPart) {
     'waist' => 'Core',
     _ => bodyPart,
   };
+}
+
+List<String> _searchTerms(String value) {
+  const stopWords = {'a', 'al', 'con', 'de', 'del', 'el', 'en', 'la', 'los', 'para', 'por', 'un', 'una'};
+  return _normalizeSearch(value)
+      .split(' ')
+      .where((term) => term.isNotEmpty && !stopWords.contains(term))
+      .toList();
+}
+
+bool _matchesSearch(String value, List<String> queryTerms) {
+  if (queryTerms.isEmpty) {
+    return true;
+  }
+  final searchable = _normalizeSearch(value);
+  return queryTerms.every(searchable.contains);
+}
+
+String _normalizeSearch(String value) {
+  var normalized = value.toLowerCase();
+  const replacements = {
+    'á': 'a',
+    'à': 'a',
+    'ä': 'a',
+    'â': 'a',
+    'é': 'e',
+    'è': 'e',
+    'ë': 'e',
+    'ê': 'e',
+    'í': 'i',
+    'ì': 'i',
+    'ï': 'i',
+    'î': 'i',
+    'ó': 'o',
+    'ò': 'o',
+    'ö': 'o',
+    'ô': 'o',
+    'ú': 'u',
+    'ù': 'u',
+    'ü': 'u',
+    'û': 'u',
+    'ñ': 'n',
+    'ç': 'c',
+  };
+  replacements.forEach((source, target) {
+    normalized = normalized.replaceAll(source, target);
+  });
+  return normalized.replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
 }

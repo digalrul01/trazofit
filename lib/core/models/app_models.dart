@@ -35,6 +35,8 @@ enum MuscleGroup {
 
 enum ExerciseType { strength, machine, bodyweight, cardio, mobility }
 
+enum ExerciseCatalogLanguage { spanish, english }
+
 enum HabitKind {
   creatine,
   water,
@@ -143,6 +145,22 @@ extension ExerciseTypeLabel on ExerciseType {
   }
 }
 
+extension ExerciseCatalogLanguageLabel on ExerciseCatalogLanguage {
+  String get code {
+    return switch (this) {
+      ExerciseCatalogLanguage.spanish => 'es',
+      ExerciseCatalogLanguage.english => 'en',
+    };
+  }
+
+  String get label {
+    return switch (this) {
+      ExerciseCatalogLanguage.spanish => 'Español',
+      ExerciseCatalogLanguage.english => 'English',
+    };
+  }
+}
+
 extension HabitKindLabel on HabitKind {
   String get label {
     return switch (this) {
@@ -224,6 +242,7 @@ class UserProfile {
     required this.trainingTime,
     required this.isPrivate,
     required this.onboardingCompleted,
+    this.exerciseLanguage = ExerciseCatalogLanguage.spanish,
   });
 
   final String id;
@@ -243,6 +262,7 @@ class UserProfile {
   final String trainingTime;
   final bool isPrivate;
   final bool onboardingCompleted;
+  final ExerciseCatalogLanguage exerciseLanguage;
 
   UserProfile copyWith({
     String? id,
@@ -262,6 +282,7 @@ class UserProfile {
     String? trainingTime,
     bool? isPrivate,
     bool? onboardingCompleted,
+    ExerciseCatalogLanguage? exerciseLanguage,
   }) {
     return UserProfile(
       id: id ?? this.id,
@@ -281,6 +302,7 @@ class UserProfile {
       trainingTime: trainingTime ?? this.trainingTime,
       isPrivate: isPrivate ?? this.isPrivate,
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
+      exerciseLanguage: exerciseLanguage ?? this.exerciseLanguage,
     );
   }
 
@@ -303,6 +325,7 @@ class UserProfile {
       'trainingTime': trainingTime,
       'isPrivate': isPrivate,
       'onboardingCompleted': onboardingCompleted,
+      'exerciseLanguage': exerciseLanguage.name,
     };
   }
 
@@ -337,6 +360,11 @@ class UserProfile {
       trainingTime: json['trainingTime']?.toString() ?? '18:30',
       isPrivate: json['isPrivate'] as bool? ?? true,
       onboardingCompleted: json['onboardingCompleted'] as bool? ?? false,
+      exerciseLanguage: enumFromName(
+        ExerciseCatalogLanguage.values,
+        json['exerciseLanguage'],
+        ExerciseCatalogLanguage.spanish,
+      ),
     );
   }
 }
@@ -345,6 +373,8 @@ class Exercise {
   const Exercise({
     required this.id,
     required this.name,
+    this.nameTranslations = const {},
+    this.searchAliases = const [],
     required this.muscleGroup,
     required this.type,
     required this.description,
@@ -367,6 +397,8 @@ class Exercise {
 
   final String id;
   final String name;
+  final Map<String, String> nameTranslations;
+  final List<String> searchAliases;
   final MuscleGroup muscleGroup;
   final ExerciseType type;
   final String description;
@@ -412,6 +444,20 @@ class Exercise {
     return languages;
   }
 
+  String nameForLanguage(String? languageCode) {
+    final normalized = _normalizeLanguageCode(languageCode);
+    return nameTranslations[normalized] ?? nameTranslations['en'] ?? name;
+  }
+
+  List<String> searchTermsForLanguage(String? languageCode) {
+    return {
+      name,
+      nameForLanguage(languageCode),
+      ...nameTranslations.values,
+      ...searchAliases,
+    }.where((term) => term.trim().isNotEmpty).toList();
+  }
+
   bool get hasRemoteImage => imageUrl.trim().isNotEmpty;
 
   bool get hasRemoteAnimation => animationUrl.trim().isNotEmpty;
@@ -420,6 +466,8 @@ class Exercise {
     return {
       'id': id,
       'name': name,
+      'nameTranslations': nameTranslations,
+      'searchAliases': searchAliases,
       'muscleGroup': muscleGroup.name,
       'type': type.name,
       'description': description,
@@ -456,6 +504,8 @@ class Exercise {
     return Exercise(
       id: json['id'].toString(),
       name: json['name'].toString(),
+      nameTranslations: _parseStringMap(json['nameTranslations']),
+      searchAliases: _stringListFromDynamic(json['searchAliases']),
       muscleGroup: enumFromName(
         MuscleGroup.values,
         json['muscleGroup'],
@@ -2923,6 +2973,17 @@ List<String> _stringListFromDynamic(dynamic raw) {
     return const [];
   }
   return raw.map((item) => item.toString()).toList();
+}
+
+Map<String, String> _parseStringMap(dynamic raw) {
+  if (raw is! Map) {
+    return const {};
+  }
+  return {
+    for (final entry in raw.entries)
+      if (entry.value?.toString().trim().isNotEmpty ?? false)
+        _normalizeLanguageCode(entry.key.toString()): entry.value.toString(),
+  };
 }
 
 List<String> _pickBestInstructionSet(

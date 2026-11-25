@@ -338,6 +338,8 @@ class _ExerciseBlock extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final first = sets.first;
+    final language = ref.watch(trazofitControllerProvider).profile?.exerciseLanguage.code ??
+        'es';
     final last = ref
         .read(trazofitControllerProvider.notifier)
         .lastCompletedSetForExercise(exercise.id);
@@ -358,7 +360,7 @@ class _ExerciseBlock extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        first.exerciseName,
+                        exercise.nameForLanguage(language),
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 4),
@@ -371,7 +373,7 @@ class _ExerciseBlock extends ConsumerWidget {
                 ),
                 IconButton(
                   tooltip: 'Ver técnica',
-                  onPressed: () => _showExerciseDetails(context),
+                  onPressed: () => _showExerciseDetails(context, language),
                   icon: const Icon(Icons.info_outline),
                 ),
               ],
@@ -414,9 +416,11 @@ class _ExerciseBlock extends ConsumerWidget {
     );
   }
 
-  Future<void> _showExerciseDetails(BuildContext context) async {
-    final instructions =
-        exercise.instructionsForLanguage(Localizations.localeOf(context).languageCode);
+  Future<void> _showExerciseDetails(
+    BuildContext context,
+    String language,
+  ) async {
+    final instructions = exercise.instructionsForLanguage(language);
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -442,7 +446,7 @@ class _ExerciseBlock extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            exercise.name,
+                            exercise.nameForLanguage(language),
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
                           const SizedBox(height: 4),
