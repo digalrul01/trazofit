@@ -9,20 +9,22 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- Trigger function for automatic updated_at timestamp
 CREATE OR REPLACE FUNCTION public.tf_handle_updated_at()
-RETURNS TRIGGER AS $$
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
 BEGIN
   NEW.updated_at = now();
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$;
 
 -- ============================================================================
 -- 2. TABLAS PRINCIPALES (Prefijo tf_)
 -- ============================================================================
 
--- ----------------------------------------------------------------------------
 -- 2.1 TF_PROFILES (Objetivos nutricionales, datos físicos y perfil)
--- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.tf_profiles (
   user_id uuid NOT NULL PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   email text,
@@ -50,9 +52,7 @@ CREATE TABLE IF NOT EXISTS public.tf_profiles (
   deleted_at timestamptz DEFAULT NULL
 );
 
--- ----------------------------------------------------------------------------
 -- 2.2 TF_ROUTINES (Plantillas de rutinas personalizadas)
--- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.tf_routines (
   id text NOT NULL PRIMARY KEY,
   user_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -66,9 +66,7 @@ CREATE TABLE IF NOT EXISTS public.tf_routines (
   deleted_at timestamptz DEFAULT NULL
 );
 
--- ----------------------------------------------------------------------------
 -- 2.3 TF_WORKOUT_SESSIONS (Sesiones completadas de entrenamiento)
--- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.tf_workout_sessions (
   id text NOT NULL PRIMARY KEY,
   user_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -86,9 +84,7 @@ CREATE TABLE IF NOT EXISTS public.tf_workout_sessions (
   deleted_at timestamptz DEFAULT NULL
 );
 
--- ----------------------------------------------------------------------------
 -- 2.4 TF_WORKOUT_SETS (Series individuales con indexado rápido de progresión)
--- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.tf_workout_sets (
   id text NOT NULL PRIMARY KEY,
   session_id text NOT NULL REFERENCES public.tf_workout_sessions(id) ON DELETE CASCADE,
@@ -108,9 +104,7 @@ CREATE TABLE IF NOT EXISTS public.tf_workout_sets (
   deleted_at timestamptz DEFAULT NULL
 );
 
--- ----------------------------------------------------------------------------
 -- 2.5 TF_CUSTOM_MEALS (Biblioteca personal "Mis Comidas")
--- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.tf_custom_meals (
   id text NOT NULL PRIMARY KEY,
   user_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -127,9 +121,7 @@ CREATE TABLE IF NOT EXISTS public.tf_custom_meals (
   deleted_at timestamptz DEFAULT NULL
 );
 
--- ----------------------------------------------------------------------------
 -- 2.6 TF_FOOD_LOGS (Registros diarios de nutrición por alimento)
--- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.tf_food_logs (
   id text NOT NULL PRIMARY KEY,
   user_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -150,9 +142,7 @@ CREATE TABLE IF NOT EXISTS public.tf_food_logs (
   deleted_at timestamptz DEFAULT NULL
 );
 
--- ----------------------------------------------------------------------------
 -- 2.7 TF_BODY_WEIGHTS (Registros de peso corporal por fecha YYYY-MM-DD)
--- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.tf_body_weights (
   id text NOT NULL PRIMARY KEY,
   user_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -168,13 +158,10 @@ CREATE TABLE IF NOT EXISTS public.tf_body_weights (
 -- ============================================================================
 -- 3. ÍNDICES DE RENDIMIENTO Y CONSULTA DE PROGRESIÓN (Prefijo tf_)
 -- ============================================================================
-
--- Índice de alto rendimiento para consultar la serie previa de un ejercicio:
-CREATE INDEX IF NOT EXISTS idx_tf_workout_sets_user_exercise_time 
+CREATE INDEX IF NOT EXISTS idx_tf_workout_sets_user_exercise_time
   ON public.tf_workout_sets(user_id, exercise_id, created_at DESC)
   WHERE deleted_at IS NULL;
 
--- Índices de consulta rápida por usuario y fecha de modificación para sincronización diferencial:
 CREATE INDEX IF NOT EXISTS idx_tf_profiles_updated_at ON public.tf_profiles(user_id, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_tf_routines_user_updated ON public.tf_routines(user_id, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_tf_workout_sessions_user_time ON public.tf_workout_sessions(user_id, started_at DESC);
@@ -185,7 +172,6 @@ CREATE INDEX IF NOT EXISTS idx_tf_body_weights_user_date ON public.tf_body_weigh
 -- ============================================================================
 -- 4. TRIGGERS AUTOMÁTICOS DE UPDATED_AT (Prefijo tf_)
 -- ============================================================================
-
 DROP TRIGGER IF EXISTS tr_tf_profiles_updated_at ON public.tf_profiles;
 CREATE TRIGGER tr_tf_profiles_updated_at
   BEFORE UPDATE ON public.tf_profiles
@@ -222,13 +208,14 @@ CREATE TRIGGER tr_tf_body_weights_updated_at
   FOR EACH ROW EXECUTE FUNCTION public.tf_handle_updated_at();
 
 -- ============================================================================
--- 5. TRIGGER DE AUTO-CREACIÓN DE PERFIL TRAS REGISTRO EN AUTH.USERS
--- Evita colisiones con triggers de otras apps (tr_tf_on_auth_user_created).
--- ON CONFLICT (user_id) DO NOTHING garantiza idempotencia total.
+-- 5. AUTO-CREACIÓN DE PERFIL EN NUEVOS USUARIOS (Prefijo tf_)
 -- ============================================================================
-
 CREATE OR REPLACE FUNCTION public.handle_tf_new_user()
-RETURNS TRIGGER AS $$
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
 BEGIN
   INSERT INTO public.tf_profiles (
     user_id,
@@ -254,13 +241,8 @@ BEGIN
   ON CONFLICT (user_id) DO NOTHING;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$;
 
--- Eliminar trigger antiguo si existiera
-DROP TRIGGER IF EXISTS tr_on_auth_user_created ON auth.users;
-DROP FUNCTION IF EXISTS public.handle_new_user_profile();
-
--- Crear trigger con nombre específico de TrazoFit
 DROP TRIGGER IF EXISTS tr_tf_on_auth_user_created ON auth.users;
 CREATE TRIGGER tr_tf_on_auth_user_created
   AFTER INSERT ON auth.users
@@ -269,8 +251,6 @@ CREATE TRIGGER tr_tf_on_auth_user_created
 -- ============================================================================
 -- 6. CIBERSEGURIDAD ESTRICTA: ROW LEVEL SECURITY (RLS) (Prefijo tf_)
 -- ============================================================================
-
--- Habilitar RLS en todas las tablas
 ALTER TABLE public.tf_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tf_routines ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tf_workout_sessions ENABLE ROW LEVEL SECURITY;
@@ -279,135 +259,100 @@ ALTER TABLE public.tf_custom_meals ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tf_food_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tf_body_weights ENABLE ROW LEVEL SECURITY;
 
--- ----------------------------------------------------------------------------
 -- 6.1 POLÍTICAS RLS: TF_PROFILES
--- ----------------------------------------------------------------------------
 DROP POLICY IF EXISTS "tf_profiles_select_own" ON public.tf_profiles;
 CREATE POLICY "tf_profiles_select_own" ON public.tf_profiles
   FOR SELECT USING (auth.uid() = user_id);
-
 DROP POLICY IF EXISTS "tf_profiles_insert_own" ON public.tf_profiles;
 CREATE POLICY "tf_profiles_insert_own" ON public.tf_profiles
   FOR INSERT WITH CHECK (auth.uid() = user_id);
-
 DROP POLICY IF EXISTS "tf_profiles_update_own" ON public.tf_profiles;
 CREATE POLICY "tf_profiles_update_own" ON public.tf_profiles
   FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
-
 DROP POLICY IF EXISTS "tf_profiles_delete_own" ON public.tf_profiles;
 CREATE POLICY "tf_profiles_delete_own" ON public.tf_profiles
   FOR DELETE USING (auth.uid() = user_id);
 
--- ----------------------------------------------------------------------------
 -- 6.2 POLÍTICAS RLS: TF_ROUTINES
--- ----------------------------------------------------------------------------
 DROP POLICY IF EXISTS "tf_routines_select_own" ON public.tf_routines;
 CREATE POLICY "tf_routines_select_own" ON public.tf_routines
   FOR SELECT USING (auth.uid() = user_id);
-
 DROP POLICY IF EXISTS "tf_routines_insert_own" ON public.tf_routines;
 CREATE POLICY "tf_routines_insert_own" ON public.tf_routines
   FOR INSERT WITH CHECK (auth.uid() = user_id);
-
 DROP POLICY IF EXISTS "tf_routines_update_own" ON public.tf_routines;
 CREATE POLICY "tf_routines_update_own" ON public.tf_routines
   FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
-
 DROP POLICY IF EXISTS "tf_routines_delete_own" ON public.tf_routines;
 CREATE POLICY "tf_routines_delete_own" ON public.tf_routines
   FOR DELETE USING (auth.uid() = user_id);
 
--- ----------------------------------------------------------------------------
 -- 6.3 POLÍTICAS RLS: TF_WORKOUT_SESSIONS
--- ----------------------------------------------------------------------------
 DROP POLICY IF EXISTS "tf_workout_sessions_select_own" ON public.tf_workout_sessions;
 CREATE POLICY "tf_workout_sessions_select_own" ON public.tf_workout_sessions
   FOR SELECT USING (auth.uid() = user_id);
-
 DROP POLICY IF EXISTS "tf_workout_sessions_insert_own" ON public.tf_workout_sessions;
 CREATE POLICY "tf_workout_sessions_insert_own" ON public.tf_workout_sessions
   FOR INSERT WITH CHECK (auth.uid() = user_id);
-
 DROP POLICY IF EXISTS "tf_workout_sessions_update_own" ON public.tf_workout_sessions;
 CREATE POLICY "tf_workout_sessions_update_own" ON public.tf_workout_sessions
   FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
-
 DROP POLICY IF EXISTS "tf_workout_sessions_delete_own" ON public.tf_workout_sessions;
 CREATE POLICY "tf_workout_sessions_delete_own" ON public.tf_workout_sessions
   FOR DELETE USING (auth.uid() = user_id);
 
--- ----------------------------------------------------------------------------
 -- 6.4 POLÍTICAS RLS: TF_WORKOUT_SETS
--- ----------------------------------------------------------------------------
 DROP POLICY IF EXISTS "tf_workout_sets_select_own" ON public.tf_workout_sets;
 CREATE POLICY "tf_workout_sets_select_own" ON public.tf_workout_sets
   FOR SELECT USING (auth.uid() = user_id);
-
 DROP POLICY IF EXISTS "tf_workout_sets_insert_own" ON public.tf_workout_sets;
 CREATE POLICY "tf_workout_sets_insert_own" ON public.tf_workout_sets
   FOR INSERT WITH CHECK (auth.uid() = user_id);
-
 DROP POLICY IF EXISTS "tf_workout_sets_update_own" ON public.tf_workout_sets;
 CREATE POLICY "tf_workout_sets_update_own" ON public.tf_workout_sets
   FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
-
 DROP POLICY IF EXISTS "tf_workout_sets_delete_own" ON public.tf_workout_sets;
 CREATE POLICY "tf_workout_sets_delete_own" ON public.tf_workout_sets
   FOR DELETE USING (auth.uid() = user_id);
 
--- ----------------------------------------------------------------------------
 -- 6.5 POLÍTICAS RLS: TF_CUSTOM_MEALS
--- ----------------------------------------------------------------------------
 DROP POLICY IF EXISTS "tf_custom_meals_select_own" ON public.tf_custom_meals;
 CREATE POLICY "tf_custom_meals_select_own" ON public.tf_custom_meals
   FOR SELECT USING (auth.uid() = user_id);
-
 DROP POLICY IF EXISTS "tf_custom_meals_insert_own" ON public.tf_custom_meals;
 CREATE POLICY "tf_custom_meals_insert_own" ON public.tf_custom_meals
   FOR INSERT WITH CHECK (auth.uid() = user_id);
-
 DROP POLICY IF EXISTS "tf_custom_meals_update_own" ON public.tf_custom_meals;
 CREATE POLICY "tf_custom_meals_update_own" ON public.tf_custom_meals
   FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
-
 DROP POLICY IF EXISTS "tf_custom_meals_delete_own" ON public.tf_custom_meals;
 CREATE POLICY "tf_custom_meals_delete_own" ON public.tf_custom_meals
   FOR DELETE USING (auth.uid() = user_id);
 
--- ----------------------------------------------------------------------------
 -- 6.6 POLÍTICAS RLS: TF_FOOD_LOGS
--- ----------------------------------------------------------------------------
 DROP POLICY IF EXISTS "tf_food_logs_select_own" ON public.tf_food_logs;
 CREATE POLICY "tf_food_logs_select_own" ON public.tf_food_logs
   FOR SELECT USING (auth.uid() = user_id);
-
 DROP POLICY IF EXISTS "tf_food_logs_insert_own" ON public.tf_food_logs;
 CREATE POLICY "tf_food_logs_insert_own" ON public.tf_food_logs
   FOR INSERT WITH CHECK (auth.uid() = user_id);
-
 DROP POLICY IF EXISTS "tf_food_logs_update_own" ON public.tf_food_logs;
 CREATE POLICY "tf_food_logs_update_own" ON public.tf_food_logs
   FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
-
 DROP POLICY IF EXISTS "tf_food_logs_delete_own" ON public.tf_food_logs;
 CREATE POLICY "tf_food_logs_delete_own" ON public.tf_food_logs
   FOR DELETE USING (auth.uid() = user_id);
 
--- ----------------------------------------------------------------------------
 -- 6.7 POLÍTICAS RLS: TF_BODY_WEIGHTS
--- ----------------------------------------------------------------------------
 DROP POLICY IF EXISTS "tf_body_weights_select_own" ON public.tf_body_weights;
 CREATE POLICY "tf_body_weights_select_own" ON public.tf_body_weights
   FOR SELECT USING (auth.uid() = user_id);
-
 DROP POLICY IF EXISTS "tf_body_weights_insert_own" ON public.tf_body_weights;
 CREATE POLICY "tf_body_weights_insert_own" ON public.tf_body_weights
   FOR INSERT WITH CHECK (auth.uid() = user_id);
-
 DROP POLICY IF EXISTS "tf_body_weights_update_own" ON public.tf_body_weights;
 CREATE POLICY "tf_body_weights_update_own" ON public.tf_body_weights
   FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
-
 DROP POLICY IF EXISTS "tf_body_weights_delete_own" ON public.tf_body_weights;
 CREATE POLICY "tf_body_weights_delete_own" ON public.tf_body_weights
   FOR DELETE USING (auth.uid() = user_id);

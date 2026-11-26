@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/models/app_models.dart';
+import '../features/home/presentation/controllers/app_controller.dart';
 import 'router/app_router.dart';
 import 'theme/app_theme.dart';
 
@@ -10,12 +13,25 @@ class TrazofitApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(appRouterProvider);
+    final state = ref.watch(trazofitControllerProvider);
+    final language =
+        state.profile?.exerciseLanguage ?? ExerciseCatalogLanguage.spanish;
 
     return MaterialApp.router(
       title: 'Trazofit',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       routerConfig: router,
+      locale: Locale(language.code),
+      supportedLocales: const [
+        Locale('es'),
+        Locale('en'),
+      ],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
     );
   }
 }

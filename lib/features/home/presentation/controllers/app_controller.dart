@@ -383,6 +383,14 @@ class TrazofitController extends StateNotifier<AppState> {
     await _persist();
   }
 
+  Future<void> setAppLanguage(ExerciseCatalogLanguage language) async {
+    final current = state.profile ??
+        _newProfile(email: 'user@trazofit.local', name: 'Atleta');
+    final updatedProfile = current.copyWith(exerciseLanguage: language);
+    state = state.copyWith(profile: updatedProfile, clearError: true);
+    await _persist();
+  }
+
   Exercise? exerciseById(String id) {
     return state.exercises.where((exercise) => exercise.id == id).firstOrNull;
   }

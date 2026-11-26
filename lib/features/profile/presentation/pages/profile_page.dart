@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/models/app_models.dart';
+import '../../../../core/providers/app_providers.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 
@@ -187,6 +188,8 @@ class ProfilePage extends ConsumerWidget {
                 ),
               ),
             ),
+            const SizedBox(height: AppSpacing.xl),
+            const _LanguagePreferencesSection(),
             const SizedBox(height: AppSpacing.xl),
             const _BackupSection(),
             const SizedBox(height: AppSpacing.xl),
@@ -467,13 +470,12 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                               trainingTime: _trainingTime.text.trim().isEmpty
                                   ? profile.trainingTime
                                   : _trainingTime.text.trim(),
-                              exerciseLanguage: ExerciseCatalogLanguage.spanish,
+                              exerciseLanguage: profile.exerciseLanguage,
                               isPrivate: true,
                             ),
                           );
-                      if (mounted) {
-                        context.pop();
-                      }
+                      if (!mounted) return;
+                      context.pop();
                     },
               child: const Text('Guardar cambios'),
             ),
@@ -798,13 +800,110 @@ class _BackupSection extends ConsumerWidget {
   }
 }
 
+class _LanguagePreferencesSection extends ConsumerWidget {
+  const _LanguagePreferencesSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(trazofitControllerProvider);
+    final currentLanguage =
+        state.profile?.exerciseLanguage ?? ExerciseCatalogLanguage.spanish;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const AppSectionHeader(
+          title: 'Idioma y Preferencias',
+          subtitle:
+              'Selecciona el idioma de la aplicación y la biblioteca de ejercicios.',
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.translate_rounded,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Idioma del sistema',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Español por defecto. Actualiza la interfaz al instante.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<ExerciseCatalogLanguage>(
+                    segments: const [
+                      ButtonSegment(
+                        value: ExerciseCatalogLanguage.spanish,
+                        label: Text('Español 🇪🇸'),
+                      ),
+                      ButtonSegment(
+                        value: ExerciseCatalogLanguage.english,
+                        label: Text('English 🇬🇧'),
+                      ),
+                    ],
+                    selected: {currentLanguage},
+                    onSelectionChanged: (newSelection) {
+                      ref
+                          .read(trazofitControllerProvider.notifier)
+                          .setAppLanguage(newSelection.first);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _CloudSyncSection extends ConsumerWidget {
   const _CloudSyncSection();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(trazofitControllerProvider);
-    final isAuthenticated = state.isAuthenticated;
+    final supabaseClient = ref.watch(supabaseClientProvider);
+    final cloudUser = supabaseClient?.auth.currentUser;
+    final hasCloudSession = supabaseClient != null && cloudUser != null;
+
     final isSyncing = state.isSyncing;
     final lastSynced = state.lastSyncedAt;
     final syncError = state.syncError;
@@ -819,7 +918,7 @@ class _CloudSyncSection extends ConsumerWidget {
       final minute = lastSynced.minute.toString().padLeft(2, '0');
       syncSubtitle = 'Sincronizado hoy a las $hour:$minute';
     } else {
-      syncSubtitle = 'Sincronización activa';
+      syncSubtitle = 'Sincronización activa con la nube';
     }
 
     return Column(
@@ -843,11 +942,11 @@ class _CloudSyncSection extends ConsumerWidget {
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        color: (isAuthenticated
+                        color: (hasCloudSession
                                 ? (syncError != null
                                     ? AppColors.error
                                     : AppColors.primary)
-                                : AppColors.textSecondary)
+                                : Colors.grey)
                             .withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -863,12 +962,12 @@ class _CloudSyncSection extends ConsumerWidget {
                               ),
                             )
                           : Icon(
-                              isAuthenticated
+                              hasCloudSession
                                   ? (syncError != null
                                       ? Icons.sync_problem_rounded
                                       : Icons.cloud_done_rounded)
                                   : Icons.cloud_off_rounded,
-                              color: isAuthenticated
+                              color: hasCloudSession
                                   ? (syncError != null
                                       ? AppColors.error
                                       : AppColors.primary)
@@ -881,11 +980,9 @@ class _CloudSyncSection extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            isAuthenticated
-                                ? (state.profile?.email.isNotEmpty == true
-                                    ? state.profile!.email
-                                    : 'Cuenta activa')
-                                : 'Modo local (sin cuenta)',
+                            hasCloudSession
+                                ? (cloudUser.email ?? state.profile?.email ?? 'Cuenta conectada')
+                                : 'Modo local (sin sincronización)',
                             style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 15,
@@ -893,9 +990,9 @@ class _CloudSyncSection extends ConsumerWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            isAuthenticated
+                            hasCloudSession
                                 ? syncSubtitle
-                                : 'Tus datos solo residen en este dispositivo.',
+                                : 'Tus datos solo se guardan en este dispositivo. Conecta una cuenta para respaldar tus datos en la nube.',
                             style: TextStyle(
                               fontSize: 12,
                               color: syncError != null
@@ -914,7 +1011,7 @@ class _CloudSyncSection extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.md),
                 const Divider(height: 1),
                 const SizedBox(height: AppSpacing.md),
-                if (isAuthenticated)
+                if (hasCloudSession)
                   Row(
                     children: [
                       Expanded(
@@ -936,7 +1033,8 @@ class _CloudSyncSection extends ConsumerWidget {
                             builder: (ctx) => AlertDialog(
                               title: const Text('¿Cerrar sesión?'),
                               content: const Text(
-                                  'Tus datos locales se mantendrán y podrás volver a iniciar sesión cuando quieras.'),
+                                'Se cerrará tu sesión en este dispositivo y volverás a la pantalla de acceso. Tus datos en la nube seguirán respaldados.',
+                              ),
                               actions: [
                                 TextButton(
                                   onPressed: () => Navigator.of(ctx).pop(false),
@@ -968,8 +1066,8 @@ class _CloudSyncSection extends ConsumerWidget {
                     width: double.infinity,
                     child: FilledButton.icon(
                       onPressed: () => context.push(AppRoutes.auth),
-                      icon: const Icon(Icons.login_rounded),
-                      label: const Text('Iniciar sesión o Crear cuenta'),
+                      icon: const Icon(Icons.cloud_upload_outlined),
+                      label: const Text('Iniciar sesión / Conectar cuenta'),
                     ),
                   ),
               ],
