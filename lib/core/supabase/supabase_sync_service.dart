@@ -20,7 +20,7 @@ class SupabaseSyncService {
 
     final userId = user.id;
 
-    // 1. Push local changes
+    // 1. Push local changes (creates tf_profiles if not present for existing auth user)
     await _pushProfile(localState, userId, user.email);
     await _pushRoutines(localState.routines, userId);
     await _pushWorkoutSessions(localState.completedSessions, userId);
@@ -59,12 +59,35 @@ class SupabaseSyncService {
 
   Future<void> _pushProfile(
       AppState state, String userId, String? email) async {
-    final profile = state.profile;
-    if (profile == null) return;
+    final profile = state.profile ??
+        UserProfile(
+          id: userId,
+          email: email ?? '',
+          displayName: email != null && email.contains('@')
+              ? email.split('@').first
+              : 'Atleta',
+          username: email != null && email.contains('@')
+              ? email.split('@').first
+              : 'atleta',
+          bio: '',
+          photoUrl: '',
+          sex: Sex.other,
+          age: 28,
+          heightCm: 175,
+          weightKg: 75,
+          goal: FitnessGoal.recomposition,
+          level: TrainingLevel.intermediate,
+          activityLevel: ActivityLevel.moderate,
+          trainingDaysPerWeek: 4,
+          trainingTime: '18:30',
+          isPrivate: true,
+          onboardingCompleted: true,
+          exerciseLanguage: ExerciseCatalogLanguage.spanish,
+        );
 
     final goal = state.nutritionGoal;
-    await _client.from('profiles').upsert({
-      'id': userId,
+    await _client.from('tf_profiles').upsert({
+      'user_id': userId,
       'display_name': profile.displayName,
       'username': profile.username,
       'email': email ?? profile.email,
@@ -77,11 +100,11 @@ class SupabaseSyncService {
       'activity_level': profile.activityLevel.name,
       'training_days_per_week': profile.trainingDaysPerWeek,
       'training_time': profile.trainingTime,
-      'target_calories': goal.calories,
-      'target_protein_g': goal.proteinG,
-      'target_carbs_g': goal.carbsG,
-      'target_fat_g': goal.fatG,
-      'target_water_ml': goal.waterMl,
+      'calories_goal': goal.calories,
+      'protein_goal_g': goal.proteinG,
+      'carbs_goal_g': goal.carbsG,
+      'fat_goal_g': goal.fatG,
+      'water_goal_ml': goal.waterMl,
       'onboarding_completed': profile.onboardingCompleted,
       'updated_at': DateTime.now().toIso8601String(),
     });
@@ -94,16 +117,15 @@ class SupabaseSyncService {
         'id': r.id,
         'user_id': userId,
         'name': r.name,
-        'description': r.notes,
-        'level': TrainingLevel.intermediate.name,
-        'goal': FitnessGoal.recomposition.name,
+        'notes': r.notes,
+        'category': 'strength',
         'is_template': r.isTemplate,
         'exercises': r.exercises.map((e) => e.toJson()).toList(),
         'updated_at': r.updatedAt.toIso8601String(),
       };
     }).toList();
 
-    await _client.from('routines').upsert(payloads);
+    await _client.from('tf_routines').upsert(payloads);
   }
 
   Future<void> _pushWorkoutSessions(
@@ -122,7 +144,7 @@ class SupabaseSyncService {
         'started_at': session.startedAt.toIso8601String(),
         'completed_at': session.completedAt?.toIso8601String(),
         'duration_seconds': session.elapsed.inSeconds,
-        'volume_kg': session.totalVolume,
+        'total_volume_kg': session.totalVolume,
         'notes': session.notes,
         'photo_path': session.photoPath,
         'privacy': session.privacy.name,
@@ -143,7 +165,7 @@ class SupabaseSyncService {
           'is_warmup': set.isWarmup,
           'completed': set.completed,
           'rest_seconds': set.restSeconds,
-          'volume_kg': set.volume,
+          'total_volume_kg': set.volume,
           'completed_at': set.completedAt?.toIso8601String(),
           'created_at': session.startedAt.toIso8601String(),
           'updated_at':
@@ -153,10 +175,10 @@ class SupabaseSyncService {
     }
 
     if (sessionPayloads.isNotEmpty) {
-      await _client.from('workout_sessions').upsert(sessionPayloads);
+      await _client.from('tf_workout_sessions').upsert(sessionPayloads);
     }
     if (setPayloads.isNotEmpty) {
-      await _client.from('workout_sets').upsert(setPayloads);
+      await _client.from('tf_workout_sets').upsert(setPayloads);
     }
   }
 
@@ -174,7 +196,7 @@ class SupabaseSyncService {
         'carbs_g': m.carbsG,
         'fat_g': m.fatG,
         'ingredients': m.ingredients.map((i) => i.toJson()).toList(),
-        'photo_path': m.localPhotoPath.isNotEmpty
+        'photo_url': m.localPhotoPath.isNotEmpty
             ? m.localPhotoPath
             : m.photoUrl,
         'created_at': m.createdAt.toIso8601String(),
@@ -182,7 +204,7 @@ class SupabaseSyncService {
       };
     }).toList();
 
-    await _client.from('custom_meals').upsert(payloads);
+    await _client.from('tf_custom_meals').upsert(payloads);
   }
 
   Future<void> _pushFoodLogs(
@@ -209,7 +231,7 @@ class SupabaseSyncService {
       };
     }).toList();
 
-    await _client.from('food_logs').upsert(payloads);
+    await _client.from('tf_food_logs').upsert(payloads);
   }
 
   Future<void> _pushBodyWeights(
@@ -226,7 +248,7 @@ class SupabaseSyncService {
       };
     }).toList();
 
-    await _client.from('body_weights').upsert(payloads);
+    await _client.from('tf_body_weights').upsert(payloads);
   }
 
   // --- Pull helpers ---
@@ -235,9 +257,9 @@ class SupabaseSyncService {
       UserProfile? local, String userId) async {
     try {
       final res = await _client
-          .from('profiles')
+          .from('tf_profiles')
           .select()
-          .eq('id', userId)
+          .eq('user_id', userId)
           .isFilter('deleted_at', null)
           .maybeSingle();
 
@@ -292,22 +314,22 @@ class SupabaseSyncService {
       NutritionGoal local, String userId) async {
     try {
       final res = await _client
-          .from('profiles')
+          .from('tf_profiles')
           .select(
-              'target_calories, target_protein_g, target_carbs_g, target_fat_g, target_water_ml')
-          .eq('id', userId)
+              'calories_goal, protein_goal_g, carbs_goal_g, fat_goal_g, water_goal_ml')
+          .eq('user_id', userId)
           .maybeSingle();
 
       if (res == null) return local;
 
       return NutritionGoal(
-        calories: (res['target_calories'] as num?)?.toInt() ?? local.calories,
+        calories: (res['calories_goal'] as num?)?.toInt() ?? local.calories,
         proteinG:
-            (res['target_protein_g'] as num?)?.toInt() ?? local.proteinG,
+            (res['protein_goal_g'] as num?)?.toInt() ?? local.proteinG,
         carbsG:
-            (res['target_carbs_g'] as num?)?.toInt() ?? local.carbsG,
-        fatG: (res['target_fat_g'] as num?)?.toInt() ?? local.fatG,
-        waterMl: (res['target_water_ml'] as num?)?.toInt() ?? local.waterMl,
+            (res['carbs_goal_g'] as num?)?.toInt() ?? local.carbsG,
+        fatG: (res['fat_goal_g'] as num?)?.toInt() ?? local.fatG,
+        waterMl: (res['water_goal_ml'] as num?)?.toInt() ?? local.waterMl,
       );
     } catch (_) {
       return local;
@@ -318,7 +340,7 @@ class SupabaseSyncService {
       List<Routine> local, String userId) async {
     try {
       final res = await _client
-          .from('routines')
+          .from('tf_routines')
           .select()
           .eq('user_id', userId)
           .isFilter('deleted_at', null);
@@ -332,7 +354,7 @@ class SupabaseSyncService {
         return Routine(
           id: row['id'] as String,
           name: row['name'] as String,
-          notes: row['description'] as String? ?? '',
+          notes: row['notes'] as String? ?? '',
           isTemplate: row['is_template'] as bool? ?? false,
           exercises: exercises,
           updatedAt: DateTime.tryParse(row['updated_at'] as String? ?? '') ??
@@ -360,14 +382,14 @@ class SupabaseSyncService {
       List<WorkoutSession> local, String userId) async {
     try {
       final sessionsRes = await _client
-          .from('workout_sessions')
+          .from('tf_workout_sessions')
           .select()
           .eq('user_id', userId)
           .isFilter('deleted_at', null)
           .order('started_at', ascending: false);
 
       final setsRes = await _client
-          .from('workout_sets')
+          .from('tf_workout_sets')
           .select()
           .eq('user_id', userId)
           .isFilter('deleted_at', null)
@@ -435,7 +457,7 @@ class SupabaseSyncService {
       List<CustomMeal> local, String userId) async {
     try {
       final res = await _client
-          .from('custom_meals')
+          .from('tf_custom_meals')
           .select()
           .eq('user_id', userId)
           .isFilter('deleted_at', null);
@@ -451,7 +473,7 @@ class SupabaseSyncService {
         return CustomMeal(
           id: row['id'] as String,
           name: row['name'] as String,
-          photoUrl: row['photo_path'] as String? ?? '',
+          photoUrl: row['photo_url'] as String? ?? '',
           localPhotoPath: '',
           notes: '',
           ingredients: ingredients,
@@ -482,7 +504,7 @@ class SupabaseSyncService {
       List<FoodLogEntry> local, String userId) async {
     try {
       final res = await _client
-          .from('food_logs')
+          .from('tf_food_logs')
           .select()
           .eq('user_id', userId)
           .isFilter('deleted_at', null);
@@ -541,7 +563,7 @@ class SupabaseSyncService {
       List<BodyMetric> local, String userId) async {
     try {
       final res = await _client
-          .from('body_weights')
+          .from('tf_body_weights')
           .select()
           .eq('user_id', userId)
           .isFilter('deleted_at', null)

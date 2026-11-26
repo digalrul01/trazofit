@@ -403,7 +403,7 @@ class TrazofitController extends StateNotifier<AppState> {
   }
 
   Future<void> deleteRoutine(String routineId) async {
-    _syncService?.softDelete('routines', routineId);
+    _syncService?.softDelete('tf_routines', routineId);
     state = state.copyWith(
       routines: state.routines.where((routine) => routine.id != routineId).toList(),
     );
@@ -777,7 +777,7 @@ class TrazofitController extends StateNotifier<AppState> {
   Future<void> deleteBodyMetric(String day) async {
     final user = _supabaseClient?.auth.currentUser;
     if (user != null) {
-      _syncService?.softDelete('body_weights', '${user.id}_$day');
+      _syncService?.softDelete('tf_body_weights', '${user.id}_$day');
     }
     final metrics = state.bodyMetrics.where((m) => m.day != day).toList()
       ..sort((a, b) => a.day.compareTo(b.day));
@@ -953,7 +953,7 @@ class TrazofitController extends StateNotifier<AppState> {
   }
 
   Future<void> deleteCustomMeal(String id) async {
-    _syncService?.softDelete('custom_meals', id);
+    _syncService?.softDelete('tf_custom_meals', id);
     state = state.copyWith(
       customMeals: state.customMeals.where((m) => m.id != id).toList(),
     );
@@ -984,7 +984,7 @@ class TrazofitController extends StateNotifier<AppState> {
   }
 
   Future<void> deleteFoodLog(String id) async {
-    _syncService?.softDelete('food_logs', id);
+    _syncService?.softDelete('tf_food_logs', id);
     state = state.copyWith(
       foodLogs: state.foodLogs.where((entry) => entry.id != id).toList(),
     );
