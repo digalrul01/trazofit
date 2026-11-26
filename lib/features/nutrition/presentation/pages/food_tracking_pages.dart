@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../data/local_food_catalog.dart';
@@ -940,10 +941,10 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
             Wrap(
               spacing: AppSpacing.sm,
               runSpacing: AppSpacing.sm,
-              children: MealType.values
+              children: MealTypeLabel.inDayOrder
                   .map(
                     (meal) => ChoiceChip(
-                      label: Text(meal.shortLabel),
+                      label: Text(context.tr.mealTypeName(meal)),
                       selected: _mealType == meal,
                       onSelected: (_) => setState(() => _mealType = meal),
                     ),
@@ -1124,7 +1125,9 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                       }
                     },
               icon: const Icon(Icons.check),
-              label: Text('Registrar en ${_mealType.label}'),
+              label: Text(
+                '${context.tr.isEnglish ? 'Log in' : 'Registrar en'} ${context.tr.mealTypeName(_mealType)}',
+              ),
             ),
           ],
         ),

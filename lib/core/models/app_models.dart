@@ -48,7 +48,7 @@ enum HabitKind {
   weightCheck,
 }
 
-enum MealType { breakfast, lunch, dinner, snacks }
+enum MealType { breakfast, lunch, dinner, snacks, extra }
 
 enum WorkoutPrivacy { privateOnly, friends, public }
 
@@ -183,6 +183,7 @@ extension MealTypeLabel on MealType {
       MealType.lunch => 'Comida',
       MealType.dinner => 'Cena',
       MealType.snacks => 'Merienda',
+      MealType.extra => 'Extras / Picoteo',
     };
   }
 
@@ -192,6 +193,7 @@ extension MealTypeLabel on MealType {
       MealType.lunch => 'Comida',
       MealType.dinner => 'Cena',
       MealType.snacks => 'Merienda',
+      MealType.extra => 'Extras',
     };
   }
 
@@ -200,6 +202,7 @@ extension MealTypeLabel on MealType {
     MealType.lunch,
     MealType.snacks,
     MealType.dinner,
+    MealType.extra,
   ];
 }
 
@@ -1593,11 +1596,13 @@ class FoodLogEntry {
       ),
       loggedAt: DateTime.tryParse(json['loggedAt']?.toString() ?? '') ??
           DateTime.now(),
-      mealType: enumFromName(
-        MealType.values,
-        json['mealType'],
-        MealType.snacks,
-      ),
+      mealType: json['mealType'] == 'snack'
+          ? MealType.snacks
+          : enumFromName(
+              MealType.values,
+              json['mealType'],
+              MealType.snacks,
+            ),
       quantityGrams: (json['quantityGrams'] as num?)?.toDouble() ?? 0,
       servings: (json['servings'] as num?)?.toDouble() ?? 0,
       calories: (json['calories'] as num?)?.toDouble() ?? 0,

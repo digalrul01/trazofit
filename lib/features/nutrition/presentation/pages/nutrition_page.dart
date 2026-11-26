@@ -741,6 +741,7 @@ class _MealDayBlock extends StatelessWidget {
       MealType.lunch => (Icons.restaurant, const Color(0xFF3B82F6)),
       MealType.snacks => (Icons.bakery_dining_outlined, const Color(0xFFEC4899)),
       MealType.dinner => (Icons.nights_stay_outlined, const Color(0xFF8B5CF6)),
+      MealType.extra => (Icons.local_cafe_outlined, const Color(0xFF10B981)),
     };
   }
 

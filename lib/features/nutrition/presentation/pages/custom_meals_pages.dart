@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 import '../../data/open_food_facts_service.dart';
@@ -153,17 +154,85 @@ class _CustomMealsPageState extends ConsumerState<CustomMealsPage> {
                           onEdit: () => _openEditor(context, meal: meal),
                           onDelete: () => _confirmDelete(context, controller, meal),
                           onQuickLog: (portion) async {
+                            final targetMeal = await showModalBottomSheet<MealType>(
+                              context: context,
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                              ),
+                              builder: (ctx) {
+                                final tr = ctx.tr;
+                                return SafeArea(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: AppSpacing.lg,
+                                            vertical: AppSpacing.xs,
+                                          ),
+                                          child: Text(
+                                            tr.isEnglish ? 'Add to:' : 'Añadir a:',
+                                            style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                          ),
+                                        ),
+                                        const Divider(),
+                                        ...MealTypeLabel.inDayOrder.map((m) {
+                                          final icon = switch (m) {
+                                            MealType.breakfast => Icons.wb_sunny_outlined,
+                                            MealType.lunch => Icons.restaurant,
+                                            MealType.snacks => Icons.bakery_dining_outlined,
+                                            MealType.dinner => Icons.nights_stay_outlined,
+                                            MealType.extra => Icons.local_cafe_outlined,
+                                          };
+                                          final color = switch (m) {
+                                            MealType.breakfast => const Color(0xFFF59E0B),
+                                            MealType.lunch => const Color(0xFF3B82F6),
+                                            MealType.snacks => const Color(0xFFEC4899),
+                                            MealType.dinner => const Color(0xFF8B5CF6),
+                                            MealType.extra => const Color(0xFF10B981),
+                                          };
+                                          return ListTile(
+                                            leading: Container(
+                                              width: 36,
+                                              height: 36,
+                                              decoration: BoxDecoration(
+                                                color: color.withOpacity(0.14),
+                                                borderRadius: BorderRadius.circular(10),
+                                              ),
+                                              child: Icon(icon, color: color, size: 20),
+                                            ),
+                                            title: Text(
+                                              tr.mealTypeName(m),
+                                              style: const TextStyle(fontWeight: FontWeight.w700),
+                                            ),
+                                            onTap: () => Navigator.of(ctx).pop(m),
+                                          );
+                                        }),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            );
+                            if (targetMeal == null || !context.mounted) return;
                             await HapticFeedback.mediumImpact();
                             await controller.logCustomMeal(
                               meal: meal,
-                              mealType: MealType.lunch,
+                              mealType: targetMeal,
                               portion: portion,
                             );
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    '${meal.name} (${portion}x) añadido a Comida',
+                                    context.tr.isEnglish
+                                        ? '${meal.name} (${portion}x) added to ${context.tr.mealTypeName(targetMeal)}'
+                                        : '${meal.name} (${portion}x) añadido a ${context.tr.mealTypeName(targetMeal)}',
                                   ),
                                   duration: const Duration(seconds: 2),
                                 ),

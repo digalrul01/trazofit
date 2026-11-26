@@ -219,7 +219,7 @@ class SupabaseSyncService {
         'id': l.id,
         'user_id': userId,
         'day': l.day,
-        'meal_type': l.mealType.name,
+        'meal_type': l.mealType == MealType.snacks ? 'snack' : l.mealType.name,
         'name': l.product.name,
         'brand': l.product.brand,
         'barcode': l.product.barcode,
@@ -531,8 +531,9 @@ class SupabaseSyncService {
 
       final remoteList = (res as List).map((row) {
         final mealTypeStr = row['meal_type'] as String? ?? 'breakfast';
-        final mealType = MealType.values.asNameMap()[mealTypeStr] ??
-            MealType.breakfast;
+        final mealType = (mealTypeStr == 'snack' || mealTypeStr == 'snacks')
+            ? MealType.snacks
+            : (MealType.values.asNameMap()[mealTypeStr] ?? MealType.breakfast);
 
         final source = row['source'] as String? ?? 'manual';
         final product = FoodProduct(

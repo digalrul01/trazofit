@@ -126,7 +126,7 @@ CREATE TABLE IF NOT EXISTS public.tf_food_logs (
   id text NOT NULL PRIMARY KEY,
   user_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
   day text NOT NULL CHECK (day ~ '^\d{4}-\d{2}-\d{2}$'),
-  meal_type text NOT NULL CHECK (meal_type IN ('breakfast', 'lunch', 'snack', 'dinner')),
+  meal_type text NOT NULL CHECK (meal_type IN ('breakfast', 'lunch', 'snack', 'dinner', 'extra')),
   name text NOT NULL,
   brand text NOT NULL DEFAULT '',
   barcode text NOT NULL DEFAULT '',

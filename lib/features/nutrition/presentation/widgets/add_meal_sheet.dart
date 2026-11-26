@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 import '../../data/open_food_facts_service.dart';
@@ -180,7 +181,7 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
                           return DropdownMenuItem(
                             value: m,
                             child: Text(
-                              m.label,
+                              context.tr.mealTypeName(m),
                               style: TextStyle(
                                 fontWeight: FontWeight.w800,
                                 color: theme.colorScheme.primary,
@@ -337,7 +338,9 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(
-                    '${meal.name} (${portion}x) añadido a ${_currentMeal.label}',
+                    context.tr.isEnglish
+                        ? '${meal.name} (${portion}x) added to ${context.tr.mealTypeName(_currentMeal)}'
+                        : '${meal.name} (${portion}x) añadido a ${context.tr.mealTypeName(_currentMeal)}',
                   ),
                   duration: const Duration(seconds: 2),
                 ),
@@ -475,7 +478,9 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Registro rápido en ${_currentMeal.label}',
+            context.tr.isEnglish
+                ? 'Quick log in ${context.tr.mealTypeName(_currentMeal)}'
+                : 'Registro rápido en ${context.tr.mealTypeName(_currentMeal)}',
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
           ),
           const SizedBox(height: 4),

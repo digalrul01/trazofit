@@ -147,6 +147,8 @@ class AppTranslations {
   String get lunch => isEnglish ? 'Lunch' : 'Comida';
   String get snack => isEnglish ? 'Snack' : 'Merienda';
   String get dinner => isEnglish ? 'Dinner' : 'Cena';
+  String get extraMeal => isEnglish ? 'Extras / Snacks' : 'Extras / Picoteo';
+  String get extrasPicoteo => isEnglish ? 'Extras / Snacks' : 'Extras / Picoteo';
   String get water => isEnglish ? 'Water' : 'Agua';
   String get hydration => isEnglish ? 'Hydration' : 'Hidratación';
   String get waterOfGoal => isEnglish ? 'of' : 'de';
@@ -319,6 +321,7 @@ class AppTranslations {
       MealType.lunch => lunch,
       MealType.snacks => snack,
       MealType.dinner => dinner,
+      MealType.extra => extraMeal,
     };
   }
 
