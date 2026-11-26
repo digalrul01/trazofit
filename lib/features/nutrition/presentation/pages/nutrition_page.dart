@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
@@ -97,6 +96,11 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
       appBar: AppBar(
         title: const Text('Nutrición'),
         actions: [
+          IconButton(
+            tooltip: 'Resumen semanal',
+            icon: const Icon(Icons.bar_chart_rounded),
+            onPressed: () => context.push(AppRoutes.weeklyNutrition),
+          ),
           IconButton(
             tooltip: 'Mis Comidas',
             icon: const Icon(Icons.bookmark_border_rounded),
@@ -502,21 +506,21 @@ class _MyDiaryHeroCard extends StatelessWidget {
           _MacroProgressBar(
             label: 'Proteína',
             consumed: totals.proteinG,
-            target: goal.proteinG,
+            target: goal.proteinG.toDouble(),
             color: const Color(0xFF6366F1),
           ),
           const SizedBox(height: AppSpacing.sm),
           _MacroProgressBar(
             label: 'Carbos',
             consumed: totals.carbsG,
-            target: goal.carbsG,
+            target: goal.carbsG.toDouble(),
             color: const Color(0xFFF59E0B),
           ),
           const SizedBox(height: AppSpacing.sm),
           _MacroProgressBar(
             label: 'Grasas',
             consumed: totals.fatG,
-            target: goal.fatG,
+            target: goal.fatG.toDouble(),
             color: const Color(0xFF10B981),
           ),
         ],
@@ -603,6 +607,12 @@ class _QuickActionsRow extends StatelessWidget {
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
+          _ActionPill(
+            icon: Icons.bar_chart_rounded,
+            label: 'Resumen semanal',
+            onTap: () => context.push(AppRoutes.weeklyNutrition),
+          ),
+          const SizedBox(width: 8),
           _ActionPill(
             icon: Icons.qr_code_scanner,
             label: 'Escanear',

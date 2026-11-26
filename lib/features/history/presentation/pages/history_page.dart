@@ -1,6 +1,9 @@
 import 'dart:io';
+import 'dart:math';
 
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,8 +12,88 @@ import '../../../../core/models/app_models.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 
-class HistoryPage extends ConsumerWidget {
+class HistoryPage extends ConsumerStatefulWidget {
   const HistoryPage({super.key});
+
+  @override
+  ConsumerState<HistoryPage> createState() => _HistoryPageState();
+}
+
+class _HistoryPageState extends ConsumerState<HistoryPage>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Historial'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(48),
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 4),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceVariant.withOpacity(0.4),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: TabBar(
+              controller: _tabController,
+              indicator: BoxDecoration(
+                color: theme.colorScheme.primary,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              indicatorSize: TabBarIndicatorSize.tab,
+              labelColor: Colors.white,
+              unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
+              labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+              dividerColor: Colors.transparent,
+              tabs: const [
+                Tab(
+                  icon: Icon(Icons.fitness_center_rounded, size: 18),
+                  text: 'Entrenamientos',
+                ),
+                Tab(
+                  icon: Icon(Icons.monitor_weight_rounded, size: 18),
+                  text: 'Peso corporal',
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      body: SafeArea(
+        child: TabBarView(
+          controller: _tabController,
+          children: [
+            // TAB 1: Historial de entrenamientos
+            const _WorkoutsHistoryView(),
+
+            // TAB 2: Evolución de peso corporal
+            const _BodyWeightHistoryView(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Vista de Entrenamientos
+class _WorkoutsHistoryView extends ConsumerWidget {
+  const _WorkoutsHistoryView();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -18,117 +101,851 @@ class HistoryPage extends ConsumerWidget {
     final sessions = state.completedSessions;
     final language = state.profile?.exerciseLanguage.code ?? 'es';
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Historial')),
-      body: SafeArea(
-        child: sessions.isEmpty
-            ? const EmptyState(
-                title: 'Aún no hay entrenamientos',
-                message:
-                    'Cuando termines tu primera sesión, aquí verás volumen, récords y progresión.',
-              )
-            : ListView(
-                padding: const EdgeInsets.all(AppSpacing.lg),
+    if (sessions.isEmpty) {
+      return const EmptyState(
+        title: 'Aún no hay entrenamientos',
+        message:
+            'Cuando termines tu primera sesión, aquí verás volumen, récords y progresión.',
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: MetricCard(
+                title: 'Entrenos semana',
+                value: '${state.weeklyWorkouts}',
+                icon: Icons.calendar_month_outlined,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: MetricCard(
+                title: 'Volumen semana',
+                value: '${state.weeklyVolume.round()} kg',
+                icon: Icons.bar_chart_outlined,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        const AppSectionHeader(
+          title: 'Tus sesiones',
+          subtitle: 'Cada entreno queda guardado con duración, volumen y PRs.',
+        ),
+        const SizedBox(height: AppSpacing.md),
+        ...sessions.map(
+          (session) => Card(
+            margin: const EdgeInsets.only(bottom: AppSpacing.md),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => context.push('/workout/summary/${session.id}'),
+              child: Column(
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: MetricCard(
-                          title: 'Entrenos semana',
-                          value: '${state.weeklyWorkouts}',
-                          icon: Icons.calendar_month_outlined,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: MetricCard(
-                          title: 'Volumen semana',
-                          value: '${state.weeklyVolume.round()} kg',
-                          icon: Icons.bar_chart_outlined,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  const AppSectionHeader(
-                    title: 'Tus sesiones',
-                    subtitle: 'Cada entreno queda guardado con duración, volumen y PRs.',
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  ...sessions.map(
-                    (session) => Card(
-                      margin: const EdgeInsets.only(bottom: AppSpacing.md),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => context.push('/workout/summary/${session.id}'),
-                        child: Column(
-                          children: [
-                            if (session.photoPath.isNotEmpty)
-                              Image.file(
-                                File(session.photoPath),
-                                height: 140,
-                                width: double.infinity,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                              ),
-                            ListTile(
-                              title: Text(session.routineName),
-                              subtitle: Text(
-                                '${session.startedAt.day}/${session.startedAt.month}/${session.startedAt.year} · ${formatDuration(session.elapsed)} · ${session.totalVolume.round()} kg',
-                              ),
-                              trailing: Text(
-                                '${session.personalRecords.length} PR',
-                                style: const TextStyle(
-                                  color: AppColors.primaryDark,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ),
-                            if (session.comment.trim().isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  AppSpacing.md,
-                                  0,
-                                  AppSpacing.md,
-                                  AppSpacing.md,
-                                ),
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Text(
-                                    session.comment,
-                                    style: Theme.of(context).textTheme.bodyMedium,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
+                  if (session.photoPath.isNotEmpty)
+                    Image.file(
+                      File(session.photoPath),
+                      height: 140,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    ),
+                  ListTile(
+                    title: Text(session.routineName),
+                    subtitle: Text(
+                      '${session.startedAt.day}/${session.startedAt.month}/${session.startedAt.year} · ${formatDuration(session.elapsed)} · ${session.totalVolume.round()} kg',
+                    ),
+                    trailing: Text(
+                      '${session.personalRecords.length} PR',
+                      style: const TextStyle(
+                        color: AppColors.primaryDark,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.xl),
-                  const AppSectionHeader(title: 'Récords personales'),
-                  const SizedBox(height: AppSpacing.md),
-                  ...state.exercises.map((exercise) {
-                    final pr = ref
-                        .read(trazofitControllerProvider.notifier)
-                        .personalRecordForExercise(exercise.id);
-                    if (pr == null || pr.weightKg <= 0) {
-                      return const SizedBox.shrink();
-                    }
-                    return ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(exercise.nameForLanguage(language)),
-                      subtitle: Text(
-                        '${pr.weightKg.toStringAsFixed(1)} kg x ${pr.reps}',
+                  if (session.comment.trim().isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        0,
+                        AppSpacing.md,
+                        AppSpacing.md,
                       ),
-                      trailing: Text(
-                        '${pr.volume.round()} kg',
-                        style: const TextStyle(fontWeight: FontWeight.w900),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          session.comment,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
                       ),
-                    );
-                  }),
+                    ),
                 ],
               ),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        const AppSectionHeader(title: 'Récords personales'),
+        const SizedBox(height: AppSpacing.md),
+        ...state.exercises.map((exercise) {
+          final pr = ref
+              .read(trazofitControllerProvider.notifier)
+              .personalRecordForExercise(exercise.id);
+          if (pr == null || pr.weightKg <= 0) {
+            return const SizedBox.shrink();
+          }
+          return ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(exercise.nameForLanguage(language)),
+            subtitle: Text(
+              '${pr.weightKg.toStringAsFixed(1)} kg x ${pr.reps}',
+            ),
+            trailing: Text(
+              '${pr.volume.round()} kg',
+              style: const TextStyle(fontWeight: FontWeight.w900),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+}
+
+/// Vista de Evolución de Peso Corporal con fl_chart
+class _BodyWeightHistoryView extends ConsumerStatefulWidget {
+  const _BodyWeightHistoryView();
+
+  @override
+  ConsumerState<_BodyWeightHistoryView> createState() =>
+      _BodyWeightHistoryViewState();
+}
+
+class _BodyWeightHistoryViewState
+    extends ConsumerState<_BodyWeightHistoryView> {
+  String _rangeFilter = '1M'; // '1M', '3M', 'Todo'
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final state = ref.watch(trazofitControllerProvider);
+    final controller = ref.read(trazofitControllerProvider.notifier);
+
+    // Métricas ordenadas cronológicamente
+    final allMetrics = [...state.bodyMetrics]..sort((a, b) => a.day.compareTo(b.day));
+
+    final currentWeight = allMetrics.isNotEmpty
+        ? allMetrics.last.weightKg
+        : (state.profile?.weightKg ?? 70.0);
+
+    final weeklyChange = _calculateWeeklyChange(allMetrics);
+
+    // Filtrar según el rango seleccionado
+    final filteredMetrics = _filterByRange(allMetrics, _rangeFilter);
+
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      children: [
+        // 1. Tarjeta resumen: Peso actual + Cambio semanal + Botón registrar
+        _WeightHeroCard(
+          currentWeight: currentWeight,
+          weeklyChange: weeklyChange,
+          onAddWeight: () => _openWeightDialog(context, controller),
+          isDark: isDark,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+
+        // 2. Filtros de rango: 1M, 3M, Todo
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Evolución del peso',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: '1M', label: Text('1M')),
+                ButtonSegment(value: '3M', label: Text('3M')),
+                ButtonSegment(value: 'Todo', label: Text('Todo')),
+              ],
+              selected: {_rangeFilter},
+              onSelectionChanged: (val) {
+                setState(() => _rangeFilter = val.first);
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+
+        // 3. Gráfica de línea suavizada (LineChart)
+        Container(
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1E2230) : Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: theme.colorScheme.outlineVariant.withOpacity(0.5),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(isDark ? 0.25 : 0.04),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.fromLTRB(10, 24, 20, 16),
+          height: 240,
+          child: filteredMetrics.length < 2
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.show_chart_rounded,
+                        size: 38,
+                        color: theme.colorScheme.primary.withOpacity(0.4),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        filteredMetrics.isEmpty
+                            ? 'No hay registros de peso'
+                            : 'Registra al menos 2 pesos para ver la curva',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Pulsa "+ Registrar peso" para empezar.',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                )
+              : _WeightLineChart(
+                  metrics: filteredMetrics,
+                  isDark: isDark,
+                ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+
+        // 4. Historial de registros (con opción de editar y borrar)
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Registros guardados (${allMetrics.length})',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            TextButton.icon(
+              onPressed: () => _openWeightDialog(context, controller),
+              icon: const Icon(Icons.add, size: 16),
+              label: const Text('Añadir'),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+
+        if (allMetrics.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(AppSpacing.xl),
+            child: Center(
+              child: Text('Aún no has registrado ningún peso.'),
+            ),
+          )
+        else
+          ...allMetrics.reversed.map((metric) {
+            return _WeightRecordTile(
+              metric: metric,
+              onEdit: () => _openWeightDialog(
+                context,
+                controller,
+                initialWeight: metric.weightKg,
+                initialDate: DateTime.tryParse(metric.day),
+                initialNotes: metric.notes,
+                isEditing: true,
+              ),
+              onDelete: () => _confirmDeleteWeight(context, controller, metric),
+              isDark: isDark,
+            );
+          }),
+      ],
+    );
+  }
+
+  List<BodyMetric> _filterByRange(List<BodyMetric> metrics, String range) {
+    if (range == 'Todo' || metrics.isEmpty) return metrics;
+    final now = DateTime.now();
+    final cutoffDays = range == '1M' ? 30 : 90;
+    final cutoffDate = now.subtract(Duration(days: cutoffDays));
+
+    return metrics.where((m) {
+      final date = DateTime.tryParse(m.day);
+      if (date == null) return false;
+      return date.isAfter(cutoffDate) || date.isAtSameMomentAs(cutoffDate);
+    }).toList();
+  }
+
+  double? _calculateWeeklyChange(List<BodyMetric> sorted) {
+    if (sorted.length < 2) return null;
+    final latest = sorted.last;
+    final latestDate = DateTime.tryParse(latest.day) ?? DateTime.now();
+    final targetPastDate = latestDate.subtract(const Duration(days: 7));
+
+    BodyMetric? bestMatch;
+    int minDiff = 999999;
+    for (final m in sorted) {
+      if (m.day == latest.day) continue;
+      final d = DateTime.tryParse(m.day);
+      if (d == null) continue;
+      final diff = (d.difference(targetPastDate).inDays).abs();
+      if (diff < minDiff && diff <= 10) {
+        minDiff = diff;
+        bestMatch = m;
+      }
+    }
+
+    if (bestMatch != null) {
+      return latest.weightKg - bestMatch.weightKg;
+    }
+    return latest.weightKg - sorted[sorted.length - 2].weightKg;
+  }
+
+  Future<void> _openWeightDialog(
+    BuildContext context,
+    TrazofitController controller, {
+    double? initialWeight,
+    DateTime? initialDate,
+    String initialNotes = '',
+    bool isEditing = false,
+  }) async {
+    final weightCtrl = TextEditingController(
+      text: initialWeight?.toStringAsFixed(1) ?? '',
+    );
+    final notesCtrl = TextEditingController(text: initialNotes);
+    DateTime selectedDate = initialDate ?? DateTime.now();
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final monthNames = [
+            'ene', 'feb', 'mar', 'abr', 'may', 'jun',
+            'jul', 'ago', 'sep', 'oct', 'nov', 'dic'
+          ];
+          final dateStr =
+              '${selectedDate.day} ${monthNames[selectedDate.month - 1]} ${selectedDate.year}';
+
+          return AlertDialog(
+            title: Text(isEditing ? 'Editar peso' : 'Registrar peso corporal'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: weightCtrl,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Peso corporal *',
+                      suffixText: 'kg',
+                      hintText: 'Ej. 74.5',
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  InkWell(
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: ctx,
+                        initialDate: selectedDate,
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime(2030),
+                        locale: const Locale('es', 'ES'),
+                      );
+                      if (picked != null) {
+                        setDialogState(() => selectedDate = picked);
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: Theme.of(ctx)
+                            .colorScheme
+                            .surfaceVariant
+                            .withOpacity(0.35),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.calendar_today, size: 16),
+                              const SizedBox(width: 8),
+                              Text(dateStr,
+                                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                            ],
+                          ),
+                          const Icon(Icons.edit, size: 16),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextField(
+                    controller: notesCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Notas (opcional)',
+                      hintText: 'Ej. En ayunas, post-entreno...',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () async {
+                  final weight =
+                      double.tryParse(weightCtrl.text.replaceAll(',', '.')) ??
+                          0;
+                  if (weight <= 20 || weight >= 350) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Por favor, indica un peso válido.'),
+                      ),
+                    );
+                    return;
+                  }
+
+                  await HapticFeedback.mediumImpact();
+                  await controller.addBodyWeight(
+                    weight,
+                    notes: notesCtrl.text.trim(),
+                    date: selectedDate,
+                  );
+
+                  if (ctx.mounted) {
+                    Navigator.of(ctx).pop();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Peso de ${weight.toStringAsFixed(1)} kg registrado.',
+                        ),
+                      ),
+                    );
+                  }
+                },
+                child: const Text('Guardar'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _confirmDeleteWeight(
+    BuildContext context,
+    TrazofitController controller,
+    BodyMetric metric,
+  ) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Eliminar registro'),
+        content: Text(
+          '¿Eliminar el registro de ${metric.weightKg.toStringAsFixed(1)} kg del día ${metric.day}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      await HapticFeedback.selectionClick();
+      await controller.deleteBodyMetric(metric.day);
+    }
+  }
+}
+
+/// Tarjeta principal de peso actual y cambio respecto a semana pasada
+class _WeightHeroCard extends StatelessWidget {
+  const _WeightHeroCard({
+    required this.currentWeight,
+    required this.weeklyChange,
+    required this.onAddWeight,
+    required this.isDark,
+  });
+
+  final double currentWeight;
+  final double? weeklyChange;
+  final VoidCallback onAddWeight;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    String changeText;
+    Color changeColor;
+    IconData changeIcon;
+
+    if (weeklyChange == null) {
+      changeText = 'Primer registro';
+      changeColor = theme.colorScheme.onSurfaceVariant;
+      changeIcon = Icons.remove;
+    } else if (weeklyChange! > 0) {
+      changeText = '+${weeklyChange!.toStringAsFixed(1)} kg esta sem.';
+      changeColor = const Color(0xFF3B82F6);
+      changeIcon = Icons.arrow_upward_rounded;
+    } else if (weeklyChange! < 0) {
+      changeText = '${weeklyChange!.toStringAsFixed(1)} kg esta sem.';
+      changeColor = const Color(0xFF10B981);
+      changeIcon = Icons.arrow_downward_rounded;
+    } else {
+      changeText = 'Sin cambio semanal';
+      changeColor = theme.colorScheme.onSurfaceVariant;
+      changeIcon = Icons.remove;
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E2230) : Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withOpacity(0.5),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.25 : 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Peso actual',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    currentWeight.toStringAsFixed(1),
+                    style: theme.textTheme.headlineLarge?.copyWith(
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -1,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'kg',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: changeColor.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(changeIcon, size: 14, color: changeColor),
+                    const SizedBox(width: 4),
+                    Text(
+                      changeText,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: changeColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          FilledButton.icon(
+            onPressed: onAddWeight,
+            icon: const Icon(Icons.add),
+            label: const Text('Registrar peso'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Gráfica de línea suavizada de peso con fl_chart
+class _WeightLineChart extends StatelessWidget {
+  const _WeightLineChart({
+    required this.metrics,
+    required this.isDark,
+  });
+
+  final List<BodyMetric> metrics;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final weights = metrics.map((m) => m.weightKg).toList();
+    final minWeight = weights.reduce(min);
+    final maxWeight = weights.reduce(max);
+    final yMargin = max(0.5, (maxWeight - minWeight) * 0.2);
+
+    final spots = metrics.asMap().entries.map((entry) {
+      return FlSpot(entry.key.toDouble(), entry.value.weightKg);
+    }).toList();
+
+    return LineChart(
+      LineChartData(
+        minY: max(0, minWeight - yMargin),
+        maxY: maxWeight + yMargin,
+        lineTouchData: LineTouchData(
+          touchTooltipData: LineTouchTooltipData(
+            tooltipBorderRadius: BorderRadius.circular(8),
+            getTooltipItems: (touchedSpots) {
+              return touchedSpots.map((spot) {
+                final index = spot.x.toInt();
+                if (index < 0 || index >= metrics.length) return null;
+                final m = metrics[index];
+                return LineTooltipItem(
+                  '${m.day}\n',
+                  const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 11,
+                  ),
+                  children: [
+                    TextSpan(
+                      text: '${spot.y.toStringAsFixed(1)} kg',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                );
+              }).toList();
+            },
+          ),
+        ),
+        titlesData: FlTitlesData(
+          show: true,
+          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          leftTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 38,
+              getTitlesWidget: (val, meta) {
+                return Text(
+                  val.toStringAsFixed(1),
+                  style: const TextStyle(fontSize: 10, color: Colors.grey),
+                );
+              },
+            ),
+          ),
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              interval: max(1, (metrics.length / 5).floor()).toDouble(),
+              getTitlesWidget: (val, meta) {
+                final index = val.toInt();
+                if (index < 0 || index >= metrics.length) {
+                  return const SizedBox.shrink();
+                }
+                final day = metrics[index].day;
+                // Mostrar solo "DD/MM"
+                final parts = day.split('-');
+                final label = parts.length >= 3 ? '${parts[2]}/${parts[1]}' : day;
+                return Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    label,
+                    style: const TextStyle(fontSize: 10, color: Colors.grey),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        gridData: FlGridData(
+          show: true,
+          drawVerticalLine: false,
+          getDrawingHorizontalLine: (value) => FlLine(
+            color: isDark ? Colors.white10 : Colors.black12,
+            strokeWidth: 1,
+          ),
+        ),
+        borderData: FlBorderData(show: false),
+        lineBarsData: [
+          LineChartBarData(
+            spots: spots,
+            isCurved: true,
+            curveSmoothness: 0.35,
+            color: const Color(0xFF6366F1),
+            barWidth: 3,
+            isStrokeCapRound: true,
+            dotData: FlDotData(
+              show: true,
+              getDotPainter: (spot, percent, barData, index) {
+                return FlDotCirclePainter(
+                  radius: 3.5,
+                  color: Colors.white,
+                  strokeWidth: 2,
+                  strokeColor: const Color(0xFF6366F1),
+                );
+              },
+            ),
+            belowBarData: BarAreaData(
+              show: true,
+              gradient: LinearGradient(
+                colors: [
+                  const Color(0xFF6366F1).withOpacity(0.28),
+                  const Color(0xFF6366F1).withOpacity(0.0),
+                ],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Fila individual de registro de peso
+class _WeightRecordTile extends StatelessWidget {
+  const _WeightRecordTile({
+    required this.metric,
+    required this.onEdit,
+    required this.onDelete,
+    required this.isDark,
+  });
+
+  final BodyMetric metric;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final date = DateTime.tryParse(metric.day);
+    final monthNames = [
+      'ene', 'feb', 'mar', 'abr', 'may', 'jun',
+      'jul', 'ago', 'sep', 'oct', 'nov', 'dic'
+    ];
+    final formattedDate = date != null
+        ? '${date.day} ${monthNames[date.month - 1]} ${date.year}'
+        : metric.day;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 10),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E2230) : Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withOpacity(0.4),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(
+              Icons.monitor_weight_outlined,
+              size: 18,
+              color: theme.colorScheme.primary,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  formattedDate,
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                ),
+                if (metric.notes.trim().isNotEmpty)
+                  Text(
+                    metric.notes,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 11,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Text(
+            '${metric.weightKg.toStringAsFixed(1)} kg',
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+          ),
+          const SizedBox(width: 4),
+          IconButton(
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            tooltip: 'Editar',
+            onPressed: onEdit,
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
+            tooltip: 'Eliminar',
+            onPressed: onDelete,
+          ),
+        ],
       ),
     );
   }

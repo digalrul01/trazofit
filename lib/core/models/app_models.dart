@@ -1955,7 +1955,7 @@ class AppState {
         carbsG: 290,
         waterMl: 2600,
       ),
-      bodyMetrics: const [],
+      bodyMetrics: _seedBodyMetrics(),
       foodLogs: const [],
       recentFoods: const [],
       favoriteFoods: const [],
@@ -1969,6 +1969,34 @@ class AppState {
       errorMessage: null,
     );
   }
+}
+
+List<BodyMetric> _seedBodyMetrics() {
+  final now = DateTime.now();
+  String fmt(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  return [
+    BodyMetric(
+      day: fmt(now.subtract(const Duration(days: 21))),
+      weightKg: 76.4,
+      notes: 'Inicio de seguimiento',
+    ),
+    BodyMetric(
+      day: fmt(now.subtract(const Duration(days: 14))),
+      weightKg: 75.9,
+      notes: 'Buen progreso',
+    ),
+    BodyMetric(
+      day: fmt(now.subtract(const Duration(days: 7))),
+      weightKg: 75.4,
+      notes: 'Ajuste calórico',
+    ),
+    BodyMetric(
+      day: fmt(now),
+      weightKg: 75.0,
+      notes: 'Objetivo semanal',
+    ),
+  ];
 }
 
 List<CustomMeal> _seedCustomMeals() {

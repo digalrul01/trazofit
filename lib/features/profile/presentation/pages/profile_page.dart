@@ -187,6 +187,8 @@ class ProfilePage extends ConsumerWidget {
                 ),
               ),
             ),
+            const SizedBox(height: AppSpacing.xl),
+            const _BackupSection(),
           ],
         ),
       ),
@@ -557,5 +559,239 @@ class _ProfileAvatar extends StatelessWidget {
     }
 
     return PepeMark(size: size);
+  }
+}
+
+class _BackupSection extends ConsumerWidget {
+  const _BackupSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const AppSectionHeader(
+          title: 'Copia de seguridad',
+          subtitle:
+              'Exporta o restaura tus rutinas, historial, peso y comidas guardadas.',
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.xs,
+                ),
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryDark.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.download_rounded,
+                    color: AppColors.primaryDark,
+                  ),
+                ),
+                title: const Text(
+                  'Exportar copia de seguridad (JSON)',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text(
+                  'Guarda y copia al portapapeles todos tus datos locales.',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _exportBackup(context, ref),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.xs,
+                ),
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppColors.accent.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.upload_rounded,
+                    color: AppColors.accent,
+                  ),
+                ),
+                title: const Text(
+                  'Importar copia de seguridad (JSON)',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text(
+                  'Restaura tus datos desde un texto o archivo JSON.',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _importBackup(context, ref),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _exportBackup(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final jsonStr = ref
+          .read(trazofitControllerProvider.notifier)
+          .exportBackupJson();
+
+      await Clipboard.setData(ClipboardData(text: jsonStr));
+
+      String? filePath;
+      try {
+        final dir = await getApplicationDocumentsDirectory();
+        final now = DateTime.now();
+        final fileName =
+            'trazofit_backup_${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}.json';
+        final file = File('${dir.path}/$fileName');
+        await file.writeAsString(jsonStr);
+        filePath = file.path;
+      } catch (_) {}
+
+      if (!context.mounted) return;
+
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          icon: const Icon(
+            Icons.check_circle_outline,
+            color: AppColors.success,
+            size: 48,
+          ),
+          title: const Text(
+            'Copia de seguridad exportada',
+            textAlign: TextAlign.center,
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'El JSON completo se ha copiado al portapapeles listo para compartir o guardar.',
+              ),
+              if (filePath != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  'Guardado también en:\n$filePath',
+                  style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                        fontFamily: 'monospace',
+                      ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Entendido'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Error al exportar: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
+  Future<void> _importBackup(BuildContext context, WidgetRef ref) async {
+    final textController = TextEditingController();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Importar copia de seguridad'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Pega el contenido JSON de tu copia de seguridad. Ten en cuenta que esta acción reemplazará tus rutinas, historial, peso y nutrición actuales.',
+                  style: TextStyle(fontSize: 13),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final data = await Clipboard.getData(Clipboard.kTextPlain);
+                    if (data?.text != null && data!.text!.isNotEmpty) {
+                      setDialogState(() {
+                        textController.text = data.text!;
+                      });
+                    }
+                  },
+                  icon: const Icon(Icons.content_paste_outlined, size: 18),
+                  label: const Text('Pegar del portapapeles'),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                TextField(
+                  controller: textController,
+                  maxLines: 7,
+                  decoration: const InputDecoration(
+                    hintText: '{\n  "version": 1,\n  ...\n}',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Restaurar datos'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed == true &&
+        textController.text.trim().isNotEmpty &&
+        context.mounted) {
+      final messenger = ScaffoldMessenger.of(context);
+      try {
+        await ref
+            .read(trazofitControllerProvider.notifier)
+            .importBackupJson(textController.text.trim());
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Copia de seguridad restaurada con éxito.'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+      } catch (e) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('Error al restaurar copia: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    }
   }
 }

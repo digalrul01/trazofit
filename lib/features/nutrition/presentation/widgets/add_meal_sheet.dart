@@ -259,7 +259,7 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
   Widget _buildMyMealsTab(
     BuildContext context,
     AppState state,
-    AppController controller,
+    TrazofitController controller,
   ) {
     final meals = state.customMeals;
     if (meals.isEmpty) {
@@ -468,7 +468,7 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
   }
 
   // TAB 3: REGISTRO RÁPIDO
-  Widget _buildQuickLogTab(BuildContext context, AppController controller) {
+  Widget _buildQuickLogTab(BuildContext context, TrazofitController controller) {
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
       child: Column(
@@ -562,7 +562,7 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
     );
   }
 
-  Future<void> _submitQuickLog(AppController controller) async {
+  Future<void> _submitQuickLog(TrazofitController controller) async {
     final name = _quickNameCtrl.text.trim();
     final calories = double.tryParse(_quickCalCtrl.text.replaceAll(',', '.')) ?? 0;
     final protein = double.tryParse(_quickProtCtrl.text.replaceAll(',', '.')) ?? 0;

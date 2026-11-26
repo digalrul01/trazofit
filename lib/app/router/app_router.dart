@@ -8,6 +8,7 @@ import '../../features/home/presentation/pages/app_shell.dart';
 import '../../features/home/presentation/pages/home_page.dart';
 import '../../features/nutrition/presentation/pages/food_tracking_pages.dart';
 import '../../features/nutrition/presentation/pages/custom_meals_pages.dart';
+import '../../features/nutrition/presentation/pages/weekly_nutrition_page.dart';
 import '../../features/nutrition/presentation/pages/nutrition_page.dart';
 import '../../features/onboarding/presentation/pages/onboarding_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
@@ -34,6 +35,7 @@ abstract final class AppRoutes {
   static const newFoodProduct = '/nutrition/products/new';
   static const customMeals = '/nutrition/my-meals';
   static const newCustomMeal = '/nutrition/my-meals/new';
+  static const weeklyNutrition = '/nutrition/weekly';
   static const editProfile = '/profile/edit';
 }
 
@@ -172,6 +174,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.newCustomMeal,
         builder: (context, state) => const CustomMealEditorPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.weeklyNutrition,
+        builder: (context, state) => const WeeklyNutritionPage(),
       ),
     ],
   );

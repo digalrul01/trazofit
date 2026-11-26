@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -665,43 +666,70 @@ class TrazofitController extends StateNotifier<AppState> {
     await _persist();
   }
 
-  Future<void> addBodyWeight(double weightKg, {String notes = ''}) async {
-    final today = dateKey(DateTime.now());
+  Future<void> addBodyWeight(
+    double weightKg, {
+    String notes = '',
+    DateTime? date,
+  }) async {
+    final targetDay = dateKey(date ?? DateTime.now());
     final metrics = [
-      ...state.bodyMetrics.where((metric) => metric.day != today),
+      ...state.bodyMetrics.where((metric) => metric.day != targetDay),
       BodyMetric(
-        day: today,
+        day: targetDay,
         weightKg: weightKg,
         notes: notes.trim(),
       ),
     ]..sort((a, b) => a.day.compareTo(b.day));
-    final habitLogs = [...state.habitLogs];
-    final weightLogIndex = habitLogs.indexWhere(
-      (log) => log.kind == HabitKind.weightCheck && log.day == today,
-    );
-    if (weightLogIndex >= 0) {
-      habitLogs[weightLogIndex] = habitLogs[weightLogIndex].copyWith(value: 1);
-    } else {
-      habitLogs.add(
-        HabitLog(
-          kind: HabitKind.weightCheck,
-          day: today,
-          value: 1,
-        ),
-      );
-    }
-    final profile = state.profile?.copyWith(weightKg: weightKg);
+
+    final latestWeight = metrics.isNotEmpty ? metrics.last.weightKg : weightKg;
+    final profile = state.profile?.copyWith(weightKg: latestWeight);
     final nutritionGoal =
         profile == null ? state.nutritionGoal : calculateNutritionGoal(profile);
     state = state.copyWith(
       bodyMetrics: metrics,
-      habitLogs: habitLogs,
       profile: profile,
       nutritionGoal: nutritionGoal,
       habits: _syncNutritionHabitTargets(state.habits, nutritionGoal),
     );
     await _notifications.showHabitCompleted('Registrar peso');
     await _persist();
+  }
+
+  Future<void> deleteBodyMetric(String day) async {
+    final metrics = state.bodyMetrics.where((m) => m.day != day).toList()
+      ..sort((a, b) => a.day.compareTo(b.day));
+    final latestWeight = metrics.isNotEmpty
+        ? metrics.last.weightKg
+        : (state.profile?.weightKg ?? 70.0);
+    final profile = state.profile?.copyWith(weightKg: latestWeight);
+    final nutritionGoal =
+        profile == null ? state.nutritionGoal : calculateNutritionGoal(profile);
+    state = state.copyWith(
+      bodyMetrics: metrics,
+      profile: profile,
+      nutritionGoal: nutritionGoal,
+    );
+    await _persist();
+  }
+
+  String exportBackupJson() {
+    return const JsonEncoder.withIndent('  ').convert(state.toJson());
+  }
+
+  Future<bool> importBackupJson(String rawJson) async {
+    try {
+      final decoded = jsonDecode(rawJson);
+      if (decoded is! Map<String, dynamic>) return false;
+      final parsed = AppState.fromJson(decoded);
+      state = parsed.copyWith(
+        exercises: state.exercises,
+        bootstrapped: true,
+      );
+      await _persist();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> logFood({
