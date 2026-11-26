@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 import '../widgets/add_meal_sheet.dart';
@@ -48,35 +49,43 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
   }
 
   Future<void> _pickDate() async {
+    final tr = ref.read(appTranslationsProvider);
     final picked = await showDatePicker(
       context: context,
       initialDate: _selectedDate,
       firstDate: DateTime(2020),
       lastDate: DateTime(2030),
-      locale: const Locale('es', 'ES'),
+      locale: Locale(tr.language.code),
     );
     if (picked != null) {
       setState(() => _selectedDate = picked);
     }
   }
 
-  String _formatDateHeader(DateTime date) {
+  String _formatDateHeader(DateTime date, AppTranslations tr) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final target = DateTime(date.year, date.month, date.day);
     final difference = target.difference(today).inDays;
 
-    final monthNames = [
+    final monthNamesEs = [
       'ene', 'feb', 'mar', 'abr', 'may', 'jun',
       'jul', 'ago', 'sep', 'oct', 'nov', 'dic'
     ];
+    final monthNamesEn = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    final monthNames = tr.isEnglish ? monthNamesEn : monthNamesEs;
     final dayMonth = '${date.day} ${monthNames[date.month - 1]}';
 
-    if (difference == 0) return 'Hoy, $dayMonth';
-    if (difference == -1) return 'Ayer, $dayMonth';
-    if (difference == 1) return 'Mañana, $dayMonth';
+    if (difference == 0) return '${tr.today}, $dayMonth';
+    if (difference == -1) return '${tr.yesterday}, $dayMonth';
+    if (difference == 1) return '${tr.tomorrow}, $dayMonth';
 
-    final weekDays = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+    final weekDaysEs = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+    final weekDaysEn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final weekDays = tr.isEnglish ? weekDaysEn : weekDaysEs;
     final weekDay = weekDays[date.weekday - 1];
     return '$weekDay, $dayMonth';
   }
@@ -84,6 +93,7 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(trazofitControllerProvider);
+    final tr = ref.watch(appTranslationsProvider);
     final controller = ref.read(trazofitControllerProvider.notifier);
     final goal = state.nutritionGoal;
     final totals = controller.foodTotalsForDay(_selectedDate);
@@ -94,20 +104,20 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Nutrición'),
+        title: Text(tr.nutritionTitle),
         actions: [
           IconButton(
-            tooltip: 'Resumen semanal',
+            tooltip: tr.weeklySummary,
             icon: const Icon(Icons.bar_chart_rounded),
             onPressed: () => context.push(AppRoutes.weeklyNutrition),
           ),
           IconButton(
-            tooltip: 'Mis Comidas',
+            tooltip: tr.myMeals,
             icon: const Icon(Icons.bookmark_border_rounded),
             onPressed: () => context.push(AppRoutes.customMeals),
           ),
           IconButton(
-            tooltip: 'Buscar alimentos',
+            tooltip: tr.searchFoods,
             icon: const Icon(Icons.search),
             onPressed: () => context.push(AppRoutes.foodSearch),
           ),
@@ -124,7 +134,7 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
           children: [
             // 1. Selector de fecha (< Ayer | Hoy | Mañana >)
             _DateSelectorBar(
-              formattedDate: _formatDateHeader(_selectedDate),
+              formattedDate: _formatDateHeader(_selectedDate, tr),
               isToday: _isToday,
               onPrevious: _previousDay,
               onNext: _nextDay,
@@ -153,13 +163,15 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Comidas del día',
+                  tr.mealsToday,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w900,
                   ),
                 ),
                 Text(
-                  '${allDayLogs.length} registro${allDayLogs.length == 1 ? '' : 's'}',
+                  tr.isEnglish
+                      ? '${allDayLogs.length} ${allDayLogs.length == 1 ? 'record' : 'records'}'
+                      : '${allDayLogs.length} registro${allDayLogs.length == 1 ? '' : 's'}',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
@@ -229,7 +241,7 @@ class _DateSelectorBar extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         IconButton(
-          tooltip: 'Día anterior',
+          tooltip: context.tr.isEnglish ? 'Previous day' : 'Día anterior',
           icon: const Icon(Icons.chevron_left, size: 28),
           onPressed: onPrevious,
         ),
@@ -295,11 +307,11 @@ class _DateSelectorBar extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   minimumSize: const Size(40, 32),
                 ),
-                child: const Text('Hoy', style: TextStyle(fontSize: 12)),
+                child: Text(context.tr.today, style: const TextStyle(fontSize: 12)),
               ),
             ],
             IconButton(
-              tooltip: 'Día siguiente',
+              tooltip: context.tr.isEnglish ? 'Next day' : 'Día siguiente',
               icon: const Icon(Icons.chevron_right, size: 28),
               onPressed: onNext,
             ),
@@ -370,7 +382,7 @@ class _MyDiaryHeroCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          'Consumidas',
+                          context.tr.eaten,
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.w600,
@@ -402,7 +414,7 @@ class _MyDiaryHeroCard extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
-                      'Objetivo: ${goal.calories.round()} kcal',
+                      '${context.tr.isEnglish ? 'Target' : 'Objetivo'}: ${goal.calories.round()} kcal',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
@@ -459,8 +471,8 @@ class _MyDiaryHeroCard extends StatelessWidget {
                         ),
                         Text(
                           totals.calories > goal.calories
-                              ? 'de más'
-                              : 'kcal rest.',
+                              ? context.tr.over
+                              : (context.tr.isEnglish ? 'kcal left' : 'kcal rest.'),
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
@@ -484,21 +496,21 @@ class _MyDiaryHeroCard extends StatelessWidget {
 
           // 3 Barras horizontales: Proteína, Carbos, Grasas
           _MacroProgressBar(
-            label: 'Proteína',
+            label: context.tr.protein,
             consumed: totals.proteinG,
             target: goal.proteinG.toDouble(),
             color: const Color(0xFF6366F1),
           ),
           const SizedBox(height: AppSpacing.sm),
           _MacroProgressBar(
-            label: 'Carbos',
+            label: context.tr.carbs,
             consumed: totals.carbsG,
             target: goal.carbsG.toDouble(),
             color: const Color(0xFFF59E0B),
           ),
           const SizedBox(height: AppSpacing.sm),
           _MacroProgressBar(
-            label: 'Grasas',
+            label: context.tr.fat,
             consumed: totals.fatG,
             target: goal.fatG.toDouble(),
             color: const Color(0xFF10B981),
@@ -550,7 +562,7 @@ class _MacroProgressBar extends StatelessWidget {
               ],
             ),
             Text(
-              '${consumed.round()}g / ${target.round()}g · ${remaining.round()}g rest.',
+              '${consumed.round()}g / ${target.round()}g · ${remaining.round()}g ${context.tr.left}',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w600,
@@ -589,19 +601,19 @@ class _QuickActionsRow extends StatelessWidget {
         children: [
           _ActionPill(
             icon: Icons.bar_chart_rounded,
-            label: 'Resumen semanal',
+            label: context.tr.weeklySummary,
             onTap: () => context.push(AppRoutes.weeklyNutrition),
           ),
           const SizedBox(width: 8),
           _ActionPill(
             icon: Icons.qr_code_scanner,
-            label: 'Escanear',
+            label: context.tr.quickScan,
             onTap: () => context.push(AppRoutes.foodScanner),
           ),
           const SizedBox(width: 8),
           _ActionPill(
             icon: Icons.search,
-            label: 'Buscar',
+            label: context.tr.quickSearch,
             onTap: () => AddMealBottomSheet.show(
               context,
               mealType: MealType.lunch,
@@ -613,7 +625,7 @@ class _QuickActionsRow extends StatelessWidget {
           const SizedBox(width: 8),
           _ActionPill(
             icon: Icons.flash_on_rounded,
-            label: 'Registro rápido',
+            label: context.tr.isEnglish ? 'Quick log' : 'Registro rápido',
             onTap: () => AddMealBottomSheet.show(
               context,
               mealType: MealType.lunch,
@@ -625,7 +637,7 @@ class _QuickActionsRow extends StatelessWidget {
           const SizedBox(width: 8),
           _ActionPill(
             icon: Icons.bookmark_border_rounded,
-            label: 'Mis Comidas',
+            label: context.tr.myMeals,
             onTap: () => context.push(AppRoutes.customMeals),
           ),
         ],
@@ -762,7 +774,7 @@ class _MealDayBlock extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        mealType.label,
+                        context.tr.mealTypeName(mealType),
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w800,
                         ),
@@ -786,7 +798,8 @@ class _MealDayBlock extends StatelessWidget {
                   ),
                 ),
                 IconButton.filledTonal(
-                  tooltip: 'Añadir a ${mealType.label}',
+                  tooltip:
+                      '${context.tr.isEnglish ? 'Add to' : 'Añadir a'} ${context.tr.mealTypeName(mealType)}',
                   icon: const Icon(Icons.add, size: 20),
                   onPressed: onAddTap,
                 ),
@@ -830,7 +843,7 @@ class _MealDayBlock extends StatelessWidget {
               ),
               child: Center(
                 child: Text(
-                  'Sin alimentos registrados',
+                  context.tr.noFoodsLogged,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant
                         .withValues(alpha: 0.6),
@@ -899,7 +912,7 @@ class _MealItemTile extends StatelessWidget {
               size: 18,
               color: theme.colorScheme.onSurfaceVariant.withOpacity(0.7),
             ),
-            tooltip: 'Eliminar',
+            tooltip: context.tr.delete,
             onPressed: onDelete,
           ),
         ],

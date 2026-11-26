@@ -1,0 +1,329 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../models/app_models.dart';
+import '../../features/home/presentation/controllers/app_controller.dart';
+
+/// Proveedor Riverpod para acceder reactivamente a las traducciones
+final appTranslationsProvider = Provider<AppTranslations>((ref) {
+  final lang = ref.watch(trazofitControllerProvider).profile?.exerciseLanguage ??
+      ExerciseCatalogLanguage.spanish;
+  return AppTranslations(lang);
+});
+
+/// Extensión en BuildContext para acceso directo en cualquier widget: `context.tr`
+extension AppTranslationsContext on BuildContext {
+  AppTranslations get tr =>
+      Localizations.of<AppTranslations>(this, AppTranslations) ??
+      const AppTranslations(ExerciseCatalogLanguage.spanish);
+}
+
+/// Delegado para registrar con MaterialApp y Localizations
+class _AppTranslationsDelegate extends LocalizationsDelegate<AppTranslations> {
+  const _AppTranslationsDelegate();
+
+  @override
+  bool isSupported(Locale locale) => ['es', 'en'].contains(locale.languageCode);
+
+  @override
+  Future<AppTranslations> load(Locale locale) {
+    final lang = locale.languageCode == 'en'
+        ? ExerciseCatalogLanguage.english
+        : ExerciseCatalogLanguage.spanish;
+    return SynchronousFuture<AppTranslations>(AppTranslations(lang));
+  }
+
+  @override
+  bool shouldReload(_AppTranslationsDelegate old) => false;
+}
+
+/// Diccionario completo de traducciones español/inglés para TrazoFit
+class AppTranslations {
+  final ExerciseCatalogLanguage language;
+
+  const AppTranslations(this.language);
+
+  static const LocalizationsDelegate<AppTranslations> delegate =
+      _AppTranslationsDelegate();
+
+  static AppTranslations of(BuildContext context) {
+    return Localizations.of<AppTranslations>(context, AppTranslations) ??
+        const AppTranslations(ExerciseCatalogLanguage.spanish);
+  }
+
+  bool get isEnglish => language == ExerciseCatalogLanguage.english;
+
+  // ==========================================
+  // Navegación y Shell (Tabs inferiores)
+  // ==========================================
+  String get tabHome => isEnglish ? 'Home' : 'Inicio';
+  String get tabRoutines => isEnglish ? 'Routines' : 'Rutinas';
+  String get tabNutrition => isEnglish ? 'Nutrition' : 'Nutrición';
+  String get tabHistory => isEnglish ? 'History' : 'Historial';
+  String get activeWorkoutMiniBar =>
+      isEnglish ? 'Workout in progress' : 'Entreno en curso';
+  String get resumeWorkout => isEnglish ? 'Resume workout' : 'Volver al entreno';
+
+  // ==========================================
+  // Inicio (Home Page)
+  // ==========================================
+  String get appTitle => 'Trazofit';
+  String get tooltipExercises =>
+      isEnglish ? 'Exercise library' : 'Biblioteca de ejercicios';
+  String get tooltipProfile =>
+      isEnglish ? 'Profile and Settings' : 'Perfil y Ajustes';
+  String helloAthlete(String name) =>
+      isEnglish ? 'Hello, $name' : 'Hola, $name';
+  String get defaultGuidance => isEnglish
+      ? 'Pepe is ready for your next workout.'
+      : 'Pepe está listo para tu siguiente entreno.';
+  String get workoutInProgress =>
+      isEnglish ? 'Workout in progress' : 'Entreno en curso';
+  String startRoutine(String name) =>
+      isEnglish ? 'Start $name' : 'Iniciar $name';
+  String get weeklyWorkouts =>
+      isEnglish ? 'Weekly workouts' : 'Entrenos semana';
+  String get volume => isEnglish ? 'Volume' : 'Volumen';
+  String get proteinToday => isEnglish ? 'Protein today' : 'Proteína hoy';
+  String get caloriesToday => isEnglish ? 'Calories' : 'Calorías';
+  String get exerciseLibrary =>
+      isEnglish ? 'Exercise library' : 'Biblioteca de ejercicios';
+  String get exerciseLibrarySubtitle => isEnglish
+      ? 'Step-by-step technique, common mistakes, and records'
+      : 'Técnica paso a paso, errores comunes y récords';
+
+  // ==========================================
+  // Rutinas (Routines Page)
+  // ==========================================
+  String get routinesTitle => isEnglish ? 'Routines' : 'Rutinas';
+  String get newRoutine => isEnglish ? 'New routine' : 'Nueva rutina';
+  String get searchRoutineHint =>
+      isEnglish ? 'Search routine' : 'Buscar rutina';
+  String get noRoutinesTitle => isEnglish ? 'No routines' : 'Sin rutinas';
+  String get noRoutinesMsg => isEnglish
+      ? 'Create your first routine to train faster.'
+      : 'Crea tu primera rutina para entrenar más rápido.';
+  String get createRoutine => isEnglish ? 'Create routine' : 'Crear rutina';
+  String get noResultsTitle => isEnglish ? 'No results' : 'Sin resultados';
+  String get noResultsMsg => isEnglish
+      ? 'Try searching with another routine name.'
+      : 'Prueba con otro nombre de rutina.';
+  String exercisesCount(int count) =>
+      isEnglish ? '$count exercises' : '$count ejercicios';
+  String get quickStart => isEnglish ? 'Start' : 'Iniciar';
+  String get edit => isEnglish ? 'Edit' : 'Editar';
+  String get duplicate => isEnglish ? 'Duplicate' : 'Duplicar';
+  String get delete => isEnglish ? 'Delete' : 'Eliminar';
+  String get customBadge => isEnglish ? 'Custom' : 'Personalizada';
+
+  // ==========================================
+  // Nutrición (Nutrition Page)
+  // ==========================================
+  String get nutritionTitle => isEnglish ? 'Nutrition' : 'Nutrición';
+  String get weeklySummary =>
+      isEnglish ? 'Weekly summary' : 'Resumen semanal';
+  String get myMeals => isEnglish ? 'My Meals' : 'Mis Comidas';
+  String get searchFoods => isEnglish ? 'Search foods' : 'Buscar alimentos';
+  String get today => isEnglish ? 'Today' : 'Hoy';
+  String get yesterday => isEnglish ? 'Yesterday' : 'Ayer';
+  String get tomorrow => isEnglish ? 'Tomorrow' : 'Mañana';
+  String get eaten => isEnglish ? 'Eaten' : 'Consumidas';
+  String get left => isEnglish ? 'left' : 'restantes';
+  String get over => isEnglish ? 'over' : 'de más';
+  String get kcalLeft => isEnglish ? 'kcal left' : 'kcal restantes';
+  String get kcalOver => isEnglish ? 'kcal over' : 'kcal de más';
+  String get protein => isEnglish ? 'Protein' : 'Proteína';
+  String get carbs => isEnglish ? 'Carbs' : 'Carbos';
+  String get fat => isEnglish ? 'Fat' : 'Grasas';
+  String get quickScan => isEnglish ? 'Scan' : 'Escanear';
+  String get quickSearch => isEnglish ? 'Search' : 'Buscar';
+  String get quickMyMeals => isEnglish ? 'My Meals' : 'Mis Comidas';
+  String get quickAdd => isEnglish ? 'Quick Add' : 'Rápido';
+  String get mealsToday => isEnglish ? 'Today\'s meals' : 'Comidas de hoy';
+  String get noFoodsLogged =>
+      isEnglish ? 'No foods logged' : 'Sin alimentos registrados';
+  String get breakfast => isEnglish ? 'Breakfast' : 'Desayuno';
+  String get lunch => isEnglish ? 'Lunch' : 'Comida';
+  String get snack => isEnglish ? 'Snack' : 'Merienda';
+  String get dinner => isEnglish ? 'Dinner' : 'Cena';
+
+  // ==========================================
+  // Historial (History Page)
+  // ==========================================
+  String get historyTitle => isEnglish ? 'History' : 'Historial';
+  String get tabWorkouts => isEnglish ? 'Workouts' : 'Entrenamientos';
+  String get tabBodyWeight => isEnglish ? 'Body weight' : 'Peso corporal';
+  String get noWorkoutsTitle =>
+      isEnglish ? 'No workouts yet' : 'Aún no hay entrenamientos';
+  String get noWorkoutsMsg => isEnglish
+      ? 'When you finish your first session, volume, records, and progress will appear here.'
+      : 'Cuando termines tu primera sesión, aquí verás volumen, récords y progresión.';
+  String get totalWorkouts => isEnglish ? 'Total workouts' : 'Total entrenos';
+  String get totalVolume => isEnglish ? 'Total volume' : 'Volumen total';
+  String get recentWorkouts =>
+      isEnglish ? 'Recent workouts' : 'Últimos entrenamientos';
+  String get duration => isEnglish ? 'Duration' : 'Duración';
+  String get sets => isEnglish ? 'Sets' : 'Series';
+  String get personalRecords => isEnglish ? 'Records' : 'Récords';
+  String get logWeight => isEnglish ? 'Log weight' : 'Registrar peso';
+  String get weightEvolution =>
+      isEnglish ? 'Body weight evolution' : 'Evolución de peso corporal';
+  String get noWeightRecordsTitle =>
+      isEnglish ? 'No weight records' : 'Sin registros de peso';
+  String get noWeightRecordsMsg => isEnglish
+      ? 'Log your weight to see your progress chart over time.'
+      : 'Registra tu peso para ver la gráfica de evolución temporal.';
+  String get latestWeight => isEnglish ? 'Latest weight' : 'Último peso';
+  String get weeklyAverage => isEnglish ? '7-day average' : 'Media 7 días';
+  String get totalChange => isEnglish ? 'Total change' : 'Cambio total';
+  String get weightHistory => isEnglish ? 'Weight log' : 'Historial de peso';
+  String recordsCount(int count) =>
+      isEnglish ? '$count records' : '$count registros';
+
+  // ==========================================
+  // Perfil y Ajustes (Profile Page)
+  // ==========================================
+  String get profileTitle => isEnglish ? 'Profile & Settings' : 'Perfil y Ajustes';
+  String get editProfileTooltip => isEnglish ? 'Edit profile' : 'Editar perfil';
+  String get editDetailsAndGoals =>
+      isEnglish ? 'Edit details and goals' : 'Editar datos y objetivos';
+  String get dailyNutritionGoalsTitle =>
+      isEnglish ? 'Daily nutrition targets' : 'Objetivos diarios de nutrición';
+  String get dailyNutritionGoalsSubtitle => isEnglish
+      ? 'Macros and calories tailored to your goal.'
+      : 'Macros y calorías calculados para tu objetivo.';
+  String get targetCalories =>
+      isEnglish ? 'Target calories' : 'Calorías objetivo';
+  String get targetProtein =>
+      isEnglish ? 'Target protein' : 'Proteína objetivo';
+  String get targetCarbs => isEnglish ? 'Carbohydrates' : 'Carbohidratos';
+  String get targetFats => isEnglish ? 'Fats' : 'Grasas';
+  String get recommendedWater =>
+      isEnglish ? 'Recommended water' : 'Agua recomendada';
+  String get physicalStatsTitle =>
+      isEnglish ? 'Physical & workout stats' : 'Datos físicos y entrenamiento';
+  String get physicalStatsSubtitle => isEnglish
+      ? 'Baseline information on your current fitness.'
+      : 'Información base de tu estado físico actual.';
+  String get physicalGoal => isEnglish ? 'Fitness goal' : 'Objetivo físico';
+  String get currentWeight => isEnglish ? 'Current weight' : 'Peso actual';
+  String get height => isEnglish ? 'Height' : 'Altura';
+  String get level => isEnglish ? 'Level' : 'Nivel';
+  String get dailyActivity => isEnglish ? 'Daily activity' : 'Actividad diaria';
+  String get trainingDaysLabel =>
+      isEnglish ? 'Training days / week' : 'Días de entreno / semana';
+  String trainingDaysValue(int days) =>
+      isEnglish ? '$days days' : '$days días';
+  String get typicalTime => isEnglish ? 'Typical time' : 'Hora habitual';
+
+  String get languageSectionTitle =>
+      isEnglish ? 'Language and Preferences' : 'Idioma y Preferencias';
+  String get languageSectionSubtitle => isEnglish
+      ? 'Select the language for the app interface and exercise library.'
+      : 'Selecciona el idioma de la aplicación y la biblioteca de ejercicios.';
+  String get systemLanguage =>
+      isEnglish ? 'App language' : 'Idioma del sistema';
+  String get systemLanguageSubtitle => isEnglish
+      ? 'Updates the app interface and exercise names instantly.'
+      : 'Español por defecto. Actualiza la interfaz al instante.';
+  String get spanishLabel => 'Español 🇪🇸';
+  String get englishLabel => 'English 🇬🇧';
+
+  String get backupSectionTitle =>
+      isEnglish ? 'Local backup' : 'Copia de seguridad local';
+  String get backupSectionSubtitle => isEnglish
+      ? 'Export your routines and logs to a JSON file or restore them anytime.'
+      : 'Exporta tus rutinas y registros a un archivo JSON o restáuralos cuando quieras.';
+  String get exportBackup =>
+      isEnglish ? 'Export backup' : 'Exportar copia de seguridad';
+  String get importBackup =>
+      isEnglish ? 'Restore from file' : 'Restaurar desde archivo';
+
+  String get cloudSyncTitle =>
+      isEnglish ? 'Cloud synchronization' : 'Sincronización en la nube';
+  String get cloudSyncActive =>
+      isEnglish ? 'Active cloud synchronization' : 'Sincronización activa con la nube';
+  String get localModeTitle =>
+      isEnglish ? 'Local mode (no sync)' : 'Modo local (sin sincronización)';
+  String get localModeSubtitle => isEnglish
+      ? 'Your data is only stored on this device. Connect an account to back up your data to the cloud.'
+      : 'Tus datos solo se guardan en este dispositivo. Conecta una cuenta para respaldar tus datos en la nube.';
+  String get syncNow => isEnglish ? 'Sync now' : 'Sincronizar ahora';
+  String get logOut => isEnglish ? 'Log out' : 'Cerrar sesión';
+  String get connectAccount =>
+      isEnglish ? 'Log in / Connect account' : 'Iniciar sesión / Conectar cuenta';
+  String get logOutConfirmTitle =>
+      isEnglish ? 'Log out?' : '¿Cerrar sesión?';
+  String get logOutConfirmMsg => isEnglish
+      ? 'You will be logged out of this device and return to the login screen. Your cloud data remains backed up.'
+      : 'Se cerrará tu sesión en este dispositivo y volverás a la pantalla de acceso. Tus datos en la nube seguirán respaldados.';
+  String get cancel => isEnglish ? 'Cancel' : 'Cancelar';
+
+  // ==========================================
+  // Helpers para Enums
+  // ==========================================
+  String mealTypeName(MealType meal) {
+    return switch (meal) {
+      MealType.breakfast => breakfast,
+      MealType.lunch => lunch,
+      MealType.snacks => snack,
+      MealType.dinner => dinner,
+    };
+  }
+
+  String fitnessGoalName(FitnessGoal goal) {
+    if (!isEnglish) return goal.label;
+    return switch (goal) {
+      FitnessGoal.bulk => 'Bulking',
+      FitnessGoal.fatLoss => 'Fat loss',
+      FitnessGoal.maintenance => 'Maintenance',
+      FitnessGoal.recomposition => 'Recomposition',
+      FitnessGoal.bikini => 'Summer Shape',
+    };
+  }
+
+  String fitnessGoalGuidance(FitnessGoal goal) {
+    if (!isEnglish) return goal.guidance;
+    return switch (goal) {
+      FitnessGoal.bulk =>
+        'Increase weights steadily and prioritize eating enough.',
+      FitnessGoal.fatLoss => 'Maintain your deficit and protect your strength.',
+      FitnessGoal.maintenance =>
+        'Consistency, proper form, and steady energy.',
+      FitnessGoal.recomposition =>
+        'High protein, progressive overload, and patience.',
+      FitnessGoal.bikini =>
+        'Moderate deficit, daily steps, and consistency.',
+    };
+  }
+
+  String trainingLevelName(TrainingLevel level) {
+    if (!isEnglish) return level.label;
+    return switch (level) {
+      TrainingLevel.beginner => 'Beginner',
+      TrainingLevel.intermediate => 'Intermediate',
+      TrainingLevel.advanced => 'Advanced',
+    };
+  }
+
+  String activityLevelName(ActivityLevel level) {
+    if (!isEnglish) return level.label;
+    return switch (level) {
+      ActivityLevel.sedentary => 'Sedentary',
+      ActivityLevel.light => 'Light activity',
+      ActivityLevel.moderate => 'Moderate activity',
+      ActivityLevel.high => 'High activity',
+      ActivityLevel.athlete => 'Very active',
+    };
+  }
+
+  String sexName(Sex sex) {
+    if (!isEnglish) return sex.label;
+    return switch (sex) {
+      Sex.male => 'Male',
+      Sex.female => 'Female',
+      Sex.other => 'Other',
+    };
+  }
+}

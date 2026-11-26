@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
@@ -41,7 +42,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Historial'),
+        title: Text(context.tr.historyTitle),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(48),
           child: Container(
@@ -61,14 +62,14 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
               unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
               labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
               dividerColor: Colors.transparent,
-              tabs: const [
+              tabs: [
                 Tab(
-                  icon: Icon(Icons.fitness_center_rounded, size: 18),
-                  text: 'Entrenamientos',
+                  icon: const Icon(Icons.fitness_center_rounded, size: 18),
+                  text: context.tr.tabWorkouts,
                 ),
                 Tab(
-                  icon: Icon(Icons.monitor_weight_rounded, size: 18),
-                  text: 'Peso corporal',
+                  icon: const Icon(Icons.monitor_weight_rounded, size: 18),
+                  text: context.tr.tabBodyWeight,
                 ),
               ],
             ),
@@ -102,10 +103,9 @@ class _WorkoutsHistoryView extends ConsumerWidget {
     final language = state.profile?.exerciseLanguage.code ?? 'es';
 
     if (sessions.isEmpty) {
-      return const EmptyState(
-        title: 'Aún no hay entrenamientos',
-        message:
-            'Cuando termines tu primera sesión, aquí verás volumen, récords y progresión.',
+      return EmptyState(
+        title: context.tr.noWorkoutsTitle,
+        message: context.tr.noWorkoutsMsg,
       );
     }
 
@@ -116,7 +116,7 @@ class _WorkoutsHistoryView extends ConsumerWidget {
           children: [
             Expanded(
               child: MetricCard(
-                title: 'Entrenos semana',
+                title: context.tr.weeklyWorkouts,
                 value: '${state.weeklyWorkouts}',
                 icon: Icons.calendar_month_outlined,
               ),
@@ -124,7 +124,7 @@ class _WorkoutsHistoryView extends ConsumerWidget {
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: MetricCard(
-                title: 'Volumen semana',
+                title: context.tr.isEnglish ? 'Weekly volume' : 'Volumen semana',
                 value: '${state.weeklyVolume.round()} kg',
                 icon: Icons.bar_chart_outlined,
               ),
@@ -132,9 +132,11 @@ class _WorkoutsHistoryView extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: AppSpacing.xl),
-        const AppSectionHeader(
-          title: 'Tus sesiones',
-          subtitle: 'Cada entreno queda guardado con duración, volumen y PRs.',
+        AppSectionHeader(
+          title: context.tr.isEnglish ? 'Your sessions' : 'Tus sesiones',
+          subtitle: context.tr.isEnglish
+              ? 'Every workout is saved with duration, volume and PRs.'
+              : 'Cada entreno queda guardado con duración, volumen y PRs.',
         ),
         const SizedBox(height: AppSpacing.md),
         ...sessions.map(
@@ -188,7 +190,8 @@ class _WorkoutsHistoryView extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.xl),
-        const AppSectionHeader(title: 'Récords personales'),
+        AppSectionHeader(
+            title: context.tr.isEnglish ? 'Personal records' : 'Récords personales'),
         const SizedBox(height: AppSpacing.md),
         ...state.exercises.map((exercise) {
           final pr = ref
@@ -263,16 +266,19 @@ class _BodyWeightHistoryViewState
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'Evolución del peso',
+              context.tr.weightEvolution,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w800,
               ),
             ),
             SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: '1M', label: Text('1M')),
-                ButtonSegment(value: '3M', label: Text('3M')),
-                ButtonSegment(value: 'Todo', label: Text('Todo')),
+              segments: [
+                const ButtonSegment(value: '1M', label: Text('1M')),
+                const ButtonSegment(value: '3M', label: Text('3M')),
+                ButtonSegment(
+                  value: 'Todo',
+                  label: Text(context.tr.isEnglish ? 'All' : 'Todo'),
+                ),
               ],
               selected: {_rangeFilter},
               onSelectionChanged: (val) {
@@ -314,13 +320,19 @@ class _BodyWeightHistoryViewState
                       const SizedBox(height: 8),
                       Text(
                         filteredMetrics.isEmpty
-                            ? 'No hay registros de peso'
-                            : 'Registra al menos 2 pesos para ver la curva',
+                            ? (context.tr.isEnglish
+                                ? 'No weight records'
+                                : 'No hay registros de peso')
+                            : (context.tr.isEnglish
+                                ? 'Log at least 2 weights to see the curve'
+                                : 'Registra al menos 2 pesos para ver la curva'),
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Pulsa "+ Registrar peso" para empezar.',
+                        context.tr.isEnglish
+                            ? 'Tap "+ Log weight" to start.'
+                            : 'Pulsa "+ Registrar peso" para empezar.',
                         style: theme.textTheme.bodySmall,
                       ),
                     ],
@@ -338,7 +350,7 @@ class _BodyWeightHistoryViewState
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'Registros guardados (${allMetrics.length})',
+              '${context.tr.isEnglish ? 'Logged entries' : 'Registros guardados'} (${allMetrics.length})',
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w800,
               ),
@@ -346,7 +358,7 @@ class _BodyWeightHistoryViewState
             TextButton.icon(
               onPressed: () => _openWeightDialog(context, controller),
               icon: const Icon(Icons.add, size: 16),
-              label: const Text('Añadir'),
+              label: Text(context.tr.isEnglish ? 'Add' : 'Añadir'),
             ),
           ],
         ),
@@ -435,15 +447,24 @@ class _BodyWeightHistoryViewState
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
-          final monthNames = [
+          final monthNamesEs = [
             'ene', 'feb', 'mar', 'abr', 'may', 'jun',
             'jul', 'ago', 'sep', 'oct', 'nov', 'dic'
           ];
+          final monthNamesEn = [
+            'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+            'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+          ];
+          final monthNames = context.tr.isEnglish ? monthNamesEn : monthNamesEs;
           final dateStr =
               '${selectedDate.day} ${monthNames[selectedDate.month - 1]} ${selectedDate.year}';
 
           return AlertDialog(
-            title: Text(isEditing ? 'Editar peso' : 'Registrar peso corporal'),
+            title: Text(isEditing
+                ? (context.tr.isEnglish ? 'Edit weight' : 'Editar peso')
+                : (context.tr.isEnglish
+                    ? 'Log body weight'
+                    : 'Registrar peso corporal')),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -454,8 +475,10 @@ class _BodyWeightHistoryViewState
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     autofocus: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Peso corporal *',
+                    decoration: InputDecoration(
+                      labelText: context.tr.isEnglish
+                          ? 'Body weight *'
+                          : 'Peso corporal *',
                       suffixText: 'kg',
                       hintText: 'Ej. 74.5',
                     ),
@@ -468,7 +491,7 @@ class _BodyWeightHistoryViewState
                         initialDate: selectedDate,
                         firstDate: DateTime(2020),
                         lastDate: DateTime(2030),
-                        locale: const Locale('es', 'ES'),
+                        locale: Locale(context.tr.language.code),
                       );
                       if (picked != null) {
                         setDialogState(() => selectedDate = picked);
@@ -504,9 +527,13 @@ class _BodyWeightHistoryViewState
                   const SizedBox(height: AppSpacing.md),
                   TextField(
                     controller: notesCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Notas (opcional)',
-                      hintText: 'Ej. En ayunas, post-entreno...',
+                    decoration: InputDecoration(
+                      labelText: context.tr.isEnglish
+                          ? 'Notes (optional)'
+                          : 'Notas (opcional)',
+                      hintText: context.tr.isEnglish
+                          ? 'E.g. Fasting, post-workout...'
+                          : 'Ej. En ayunas, post-entreno...',
                     ),
                   ),
                 ],
@@ -515,7 +542,7 @@ class _BodyWeightHistoryViewState
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('Cancelar'),
+                child: Text(context.tr.cancel),
               ),
               FilledButton(
                 onPressed: () async {
@@ -524,8 +551,10 @@ class _BodyWeightHistoryViewState
                           0;
                   if (weight <= 20 || weight >= 350) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Por favor, indica un peso válido.'),
+                      SnackBar(
+                        content: Text(context.tr.isEnglish
+                            ? 'Please enter a valid weight.'
+                            : 'Por favor, indica un peso válido.'),
                       ),
                     );
                     return;
@@ -543,13 +572,15 @@ class _BodyWeightHistoryViewState
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(
-                          'Peso de ${weight.toStringAsFixed(1)} kg registrado.',
+                          context.tr.isEnglish
+                              ? 'Weight of ${weight.toStringAsFixed(1)} kg saved.'
+                              : 'Peso de ${weight.toStringAsFixed(1)} kg registrado.',
                         ),
                       ),
                     );
                   }
                 },
-                child: const Text('Guardar'),
+                child: Text(context.tr.isEnglish ? 'Save' : 'Guardar'),
               ),
             ],
           );
@@ -614,19 +645,24 @@ class _WeightHeroCard extends StatelessWidget {
     IconData changeIcon;
 
     if (weeklyChange == null) {
-      changeText = 'Primer registro';
+      changeText = context.tr.isEnglish ? 'First entry' : 'Primer registro';
       changeColor = theme.colorScheme.onSurfaceVariant;
       changeIcon = Icons.remove;
     } else if (weeklyChange! > 0) {
-      changeText = '+${weeklyChange!.toStringAsFixed(1)} kg esta sem.';
+      changeText = context.tr.isEnglish
+          ? '+${weeklyChange!.toStringAsFixed(1)} kg this wk'
+          : '+${weeklyChange!.toStringAsFixed(1)} kg esta sem.';
       changeColor = const Color(0xFF3B82F6);
       changeIcon = Icons.arrow_upward_rounded;
     } else if (weeklyChange! < 0) {
-      changeText = '${weeklyChange!.toStringAsFixed(1)} kg esta sem.';
+      changeText = context.tr.isEnglish
+          ? '${weeklyChange!.toStringAsFixed(1)} kg this wk'
+          : '${weeklyChange!.toStringAsFixed(1)} kg esta sem.';
       changeColor = const Color(0xFF10B981);
       changeIcon = Icons.arrow_downward_rounded;
     } else {
-      changeText = 'Sin cambio semanal';
+      changeText =
+          context.tr.isEnglish ? 'No weekly change' : 'Sin cambio semanal';
       changeColor = theme.colorScheme.onSurfaceVariant;
       changeIcon = Icons.remove;
     }
@@ -654,7 +690,7 @@ class _WeightHeroCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Peso actual',
+                context.tr.currentWeight,
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w700,
@@ -711,7 +747,7 @@ class _WeightHeroCard extends StatelessWidget {
           FilledButton.icon(
             onPressed: onAddWeight,
             icon: const Icon(Icons.add),
-            label: const Text('Registrar peso'),
+            label: Text(context.tr.logWeight),
           ),
         ],
       ),
