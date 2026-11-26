@@ -180,20 +180,27 @@ extension MealTypeLabel on MealType {
   String get label {
     return switch (this) {
       MealType.breakfast => 'Desayuno',
-      MealType.lunch => 'Almuerzo',
+      MealType.lunch => 'Comida',
       MealType.dinner => 'Cena',
-      MealType.snacks => 'Snacks',
+      MealType.snacks => 'Merienda',
     };
   }
 
   String get shortLabel {
     return switch (this) {
       MealType.breakfast => 'Desayuno',
-      MealType.lunch => 'Almuerzo',
+      MealType.lunch => 'Comida',
       MealType.dinner => 'Cena',
-      MealType.snacks => 'Snack',
+      MealType.snacks => 'Merienda',
     };
   }
+
+  static const inDayOrder = [
+    MealType.breakfast,
+    MealType.lunch,
+    MealType.snacks,
+    MealType.dinner,
+  ];
 }
 
 extension WorkoutPrivacyLabel on WorkoutPrivacy {
@@ -1431,6 +1438,7 @@ class FoodLogEntry {
     required this.proteinG,
     required this.carbsG,
     required this.fatG,
+    this.customMealId,
   });
 
   final String id;
@@ -1443,8 +1451,37 @@ class FoodLogEntry {
   final double proteinG;
   final double carbsG;
   final double fatG;
+  final String? customMealId;
 
   String get day => dateKey(loggedAt);
+
+  FoodLogEntry copyWith({
+    String? id,
+    FoodProduct? product,
+    DateTime? loggedAt,
+    MealType? mealType,
+    double? quantityGrams,
+    double? servings,
+    double? calories,
+    double? proteinG,
+    double? carbsG,
+    double? fatG,
+    String? customMealId,
+  }) {
+    return FoodLogEntry(
+      id: id ?? this.id,
+      product: product ?? this.product,
+      loggedAt: loggedAt ?? this.loggedAt,
+      mealType: mealType ?? this.mealType,
+      quantityGrams: quantityGrams ?? this.quantityGrams,
+      servings: servings ?? this.servings,
+      calories: calories ?? this.calories,
+      proteinG: proteinG ?? this.proteinG,
+      carbsG: carbsG ?? this.carbsG,
+      fatG: fatG ?? this.fatG,
+      customMealId: customMealId ?? this.customMealId,
+    );
+  }
 
   Map<String, dynamic> toJson() {
     return {
@@ -1458,6 +1495,7 @@ class FoodLogEntry {
       'proteinG': proteinG,
       'carbsG': carbsG,
       'fatG': fatG,
+      'customMealId': customMealId,
     };
   }
 
@@ -1480,6 +1518,7 @@ class FoodLogEntry {
       proteinG: (json['proteinG'] as num?)?.toDouble() ?? 0,
       carbsG: (json['carbsG'] as num?)?.toDouble() ?? 0,
       fatG: (json['fatG'] as num?)?.toDouble() ?? 0,
+      customMealId: json['customMealId']?.toString(),
     );
   }
 }
@@ -1505,6 +1544,148 @@ class FoodMacroTotals {
   );
 }
 
+class CustomMealIngredient {
+  const CustomMealIngredient({
+    required this.id,
+    required this.name,
+    required this.quantityGrams,
+    required this.calories,
+    required this.proteinG,
+    required this.carbsG,
+    required this.fatG,
+  });
+
+  final String id;
+  final String name;
+  final double quantityGrams;
+  final double calories;
+  final double proteinG;
+  final double carbsG;
+  final double fatG;
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'quantityGrams': quantityGrams,
+      'calories': calories,
+      'proteinG': proteinG,
+      'carbsG': carbsG,
+      'fatG': fatG,
+    };
+  }
+
+  factory CustomMealIngredient.fromJson(Map<String, dynamic> json) {
+    return CustomMealIngredient(
+      id: json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? 'Ingrediente',
+      quantityGrams: (json['quantityGrams'] as num?)?.toDouble() ?? 0,
+      calories: (json['calories'] as num?)?.toDouble() ?? 0,
+      proteinG: (json['proteinG'] as num?)?.toDouble() ?? 0,
+      carbsG: (json['carbsG'] as num?)?.toDouble() ?? 0,
+      fatG: (json['fatG'] as num?)?.toDouble() ?? 0,
+    );
+  }
+}
+
+class CustomMeal {
+  const CustomMeal({
+    required this.id,
+    required this.name,
+    this.photoUrl = '',
+    this.localPhotoPath = '',
+    this.notes = '',
+    this.ingredients = const [],
+    required this.calories,
+    required this.proteinG,
+    required this.carbsG,
+    required this.fatG,
+    required this.createdAt,
+    this.isManual = false,
+  });
+
+  final String id;
+  final String name;
+  final String photoUrl;
+  final String localPhotoPath;
+  final String notes;
+  final List<CustomMealIngredient> ingredients;
+  final double calories;
+  final double proteinG;
+  final double carbsG;
+  final double fatG;
+  final DateTime createdAt;
+  final bool isManual;
+
+  bool get hasPhoto => localPhotoPath.trim().isNotEmpty || photoUrl.trim().isNotEmpty;
+
+  CustomMeal copyWith({
+    String? id,
+    String? name,
+    String? photoUrl,
+    String? localPhotoPath,
+    String? notes,
+    List<CustomMealIngredient>? ingredients,
+    double? calories,
+    double? proteinG,
+    double? carbsG,
+    double? fatG,
+    DateTime? createdAt,
+    bool? isManual,
+  }) {
+    return CustomMeal(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      photoUrl: photoUrl ?? this.photoUrl,
+      localPhotoPath: localPhotoPath ?? this.localPhotoPath,
+      notes: notes ?? this.notes,
+      ingredients: ingredients ?? this.ingredients,
+      calories: calories ?? this.calories,
+      proteinG: proteinG ?? this.proteinG,
+      carbsG: carbsG ?? this.carbsG,
+      fatG: fatG ?? this.fatG,
+      createdAt: createdAt ?? this.createdAt,
+      isManual: isManual ?? this.isManual,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'photoUrl': photoUrl,
+      'localPhotoPath': localPhotoPath,
+      'notes': notes,
+      'ingredients': ingredients.map((item) => item.toJson()).toList(),
+      'calories': calories,
+      'proteinG': proteinG,
+      'carbsG': carbsG,
+      'fatG': fatG,
+      'createdAt': createdAt.toIso8601String(),
+      'isManual': isManual,
+    };
+  }
+
+  factory CustomMeal.fromJson(Map<String, dynamic> json) {
+    return CustomMeal(
+      id: json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? 'Comida',
+      photoUrl: json['photoUrl']?.toString() ?? '',
+      localPhotoPath: json['localPhotoPath']?.toString() ?? '',
+      notes: json['notes']?.toString() ?? '',
+      ingredients: (json['ingredients'] as List? ?? const [])
+          .map((item) => CustomMealIngredient.fromJson(Map<String, dynamic>.from(item as Map)))
+          .toList(),
+      calories: (json['calories'] as num?)?.toDouble() ?? 0,
+      proteinG: (json['proteinG'] as num?)?.toDouble() ?? 0,
+      carbsG: (json['carbsG'] as num?)?.toDouble() ?? 0,
+      fatG: (json['fatG'] as num?)?.toDouble() ?? 0,
+      createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '') ?? DateTime.now(),
+      isManual: json['isManual'] as bool? ?? false,
+    );
+  }
+}
+
 class AppState {
   const AppState({
     required this.bootstrapped,
@@ -1522,6 +1703,7 @@ class AppState {
     required this.recentFoods,
     required this.favoriteFoods,
     required this.customFoods,
+    required this.customMeals,
     required this.favoriteRecipeIds,
     required this.friends,
     required this.workoutPosts,
@@ -1545,6 +1727,7 @@ class AppState {
   final List<FoodProduct> recentFoods;
   final List<FoodProduct> favoriteFoods;
   final List<FoodProduct> customFoods;
+  final List<CustomMeal> customMeals;
   final List<String> favoriteRecipeIds;
   final List<FriendProfile> friends;
   final List<WorkoutSharePost> workoutPosts;
@@ -1590,6 +1773,7 @@ class AppState {
     List<FoodProduct>? recentFoods,
     List<FoodProduct>? favoriteFoods,
     List<FoodProduct>? customFoods,
+    List<CustomMeal>? customMeals,
     List<String>? favoriteRecipeIds,
     List<FriendProfile>? friends,
     List<WorkoutSharePost>? workoutPosts,
@@ -1617,6 +1801,7 @@ class AppState {
       recentFoods: recentFoods ?? this.recentFoods,
       favoriteFoods: favoriteFoods ?? this.favoriteFoods,
       customFoods: customFoods ?? this.customFoods,
+      customMeals: customMeals ?? this.customMeals,
       favoriteRecipeIds: favoriteRecipeIds ?? this.favoriteRecipeIds,
       friends: friends ?? this.friends,
       workoutPosts: workoutPosts ?? this.workoutPosts,
@@ -1646,6 +1831,7 @@ class AppState {
       'recentFoods': recentFoods.map((item) => item.toJson()).toList(),
       'favoriteFoods': favoriteFoods.map((item) => item.toJson()).toList(),
       'customFoods': customFoods.map((item) => item.toJson()).toList(),
+      'customMeals': customMeals.map((item) => item.toJson()).toList(),
       'favoriteRecipeIds': favoriteRecipeIds,
       'friends': friends.map((item) => item.toJson()).toList(),
       'workoutPosts': workoutPosts.map((item) => item.toJson()).toList(),
@@ -1710,6 +1896,9 @@ class AppState {
       customFoods: (json['customFoods'] as List? ?? const [])
           .map((item) => FoodProduct.fromJson(Map<String, dynamic>.from(item)))
           .toList(),
+      customMeals: (json['customMeals'] as List? ?? const [])
+          .map((item) => CustomMeal.fromJson(Map<String, dynamic>.from(item as Map)))
+          .toList(),
       favoriteRecipeIds: (json['favoriteRecipeIds'] as List? ?? const [])
           .map((item) => item.toString())
           .toList(),
@@ -1771,6 +1960,7 @@ class AppState {
       recentFoods: const [],
       favoriteFoods: const [],
       customFoods: const [],
+      customMeals: _seedCustomMeals(),
       favoriteRecipeIds: const [],
       friends: const [],
       workoutPosts: const [],
@@ -1779,6 +1969,63 @@ class AppState {
       errorMessage: null,
     );
   }
+}
+
+List<CustomMeal> _seedCustomMeals() {
+  return [
+    CustomMeal(
+      id: 'seed-meal-1',
+      name: 'Batido de proteínas con avena',
+      notes: 'Proteína whey, copos de avena y leche desnatada',
+      calories: 380,
+      proteinG: 42,
+      carbsG: 40,
+      fatG: 5,
+      createdAt: DateTime.now(),
+      isManual: false,
+      ingredients: const [
+        CustomMealIngredient(
+          id: 'ing-1',
+          name: 'Proteína Whey',
+          quantityGrams: 30,
+          calories: 120,
+          proteinG: 24,
+          carbsG: 2,
+          fatG: 1.5,
+        ),
+        CustomMealIngredient(
+          id: 'ing-2',
+          name: 'Copos de avena',
+          quantityGrams: 50,
+          calories: 185,
+          proteinG: 6.5,
+          carbsG: 30,
+          fatG: 3.5,
+        ),
+        CustomMealIngredient(
+          id: 'ing-3',
+          name: 'Leche desnatada',
+          quantityGrams: 200,
+          calories: 75,
+          proteinG: 7,
+          carbsG: 10,
+          fatG: 0.5,
+        ),
+      ],
+    ),
+    CustomMeal(
+      id: 'seed-meal-2',
+      name: 'Bol de yogur griego con arándanos',
+      notes: 'Yogur griego natural con arándanos frescos',
+      calories: 220,
+      proteinG: 18,
+      carbsG: 15,
+      fatG: 8,
+      createdAt: DateTime.now(),
+      isManual: true,
+      ingredients: const [],
+    ),
+  ];
 }
 
 FitnessHabit _mergeSeedHabit(FitnessHabit seed, FitnessHabit? saved) {

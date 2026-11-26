@@ -794,9 +794,16 @@ class _MacroFieldGrid extends StatelessWidget {
 }
 
 class FoodLogEditorPage extends ConsumerStatefulWidget {
-  const FoodLogEditorPage({super.key, required this.product});
+  const FoodLogEditorPage({
+    super.key,
+    required this.product,
+    this.initialMealType,
+    this.initialDate,
+  });
 
   final FoodProduct? product;
+  final MealType? initialMealType;
+  final DateTime? initialDate;
 
   @override
   ConsumerState<FoodLogEditorPage> createState() => _FoodLogEditorPageState();
@@ -805,22 +812,47 @@ class FoodLogEditorPage extends ConsumerStatefulWidget {
 class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
   final _grams = TextEditingController();
   final _servings = TextEditingController(text: '1');
+  final _calPer100 = TextEditingController();
+  final _protPer100 = TextEditingController();
+  final _carbsPer100 = TextEditingController();
+  final _fatPer100 = TextEditingController();
+
   String _mode = 'grams';
-  MealType _mealType = MealType.lunch;
+  late MealType _mealType;
+  late DateTime _loggedDate;
+  bool _editNutriments = false;
 
   FoodProduct get product => widget.product!;
 
   @override
   void initState() {
     super.initState();
-    final serving = widget.product?.servingQuantityG ?? 100;
+    _mealType = widget.initialMealType ?? MealType.lunch;
+    _loggedDate = widget.initialDate ?? DateTime.now();
+    final p = widget.product;
+    final serving = p?.servingQuantityG ?? 100;
     _grams.text = serving.toStringAsFixed(0);
+
+    if (p != null) {
+      _calPer100.text = p.caloriesPer100g.toStringAsFixed(0);
+      _protPer100.text = p.proteinPer100g.toStringAsFixed(1);
+      _carbsPer100.text = p.carbsPer100g.toStringAsFixed(1);
+      _fatPer100.text = p.fatPer100g.toStringAsFixed(1);
+      // Si faltan macros o son 0 en Open Food Facts, activar edición por defecto
+      if (p.caloriesPer100g == 0 && p.proteinPer100g == 0) {
+        _editNutriments = true;
+      }
+    }
   }
 
   @override
   void dispose() {
     _grams.dispose();
     _servings.dispose();
+    _calPer100.dispose();
+    _protPer100.dispose();
+    _carbsPer100.dispose();
+    _fatPer100.dispose();
     super.dispose();
   }
 
@@ -840,10 +872,14 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
     final grams = _currentGrams();
     final servings = grams / max(1, product.servingQuantityG);
     final factor = grams / 100;
-    final calories = product.caloriesPer100g * factor;
-    final protein = product.proteinPer100g * factor;
-    final carbs = product.carbsPer100g * factor;
-    final fat = product.fatPer100g * factor;
+    final calPer100 = double.tryParse(_calPer100.text.replaceAll(',', '.')) ?? product.caloriesPer100g;
+    final protPer100 = double.tryParse(_protPer100.text.replaceAll(',', '.')) ?? product.proteinPer100g;
+    final carbsPer100 = double.tryParse(_carbsPer100.text.replaceAll(',', '.')) ?? product.carbsPer100g;
+    final fatPer100 = double.tryParse(_fatPer100.text.replaceAll(',', '.')) ?? product.fatPer100g;
+    final calories = calPer100 * factor;
+    final protein = protPer100 * factor;
+    final carbs = carbsPer100 * factor;
+    final fat = fatPer100 * factor;
     final isFavorite = ref
         .watch(trazofitControllerProvider)
         .favoriteFoods
@@ -956,7 +992,104 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                 _QuickAmount(label: '200 g', onTap: () => _setGrams(200)),
               ],
             ),
-            const SizedBox(height: AppSpacing.xl),
+            const SizedBox(height: AppSpacing.md),
+            // Opción de ajustar valores por cada 100g (inspirado en OpenNutriTracker)
+            Row(
+              children: [
+                if (product.caloriesPer100g == 0 && product.proteinPer100g == 0)
+                  const Expanded(
+                    child: Text(
+                      '⚠️ Datos incompletos en Open Food Facts. Ajusta los valores:',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.orange,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  )
+                else
+                  const Spacer(),
+                TextButton.icon(
+                  onPressed: () => setState(() => _editNutriments = !_editNutriments),
+                  icon: Icon(_editNutriments ? Icons.check : Icons.tune_rounded, size: 16),
+                  label: Text(_editNutriments ? 'Listo' : 'Ajustar valores / 100g'),
+                ),
+              ],
+            ),
+            if (_editNutriments) ...[
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Editar macros por cada 100 g',
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _calPer100,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Kcal / 100g',
+                                suffixText: 'kcal',
+                              ),
+                              onChanged: (_) => setState(() {}),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: TextField(
+                              controller: _protPer100,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Proteína',
+                                suffixText: 'g',
+                              ),
+                              onChanged: (_) => setState(() {}),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _carbsPer100,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Carbos',
+                                suffixText: 'g',
+                              ),
+                              onChanged: (_) => setState(() {}),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: TextField(
+                              controller: _fatPer100,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Grasas',
+                                suffixText: 'g',
+                              ),
+                              onChanged: (_) => setState(() {}),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            const SizedBox(height: AppSpacing.lg),
             _ConsumedMacrosCard(
               grams: grams,
               servings: servings,
@@ -976,11 +1109,22 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                             mealType: _mealType,
                             quantityGrams: grams,
                             servings: servings,
+                            loggedAt: _loggedDate,
+                            customCalories: calories,
+                            customProtein: protein,
+                            customCarbs: carbs,
+                            customFat: fat,
                           );
-                      if (context.mounted) context.go(AppRoutes.nutrition);
+                      if (context.mounted) {
+                        if (context.canPop()) {
+                          context.pop();
+                        } else {
+                          context.go(AppRoutes.nutrition);
+                        }
+                      }
                     },
               icon: const Icon(Icons.check),
-              label: const Text('Registrar en hoy'),
+              label: Text('Registrar en ${_mealType.label}'),
             ),
           ],
         ),

@@ -7,6 +7,7 @@ import '../../features/history/presentation/pages/history_page.dart';
 import '../../features/home/presentation/pages/app_shell.dart';
 import '../../features/home/presentation/pages/home_page.dart';
 import '../../features/nutrition/presentation/pages/food_tracking_pages.dart';
+import '../../features/nutrition/presentation/pages/custom_meals_pages.dart';
 import '../../features/nutrition/presentation/pages/nutrition_page.dart';
 import '../../features/onboarding/presentation/pages/onboarding_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
@@ -31,6 +32,8 @@ abstract final class AppRoutes {
   static const foodSearch = '/nutrition/search';
   static const foodLog = '/nutrition/log';
   static const newFoodProduct = '/nutrition/products/new';
+  static const customMeals = '/nutrition/my-meals';
+  static const newCustomMeal = '/nutrition/my-meals/new';
   static const editProfile = '/profile/edit';
 }
 
@@ -144,13 +147,31 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.foodLog,
-        builder: (context, state) => FoodLogEditorPage(
-          product: state.extra is FoodProduct ? state.extra as FoodProduct : null,
-        ),
+        builder: (context, state) {
+          if (state.extra is FoodProduct) {
+            return FoodLogEditorPage(product: state.extra as FoodProduct);
+          } else if (state.extra is Map<String, dynamic>) {
+            final map = state.extra as Map<String, dynamic>;
+            return FoodLogEditorPage(
+              product: map['product'] as FoodProduct?,
+              initialMealType: map['mealType'] as MealType?,
+              initialDate: map['date'] as DateTime?,
+            );
+          }
+          return const FoodLogEditorPage(product: null);
+        },
       ),
       GoRoute(
         path: AppRoutes.newFoodProduct,
         builder: (context, state) => const CreateFoodProductPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.customMeals,
+        builder: (context, state) => const CustomMealsPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.newCustomMeal,
+        builder: (context, state) => const CustomMealEditorPage(),
       ),
     ],
   );

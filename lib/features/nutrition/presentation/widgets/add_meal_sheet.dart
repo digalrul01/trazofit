@@ -1,0 +1,807 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../app/router/app_router.dart';
+import '../../../../app/theme/app_theme.dart';
+import '../../../../core/models/app_models.dart';
+import '../../../home/presentation/controllers/app_controller.dart';
+import '../../data/open_food_facts_service.dart';
+import '../pages/custom_meals_pages.dart';
+
+/// Modal para añadir comida en 1 toque al bloque del día seleccionado
+class AddMealBottomSheet extends ConsumerStatefulWidget {
+  const AddMealBottomSheet({
+    super.key,
+    required this.mealType,
+    required this.date,
+    this.onAdded,
+    this.initialTab = 0,
+  });
+
+  final MealType mealType;
+  final DateTime date;
+  final VoidCallback? onAdded;
+  final int initialTab;
+
+  static Future<void> show(
+    BuildContext context, {
+    required MealType mealType,
+    required DateTime date,
+    VoidCallback? onAdded,
+    int initialTab = 0,
+  }) {
+    return showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => AddMealBottomSheet(
+        mealType: mealType,
+        date: date,
+        onAdded: onAdded,
+        initialTab: initialTab,
+      ),
+    );
+  }
+
+  @override
+  ConsumerState<AddMealBottomSheet> createState() => _AddMealBottomSheetState();
+}
+
+class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  late MealType _currentMeal;
+
+  // Search
+  final _searchCtrl = TextEditingController();
+  Timer? _debounceTimer;
+  bool _isSearching = false;
+  List<FoodProduct> _searchResults = [];
+
+  // Quick log
+  final _quickNameCtrl = TextEditingController();
+  final _quickCalCtrl = TextEditingController();
+  final _quickProtCtrl = TextEditingController();
+  final _quickCarbsCtrl = TextEditingController();
+  final _quickFatCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _currentMeal = widget.mealType;
+    _tabController = TabController(
+      length: 3,
+      vsync: this,
+      initialIndex: widget.initialTab.clamp(0, 2),
+    );
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    _searchCtrl.dispose();
+    _debounceTimer?.cancel();
+    _quickNameCtrl.dispose();
+    _quickCalCtrl.dispose();
+    _quickProtCtrl.dispose();
+    _quickCarbsCtrl.dispose();
+    _quickFatCtrl.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String query) {
+    _debounceTimer?.cancel();
+    if (query.trim().length < 2) {
+      setState(() {
+        _searchResults = [];
+        _isSearching = false;
+      });
+      return;
+    }
+
+    _debounceTimer = Timer(const Duration(milliseconds: 350), () async {
+      setState(() => _isSearching = true);
+      try {
+        final service = ref.read(foodApiServiceProvider);
+        final results = await service.searchByName(query);
+        if (mounted) setState(() => _searchResults = results);
+      } catch (_) {
+        // Ignorar fallo puntual
+      } finally {
+        if (mounted) setState(() => _isSearching = false);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final state = ref.watch(trazofitControllerProvider);
+    final controller = ref.read(trazofitControllerProvider.notifier);
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.88,
+      minChildSize: 0.5,
+      maxChildSize: 0.95,
+      expand: false,
+      builder: (context, scrollController) {
+        return Column(
+          children: [
+            // Handle bar
+            const SizedBox(height: 12),
+            Center(
+              child: Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.onSurfaceVariant.withOpacity(0.3),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Header con selector de comida
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: Row(
+                children: [
+                  Text(
+                    'Añadir a:',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<MealType>(
+                        value: _currentMeal,
+                        isDense: true,
+                        icon: Icon(
+                          Icons.keyboard_arrow_down,
+                          color: theme.colorScheme.primary,
+                          size: 20,
+                        ),
+                        items: MealTypeLabel.inDayOrder.map((m) {
+                          return DropdownMenuItem(
+                            value: m,
+                            child: Text(
+                              m.label,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: (val) {
+                          if (val != null) setState(() => _currentMeal = val);
+                        },
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 6),
+
+            // Tab bar: 1. Mis Comidas, 2. Buscador / Escáner, 3. Registro rápido
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceVariant.withOpacity(0.4),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: TabBar(
+                controller: _tabController,
+                indicator: BoxDecoration(
+                  color: theme.colorScheme.primary,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                indicatorSize: TabBarIndicatorSize.tab,
+                labelColor: Colors.white,
+                unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
+                labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                dividerColor: Colors.transparent,
+                tabs: const [
+                  Tab(text: 'Mis Comidas'),
+                  Tab(text: 'Buscador'),
+                  Tab(text: 'Rápido'),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: AppSpacing.md),
+
+            // Contenido de las pestañas
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  // 1. MIS COMIDAS (1 toque con selector 0.5x, 1x, 1.5x)
+                  _buildMyMealsTab(context, state, controller),
+
+                  // 2. BUSCADOR / ESCÁNER
+                  _buildSearchTab(context, state, scrollController),
+
+                  // 3. REGISTRO RÁPIDO (5 segundos)
+                  _buildQuickLogTab(context, controller),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  // TAB 1: MIS COMIDAS
+  Widget _buildMyMealsTab(
+    BuildContext context,
+    AppState state,
+    AppController controller,
+  ) {
+    final meals = state.customMeals;
+    if (meals.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.bookmark_border_rounded,
+                size: 48,
+                color: Theme.of(context).colorScheme.primary.withOpacity(0.5),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              const Text(
+                'No tienes comidas guardadas',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              const Text(
+                'Crea plantillas para tus platos diarios y añádelos con un solo toque.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton.icon(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const CustomMealEditorPage()),
+                  );
+                },
+                icon: const Icon(Icons.add),
+                label: const Text('Crear comida guardada'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+      itemCount: meals.length + 1,
+      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
+      itemBuilder: (context, index) {
+        if (index == meals.length) {
+          return Center(
+            child: TextButton.icon(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const CustomMealEditorPage()),
+                );
+              },
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Crear nueva comida'),
+            ),
+          );
+        }
+
+        final meal = meals[index];
+        return _QuickAddMealTile(
+          meal: meal,
+          onAddPortion: (portion) async {
+            await HapticFeedback.mediumImpact();
+            await controller.logCustomMeal(
+              meal: meal,
+              mealType: _currentMeal,
+              portion: portion,
+              date: widget.date,
+            );
+            widget.onAdded?.call();
+            if (context.mounted) {
+              Navigator.of(context).pop();
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    '${meal.name} (${portion}x) añadido a ${_currentMeal.label}',
+                  ),
+                  duration: const Duration(seconds: 2),
+                ),
+              );
+            }
+          },
+        );
+      },
+    );
+  }
+
+  // TAB 2: BUSCADOR / ESCÁNER OPEN FOOD FACTS
+  Widget _buildSearchTab(
+    BuildContext context,
+    AppState state,
+    ScrollController scrollController,
+  ) {
+    return ListView(
+      controller: scrollController,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      children: [
+        // Fila de búsqueda y botón de escanear
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _searchCtrl,
+                decoration: InputDecoration(
+                  hintText: 'Buscar en Open Food Facts...',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _isSearching
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: Padding(
+                            padding: EdgeInsets.all(12),
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                      : (_searchCtrl.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear),
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                _onSearchChanged('');
+                              },
+                            )
+                          : null),
+                ),
+                onChanged: _onSearchChanged,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            IconButton.filledTonal(
+              tooltip: 'Escanear código de barras',
+              icon: const Icon(Icons.qr_code_scanner),
+              onPressed: () {
+                Navigator.of(context).pop();
+                context.push(AppRoutes.foodScanner);
+              },
+            ),
+          ],
+        ),
+
+        const SizedBox(height: AppSpacing.md),
+
+        // Resultados o alimentos recientes/favoritos
+        if (_searchResults.isNotEmpty) ...[
+          const Text(
+            'Resultados de búsqueda:',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+          ),
+          const SizedBox(height: 8),
+          ..._searchResults.map((product) => _FoodSearchResultTile(
+                product: product,
+                onTap: () => _openFoodLogger(context, product),
+              )),
+        ] else if (_searchCtrl.text.trim().length >= 2 && !_isSearching) ...[
+          const Padding(
+            padding: EdgeInsets.all(AppSpacing.xl),
+            child: Center(
+              child: Text(
+                'No se encontraron alimentos. Prueba con otro nombre o usa el Registro Rápido.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13),
+              ),
+            ),
+          ),
+        ] else ...[
+          if (state.favoriteFoods.isNotEmpty) ...[
+            const Text(
+              'Favoritos',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+            ),
+            const SizedBox(height: 8),
+            ...state.favoriteFoods.take(4).map((f) => _FoodSearchResultTile(
+                  product: f,
+                  onTap: () => _openFoodLogger(context, f),
+                )),
+            const SizedBox(height: AppSpacing.md),
+          ],
+          if (state.recentFoods.isNotEmpty) ...[
+            const Text(
+              'Recientes',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+            ),
+            const SizedBox(height: 8),
+            ...state.recentFoods.take(6).map((f) => _FoodSearchResultTile(
+                  product: f,
+                  onTap: () => _openFoodLogger(context, f),
+                )),
+          ],
+        ],
+      ],
+    );
+  }
+
+  void _openFoodLogger(BuildContext context, FoodProduct product) {
+    Navigator.of(context).pop();
+    context.push(
+      AppRoutes.foodLog,
+      extra: {
+        'product': product,
+        'mealType': _currentMeal,
+        'date': widget.date,
+      },
+    );
+  }
+
+  // TAB 3: REGISTRO RÁPIDO
+  Widget _buildQuickLogTab(BuildContext context, AppController controller) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Registro rápido en ${_currentMeal.label}',
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Introduce los macros directamente sin buscar productos.',
+            style: TextStyle(fontSize: 12),
+          ),
+          const SizedBox(height: AppSpacing.md),
+
+          TextField(
+            controller: _quickNameCtrl,
+            decoration: const InputDecoration(
+              labelText: 'Nombre del alimento *',
+              hintText: 'Ej. Tortilla francesa, Pollo asado...',
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _quickCalCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Calorías *',
+                    suffixText: 'kcal',
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: TextField(
+                  controller: _quickProtCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Proteína *',
+                    suffixText: 'g',
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _quickCarbsCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Carbohidratos (opc)',
+                    suffixText: 'g',
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: TextField(
+                  controller: _quickFatCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Grasas (opc)',
+                    suffixText: 'g',
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: AppSpacing.xl),
+
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: () => _submitQuickLog(controller),
+              icon: const Icon(Icons.flash_on),
+              label: Text('Añadir a ${_currentMeal.label}'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _submitQuickLog(AppController controller) async {
+    final name = _quickNameCtrl.text.trim();
+    final calories = double.tryParse(_quickCalCtrl.text.replaceAll(',', '.')) ?? 0;
+    final protein = double.tryParse(_quickProtCtrl.text.replaceAll(',', '.')) ?? 0;
+    final carbs = double.tryParse(_quickCarbsCtrl.text.replaceAll(',', '.')) ?? 0;
+    final fat = double.tryParse(_quickFatCtrl.text.replaceAll(',', '.')) ?? 0;
+
+    if (calories <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Indica al menos las calorías.')),
+      );
+      return;
+    }
+
+    await HapticFeedback.mediumImpact();
+    await controller.logQuickFood(
+      name: name.isEmpty ? 'Alimento rápido' : name,
+      calories: calories,
+      proteinG: protein,
+      carbsG: carbs,
+      fatG: fat,
+      mealType: _currentMeal,
+      date: widget.date,
+    );
+
+    widget.onAdded?.call();
+    if (mounted) {
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${name.isEmpty ? 'Alimento' : name} añadido a ${_currentMeal.label}',
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+}
+
+/// Fila para añadir comida guardada con botones rápidos 0.5x, 1x, 1.5x
+class _QuickAddMealTile extends StatelessWidget {
+  const _QuickAddMealTile({
+    required this.meal,
+    required this.onAddPortion,
+  });
+
+  final CustomMeal meal;
+  final ValueChanged<double> onAddPortion;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E2230) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withOpacity(0.5),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.2 : 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _buildSmallAvatar(context),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      meal.name,
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      '${meal.calories.round()} kcal · P ${meal.proteinG.toStringAsFixed(1)}g · C ${meal.carbsG.toStringAsFixed(1)}g · G ${meal.fatG.toStringAsFixed(1)}g',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Text(
+                'Porción:',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(width: 8),
+              _QuickPortionChip(
+                label: '0.5x',
+                sublabel: '${(meal.calories * 0.5).round()} kcal',
+                onTap: () => onAddPortion(0.5),
+              ),
+              const SizedBox(width: 6),
+              _QuickPortionChip(
+                label: '1x',
+                sublabel: '${meal.calories.round()} kcal',
+                isPrimary: true,
+                onTap: () => onAddPortion(1.0),
+              ),
+              const SizedBox(width: 6),
+              _QuickPortionChip(
+                label: '1.5x',
+                sublabel: '${(meal.calories * 1.5).round()} kcal',
+                onTap: () => onAddPortion(1.5),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSmallAvatar(BuildContext context) {
+    final colors = [
+      const Color(0xFF6366F1),
+      const Color(0xFFF59E0B),
+      const Color(0xFF10B981),
+      const Color(0xFFEC4899),
+    ];
+    final color = colors[meal.name.hashCode.abs() % colors.length];
+
+    return Container(
+      width: 38,
+      height: 38,
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.16),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Center(
+        child: Icon(Icons.restaurant_menu, size: 20, color: color),
+      ),
+    );
+  }
+}
+
+class _QuickPortionChip extends StatelessWidget {
+  const _QuickPortionChip({
+    required this.label,
+    required this.sublabel,
+    required this.onTap,
+    this.isPrimary = false,
+  });
+
+  final String label;
+  final String sublabel;
+  final VoidCallback onTap;
+  final bool isPrimary;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: isPrimary
+              ? theme.colorScheme.primary
+              : theme.colorScheme.primary.withOpacity(0.09),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: isPrimary
+                ? theme.colorScheme.primary
+                : theme.colorScheme.primary.withOpacity(0.2),
+          ),
+        ),
+        child: Column(
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w900,
+                color: isPrimary ? Colors.white : theme.colorScheme.primary,
+              ),
+            ),
+            Text(
+              sublabel,
+              style: TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w600,
+                color: isPrimary
+                    ? Colors.white.withOpacity(0.85)
+                    : theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FoodSearchResultTile extends StatelessWidget {
+  const _FoodSearchResultTile({
+    required this.product,
+    required this.onTap,
+  });
+
+  final FoodProduct product;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: ListTile(
+        onTap: onTap,
+        title: Text(product.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(
+          '${product.caloriesPer100g.round()} kcal · P ${product.proteinPer100g.toStringAsFixed(1)}g / 100g',
+        ),
+        trailing: const Icon(Icons.add_circle_outline, color: Color(0xFF6366F1)),
+      ),
+    );
+  }
+}

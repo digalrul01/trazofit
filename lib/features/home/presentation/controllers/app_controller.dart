@@ -709,25 +709,164 @@ class TrazofitController extends StateNotifier<AppState> {
     required MealType mealType,
     required double quantityGrams,
     required double servings,
+    DateTime? loggedAt,
+    double? customCalories,
+    double? customProtein,
+    double? customCarbs,
+    double? customFat,
   }) async {
     final safeGrams = max<double>(0, quantityGrams);
     final factor = safeGrams / 100;
+    final calories = customCalories ?? (product.caloriesPer100g * factor);
+    final protein = customProtein ?? (product.proteinPer100g * factor);
+    final carbs = customCarbs ?? (product.carbsPer100g * factor);
+    final fat = customFat ?? (product.fatPer100g * factor);
     final entry = FoodLogEntry(
       id: _uuid.v4(),
       product: product,
-      loggedAt: DateTime.now(),
+      loggedAt: loggedAt ?? DateTime.now(),
       mealType: mealType,
       quantityGrams: safeGrams,
       servings: max<double>(0, servings),
-      calories: product.caloriesPer100g * factor,
-      proteinG: product.proteinPer100g * factor,
-      carbsG: product.carbsPer100g * factor,
-      fatG: product.fatPer100g * factor,
+      calories: calories,
+      proteinG: protein,
+      carbsG: carbs,
+      fatG: fat,
     );
     state = state.copyWith(
       foodLogs: [entry, ...state.foodLogs],
       recentFoods: _upsertRecentFood(product),
       clearError: true,
+    );
+    await _persist();
+  }
+
+  Future<void> logQuickFood({
+    required String name,
+    required double calories,
+    required double proteinG,
+    double carbsG = 0,
+    double fatG = 0,
+    required MealType mealType,
+    DateTime? date,
+  }) async {
+    final product = FoodProduct(
+      id: _uuid.v4(),
+      barcode: '',
+      name: name.trim().isEmpty ? 'Comida rápida' : name.trim(),
+      brand: '',
+      imageUrl: '',
+      caloriesPer100g: calories,
+      proteinPer100g: proteinG,
+      carbsPer100g: carbsG,
+      fatPer100g: fatG,
+      servingQuantityG: 100,
+      servingLabel: '1 ración',
+      isUserCreated: true,
+    );
+    final entry = FoodLogEntry(
+      id: _uuid.v4(),
+      product: product,
+      loggedAt: date ?? DateTime.now(),
+      mealType: mealType,
+      quantityGrams: 100,
+      servings: 1,
+      calories: max<double>(0, calories),
+      proteinG: max<double>(0, proteinG),
+      carbsG: max<double>(0, carbsG),
+      fatG: max<double>(0, fatG),
+    );
+    state = state.copyWith(
+      foodLogs: [entry, ...state.foodLogs],
+      clearError: true,
+    );
+    await _persist();
+  }
+
+  Future<void> logCustomMeal({
+    required CustomMeal meal,
+    required MealType mealType,
+    double portion = 1.0,
+    DateTime? date,
+  }) async {
+    final factor = max<double>(0.1, portion);
+    final calories = meal.calories * factor;
+    final protein = meal.proteinG * factor;
+    final carbs = meal.carbsG * factor;
+    final fat = meal.fatG * factor;
+    final product = FoodProduct(
+      id: 'custom-meal-${meal.id}',
+      barcode: '',
+      name: meal.name,
+      brand: '',
+      imageUrl: meal.photoUrl,
+      localFrontImagePath: meal.localPhotoPath,
+      caloriesPer100g: meal.calories,
+      proteinPer100g: meal.proteinG,
+      carbsPer100g: meal.carbsG,
+      fatPer100g: meal.fatG,
+      servingQuantityG: 100,
+      servingLabel: portion == 1.0 ? '1 ración' : '${portion}x ración',
+      isUserCreated: true,
+    );
+    final entry = FoodLogEntry(
+      id: _uuid.v4(),
+      product: product,
+      loggedAt: date ?? DateTime.now(),
+      mealType: mealType,
+      quantityGrams: 100 * factor,
+      servings: factor,
+      calories: calories,
+      proteinG: protein,
+      carbsG: carbs,
+      fatG: fat,
+      customMealId: meal.id,
+    );
+    state = state.copyWith(
+      foodLogs: [entry, ...state.foodLogs],
+      clearError: true,
+    );
+    await _persist();
+  }
+
+  Future<void> saveCustomMeal(CustomMeal meal) async {
+    final existingIndex = state.customMeals.indexWhere((m) => m.id == meal.id);
+    final next = [...state.customMeals];
+    if (existingIndex >= 0) {
+      next[existingIndex] = meal;
+    } else {
+      next.insert(0, meal);
+    }
+    state = state.copyWith(customMeals: next, clearError: true);
+    await _persist();
+  }
+
+  Future<void> deleteCustomMeal(String id) async {
+    state = state.copyWith(
+      customMeals: state.customMeals.where((m) => m.id != id).toList(),
+    );
+    await _persist();
+  }
+
+  Future<void> updateFoodLogEntry({
+    required String id,
+    required double quantityGrams,
+    required double calories,
+    required double proteinG,
+    required double carbsG,
+    required double fatG,
+  }) async {
+    state = state.copyWith(
+      foodLogs: state.foodLogs.map((entry) {
+        if (entry.id != id) return entry;
+        return entry.copyWith(
+          quantityGrams: quantityGrams,
+          calories: calories,
+          proteinG: proteinG,
+          carbsG: carbsG,
+          fatG: fatG,
+        );
+      }).toList(),
     );
     await _persist();
   }
