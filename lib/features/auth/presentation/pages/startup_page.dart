@@ -18,9 +18,7 @@ class StartupPage extends ConsumerWidget {
       if (!context.mounted || !state.bootstrapped) {
         return;
       }
-      if (!state.isAuthenticated) {
-        context.go(AppRoutes.auth);
-      } else if (!state.onboardingCompleted) {
+      if (!state.onboardingCompleted) {
         context.go(AppRoutes.onboarding);
       } else {
         context.go(AppRoutes.home);

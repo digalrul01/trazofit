@@ -27,12 +27,6 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   TrainingLevel _level = TrainingLevel.intermediate;
   ActivityLevel _activityLevel = ActivityLevel.moderate;
   int _days = 4;
-  final Set<HabitKind> _enabledHabits = {
-    HabitKind.creatine,
-    HabitKind.water,
-    HabitKind.sleep,
-    HabitKind.training,
-  };
 
   @override
   void dispose() {
@@ -46,7 +40,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [_profileStep(), _goalStep(), _habitsStep()];
+    final pages = [_profileStep(), _goalStep()];
 
     return Scaffold(
       appBar: AppBar(title: const Text('Onboarding')),
@@ -214,35 +208,6 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     );
   }
 
-  Widget _habitsStep() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const AppSectionHeader(
-          title: 'Hábitos iniciales',
-          subtitle: 'Activa los que quieres ver desde el primer dia.',
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        ...HabitKind.values.map(
-          (kind) => CheckboxListTile(
-            value: _enabledHabits.contains(kind),
-            onChanged: (value) {
-              setState(() {
-                if (value ?? false) {
-                  _enabledHabits.add(kind);
-                } else {
-                  _enabledHabits.remove(kind);
-                }
-              });
-            },
-            title: Text(kind.label),
-            contentPadding: EdgeInsets.zero,
-          ),
-        ),
-      ],
-    );
-  }
-
   void _next() {
     if (_step == 0 && _name.text.trim().length < 2) {
       _showError('El nombre necesita al menos 2 caracteres.');
@@ -265,7 +230,6 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
           trainingTime: _trainingTime.text.trim().isEmpty
               ? '18:30'
               : _trainingTime.text.trim(),
-          enabledHabits: _enabledHabits,
         );
     if (mounted) {
       context.go(AppRoutes.home);
@@ -279,8 +243,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   String _pepeMessage() {
     return switch (_step) {
       0 => 'Pepe necesita tus datos base para no inventar objetivos.',
-      1 => _goal.guidance,
-      _ => 'La adherencia gana a la motivacion cuando el dia se complica.',
+      _ => _goal.guidance,
     };
   }
 }

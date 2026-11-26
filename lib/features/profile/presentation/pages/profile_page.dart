@@ -20,35 +20,24 @@ class ProfilePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(trazofitControllerProvider);
     final profile = state.profile;
-    final followers = state.friends.where((friend) => friend.followsYou).toList();
-    final following = state.friends.where((friend) => friend.following).toList();
-    final myPosts = state.workoutPosts
-        .where((post) => post.authorId == profile?.id)
-        .toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final nutritionGoal = state.nutritionGoal;
 
     if (profile == null) {
-      return const Scaffold(
-        body: EmptyState(title: 'Sin perfil', message: 'Inicia sesión primero.'),
+      return Scaffold(
+        appBar: AppBar(title: const Text('Perfil y Ajustes')),
+        body: const EmptyState(
+          title: 'Sin perfil',
+          message: 'No se encontraron datos del perfil.',
+        ),
       );
     }
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Perfil'),
+        title: const Text('Perfil y Ajustes'),
         actions: [
           IconButton(
-            tooltip: 'Feed',
-            onPressed: () => context.push(AppRoutes.feed),
-            icon: const Icon(Icons.dynamic_feed_outlined),
-          ),
-          IconButton(
-            tooltip: 'Buscar amigos',
-            onPressed: () => context.push(AppRoutes.friends),
-            icon: const Icon(Icons.group_outlined),
-          ),
-          IconButton(
-            tooltip: 'Editar',
+            tooltip: 'Editar perfil',
             onPressed: () => context.push(AppRoutes.editProfile),
             icon: const Icon(Icons.edit_outlined),
           ),
@@ -59,9 +48,8 @@ class ProfilePage extends ConsumerWidget {
           padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _ProfileAvatar(imagePathOrUrl: profile.photoUrl, size: 88),
+                _ProfileAvatar(imagePathOrUrl: profile.photoUrl, size: 76),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
@@ -69,129 +57,178 @@ class ProfilePage extends ConsumerWidget {
                     children: [
                       Text(
                         profile.displayName,
-                        style: Theme.of(context).textTheme.titleLarge,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w900,
+                            ),
                       ),
+                      const SizedBox(height: 2),
                       Text(
                         '@${profile.username}',
-                        style: Theme.of(context).textTheme.bodyMedium,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
                       ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        profile.bio.isEmpty
-                            ? 'Todavía no has escrito tu bio.'
-                            : profile.bio,
-                      ),
+                      if (profile.bio.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          profile.bio,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ],
                     ],
                   ),
                 ),
               ],
             ),
             const SizedBox(height: AppSpacing.lg),
-            Row(
-              children: [
-                Expanded(
-                  child: _SocialStatCard(
-                    label: 'Seguidores',
-                    value: '${followers.length}',
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _SocialStatCard(
-                    label: 'Seguidos',
-                    value: '${following.length}',
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _SocialStatCard(
-                    label: 'Compartidos',
-                    value: '${myPosts.length}',
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => context.push(AppRoutes.friends),
-                    icon: const Icon(Icons.person_search_outlined),
-                    label: const Text('Buscar amigos'),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => context.push(AppRoutes.feed),
-                    icon: const Icon(Icons.dynamic_feed_outlined),
-                    label: const Text('Ver feed'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            MetricCard(
-              title: 'Objetivo',
-              value: profile.goal.label,
-              icon: Icons.flag_outlined,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            MetricCard(
-              title: 'Nivel',
-              value: profile.level.label,
-              icon: Icons.trending_up,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            MetricCard(
-              title: 'Actividad',
-              value: profile.activityLevel.label,
-              icon: Icons.directions_run,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            MetricCard(
-              title: 'Privacidad',
-              value: profile.isPrivate ? 'Privado' : 'Público',
-              icon: profile.isPrivate ? Icons.lock_outline : Icons.public,
+            FilledButton.tonalIcon(
+              onPressed: () => context.push(AppRoutes.editProfile),
+              icon: const Icon(Icons.tune),
+              label: const Text('Editar datos y objetivos'),
             ),
             const SizedBox(height: AppSpacing.xl),
             const AppSectionHeader(
-              title: 'Gente que sigues',
-              subtitle: 'Tu círculo de entreno visible ahora mismo.',
+              title: 'Objetivos diarios de nutrición',
+              subtitle: 'Macros y calorías calculados para tu objetivo.',
             ),
             const SizedBox(height: AppSpacing.md),
-            if (following.isEmpty)
-              const Text('Todavía no sigues a nadie.')
-            else
-              ...following.take(4).map(
-                (friend) => _FriendTile(friend: friend),
-              ),
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: AppSpacing.sm,
+              mainAxisSpacing: AppSpacing.sm,
+              childAspectRatio: 1.25,
+              children: [
+                MetricCard(
+                  title: 'Calorías objetivo',
+                  value: '${nutritionGoal.calories} kcal',
+                  icon: Icons.local_fire_department_outlined,
+                ),
+                MetricCard(
+                  title: 'Proteína objetivo',
+                  value: '${nutritionGoal.proteinG} g',
+                  icon: Icons.fitness_center_outlined,
+                ),
+                MetricCard(
+                  title: 'Carbohidratos',
+                  value: '${nutritionGoal.carbsG} g',
+                  icon: Icons.grain_outlined,
+                ),
+                MetricCard(
+                  title: 'Grasas',
+                  value: '${nutritionGoal.fatG} g',
+                  icon: Icons.opacity_outlined,
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            MetricCard(
+              title: 'Agua recomendada',
+              value: '${nutritionGoal.waterMl} ml',
+              icon: Icons.water_drop_outlined,
+            ),
             const SizedBox(height: AppSpacing.xl),
             const AppSectionHeader(
-              title: 'Entrenos compartidos',
-              subtitle: 'Tus sesiones públicas o visibles para amigos.',
+              title: 'Datos físicos y entrenamiento',
+              subtitle: 'Información base de tu estado físico actual.',
             ),
             const SizedBox(height: AppSpacing.md),
-            if (myPosts.isEmpty)
-              const Text('Aún no has compartido ningún entrenamiento.')
-            else
-              ...myPosts.take(3).map(
-                (post) => _SharedWorkoutTile(post: post),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                child: Column(
+                  children: [
+                    _SettingRow(
+                      icon: Icons.flag_outlined,
+                      label: 'Objetivo físico',
+                      value: profile.goal.label,
+                    ),
+                    const Divider(height: 1),
+                    _SettingRow(
+                      icon: Icons.monitor_weight_outlined,
+                      label: 'Peso actual',
+                      value: '${profile.weightKg.toStringAsFixed(1)} kg',
+                    ),
+                    const Divider(height: 1),
+                    _SettingRow(
+                      icon: Icons.height_outlined,
+                      label: 'Altura',
+                      value: '${profile.heightCm.toStringAsFixed(0)} cm',
+                    ),
+                    const Divider(height: 1),
+                    _SettingRow(
+                      icon: Icons.trending_up_outlined,
+                      label: 'Nivel',
+                      value: profile.level.label,
+                    ),
+                    const Divider(height: 1),
+                    _SettingRow(
+                      icon: Icons.directions_run_outlined,
+                      label: 'Actividad diaria',
+                      value: profile.activityLevel.label,
+                    ),
+                    const Divider(height: 1),
+                    _SettingRow(
+                      icon: Icons.calendar_today_outlined,
+                      label: 'Días de entreno / semana',
+                      value: '${profile.trainingDaysPerWeek} días',
+                    ),
+                    const Divider(height: 1),
+                    _SettingRow(
+                      icon: Icons.schedule_outlined,
+                      label: 'Hora habitual',
+                      value: profile.trainingTime,
+                    ),
+                  ],
+                ),
               ),
-            const SizedBox(height: AppSpacing.xl),
-            OutlinedButton.icon(
-              onPressed: () async {
-                await ref.read(trazofitControllerProvider.notifier).logout();
-                if (context.mounted) {
-                  context.go(AppRoutes.auth);
-                }
-              },
-              icon: const Icon(Icons.logout),
-              label: const Text('Cerrar sesión'),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _SettingRow extends StatelessWidget {
+  const _SettingRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: AppColors.primaryDark),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+          ),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                ),
+          ),
+        ],
       ),
     );
   }
@@ -211,14 +248,13 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   late final TextEditingController _age;
   late final TextEditingController _height;
   late final TextEditingController _weight;
+  late final TextEditingController _trainingDays;
+  late final TextEditingController _trainingTime;
   final _picker = ImagePicker();
   Sex _sex = Sex.other;
   FitnessGoal _goal = FitnessGoal.recomposition;
-    TrainingLevel _level = TrainingLevel.intermediate;
-    ActivityLevel _activityLevel = ActivityLevel.moderate;
-    ExerciseCatalogLanguage _exerciseLanguage =
-        ExerciseCatalogLanguage.spanish;
-    bool _private = true;
+  TrainingLevel _level = TrainingLevel.intermediate;
+  ActivityLevel _activityLevel = ActivityLevel.moderate;
   String _photoPath = '';
   bool _savingPhoto = false;
 
@@ -236,13 +272,16 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     _weight = TextEditingController(
       text: (profile?.weightKg ?? 75).toStringAsFixed(1),
     );
+    _trainingDays = TextEditingController(
+      text: '${profile?.trainingDaysPerWeek ?? 4}',
+    );
+    _trainingTime = TextEditingController(
+      text: profile?.trainingTime ?? '18:30',
+    );
     _sex = profile?.sex ?? Sex.other;
     _goal = profile?.goal ?? FitnessGoal.recomposition;
     _level = profile?.level ?? TrainingLevel.intermediate;
     _activityLevel = profile?.activityLevel ?? ActivityLevel.moderate;
-    _exerciseLanguage =
-        profile?.exerciseLanguage ?? ExerciseCatalogLanguage.spanish;
-    _private = profile?.isPrivate ?? true;
     _photoPath = profile?.photoUrl ?? '';
   }
 
@@ -254,6 +293,8 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     _age.dispose();
     _height.dispose();
     _weight.dispose();
+    _trainingDays.dispose();
+    _trainingTime.dispose();
     super.dispose();
   }
 
@@ -262,7 +303,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     final profile = ref.watch(trazofitControllerProvider).profile;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Editar perfil')),
+      appBar: AppBar(title: const Text('Editar perfil y objetivos')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.lg),
@@ -270,7 +311,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             Center(
               child: Column(
                 children: [
-                  _ProfileAvatar(imagePathOrUrl: _photoPath, size: 104),
+                  _ProfileAvatar(imagePathOrUrl: _photoPath, size: 96),
                   const SizedBox(height: AppSpacing.md),
                   Wrap(
                     spacing: AppSpacing.sm,
@@ -297,15 +338,20 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
-            AppTextField(controller: _name, label: 'Nombre'),
+            const AppSectionHeader(
+              title: 'Datos personales',
+              subtitle: 'Identificación y descripción de tu cuenta.',
+            ),
             const SizedBox(height: AppSpacing.md),
-            AppTextField(controller: _username, label: 'Username'),
+            AppTextField(controller: _name, label: 'Nombre visible'),
             const SizedBox(height: AppSpacing.md),
-            AppTextField(controller: _bio, label: 'Bio', maxLines: 4),
+            AppTextField(controller: _username, label: 'Nombre de usuario (@)'),
+            const SizedBox(height: AppSpacing.md),
+            AppTextField(controller: _bio, label: 'Biografía o notas', maxLines: 3),
             const SizedBox(height: AppSpacing.xl),
             const AppSectionHeader(
-              title: 'Objetivo físico',
-              subtitle: 'Estos datos recalculan calorías, macros y agua.',
+              title: 'Datos físicos y objetivos',
+              subtitle: 'Al guardar, se recalcularán automáticamente tus calorías y macros.',
             ),
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<Sex>(
@@ -330,7 +376,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                 Expanded(
                   child: AppTextField(
                     controller: _height,
-                    label: 'Altura cm',
+                    label: 'Altura (cm)',
                     keyboardType: TextInputType.number,
                   ),
                 ),
@@ -339,13 +385,13 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             const SizedBox(height: AppSpacing.md),
             AppTextField(
               controller: _weight,
-              label: 'Peso kg',
+              label: 'Peso actual (kg)',
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
             ),
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<FitnessGoal>(
               value: _goal,
-              decoration: const InputDecoration(labelText: 'Objetivo'),
+              decoration: const InputDecoration(labelText: 'Objetivo físico'),
               items: FitnessGoal.values
                   .map((item) => DropdownMenuItem(value: item, child: Text(item.label)))
                   .toList(),
@@ -354,7 +400,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<TrainingLevel>(
               value: _level,
-              decoration: const InputDecoration(labelText: 'Nivel'),
+              decoration: const InputDecoration(labelText: 'Nivel de entrenamiento'),
               items: TrainingLevel.values
                   .map((item) => DropdownMenuItem(value: item, child: Text(item.label)))
                   .toList(),
@@ -363,7 +409,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<ActivityLevel>(
               value: _activityLevel,
-              decoration: const InputDecoration(labelText: 'Actividad diaria'),
+              decoration: const InputDecoration(labelText: 'Nivel de actividad diaria'),
               items: ActivityLevel.values
                   .map((item) => DropdownMenuItem(value: item, child: Text(item.label)))
                   .toList(),
@@ -371,30 +417,25 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                   setState(() => _activityLevel = value ?? _activityLevel),
             ),
             const SizedBox(height: AppSpacing.md),
-            DropdownButtonFormField<ExerciseCatalogLanguage>(
-              value: _exerciseLanguage,
-              decoration: const InputDecoration(
-                labelText: 'Idioma del catálogo de ejercicios',
-              ),
-              items: ExerciseCatalogLanguage.values
-                  .map(
-                    (item) => DropdownMenuItem(
-                      value: item,
-                      child: Text(item.label),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (value) =>
-                  setState(() => _exerciseLanguage = value ?? _exerciseLanguage),
+            Row(
+              children: [
+                Expanded(
+                  child: AppTextField(
+                    controller: _trainingDays,
+                    label: 'Días / semana',
+                    keyboardType: TextInputType.number,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: AppTextField(
+                    controller: _trainingTime,
+                    label: 'Hora habitual',
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: AppSpacing.md),
-            SwitchListTile(
-              value: _private,
-              onChanged: (value) => setState(() => _private = value),
-              title: const Text('Perfil privado'),
-              contentPadding: EdgeInsets.zero,
-            ),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.xl),
             FilledButton(
               onPressed: profile == null
                   ? null
@@ -416,15 +457,21 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                               goal: _goal,
                               level: _level,
                               activityLevel: _activityLevel,
-                              exerciseLanguage: _exerciseLanguage,
-                              isPrivate: _private,
+                              trainingDaysPerWeek:
+                                  int.tryParse(_trainingDays.text) ??
+                                      profile.trainingDaysPerWeek,
+                              trainingTime: _trainingTime.text.trim().isEmpty
+                                  ? profile.trainingTime
+                                  : _trainingTime.text.trim(),
+                              exerciseLanguage: ExerciseCatalogLanguage.spanish,
+                              isPrivate: true,
                             ),
                           );
                       if (mounted) {
                         context.pop();
                       }
                     },
-              child: const Text('Guardar'),
+              child: const Text('Guardar cambios'),
             ),
           ],
         ),
@@ -461,87 +508,6 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
         setState(() => _savingPhoto = false);
       }
     }
-  }
-}
-
-class FriendsSearchPage extends ConsumerStatefulWidget {
-  const FriendsSearchPage({super.key});
-
-  @override
-  ConsumerState<FriendsSearchPage> createState() => _FriendsSearchPageState();
-}
-
-class _FriendsSearchPageState extends ConsumerState<FriendsSearchPage> {
-  final _search = TextEditingController();
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final state = ref.watch(trazofitControllerProvider);
-    final controller = ref.read(trazofitControllerProvider.notifier);
-    final query = _search.text.trim().toLowerCase();
-    final friends = state.friends.where((friend) {
-      if (query.isEmpty) {
-        return true;
-      }
-      return friend.displayName.toLowerCase().contains(query) ||
-          friend.username.toLowerCase().contains(query);
-    }).toList();
-
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () =>
-              context.canPop() ? context.pop() : context.go(AppRoutes.profile),
-        ),
-        title: const Text('Buscar amigos'),
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          children: [
-            TextField(
-              controller: _search,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                hintText: 'Busca por nombre o @usuario',
-                prefixIcon: Icon(Icons.search),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            const AppSectionHeader(
-              title: 'Tu círculo',
-              subtitle: 'Sigue y organiza a la gente con la que entrenas.',
-            ),
-            const SizedBox(height: AppSpacing.md),
-            if (friends.isEmpty)
-              const EmptyState(
-                title: 'Sin resultados',
-                message: 'Prueba con otro nombre o con el username.',
-              )
-            else
-              ...friends.map(
-                (friend) => _FriendTile(
-                  friend: friend,
-                  action: SizedBox(
-                    width: 110,
-                    child: FilledButton.tonal(
-                      onPressed: () => controller.toggleFollowFriend(friend.id),
-                      child: Text(friend.following ? 'Siguiendo' : 'Seguir'),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
   }
 }
 
@@ -591,132 +557,5 @@ class _ProfileAvatar extends StatelessWidget {
     }
 
     return PepeMark(size: size);
-  }
-}
-
-class _SocialStatCard extends StatelessWidget {
-  const _SocialStatCard({
-    required this.label,
-    required this.value,
-  });
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.md,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        children: [
-          Text(value, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.bodyMedium,
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FriendTile extends StatelessWidget {
-  const _FriendTile({
-    required this.friend,
-    this.action,
-  });
-
-  final FriendProfile friend;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: ListTile(
-        leading: _ProfileAvatar(imagePathOrUrl: friend.photoUrl, size: 52),
-        title: Text(friend.displayName),
-        subtitle: Text('@${friend.username} · ${friend.bio}'),
-        trailing: action ??
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                if (friend.following)
-                  const Text(
-                    'Sigues',
-                    style: TextStyle(
-                      color: AppColors.primaryDark,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                if (friend.followsYou)
-                  const Text(
-                    'Te sigue',
-                    style: TextStyle(
-                      color: AppColors.success,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-              ],
-            ),
-      ),
-    );
-  }
-}
-
-class _SharedWorkoutTile extends StatelessWidget {
-  const _SharedWorkoutTile({required this.post});
-
-  final WorkoutSharePost post;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          if (post.photoPath.isNotEmpty)
-            Image.file(
-              File(post.photoPath),
-              height: 140,
-              width: double.infinity,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-            ),
-          ListTile(
-            title: Text(post.routineName),
-            subtitle: Text(
-              '${formatDuration(Duration(seconds: post.durationSeconds))} · ${post.volumeKg.round()} kg · ${post.personalRecordCount} PR',
-            ),
-            trailing: Text(post.privacy.label),
-          ),
-          if (post.comment.trim().isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                0,
-                AppSpacing.md,
-                AppSpacing.md,
-              ),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(post.comment),
-              ),
-            ),
-        ],
-      ),
-    );
   }
 }

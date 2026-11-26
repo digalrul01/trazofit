@@ -182,6 +182,40 @@ class _ActiveWorkoutPageState extends ConsumerState<ActiveWorkoutPage> {
   }
 
   Future<void> _finishWorkout(BuildContext context) async {
+    final session = ref.read(trazofitControllerProvider).activeSession;
+    if (session == null) {
+      return;
+    }
+    if (session.completedSets == 0) {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Sesión vacía'),
+          content: const Text(
+            'No has completado ninguna serie. No se pueden guardar entrenamientos vacíos en el historial.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Seguir entrenando'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Descartar sesión'),
+            ),
+          ],
+        ),
+      );
+      if (discard == true) {
+        await ref.read(trazofitControllerProvider.notifier).discardWorkout();
+        ref.read(restTimerProvider.notifier).skip();
+        if (context.mounted) {
+          context.go(AppRoutes.routines);
+        }
+      }
+      return;
+    }
+
     final completed = await ref.read(trazofitControllerProvider.notifier).finishWorkout();
     ref.read(restTimerProvider.notifier).skip();
     if (!context.mounted || completed == null) {
@@ -692,7 +726,6 @@ class WorkoutSummaryPage extends ConsumerStatefulWidget {
 class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
   final _picker = ImagePicker();
   late final TextEditingController _commentController;
-  WorkoutPrivacy _privacy = WorkoutPrivacy.privateOnly;
   String _photoPath = '';
 
   @override
@@ -704,7 +737,6 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
         .where((item) => item.id == widget.sessionId)
         .firstOrNull;
     _commentController = TextEditingController(text: session?.comment ?? '');
-    _privacy = session?.privacy ?? WorkoutPrivacy.privateOnly;
     _photoPath = session?.photoPath ?? '';
   }
 
@@ -777,8 +809,6 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                     child: _ShareCard(
                       photoPath: _photoPath,
                       commentController: _commentController,
-                      privacy: _privacy,
-                      onPrivacyChanged: (privacy) => setState(() => _privacy = privacy),
                       onPickCamera: () => _pickPhoto(ImageSource.camera),
                       onPickGallery: () => _pickPhoto(ImageSource.gallery),
                     ),
@@ -788,15 +818,9 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
             ),
             const SizedBox(height: AppSpacing.xl),
             FilledButton.icon(
-              onPressed: () => _saveSummary(context, session, share: false),
-              icon: const Icon(Icons.lock_outline),
-              label: const Text('Guardar privado'),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            OutlinedButton.icon(
-              onPressed: () => _saveSummary(context, session, share: true),
-              icon: const Icon(Icons.groups_outlined),
-              label: const Text('Compartir con amigos'),
+              onPressed: () => _saveSummary(context, session),
+              icon: const Icon(Icons.check),
+              label: const Text('Guardar entrenamiento'),
             ),
             const SizedBox(height: AppSpacing.sm),
             TextButton(
@@ -832,34 +856,16 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
 
   Future<void> _saveSummary(
     BuildContext context,
-    WorkoutSession session, {
-    required bool share,
-  }) async {
-    final privacy = share
-        ? (_privacy == WorkoutPrivacy.privateOnly
-            ? WorkoutPrivacy.friends
-            : _privacy)
-        : WorkoutPrivacy.privateOnly;
+    WorkoutSession session,
+  ) async {
     await ref.read(trazofitControllerProvider.notifier).updateCompletedWorkoutDetails(
           sessionId: session.id,
           photoPath: _photoPath,
           comment: _commentController.text.trim(),
-          privacy: privacy,
-          syncSharePost: true,
         );
-    if (!context.mounted) {
-      return;
+    if (mounted) {
+      context.go(AppRoutes.history);
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          share
-              ? 'Entrenamiento preparado para compartir con tus amigos.'
-              : 'Entrenamiento guardado en tu perfil.',
-        ),
-      ),
-    );
-    context.go(AppRoutes.history);
   }
 }
 
@@ -1106,16 +1112,12 @@ class _ShareCard extends StatelessWidget {
   const _ShareCard({
     required this.photoPath,
     required this.commentController,
-    required this.privacy,
-    required this.onPrivacyChanged,
     required this.onPickCamera,
     required this.onPickGallery,
   });
 
   final String photoPath;
   final TextEditingController commentController;
-  final WorkoutPrivacy privacy;
-  final ValueChanged<WorkoutPrivacy> onPrivacyChanged;
   final VoidCallback onPickCamera;
   final VoidCallback onPickGallery;
 
@@ -1128,7 +1130,7 @@ class _ShareCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Foto y compartir',
+              'Foto y notas del entreno',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: AppSpacing.md),
@@ -1153,7 +1155,7 @@ class _ShareCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(AppRadius.lg),
                       ),
                       alignment: Alignment.center,
-                      child: const Text('Añade una foto si quieres compartirla.'),
+                      child: const Text('Añade una foto de tu entrenamiento.'),
                     ),
                   const SizedBox(height: AppSpacing.md),
                   Row(
@@ -1180,27 +1182,9 @@ class _ShareCard extends StatelessWidget {
                     controller: commentController,
                     maxLines: 3,
                     decoration: const InputDecoration(
-                      labelText: 'Comentario opcional',
-                      hintText: 'Ejemplo: hoy han salido PRs y piernas temblando.',
+                      labelText: 'Notas de la sesión',
+                      hintText: 'Sensaciones, pesos, cambios o fatiga...',
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  DropdownButtonFormField<WorkoutPrivacy>(
-                    value: privacy,
-                    decoration: const InputDecoration(labelText: 'Privacidad'),
-                    items: WorkoutPrivacy.values
-                        .map(
-                          (item) => DropdownMenuItem(
-                            value: item,
-                            child: Text(item.label),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) {
-                      if (value != null) {
-                        onPrivacyChanged(value);
-                      }
-                    },
                   ),
                 ],
               ),

@@ -55,7 +55,7 @@ class AssetExerciseDatasetLoader {
     final targetRaw = json['target']?.toString() ?? '';
     final muscleGroupRaw = json['muscle_group']?.toString() ?? '';
     final secondaryRaw = (json['secondary_muscles'] as List? ?? const [])
-        .map((item) => _formatLabel(item.toString()))
+        .map((item) => _formatMuscleLabel(item.toString()))
         .where((item) => item.isNotEmpty)
         .toList();
     final type = _mapExerciseType(
@@ -63,7 +63,7 @@ class AssetExerciseDatasetLoader {
       bodyPart: bodyPart,
       equipment: equipmentRaw,
     );
-    final target = _formatLabel(targetRaw);
+    final target = _formatMuscleLabel(targetRaw);
     final muscleGroup = _mapMuscleGroup(
       bodyPart: bodyPart,
       target: targetRaw,
@@ -71,12 +71,12 @@ class AssetExerciseDatasetLoader {
     );
     final translatedInstructions = _extractInstructionSteps(json);
 
-    final enrichedSecondary = <String>[
+    final enrichedSecondary = <String>{
       if (muscleGroupRaw.trim().isNotEmpty &&
-          _formatLabel(muscleGroupRaw) != target)
-        _formatLabel(muscleGroupRaw),
+          _formatMuscleLabel(muscleGroupRaw) != target)
+        _formatMuscleLabel(muscleGroupRaw),
       ...secondaryRaw,
-    ].toSet().toList();
+    }.toList();
 
     final imagePath = json['image']?.toString() ?? '';
     final gifPath = json['gif_url']?.toString() ?? '';
@@ -95,14 +95,14 @@ class AssetExerciseDatasetLoader {
       ),
       equipment: _formatEquipmentLabel(equipmentRaw),
       difficulty: _estimateDifficulty(name: name, type: type, equipment: equipmentRaw),
-      bodyPart: bodyPart,
+      bodyPart: _formatBodyPartLabel(bodyPart),
       target: target,
       primaryMuscles: target.isEmpty ? enrichedSecondary.take(1).toList() : [target],
       secondaryMuscles: enrichedSecondary,
       instructions: _defaultInstructions(translatedInstructions),
       instructionStepsByLanguage: translatedInstructions,
       commonMistakes: _defaultCommonMistakes(type),
-      mediaLabel: 'Miniatura y GIF técnico del ejercicio',
+      mediaLabel: '',
       imageUrl: imagePath.isEmpty ? '' : '$_mediaBaseUrl$imagePath',
       animationUrl: gifPath.isEmpty ? '' : '$_mediaBaseUrl$gifPath',
       attribution: json['attribution']?.toString() ?? '',
@@ -267,9 +267,9 @@ String _buildDescription({
   required String equipment,
 }) {
   final zone = _formatBodyPartLabel(bodyPart);
-  final targetLabel = target.isEmpty ? 'varios grupos musculares' : target;
-  final equipmentLabel = _formatEquipmentLabel(equipment);
-  return 'Ejercicio de $zone centrado en $targetLabel. Se realiza con $equipmentLabel y está listo para ver su técnica paso a paso.';
+  final targetLabel = target.isEmpty ? 'varios grupos musculares' : _formatMuscleLabel(target);
+  final equipmentLabel = _formatEquipmentLabel(equipment).toLowerCase();
+  return 'Ejercicio de $zone enfocado en $targetLabel. Se realiza con $equipmentLabel.';
 }
 
 String _estimateDifficulty({
@@ -312,13 +312,14 @@ List<String> _defaultCommonMistakes(ExerciseType type) {
 
 String _formatExerciseName(String value) {
   return value
+      .replaceAll('_', ' ')
       .split(' ')
       .where((part) => part.isNotEmpty)
       .map((part) {
-        if (part.length <= 3 && part != '45°' && part != '3/4') {
-          return part;
-        }
-        return '${part[0].toUpperCase()}${part.substring(1)}';
+        final lower = part.toLowerCase();
+        if (lower == '45°' || lower == '3/4') return part;
+        if (lower == 'ez') return 'EZ';
+        return '${lower[0].toUpperCase()}${lower.substring(1)}';
       })
       .join(' ');
 }
@@ -477,7 +478,7 @@ final _spanishNamePhrases = <MapEntry<String, String>>[
   const MapEntry('side bend', 'flexión lateral'),
   const MapEntry('toe touch', 'toque de puntas'),
   const MapEntry('ankle circles', 'círculos de tobillo'),
-  const MapEntry('air bike', 'bicicleta en el aire'),
+  const MapEntry('air bike', 'Air Bike'),
   const MapEntry('back lever', 'palanca dorsal'),
 ];
 
@@ -553,17 +554,38 @@ final _spanishNameTokens = <MapEntry<String, String>>[
 
 String _formatEquipmentLabel(String value) {
   if (value.trim().isEmpty) {
-    return 'material no especificado';
+    return 'Material no especificado';
   }
 
   const translations = {
-    'body weight': 'peso corporal',
-    'smith machine': 'máquina Smith',
-    'leverage machine': 'máquina guiada',
-    'stability ball': 'fitball',
-    'ez barbell': 'barra EZ',
-    'medicine ball': 'balón medicinal',
-    'assisted': 'asistencia externa',
+    'body weight': 'Peso corporal',
+    'cable': 'Polea',
+    'leverage machine': 'Máquina guiada',
+    'assisted': 'Asistencia externa',
+    'medicine ball': 'Balón medicinal',
+    'stability ball': 'Fitball',
+    'band': 'Banda elástica',
+    'barbell': 'Barra',
+    'rope': 'Cuerda',
+    'dumbbell': 'Mancuernas',
+    'ez barbell': 'Barra EZ',
+    'sled machine': 'Trineo',
+    'upper body ergometer': 'Ergómetro de brazos',
+    'kettlebell': 'Kettlebell',
+    'olympic barbell': 'Barra olímpica',
+    'weighted': 'Con lastre',
+    'bosu ball': 'Bosu',
+    'resistance band': 'Banda de resistencia',
+    'roller': 'Rodillo de espuma',
+    'skierg machine': 'Máquina SkiErg',
+    'hammer': 'Martillo / maza',
+    'smith machine': 'Máquina Smith',
+    'wheel roller': 'Rueda abdominal',
+    'stationary bike': 'Bicicleta estática',
+    'tire': 'Neumático',
+    'trap bar': 'Barra hexagonal (Trap bar)',
+    'elliptical machine': 'Bicicleta elíptica',
+    'stepmill machine': 'Escaladora (Stepmill)',
   };
 
   final normalized = value.toLowerCase().trim();
@@ -576,18 +598,80 @@ String _formatEquipmentLabel(String value) {
 
 String _formatBodyPartLabel(String value) {
   const labels = {
-    'back': 'espalda',
-    'cardio': 'cardio',
-    'chest': 'pecho',
-    'lower arms': 'antebrazos',
-    'lower legs': 'gemelos',
-    'neck': 'cuello',
-    'shoulders': 'hombros',
-    'upper arms': 'brazos',
-    'upper legs': 'piernas',
-    'waist': 'core',
+    'back': 'Espalda',
+    'cardio': 'Cardio',
+    'chest': 'Pecho',
+    'lower arms': 'Antebrazos',
+    'lower legs': 'Gemelos',
+    'neck': 'Cuello',
+    'shoulders': 'Hombros',
+    'upper arms': 'Brazos',
+    'upper legs': 'Piernas',
+    'waist': 'Core',
   };
   return labels[value.toLowerCase().trim()] ?? _formatLabel(value);
+}
+
+String _formatMuscleLabel(String value) {
+  if (value.trim().isEmpty) return '';
+  final normalized = value.toLowerCase().replaceAll('_', ' ').trim();
+  const muscleTranslations = {
+    'abs': 'Abdominales',
+    'abdominals': 'Abdominales',
+    'lower abs': 'Abdomen inferior',
+    'obliques': 'Oblicuos',
+    'core': 'Core',
+    'quads': 'Cuádriceps',
+    'quadriceps': 'Cuádriceps',
+    'hamstrings': 'Isquiotibiales',
+    'glutes': 'Glúteos',
+    'gluteus': 'Glúteos',
+    'calves': 'Gemelos',
+    'soleus': 'Sóleo',
+    'shins': 'Espinillas',
+    'lats': 'Dorsales',
+    'latissimus dorsi': 'Dorsal ancho',
+    'pectorals': 'Pectorales',
+    'upper chest': 'Pectoral superior',
+    'chest': 'Pecho',
+    'adductors': 'Aductores',
+    'abductors': 'Abductores',
+    'inner thighs': 'Muslos internos',
+    'triceps': 'Tríceps',
+    'biceps': 'Bíceps',
+    'brachialis': 'Braquial',
+    'delts': 'Deltoides',
+    'deltoids': 'Deltoides',
+    'rear deltoids': 'Deltoides posterior',
+    'shoulders': 'Hombros',
+    'forearms': 'Antebrazos',
+    'lower arms': 'Antebrazos',
+    'upper arms': 'Brazos',
+    'wrists': 'Muñecas',
+    'wrist flexors': 'Flexores de muñeca',
+    'wrist extensors': 'Extensores de muñeca',
+    'grip muscles': 'Músculos de agarre',
+    'hands': 'Manos',
+    'traps': 'Trapecios',
+    'trapezius': 'Trapecio',
+    'upper back': 'Espalda superior',
+    'lower back': 'Espalda baja (lumbar)',
+    'back': 'Espalda',
+    'rhomboids': 'Romboides',
+    'serratus anterior': 'Serrato anterior',
+    'levator scapulae': 'Elevador de la escápula',
+    'spine': 'Columna vertebral',
+    'hip flexors': 'Flexores de cadera',
+    'groin': 'Ingle',
+    'rotator cuff': 'Manguito rotador',
+    'ankles': 'Tobillos',
+    'ankle stabilizers': 'Estabilizadores del tobillo',
+    'feet': 'Pies',
+    'neck': 'Cuello',
+    'sternocleidomastoid': 'Esternocleidomastoideo',
+    'cardiovascular system': 'Sistema cardiovascular',
+  };
+  return muscleTranslations[normalized] ?? _formatLabel(value);
 }
 
 String _formatLabel(String value) {

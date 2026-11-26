@@ -1,10 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/auth/presentation/pages/auth_page.dart';
 import '../../features/auth/presentation/pages/startup_page.dart';
 import '../../features/exercises/presentation/pages/exercises_pages.dart';
-import '../../features/habits/presentation/pages/habits_page.dart';
 import '../../features/history/presentation/pages/history_page.dart';
 import '../../features/home/presentation/pages/app_shell.dart';
 import '../../features/home/presentation/pages/home_page.dart';
@@ -14,45 +12,35 @@ import '../../features/onboarding/presentation/pages/onboarding_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/recipes/presentation/pages/recipes_pages.dart';
 import '../../features/routines/presentation/pages/routines_pages.dart';
-import '../../features/social/presentation/pages/feed_page.dart';
 import '../../features/workout_session/presentation/pages/workout_pages.dart';
 import '../../core/models/app_models.dart';
 
 abstract final class AppRoutes {
   static const splash = '/splash';
-  static const auth = '/auth';
   static const onboarding = '/onboarding';
   static const home = '/app/home';
   static const routines = '/app/routines';
-  static const recipes = '/app/recipes';
+  static const nutrition = '/app/nutrition';
   static const history = '/app/history';
-  static const habits = '/app/habits';
-  static const profile = '/app/profile';
+  static const profile = '/profile';
+  static const recipes = '/recipes';
   static const exercises = '/exercises';
   static const newRoutine = '/routines/new';
   static const activeWorkout = '/workout/active';
-  static const nutrition = '/nutrition';
   static const foodScanner = '/nutrition/scan';
   static const foodSearch = '/nutrition/search';
   static const foodLog = '/nutrition/log';
   static const newFoodProduct = '/nutrition/products/new';
-  static const feed = '/feed';
   static const editProfile = '/profile/edit';
-  static const friends = '/profile/friends';
-  static const reminders = '/reminders';
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
-    initialLocation: AppRoutes.splash,
+    initialLocation: AppRoutes.home,
     routes: [
       GoRoute(
         path: AppRoutes.splash,
         builder: (context, state) => const StartupPage(),
-      ),
-      GoRoute(
-        path: AppRoutes.auth,
-        builder: (context, state) => const AuthPage(),
       ),
       GoRoute(
         path: AppRoutes.onboarding,
@@ -73,10 +61,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
-        path: AppRoutes.recipes,
+        path: AppRoutes.nutrition,
         builder: (context, state) => const AppShell(
           currentIndex: 2,
-          child: RecipesPage(),
+          child: NutritionPage(),
         ),
       ),
       GoRoute(
@@ -87,18 +75,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
-        path: AppRoutes.habits,
-        builder: (context, state) => const AppShell(
-          currentIndex: 4,
-          child: HabitsPage(),
-        ),
+        path: AppRoutes.profile,
+        builder: (context, state) => const ProfilePage(),
       ),
       GoRoute(
-        path: AppRoutes.profile,
-        builder: (context, state) => const AppShell(
-          currentIndex: 5,
-          child: ProfilePage(),
-        ),
+        path: AppRoutes.editProfile,
+        builder: (context, state) => const EditProfilePage(),
+      ),
+      GoRoute(
+        path: AppRoutes.recipes,
+        builder: (context, state) => const RecipesPage(),
       ),
       GoRoute(
         path: '/recipes/:recipeId',
@@ -149,10 +135,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
-        path: AppRoutes.nutrition,
-        builder: (context, state) => const NutritionPage(),
-      ),
-      GoRoute(
         path: AppRoutes.foodScanner,
         builder: (context, state) => const FoodScannerPage(),
       ),
@@ -169,22 +151,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.newFoodProduct,
         builder: (context, state) => const CreateFoodProductPage(),
-      ),
-      GoRoute(
-        path: AppRoutes.feed,
-        builder: (context, state) => const FeedPage(),
-      ),
-      GoRoute(
-        path: AppRoutes.editProfile,
-        builder: (context, state) => const EditProfilePage(),
-      ),
-      GoRoute(
-        path: AppRoutes.friends,
-        builder: (context, state) => const FriendsSearchPage(),
-      ),
-      GoRoute(
-        path: AppRoutes.reminders,
-        builder: (context, state) => const RemindersPage(),
       ),
     ],
   );

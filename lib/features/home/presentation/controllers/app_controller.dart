@@ -55,35 +55,14 @@ class TrazofitController extends StateNotifier<AppState> {
 
   Future<void> load() async {
     final loaded = await _repository.load();
-    final supabaseUser = _supabaseClient?.auth.currentUser;
-    if (supabaseUser != null) {
-      final email = supabaseUser.email ?? loaded.pendingVerificationEmail ?? 'user@trazofit.local';
-      if (!_isSupabaseEmailVerified(supabaseUser)) {
-        state = loaded.copyWith(
-          bootstrapped: true,
-          authMode: AuthMode.pendingVerification,
-          pendingVerificationEmail: email,
-          clearError: true,
-        );
-        await _persist();
-        return;
-      }
-      state = loaded.copyWith(
-        bootstrapped: true,
-        authMode: AuthMode.signedIn,
-        profile: loaded.profile ??
-            _newProfile(email: email, name: email.split('@').first),
-        clearPendingVerificationEmail: true,
-        clearError: true,
-      );
-      await _persist();
-      return;
-    }
+    final profile = loaded.profile ??
+        _newProfile(email: 'user@trazofit.local', name: 'Atleta');
     state = loaded.copyWith(
       bootstrapped: true,
-      authMode: loaded.authMode == AuthMode.pendingVerification
-          ? AuthMode.pendingVerification
-          : AuthMode.signedOut,
+      authMode: AuthMode.signedIn,
+      profile: profile,
+      clearPendingVerificationEmail: true,
+      clearError: true,
     );
   }
 
@@ -283,7 +262,6 @@ class TrazofitController extends StateNotifier<AppState> {
     required ActivityLevel activityLevel,
     required int trainingDaysPerWeek,
     required String trainingTime,
-    required Set<HabitKind> enabledHabits,
   }) async {
     final current = state.profile ??
         _newProfile(email: 'local@trazofit.app', name: displayName);
@@ -302,16 +280,9 @@ class TrazofitController extends StateNotifier<AppState> {
       onboardingCompleted: true,
     );
     final nutritionGoal = calculateNutritionGoal(profile);
-    final habits = _syncNutritionHabitTargets(
-      state.habits
-          .map((habit) => habit.copyWith(enabled: enabledHabits.contains(habit.kind)))
-          .toList(),
-      nutritionGoal,
-    );
     state = state.copyWith(
       authMode: AuthMode.signedIn,
       profile: profile,
-      habits: habits,
       nutritionGoal: nutritionGoal,
       bodyMetrics: [
         ...state.bodyMetrics,
@@ -476,6 +447,10 @@ class TrazofitController extends StateNotifier<AppState> {
     if (session == null) {
       return null;
     }
+    final completedSets = session.sets.where((set) => set.completed).toList();
+    if (completedSets.isEmpty) {
+      return null;
+    }
     final completed = session.copyWith(
       completedAt: DateTime.now(),
       personalRecords: _buildPersonalRecords(session),
@@ -541,7 +516,7 @@ class TrazofitController extends StateNotifier<AppState> {
   WorkoutSetEntry? personalRecordForExercise(String exerciseId) {
     final sets = state.completedSessions
         .expand((session) => session.sets)
-        .where((set) => set.exerciseId == exerciseId && set.completed)
+        .where((set) => set.exerciseId == exerciseId && set.completed && set.weightKg > 0)
         .toList();
     if (sets.isEmpty) {
       return null;
@@ -959,7 +934,7 @@ class TrazofitController extends StateNotifier<AppState> {
       0,
       (best, item) => max(best, item.totalVolume),
     );
-    if (session.totalVolume > previousSessionBestVolume) {
+    if (session.totalVolume > 0 && session.totalVolume > previousSessionBestVolume) {
       records.add(
         PersonalRecord(
           exerciseId: session.routineId,
@@ -975,7 +950,7 @@ class TrazofitController extends StateNotifier<AppState> {
       Duration.zero,
       (best, item) => item.elapsed > best ? item.elapsed : best,
     );
-    if (session.elapsed > previousSessionBestDuration) {
+    if (session.elapsed.inSeconds > 0 && session.elapsed > previousSessionBestDuration) {
       records.add(
         PersonalRecord(
           exerciseId: session.routineId,
@@ -997,7 +972,7 @@ class TrazofitController extends StateNotifier<AppState> {
         0,
         (best, item) => max(best, item.weightKg),
       );
-      if (set.weightKg > previousBestWeight) {
+      if (set.weightKg > 0 && set.weightKg > previousBestWeight) {
         records.add(
           PersonalRecord(
             exerciseId: set.exerciseId,
@@ -1013,7 +988,7 @@ class TrazofitController extends StateNotifier<AppState> {
         0,
         (best, item) => max(best, item.reps),
       );
-      if (set.reps > previousBestReps) {
+      if (set.reps > 0 && set.reps > previousBestReps) {
         records.add(
           PersonalRecord(
             exerciseId: set.exerciseId,
@@ -1029,7 +1004,7 @@ class TrazofitController extends StateNotifier<AppState> {
         0,
         (best, item) => max(best, item.volume),
       );
-      if (set.volume > previousBestVolume) {
+      if (set.weightKg > 0 && set.volume > 0 && set.volume > previousBestVolume) {
         records.add(
           PersonalRecord(
             exerciseId: set.exerciseId,

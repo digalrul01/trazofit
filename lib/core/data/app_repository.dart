@@ -166,7 +166,7 @@ class IsarAppRepository implements AppRepository {
       }
       final decoded = jsonDecode(entry.payloadJson);
       if (decoded is! Map<String, dynamic>) {
-        return _fallback.load();
+        return await _fallback.load();
       }
       final dataset = await _fallback._loadDataset();
       return _fallback._mergeDataset(
@@ -174,7 +174,7 @@ class IsarAppRepository implements AppRepository {
         dataset,
       );
     } catch (_) {
-      return _fallback.load();
+      return await _fallback.load();
     }
   }
 

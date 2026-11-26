@@ -479,10 +479,7 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
   final _uuid = const Uuid();
   final _name = TextEditingController();
   final _notes = TextEditingController();
-  final _exerciseSearch = TextEditingController();
-  final List<String> _recentSearches = [];
   List<RoutineExercise> _items = [];
-  String _exerciseQuery = '';
 
   @override
   void initState() {
@@ -500,7 +497,6 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
   void dispose() {
     _name.dispose();
     _notes.dispose();
-    _exerciseSearch.dispose();
     super.dispose();
   }
 
@@ -508,21 +504,6 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(trazofitControllerProvider);
     final language = state.profile?.exerciseLanguage.code ?? 'es';
-    final queryTerms = _exerciseQuery
-        .toLowerCase()
-        .split(RegExp(r'[^a-záéíóúüñ0-9]+'))
-        .where((term) => term.isNotEmpty && term != 'de' && term != 'con')
-        .toList();
-    final filteredExercises = state.exercises.where((exercise) {
-      if (queryTerms.isEmpty) return true;
-      final text = [
-        ...exercise.searchTermsForLanguage(language),
-        exercise.muscleGroup.label,
-        exercise.equipment,
-        ...exercise.primaryMuscles,
-      ].join(' ').toLowerCase();
-      return queryTerms.every(text.contains);
-    }).take(queryTerms.isEmpty ? 8 : 30).toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -538,81 +519,101 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
             AppSpacing.xl,
           ),
           children: [
-            AppTextField(controller: _name, label: 'Nombre'),
+            AppTextField(controller: _name, label: 'Nombre de la rutina'),
             const SizedBox(height: AppSpacing.md),
-            AppTextField(controller: _notes, label: 'Notas', maxLines: 3),
+            AppTextField(controller: _notes, label: 'Notas (opcional)', maxLines: 2),
             const SizedBox(height: AppSpacing.xl),
-            const AppSectionHeader(
-              title: 'Añadir ejercicios',
-              subtitle: 'Busca por nombre, grupo muscular o material.',
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: AppSectionHeader(
+                    title: 'Ejercicios de la rutina',
+                    subtitle: '${_items.length} ejercicios seleccionados',
+                  ),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: () => _openExercisePicker(context),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Añadir ejercicio'),
+                ),
+              ],
             ),
             const SizedBox(height: AppSpacing.md),
-            _PremiumSearchField(
-              controller: _exerciseSearch,
-              hintText: 'Buscar ejercicio',
-              onChanged: (value) => setState(() => _exerciseQuery = value),
-            ),
-            if (_recentSearches.isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Wrap(
-                spacing: AppSpacing.sm,
-                children: [
-                  for (final search in _recentSearches.take(4))
-                    ActionChip(
-                      label: Text(search),
-                      onPressed: () {
-                        _exerciseSearch.text = search;
-                        setState(() => _exerciseQuery = search);
-                      },
+            if (_items.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  children: [
+                    const Icon(
+                      Icons.fitness_center_outlined,
+                      size: 48,
+                      color: AppColors.textSecondary,
                     ),
-                ],
+                    const SizedBox(height: AppSpacing.md),
+                    const Text(
+                      'No hay ejercicios añadidos',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    const Text(
+                      'Pulsa el botón de abajo para buscar y añadir ejercicios.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppColors.textSecondary),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    FilledButton.icon(
+                      onPressed: () => _openExercisePicker(context),
+                      icon: const Icon(Icons.add),
+                      label: const Text('+ Añadir primer ejercicio'),
+                    ),
+                  ],
+                ),
+              )
+            else ...[
+              ReorderableListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemBuilder: (context, index) {
+                  final item = _items[index];
+                  final exercise = state.exercises
+                      .where((exercise) => exercise.id == item.exerciseId)
+                      .firstOrNull;
+                  return _RoutineEditorItem(
+                    key: ValueKey(item.id),
+                    item: item,
+                    exercise: exercise,
+                    language: language,
+                    onRemove: () => setState(() => _items.removeAt(index)),
+                    onChanged: (next) => _replace(index, next),
+                  );
+                },
+                itemCount: _items.length,
+                onReorder: (oldIndex, newIndex) {
+                  setState(() {
+                    if (newIndex > oldIndex) newIndex--;
+                    final item = _items.removeAt(oldIndex);
+                    _items.insert(newIndex, item);
+                    _items = [
+                      for (var i = 0; i < _items.length; i++)
+                        _items[i].copyWith(order: i),
+                    ];
+                  });
+                },
+              ),
+              const SizedBox(height: AppSpacing.md),
+              OutlinedButton.icon(
+                onPressed: () => _openExercisePicker(context),
+                icon: const Icon(Icons.add),
+                label: const Text('+ Añadir otro ejercicio'),
               ),
             ],
-            const SizedBox(height: AppSpacing.md),
-            ...filteredExercises.map(
-              (exercise) => _ExercisePickerTile(
-                exercise: exercise,
-                language: language,
-                onAdd: () => _addExercise(exercise),
-              ),
-            ),
             const SizedBox(height: AppSpacing.xl),
-            AppSectionHeader(
-              title: 'Rutina',
-              subtitle: '${_items.length} ejercicios seleccionados',
-            ),
-            const SizedBox(height: AppSpacing.md),
-            ReorderableListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemBuilder: (context, index) {
-                final item = _items[index];
-                final exercise = state.exercises
-                    .where((exercise) => exercise.id == item.exerciseId)
-                    .firstOrNull;
-                return _RoutineEditorItem(
-                  key: ValueKey(item.id),
-                  item: item,
-                  exercise: exercise,
-                  language: language,
-                  onRemove: () => setState(() => _items.removeAt(index)),
-                  onChanged: (next) => _replace(index, next),
-                );
-              },
-              itemCount: _items.length,
-              onReorder: (oldIndex, newIndex) {
-                setState(() {
-                  if (newIndex > oldIndex) newIndex--;
-                  final item = _items.removeAt(oldIndex);
-                  _items.insert(newIndex, item);
-                  _items = [
-                    for (var i = 0; i < _items.length; i++)
-                      _items[i].copyWith(order: i),
-                  ];
-                });
-              },
-            ),
-            const SizedBox(height: AppSpacing.lg),
             FilledButton(
               onPressed: _items.isEmpty ? null : _save,
               child: const Text('Guardar rutina'),
@@ -623,13 +624,32 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
     );
   }
 
+  Future<void> _openExercisePicker(BuildContext context) async {
+    final exercises = ref.read(trazofitControllerProvider).exercises;
+    final language = ref.read(trazofitControllerProvider).profile?.exerciseLanguage.code ?? 'es';
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => _ExerciseSearchModal(
+        exercises: exercises,
+        language: language,
+        onExerciseSelected: (exercise) {
+          _addExercise(exercise);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('${exercise.nameForLanguage(language)} añadido a la rutina'),
+              duration: const Duration(seconds: 1),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   void _addExercise(Exercise exercise) {
     HapticFeedback.selectionClick();
-    final query = _exerciseQuery.trim();
-    if (query.isNotEmpty) {
-      _recentSearches.remove(query);
-      _recentSearches.insert(0, query);
-    }
     setState(() {
       _items.add(
         RoutineExercise(
@@ -667,6 +687,178 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
     );
     await ref.read(trazofitControllerProvider.notifier).saveRoutine(routine);
     if (mounted) context.go('/routines/${routine.id}');
+  }
+}
+
+class _ExerciseSearchModal extends StatefulWidget {
+  const _ExerciseSearchModal({
+    required this.exercises,
+    required this.language,
+    required this.onExerciseSelected,
+  });
+
+  final List<Exercise> exercises;
+  final String language;
+  final ValueChanged<Exercise> onExerciseSelected;
+
+  @override
+  State<_ExerciseSearchModal> createState() => _ExerciseSearchModalState();
+}
+
+class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
+  final _searchController = TextEditingController();
+  String _query = '';
+  MuscleGroup? _selectedGroup;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final queryTerms = _query
+        .toLowerCase()
+        .split(RegExp(r'[^a-záéíóúüñ0-9]+'))
+        .where((term) => term.isNotEmpty && term != 'de' && term != 'con')
+        .toList();
+
+    final filtered = widget.exercises.where((exercise) {
+      if (_selectedGroup != null && exercise.muscleGroup != _selectedGroup) {
+        return false;
+      }
+      if (queryTerms.isEmpty) return true;
+      final text = [
+        ...exercise.searchTermsForLanguage(widget.language),
+        exercise.muscleGroup.label,
+        exercise.equipment,
+        ...exercise.primaryMuscles,
+        ...exercise.secondaryMuscles,
+      ].join(' ').toLowerCase();
+      return queryTerms.every(text.contains);
+    }).toList();
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.85,
+      minChildSize: 0.5,
+      maxChildSize: 0.95,
+      builder: (context, scrollController) {
+        return Container(
+          decoration: const BoxDecoration(
+            color: AppColors.background,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            children: [
+              const SizedBox(height: 12),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.sm,
+                  AppSpacing.sm,
+                  0,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Buscar ejercicio',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w900,
+                          ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: TextField(
+                  controller: _searchController,
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    hintText: 'Ej: press banca, sentadilla, jalón...',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _query.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _query = '');
+                            },
+                          )
+                        : null,
+                  ),
+                  onChanged: (val) => setState(() => _query = val),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: Row(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(right: AppSpacing.xs),
+                      child: ChoiceChip(
+                        label: const Text('Todos'),
+                        selected: _selectedGroup == null,
+                        onSelected: (_) => setState(() => _selectedGroup = null),
+                      ),
+                    ),
+                    ...MuscleGroup.values.map(
+                      (group) => Padding(
+                        padding: const EdgeInsets.only(right: AppSpacing.xs),
+                        child: ChoiceChip(
+                          label: Text(group.label),
+                          selected: _selectedGroup == group,
+                          onSelected: (_) => setState(() => _selectedGroup = group),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Expanded(
+                child: filtered.isEmpty
+                    ? const Center(
+                        child: EmptyState(
+                          title: 'Sin resultados',
+                          message: 'Prueba otro grupo o nombre de ejercicio.',
+                        ),
+                      )
+                    : ListView.builder(
+                        controller: scrollController,
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                        itemCount: filtered.length,
+                        itemBuilder: (context, index) {
+                          final exercise = filtered[index];
+                          return _ExercisePickerTile(
+                            exercise: exercise,
+                            language: widget.language,
+                            onAdd: () => widget.onExerciseSelected(exercise),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 }
 
@@ -872,7 +1064,6 @@ class _RoutineStepper extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onChanged,
-    this.suffix = '',
     this.displayValue,
     this.step = 1,
     this.min = 0,
@@ -880,7 +1071,6 @@ class _RoutineStepper extends StatelessWidget {
 
   final String label;
   final int value;
-  final String suffix;
   final String? displayValue;
   final int step;
   final int min;
@@ -899,7 +1089,7 @@ class _RoutineStepper extends StatelessWidget {
           width: displayValue == null ? 58 : 92,
           child: Center(
             child: Text(
-              displayValue ?? '$value$suffix',
+              displayValue ?? '$value',
               style: const TextStyle(fontWeight: FontWeight.w900),
             ),
           ),

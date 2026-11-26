@@ -76,22 +76,12 @@ class HistoryPage extends ConsumerWidget {
                               subtitle: Text(
                                 '${session.startedAt.day}/${session.startedAt.month}/${session.startedAt.year} · ${formatDuration(session.elapsed)} · ${session.totalVolume.round()} kg',
                               ),
-                              trailing: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    '${session.personalRecords.length} PR',
-                                    style: const TextStyle(
-                                      color: AppColors.primaryDark,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                  Text(
-                                    session.privacy.label,
-                                    style: Theme.of(context).textTheme.bodyMedium,
-                                  ),
-                                ],
+                              trailing: Text(
+                                '${session.personalRecords.length} PR',
+                                style: const TextStyle(
+                                  color: AppColors.primaryDark,
+                                  fontWeight: FontWeight.w900,
+                                ),
                               ),
                             ),
                             if (session.comment.trim().isNotEmpty)
@@ -122,7 +112,7 @@ class HistoryPage extends ConsumerWidget {
                     final pr = ref
                         .read(trazofitControllerProvider.notifier)
                         .personalRecordForExercise(exercise.id);
-                    if (pr == null) {
+                    if (pr == null || pr.weightKg <= 0) {
                       return const SizedBox.shrink();
                     }
                     return ListTile(

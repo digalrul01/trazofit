@@ -111,24 +111,15 @@ class _ExercisesPageState extends ConsumerState<ExercisesPage> {
   }
 }
 
-class ExerciseDetailPage extends ConsumerStatefulWidget {
+class ExerciseDetailPage extends ConsumerWidget {
   const ExerciseDetailPage({super.key, required this.exerciseId});
 
   final String exerciseId;
 
   @override
-  ConsumerState<ExerciseDetailPage> createState() => _ExerciseDetailPageState();
-}
-
-class _ExerciseDetailPageState extends ConsumerState<ExerciseDetailPage> {
-  String? _selectedLanguage;
-
-  @override
-  Widget build(BuildContext context) {
-    final appLanguage = ref.watch(trazofitControllerProvider).profile?.exerciseLanguage.code ??
-        Localizations.localeOf(context).languageCode;
+  Widget build(BuildContext context, WidgetRef ref) {
     final controller = ref.watch(trazofitControllerProvider.notifier);
-    final exercise = controller.exerciseById(widget.exerciseId);
+    final exercise = controller.exerciseById(exerciseId);
     if (exercise == null) {
       return const Scaffold(
         body: EmptyState(
@@ -139,9 +130,7 @@ class _ExerciseDetailPageState extends ConsumerState<ExerciseDetailPage> {
     }
     final last = controller.lastCompletedSetForExercise(exercise.id);
     final pr = controller.personalRecordForExercise(exercise.id);
-    final selectedLanguage = _selectedLanguage ?? appLanguage;
-    final availableLanguages = exercise.availableInstructionLanguages;
-    final instructions = exercise.instructionsForLanguage(selectedLanguage);
+    final instructions = exercise.instructionsForLanguage('es');
 
     return Scaffold(
       appBar: AppBar(
@@ -151,7 +140,7 @@ class _ExerciseDetailPageState extends ConsumerState<ExerciseDetailPage> {
               ? context.pop()
               : context.go(AppRoutes.exercises),
         ),
-        title: Text(exercise.nameForLanguage(appLanguage)),
+        title: Text(exercise.nameForLanguage('es')),
       ),
       body: SafeArea(
         child: ListView(
@@ -188,25 +177,6 @@ class _ExerciseDetailPageState extends ConsumerState<ExerciseDetailPage> {
                 value: exercise.secondaryMuscles.join(', '),
               ),
             const SizedBox(height: AppSpacing.lg),
-            if (availableLanguages.length > 1) ...[
-              const AppSectionHeader(title: 'Idioma de instrucciones'),
-              const SizedBox(height: AppSpacing.sm),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: [
-                  for (final language in availableLanguages)
-                    ChoiceChip(
-                      label: Text(_languageLabel(language)),
-                      selected: selectedLanguage == language,
-                      onSelected: (_) {
-                        setState(() => _selectedLanguage = language);
-                      },
-                    ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.lg),
-            ],
             const AppSectionHeader(title: 'Instrucciones'),
             const SizedBox(height: AppSpacing.sm),
             ...instructions.map((item) => _Bullet(text: item)),
@@ -272,6 +242,9 @@ class _ExerciseMedia extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final showLabel = exercise.mediaLabel.trim().isNotEmpty &&
+        !exercise.mediaLabel.contains('Miniatura y GIF');
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -289,12 +262,14 @@ class _ExerciseMedia extends StatelessWidget {
                 showAnimation: true,
               ),
             ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              exercise.mediaLabel,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+            if (showLabel) ...[
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                exercise.mediaLabel,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ],
           ],
         ),
       ),
@@ -349,22 +324,6 @@ class _Bullet extends StatelessWidget {
       ),
     );
   }
-}
-
-String _languageLabel(String languageCode) {
-  return switch (languageCode) {
-    'es' => 'Español',
-    'en' => 'English',
-    'tr' => 'Türkçe',
-    'it' => 'Italiano',
-    'fr' => 'Français',
-    'ru' => 'Русский',
-    'zh' => '中文',
-    'hi' => 'हिन्दी',
-    'pl' => 'Polski',
-    'ko' => '한국어',
-    _ => languageCode.toUpperCase(),
-  };
 }
 
 String _bodyPartLabel(String bodyPart) {

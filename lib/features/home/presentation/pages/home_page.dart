@@ -14,19 +14,24 @@ class HomePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(trazofitControllerProvider);
+    final controller = ref.read(trazofitControllerProvider.notifier);
     final profile = state.profile;
     final nextRoutine = state.routines.isNotEmpty ? state.routines.first : null;
-    final adherence =
-        ref.read(trazofitControllerProvider.notifier).habitAdherenceLast7Days();
+    final todayTotals = controller.foodTotalsForDay(DateTime.now());
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Trazofit'),
         actions: [
           IconButton(
-            tooltip: 'Ejercicios',
+            tooltip: 'Biblioteca de ejercicios',
             onPressed: () => context.push(AppRoutes.exercises),
-            icon: const Icon(Icons.search),
+            icon: const Icon(Icons.fitness_center),
+          ),
+          IconButton(
+            tooltip: 'Perfil y Ajustes',
+            onPressed: () => context.push(AppRoutes.profile),
+            icon: const Icon(Icons.person_outline),
           ),
         ],
       ),
@@ -44,7 +49,9 @@ class HomePage extends ConsumerWidget {
                     children: [
                       Text(
                         'Hola, ${profile?.displayName ?? 'atleta'}',
-                        style: Theme.of(context).textTheme.titleLarge,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w900,
+                            ),
                       ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(
@@ -86,9 +93,7 @@ class HomePage extends ConsumerWidget {
             if (nextRoutine != null)
               FilledButton.icon(
                 onPressed: () async {
-                  final session = await ref
-                      .read(trazofitControllerProvider.notifier)
-                      .startWorkout(nextRoutine.id);
+                  final session = await controller.startWorkout(nextRoutine.id);
                   if (context.mounted && session != null) {
                     context.push(AppRoutes.activeWorkout);
                   }
@@ -116,82 +121,29 @@ class HomePage extends ConsumerWidget {
                   icon: Icons.bar_chart,
                 ),
                 MetricCard(
-                  title: 'Adherencia',
-                  value: '${(adherence * 100).round()}%',
-                  icon: Icons.check_circle,
+                  title: 'Proteína hoy',
+                  value: '${todayTotals.proteinG.round()}/${state.nutritionGoal.proteinG} g',
+                  icon: Icons.egg_alt_outlined,
                 ),
                 MetricCard(
                   title: 'Calorías',
-                  value: '${state.nutritionGoal.calories}',
+                  value: '${state.nutritionGoal.calories} kcal',
                   icon: Icons.local_fire_department,
                 ),
               ],
             ),
             const SizedBox(height: AppSpacing.xl),
-            const AppSectionHeader(
-              title: 'Accesos rápidos',
-              subtitle: 'Lo que más se usa en el gimnasio, a un toque.',
-            ),
-            const SizedBox(height: AppSpacing.md),
-            _QuickAction(
-              icon: Icons.fitness_center,
-              title: 'Rutinas',
-              subtitle: 'Crear, editar o iniciar',
-              onTap: () => context.go(AppRoutes.routines),
-            ),
-            _QuickAction(
-              icon: Icons.menu_book,
-              title: 'Biblioteca de ejercicios',
-              subtitle: 'Técnica, errores y récords',
-              onTap: () => context.push(AppRoutes.exercises),
-            ),
-            _QuickAction(
-              icon: Icons.restaurant,
-              title: 'Nutrición básica',
-              subtitle: 'Macros y peso corporal',
-              onTap: () => context.push(AppRoutes.nutrition),
-            ),
-            _QuickAction(
-              icon: Icons.restaurant_menu,
-              title: 'Recetas fitness',
-              subtitle: 'Ideas rápidas para desayunos, almuerzos y cenas',
-              onTap: () => context.go(AppRoutes.recipes),
-            ),
-            _QuickAction(
-              icon: Icons.groups_2_outlined,
-              title: 'Feed de entrenos',
-              subtitle: 'Lo que compartes tú y la gente que sigues',
-              onTap: () => context.push(AppRoutes.feed),
+            Card(
+              child: ListTile(
+                onTap: () => context.push(AppRoutes.exercises),
+                leading: const Icon(Icons.menu_book_outlined, color: AppColors.primaryDark),
+                title: const Text('Biblioteca de ejercicios'),
+                subtitle: const Text('Técnica paso a paso, errores comunes y récords'),
+                trailing: const Icon(Icons.chevron_right),
+              ),
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _QuickAction extends StatelessWidget {
-  const _QuickAction({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: ListTile(
-        onTap: onTap,
-        leading: Icon(icon, color: AppColors.primaryDark),
-        title: Text(title),
-        subtitle: Text(subtitle),
-        trailing: const Icon(Icons.chevron_right),
       ),
     );
   }

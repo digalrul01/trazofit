@@ -20,10 +20,8 @@ class AppShell extends ConsumerWidget {
   static const _routes = [
     AppRoutes.home,
     AppRoutes.routines,
-    AppRoutes.recipes,
+    AppRoutes.nutrition,
     AppRoutes.history,
-    AppRoutes.habits,
-    AppRoutes.profile,
   ];
 
   @override
@@ -58,24 +56,14 @@ class AppShell extends ConsumerWidget {
             label: 'Rutinas',
           ),
           NavigationDestination(
-            icon: Icon(Icons.restaurant_menu_outlined),
-            selectedIcon: Icon(Icons.restaurant_menu),
-            label: 'Recetas',
+            icon: Icon(Icons.restaurant_outlined),
+            selectedIcon: Icon(Icons.restaurant),
+            label: 'Nutrición',
           ),
           NavigationDestination(
             icon: Icon(Icons.insights_outlined),
             selectedIcon: Icon(Icons.insights),
             label: 'Historial',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.check_circle_outline),
-            selectedIcon: Icon(Icons.check_circle),
-            label: 'Hábitos',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Perfil',
           ),
         ],
       ),
