@@ -1375,6 +1375,50 @@ class WaterLogEntry {
   }
 }
 
+class AppNotificationSettings {
+  const AppNotificationSettings({
+    this.restTimerEnabled = true,
+    this.dailyTrainingReminderEnabled = false,
+    this.weeklyWeightReminderEnabled = false,
+  });
+
+  final bool restTimerEnabled;
+  final bool dailyTrainingReminderEnabled;
+  final bool weeklyWeightReminderEnabled;
+
+  AppNotificationSettings copyWith({
+    bool? restTimerEnabled,
+    bool? dailyTrainingReminderEnabled,
+    bool? weeklyWeightReminderEnabled,
+  }) {
+    return AppNotificationSettings(
+      restTimerEnabled: restTimerEnabled ?? this.restTimerEnabled,
+      dailyTrainingReminderEnabled:
+          dailyTrainingReminderEnabled ?? this.dailyTrainingReminderEnabled,
+      weeklyWeightReminderEnabled:
+          weeklyWeightReminderEnabled ?? this.weeklyWeightReminderEnabled,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'restTimerEnabled': restTimerEnabled,
+      'dailyTrainingReminderEnabled': dailyTrainingReminderEnabled,
+      'weeklyWeightReminderEnabled': weeklyWeightReminderEnabled,
+    };
+  }
+
+  factory AppNotificationSettings.fromJson(Map<String, dynamic> json) {
+    return AppNotificationSettings(
+      restTimerEnabled: json['restTimerEnabled'] as bool? ?? true,
+      dailyTrainingReminderEnabled:
+          json['dailyTrainingReminderEnabled'] as bool? ?? false,
+      weeklyWeightReminderEnabled:
+          json['weeklyWeightReminderEnabled'] as bool? ?? false,
+    );
+  }
+}
+
 class FoodProduct {
   const FoodProduct({
     required this.id,
@@ -1742,6 +1786,7 @@ class AppState {
     required this.nutritionGoal,
     required this.bodyMetrics,
     this.waterLogs = const [],
+    this.notificationSettings = const AppNotificationSettings(),
     required this.foodLogs,
     required this.recentFoods,
     required this.favoriteFoods,
@@ -1770,6 +1815,7 @@ class AppState {
   final NutritionGoal nutritionGoal;
   final List<BodyMetric> bodyMetrics;
   final List<WaterLogEntry> waterLogs;
+  final AppNotificationSettings notificationSettings;
   final List<FoodLogEntry> foodLogs;
   final List<FoodProduct> recentFoods;
   final List<FoodProduct> favoriteFoods;
@@ -1820,6 +1866,7 @@ class AppState {
     NutritionGoal? nutritionGoal,
     List<BodyMetric>? bodyMetrics,
     List<WaterLogEntry>? waterLogs,
+    AppNotificationSettings? notificationSettings,
     List<FoodLogEntry>? foodLogs,
     List<FoodProduct>? recentFoods,
     List<FoodProduct>? favoriteFoods,
@@ -1854,6 +1901,7 @@ class AppState {
       nutritionGoal: nutritionGoal ?? this.nutritionGoal,
       bodyMetrics: bodyMetrics ?? this.bodyMetrics,
       waterLogs: waterLogs ?? this.waterLogs,
+      notificationSettings: notificationSettings ?? this.notificationSettings,
       foodLogs: foodLogs ?? this.foodLogs,
       recentFoods: recentFoods ?? this.recentFoods,
       favoriteFoods: favoriteFoods ?? this.favoriteFoods,
@@ -1889,6 +1937,7 @@ class AppState {
       'nutritionGoal': nutritionGoal.toJson(),
       'bodyMetrics': bodyMetrics.map((item) => item.toJson()).toList(),
       'waterLogs': waterLogs.map((item) => item.toJson()).toList(),
+      'notificationSettings': notificationSettings.toJson(),
       'foodLogs': foodLogs.map((item) => item.toJson()).toList(),
       'recentFoods': recentFoods.map((item) => item.toJson()).toList(),
       'favoriteFoods': favoriteFoods.map((item) => item.toJson()).toList(),
@@ -1951,6 +2000,10 @@ class AppState {
           .map((item) => WaterLogEntry.fromJson(
               Map<String, dynamic>.from(item as Map)))
           .toList(),
+      notificationSettings: json['notificationSettings'] == null
+          ? const AppNotificationSettings()
+          : AppNotificationSettings.fromJson(
+              Map<String, dynamic>.from(json['notificationSettings'] as Map)),
       foodLogs: (json['foodLogs'] as List? ?? const [])
           .map((item) => FoodLogEntry.fromJson(Map<String, dynamic>.from(item)))
           .toList(),
@@ -2029,6 +2082,7 @@ class AppState {
       ),
       bodyMetrics: _seedBodyMetrics(),
       waterLogs: const [],
+      notificationSettings: const AppNotificationSettings(),
       foodLogs: const [],
       recentFoods: const [],
       favoriteFoods: const [],
@@ -3442,7 +3496,7 @@ List<FitnessHabit> seedHabits() {
       unit: 'check',
       weekly: false,
       enabled: true,
-      remindersEnabled: true,
+      remindersEnabled: false,
       reminderTime: '09:00',
     ),
     FitnessHabit(
@@ -3492,7 +3546,7 @@ List<FitnessHabit> seedHabits() {
       unit: 'días',
       weekly: true,
       enabled: true,
-      remindersEnabled: true,
+      remindersEnabled: false,
       reminderTime: '18:30',
     ),
     FitnessHabit(
@@ -3512,11 +3566,10 @@ List<FitnessHabit> seedHabits() {
       unit: 'check',
       weekly: true,
       enabled: true,
-      remindersEnabled: true,
+      remindersEnabled: false,
       reminderTime: '08:30',
       reminderDays: [2],
-      reminderMessage:
-          'Toca registrar tu peso para ver el progreso semanal con Pepe.',
+      reminderMessage: '',
     ),
   ];
 }

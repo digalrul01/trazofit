@@ -40,12 +40,12 @@ class NotificationService {
     _initialized = true;
   }
 
-  Future<void> showWorkoutRestDone() async {
+  Future<void> showWorkoutRestDone({String? title, String? body}) async {
     await initialize();
     await _plugin.show(
       id: 9001,
-      title: 'Trazofit',
-      body: 'Descanso terminado. Pepe dice: vamos a por la siguiente serie.',
+      title: title ?? 'Descanso terminado',
+      body: body ?? 'Vamos a por la siguiente serie.',
       notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
           'workout_rest',
@@ -58,30 +58,6 @@ class NotificationService {
         macOS: DarwinNotificationDetails(),
         windows: WindowsNotificationDetails(
           subtitle: 'Descanso',
-          duration: WindowsNotificationDuration.short,
-        ),
-      ),
-    );
-  }
-
-  Future<void> showHabitCompleted(String habitTitle) async {
-    await initialize();
-    await _plugin.show(
-      id: 9100 + habitTitle.hashCode.abs() % 500,
-      title: 'Hábito completado',
-      body: 'Pepe dice: $habitTitle hecho. Seguimos sumando.',
-      notificationDetails: const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'habit_completed',
-          'Hábitos completados',
-          channelDescription: 'Avisos cuando completas un hábito',
-          importance: Importance.high,
-          priority: Priority.high,
-        ),
-        iOS: DarwinNotificationDetails(),
-        macOS: DarwinNotificationDetails(),
-        windows: WindowsNotificationDetails(
-          subtitle: 'Hábito completado',
           duration: WindowsNotificationDuration.short,
         ),
       ),

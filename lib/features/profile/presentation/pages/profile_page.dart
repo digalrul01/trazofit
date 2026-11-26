@@ -192,6 +192,8 @@ class ProfilePage extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
+            const _NotificationsSection(),
+            const SizedBox(height: AppSpacing.xl),
             const _LanguagePreferencesSection(),
             const SizedBox(height: AppSpacing.xl),
             const _BackupSection(),
@@ -1086,6 +1088,95 @@ class _CloudSyncSection extends ConsumerWidget {
                       label: Text(context.tr.connectAccount),
                     ),
                   ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _NotificationsSection extends ConsumerWidget {
+  const _NotificationsSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(trazofitControllerProvider);
+    final controller = ref.read(trazofitControllerProvider.notifier);
+    final settings = state.notificationSettings;
+    final tr = context.tr;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppSectionHeader(
+          title: tr.notificationsSectionTitle,
+          subtitle: tr.notificationsSectionSubtitle,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            child: Column(
+              children: [
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.timer_outlined, color: AppColors.primary),
+                  title: Text(
+                    tr.restTimerNotificationTitle,
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                  ),
+                  subtitle: Text(
+                    tr.restTimerNotificationSubtitle,
+                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  ),
+                  value: settings.restTimerEnabled,
+                  onChanged: (val) {
+                    controller.updateNotificationSettings(restTimerEnabled: val);
+                  },
+                ),
+                const Divider(height: 1),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.fitness_center_outlined, color: AppColors.primary),
+                  title: Text(
+                    tr.dailyTrainingNotificationTitle,
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                  ),
+                  subtitle: Text(
+                    '${tr.dailyTrainingNotificationSubtitle} (${state.profile?.trainingTime ?? '18:30'})',
+                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  ),
+                  value: settings.dailyTrainingReminderEnabled,
+                  onChanged: (val) {
+                    controller.updateNotificationSettings(
+                      dailyTrainingReminderEnabled: val,
+                    );
+                  },
+                ),
+                const Divider(height: 1),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.monitor_weight_outlined, color: AppColors.primary),
+                  title: Text(
+                    tr.weeklyWeightNotificationTitle,
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                  ),
+                  subtitle: Text(
+                    tr.weeklyWeightNotificationSubtitle,
+                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  ),
+                  value: settings.weeklyWeightReminderEnabled,
+                  onChanged: (val) {
+                    controller.updateNotificationSettings(
+                      weeklyWeightReminderEnabled: val,
+                    );
+                  },
+                ),
               ],
             ),
           ),

@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/data/app_repository.dart';
+import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../core/notifications/notification_service.dart';
 import '../../../../core/providers/app_providers.dart';
@@ -34,7 +35,7 @@ final trazofitControllerProvider =
 
 final restTimerProvider =
     StateNotifierProvider<RestTimerController, RestTimerState>((ref) {
-  return RestTimerController(ref.watch(notificationServiceProvider));
+  return RestTimerController(ref.watch(notificationServiceProvider), ref);
 });
 
 class TrazofitController extends StateNotifier<AppState> {
@@ -618,7 +619,6 @@ class TrazofitController extends StateNotifier<AppState> {
     final habit = state.habits.where((item) => item.kind == kind).firstOrNull;
     final logs = [...state.habitLogs];
     final index = logs.indexWhere((log) => log.kind == kind && log.day == today);
-    final previousValue = index >= 0 ? logs[index].value : 0;
     var safeValue = max(0, value);
     if (habit != null && kind != HabitKind.weightCheck) {
       safeValue = min(safeValue, habit.target);
@@ -629,9 +629,6 @@ class TrazofitController extends StateNotifier<AppState> {
       logs.add(HabitLog(kind: kind, day: today, value: safeValue));
     }
     state = state.copyWith(habitLogs: logs);
-    if (habit != null && previousValue < habit.target && safeValue >= habit.target) {
-      await _notifications.showHabitCompleted(habit.title);
-    }
     await _persist();
   }
 
@@ -669,8 +666,10 @@ class TrazofitController extends StateNotifier<AppState> {
     final parts = time.split(':');
     final hour = int.tryParse(parts.first) ?? 9;
     final minute = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
+    final lang = state.profile?.exerciseLanguage ?? ExerciseCatalogLanguage.spanish;
+    final tr = AppTranslations(lang);
     final body = habit.reminderMessage.trim().isEmpty
-        ? 'Pepe te lo recuerda: ${habit.title.toLowerCase()} suma.'
+        ? tr.habitReminderDefaultBody(habit.title)
         : habit.reminderMessage.trim();
     await _notifications.cancel(7000 + kind.index);
     await _notifications.cancelReminderSeries(baseId: 7000 + kind.index * 10);
@@ -753,6 +752,61 @@ class TrazofitController extends StateNotifier<AppState> {
     await _persist();
   }
 
+  Future<void> updateNotificationSettings({
+    bool? restTimerEnabled,
+    bool? dailyTrainingReminderEnabled,
+    bool? weeklyWeightReminderEnabled,
+  }) async {
+    final next = state.notificationSettings.copyWith(
+      restTimerEnabled: restTimerEnabled,
+      dailyTrainingReminderEnabled: dailyTrainingReminderEnabled,
+      weeklyWeightReminderEnabled: weeklyWeightReminderEnabled,
+    );
+    state = state.copyWith(notificationSettings: next);
+    await _persist();
+
+    final lang = state.profile?.exerciseLanguage ?? ExerciseCatalogLanguage.spanish;
+    final tr = AppTranslations(lang);
+
+    // 1. Fin de descanso
+    if (!next.restTimerEnabled) {
+      await _notifications.cancel(9001);
+    }
+
+    // 2. Recordatorio diario de entreno
+    const dailyWorkoutId = 8001;
+    if (next.dailyTrainingReminderEnabled) {
+      final timeStr = state.profile?.trainingTime ?? '18:30';
+      final parts = timeStr.split(':');
+      final hour = int.tryParse(parts.first) ?? 18;
+      final minute = parts.length > 1 ? int.tryParse(parts[1]) ?? 30 : 0;
+      await _notifications.scheduleDailyReminder(
+        id: dailyWorkoutId,
+        title: tr.dailyTrainingReminderTitle,
+        body: tr.dailyTrainingReminderBody,
+        hour: hour,
+        minute: minute,
+      );
+    } else {
+      await _notifications.cancel(dailyWorkoutId);
+    }
+
+    // 3. Recordatorio semanal de peso
+    const weeklyWeightId = 8002;
+    if (next.weeklyWeightReminderEnabled) {
+      await _notifications.scheduleWeeklyReminder(
+        id: weeklyWeightId,
+        title: tr.weeklyWeightReminderTitle,
+        body: tr.weeklyWeightReminderBody,
+        weekday: 2, // Martes
+        hour: 8,
+        minute: 30,
+      );
+    } else {
+      await _notifications.cancel(weeklyWeightId);
+    }
+  }
+
   int waterForDay(DateTime date) {
     final day = dateKey(date);
     for (final entry in state.waterLogs) {
@@ -789,12 +843,6 @@ class TrazofitController extends StateNotifier<AppState> {
       ];
     }
 
-    final previousGoalReached = current >= state.nutritionGoal.waterMl;
-    final nowGoalReached = nextAmount >= state.nutritionGoal.waterMl;
-    if (!previousGoalReached && nowGoalReached && state.nutritionGoal.waterMl > 0) {
-      await _notifications.showHabitCompleted('Objetivo de agua');
-    }
-
     state = state.copyWith(
       waterLogs: updatedLogs,
       habitLogs: updatedHabitLogs,
@@ -827,7 +875,6 @@ class TrazofitController extends StateNotifier<AppState> {
       nutritionGoal: nutritionGoal,
       habits: _syncNutritionHabitTargets(state.habits, nutritionGoal),
     );
-    await _notifications.showHabitCompleted('Registrar peso');
     await _persist();
   }
 
@@ -1437,9 +1484,10 @@ class RestTimerState {
 }
 
 class RestTimerController extends StateNotifier<RestTimerState> {
-  RestTimerController(this._notifications) : super(RestTimerState.idle);
+  RestTimerController(this._notifications, this._ref) : super(RestTimerState.idle);
 
   final NotificationService _notifications;
+  final Ref _ref;
   Timer? _timer;
 
   void start(int seconds) {
@@ -1461,7 +1509,14 @@ class RestTimerController extends StateNotifier<RestTimerState> {
       if (next <= 0) {
         _timer?.cancel();
         state = RestTimerState.idle;
-        unawaited(_notifications.showWorkoutRestDone());
+        final appState = _ref.read(trazofitControllerProvider);
+        if (appState.notificationSettings.restTimerEnabled) {
+          final tr = _ref.read(appTranslationsProvider);
+          unawaited(_notifications.showWorkoutRestDone(
+            title: tr.restFinishedTitle,
+            body: tr.restFinishedBody,
+          ));
+        }
       } else {
         state = state.copyWith(remainingSeconds: next);
       }

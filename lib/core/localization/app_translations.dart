@@ -226,6 +226,47 @@ class AppTranslations {
       isEnglish ? '$days days' : '$days días';
   String get typicalTime => isEnglish ? 'Typical time' : 'Hora habitual';
 
+  // ==========================================
+  // Notificaciones (Notifications)
+  // ==========================================
+  String get notificationsSectionTitle =>
+      isEnglish ? 'Notifications' : 'Notificaciones';
+  String get notificationsSectionSubtitle => isEnglish
+      ? 'Manage timers and daily fitness reminders.'
+      : 'Gestiona los avisos del temporizador y recordatorios.';
+  String get restTimerNotificationTitle =>
+      isEnglish ? 'Rest timer alert' : 'Aviso de fin de descanso';
+  String get restTimerNotificationSubtitle => isEnglish
+      ? 'Notifies you when your rest between sets ends.'
+      : 'Te avisa al terminar el descanso entre series.';
+  String get dailyTrainingNotificationTitle =>
+      isEnglish ? 'Daily workout reminder' : 'Recordatorio diario de entrenamiento';
+  String get dailyTrainingNotificationSubtitle => isEnglish
+      ? 'Reminder at your scheduled training time'
+      : 'Aviso a tu hora habitual de entreno';
+  String get weeklyWeightNotificationTitle =>
+      isEnglish ? 'Weekly weigh-in reminder' : 'Recordatorio semanal de peso';
+  String get weeklyWeightNotificationSubtitle => isEnglish
+      ? 'Weekly reminder to log your weight and track progress'
+      : 'Aviso semanal para registrar tu peso y ver tu evolución';
+  String get restFinishedTitle =>
+      isEnglish ? 'Rest finished' : 'Descanso terminado';
+  String get restFinishedBody =>
+      isEnglish ? 'Time for your next set.' : 'Vamos a por la siguiente serie.';
+  String get dailyTrainingReminderTitle =>
+      isEnglish ? 'Workout time' : 'Hora de entrenar';
+  String get dailyTrainingReminderBody => isEnglish
+      ? 'Your workout session is ready. Let\'s go!'
+      : 'Tu sesión de entrenamiento está lista.';
+  String get weeklyWeightReminderTitle =>
+      isEnglish ? 'Weight check-in' : 'Registro de peso';
+  String get weeklyWeightReminderBody => isEnglish
+      ? 'Remember to log your weight to track your progress.'
+      : 'Recuerda registrar tu peso para seguir tu evolución.';
+  String habitReminderDefaultBody(String title) => isEnglish
+      ? 'Time to stay on track with ${title.toLowerCase()}.'
+      : 'Momento de cumplir con ${title.toLowerCase()}.';
+
   String get languageSectionTitle =>
       isEnglish ? 'Language and Preferences' : 'Idioma y Preferencias';
   String get languageSectionSubtitle => isEnglish
