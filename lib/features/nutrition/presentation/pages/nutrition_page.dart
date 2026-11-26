@@ -119,7 +119,7 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
             AppSpacing.lg,
             AppSpacing.xs,
             AppSpacing.lg,
-            AppSpacing.xxl,
+            40,
           ),
           children: [
             // 1. Selector de fecha (< Ayer | Hoy | Mañana >)
@@ -198,27 +198,7 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          AddMealBottomSheet.show(
-            context,
-            mealType: _suggestedMealTypeForCurrentTime(),
-            date: _selectedDate,
-            onAdded: () => setState(() {}),
-          );
-        },
-        icon: const Icon(Icons.add),
-        label: const Text('Añadir alimento'),
-      ),
     );
-  }
-
-  MealType _suggestedMealTypeForCurrentTime() {
-    final hour = DateTime.now().hour;
-    if (hour < 12) return MealType.breakfast;
-    if (hour < 16) return MealType.lunch;
-    if (hour < 20) return MealType.snacks;
-    return MealType.dinner;
   }
 }
 
@@ -844,44 +824,17 @@ class _MealDayBlock extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.md,
-                0,
+                AppSpacing.xs,
                 AppSpacing.md,
                 AppSpacing.md,
               ),
-              child: InkWell(
-                onTap: onAddTap,
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceVariant.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: theme.colorScheme.outlineVariant.withOpacity(0.3),
-                      style: BorderStyle.solid,
-                    ),
-                  ),
-                  child: Center(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.add_circle_outline,
-                          size: 16,
-                          color: theme.colorScheme.primary,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Añadir a ${mealType.label}',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: theme.colorScheme.primary,
-                          ),
-                        ),
-                      ],
-                    ),
+              child: Center(
+                child: Text(
+                  'Sin alimentos registrados',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant
+                        .withValues(alpha: 0.6),
+                    fontStyle: FontStyle.italic,
                   ),
                 ),
               ),

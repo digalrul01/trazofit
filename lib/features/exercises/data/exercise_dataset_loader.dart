@@ -368,15 +368,48 @@ String _spanishExerciseName(String source) {
     translated = translated.replaceAll(entry.key, entry.value);
   }
 
-  translated = _moveLeadingEquipmentToEnd(translated)
+  translated = _reorderSpanishExerciseName(translated)
       .replaceAll(RegExp(r'\s+'), ' ')
       .replaceAll(' - ', ' ')
       .trim();
 
-  if (translated.isEmpty) {
+  if (translated.isEmpty ||
+      RegExp(r'\b(touchers|rollerout|squad\s+stretch)\b', caseSensitive: false)
+          .hasMatch(translated)) {
     return _formatExerciseName(source);
   }
   return '${translated[0].toUpperCase()}${translated.substring(1)}';
+}
+
+String _reorderSpanishExerciseName(String value) {
+  var text = _moveLeadingEquipmentToEnd(value);
+
+  const leadingModifiers = [
+    'alterno',
+    'de pie',
+    'sentado',
+    'tumbado',
+    'asistido',
+    'boca abajo',
+  ];
+
+  for (final mod in leadingModifiers) {
+    final prefix = '$mod ';
+    if (text.startsWith(prefix)) {
+      final rest = text.substring(prefix.length).trim();
+      final match = RegExp(r'^(.*?)\s+((?:con|en|desde)\s+.*)$').firstMatch(rest);
+      if (match != null) {
+        final exerciseName = match.group(1)!;
+        final equipPart = match.group(2)!;
+        text = '$exerciseName $mod $equipPart';
+      } else {
+        text = '$rest $mod';
+      }
+      break;
+    }
+  }
+
+  return text;
 }
 
 String _moveLeadingEquipmentToEnd(String value) {
@@ -401,6 +434,45 @@ String _moveLeadingEquipmentToEnd(String value) {
 }
 
 final _spanishNamePhrases = <MapEntry<String, String>>[
+  // Ejemplos corregidos y expresiones compuestas
+  const MapEntry('all fours squad stretch', 'estiramiento de cuádriceps en cuadrupedia'),
+  const MapEntry('all fours quad stretch', 'estiramiento de cuádriceps en cuadrupedia'),
+  const MapEntry('alternate heel touchers', 'toques de talón alternos'),
+  const MapEntry('alternate lateral pulldown', 'jalón lateral alterno'),
+  const MapEntry('alternating lateral pulldown', 'jalón lateral alterno'),
+  const MapEntry('archer pull-up', 'dominada arquero'),
+  const MapEntry('archer pull up', 'dominada arquero'),
+  const MapEntry('archer push-up', 'flexión arquero'),
+  const MapEntry('archer push up', 'flexión arquero'),
+  const MapEntry('standing archer', 'arquero de pie'),
+  const MapEntry('wheel rollerout', 'rueda abdominal'),
+  const MapEntry('ab rollerout', 'rueda abdominal'),
+  const MapEntry('rollerout', 'rueda abdominal'),
+  const MapEntry('wheel run', 'carrera con rueda'),
+  const MapEntry('bear crawl', 'paso del oso (bear crawl)'),
+  const MapEntry('bird dog', 'Bird Dog'),
+  const MapEntry('dead bug', 'Dead Bug'),
+  const MapEntry('turkish get up', 'levantamiento turco (Turkish Get-Up)'),
+  const MapEntry('jumping jack', 'Jumping Jacks'),
+  const MapEntry('burpee', 'Burpee'),
+  const MapEntry('mountain climber', 'escalador (mountain climber)'),
+  const MapEntry('farmers walk', 'paseo del granjero (farmer walk)'),
+  const MapEntry('farmer\'s walk', 'paseo del granjero (farmer walk)'),
+  const MapEntry('(with arm blaster)', 'con soporte de brazos'),
+  const MapEntry('(with towel)', 'con toalla'),
+  const MapEntry('on exercise ball', 'en fitball'),
+  const MapEntry('on stability ball', 'en fitball'),
+  const MapEntry('on floor', 'en el suelo'),
+  const MapEntry('from bench', 'desde banco'),
+  const MapEntry('on bench', 'en banco'),
+  const MapEntry('over head', 'sobre la cabeza'),
+  const MapEntry('overhead', 'sobre la cabeza'),
+  const MapEntry('assisted pull-up', 'dominada asistida'),
+  const MapEntry('assisted chin-up', 'dominada supina asistida'),
+  const MapEntry('assisted chest dip', 'fondo de pecho asistido'),
+  const MapEntry('assisted triceps dip', 'fondo de tríceps asistido'),
+  const MapEntry('assisted dip', 'fondo asistido'),
+  const MapEntry('assisted sit-up', 'abdominales asistidos'),
   const MapEntry('close-grip bench press', 'press de banca con agarre cerrado'),
   const MapEntry('wide-grip bench press', 'press de banca con agarre ancho'),
   const MapEntry('incline bench press', 'press de banca inclinado'),
@@ -410,7 +482,9 @@ final _spanishNamePhrases = <MapEntry<String, String>>[
   const MapEntry('shoulder press', 'press de hombros'),
   const MapEntry('military press', 'press militar'),
   const MapEntry('overhead press', 'press militar'),
+  const MapEntry('bradford press', 'press Bradford'),
   const MapEntry('pallof press', 'press Pallof'),
+  const MapEntry('arnold press', 'press Arnold'),
   const MapEntry('front squat', 'sentadilla frontal'),
   const MapEntry('back squat', 'sentadilla trasera'),
   const MapEntry('hack squat', 'sentadilla hack'),
