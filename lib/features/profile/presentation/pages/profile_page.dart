@@ -189,6 +189,8 @@ class ProfilePage extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.xl),
             const _BackupSection(),
+            const SizedBox(height: AppSpacing.xl),
+            const _CloudSyncSection(),
           ],
         ),
       ),
@@ -793,5 +795,188 @@ class _BackupSection extends ConsumerWidget {
         );
       }
     }
+  }
+}
+
+class _CloudSyncSection extends ConsumerWidget {
+  const _CloudSyncSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(trazofitControllerProvider);
+    final isAuthenticated = state.isAuthenticated;
+    final isSyncing = state.isSyncing;
+    final lastSynced = state.lastSyncedAt;
+    final syncError = state.syncError;
+
+    String syncSubtitle;
+    if (isSyncing) {
+      syncSubtitle = 'Sincronizando con Supabase...';
+    } else if (syncError != null) {
+      syncSubtitle = syncError;
+    } else if (lastSynced != null) {
+      final hour = lastSynced.hour.toString().padLeft(2, '0');
+      final minute = lastSynced.minute.toString().padLeft(2, '0');
+      syncSubtitle = 'Sincronizado hoy a las $hour:$minute';
+    } else {
+      syncSubtitle = 'Sincronización activa';
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const AppSectionHeader(
+          title: 'Sincronización en la nube',
+          subtitle:
+              'Tus rutinas, entrenos, nutrición y peso respaldados en tu cuenta.',
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: (isAuthenticated
+                                ? (syncError != null
+                                    ? AppColors.error
+                                    : AppColors.primary)
+                                : AppColors.textSecondary)
+                            .withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: isSyncing
+                          ? const Center(
+                              child: SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.2,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            )
+                          : Icon(
+                              isAuthenticated
+                                  ? (syncError != null
+                                      ? Icons.sync_problem_rounded
+                                      : Icons.cloud_done_rounded)
+                                  : Icons.cloud_off_rounded,
+                              color: isAuthenticated
+                                  ? (syncError != null
+                                      ? AppColors.error
+                                      : AppColors.primary)
+                                  : AppColors.textSecondary,
+                            ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isAuthenticated
+                                ? (state.profile?.email.isNotEmpty == true
+                                    ? state.profile!.email
+                                    : 'Cuenta activa')
+                                : 'Modo local (sin cuenta)',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            isAuthenticated
+                                ? syncSubtitle
+                                : 'Tus datos solo residen en este dispositivo.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: syncError != null
+                                  ? AppColors.error
+                                  : AppColors.textSecondary,
+                              fontWeight: syncError != null
+                                  ? FontWeight.w600
+                                  : FontWeight.normal,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                const Divider(height: 1),
+                const SizedBox(height: AppSpacing.md),
+                if (isAuthenticated)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.tonalIcon(
+                          onPressed: isSyncing
+                              ? null
+                              : () => ref
+                                  .read(trazofitControllerProvider.notifier)
+                                  .syncWithSupabase(),
+                          icon: const Icon(Icons.sync, size: 18),
+                          label: const Text('Sincronizar ahora'),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final confirm = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: const Text('¿Cerrar sesión?'),
+                              content: const Text(
+                                  'Tus datos locales se mantendrán y podrás volver a iniciar sesión cuando quieras.'),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.of(ctx).pop(false),
+                                  child: const Text('Cancelar'),
+                                ),
+                                FilledButton(
+                                  onPressed: () => Navigator.of(ctx).pop(true),
+                                  child: const Text('Cerrar sesión'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (confirm == true && context.mounted) {
+                            await ref
+                                .read(trazofitControllerProvider.notifier)
+                                .logout();
+                            if (context.mounted) {
+                              context.go(AppRoutes.auth);
+                            }
+                          }
+                        },
+                        icon: const Icon(Icons.logout, size: 18),
+                        label: const Text('Cerrar sesión'),
+                      ),
+                    ],
+                  )
+                else
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () => context.push(AppRoutes.auth),
+                      icon: const Icon(Icons.login_rounded),
+                      label: const Text('Iniciar sesión o Crear cuenta'),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }

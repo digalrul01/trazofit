@@ -1710,6 +1710,9 @@ class AppState {
     required this.pendingVerificationEmail,
     required this.noticeMessage,
     required this.errorMessage,
+    this.isSyncing = false,
+    this.lastSyncedAt,
+    this.syncError,
   });
 
   final bool bootstrapped;
@@ -1734,6 +1737,9 @@ class AppState {
   final String? pendingVerificationEmail;
   final String? noticeMessage;
   final String? errorMessage;
+  final bool isSyncing;
+  final DateTime? lastSyncedAt;
+  final String? syncError;
 
   bool get isAuthenticated => authMode == AuthMode.signedIn;
 
@@ -1783,6 +1789,11 @@ class AppState {
     bool clearNotice = false,
     String? errorMessage,
     bool clearError = false,
+    bool? isSyncing,
+    DateTime? lastSyncedAt,
+    bool clearLastSyncedAt = false,
+    String? syncError,
+    bool clearSyncError = false,
   }) {
     return AppState(
       bootstrapped: bootstrapped ?? this.bootstrapped,
@@ -1810,6 +1821,10 @@ class AppState {
           : pendingVerificationEmail ?? this.pendingVerificationEmail,
       noticeMessage: clearNotice ? null : noticeMessage ?? this.noticeMessage,
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
+      isSyncing: isSyncing ?? this.isSyncing,
+      lastSyncedAt:
+          clearLastSyncedAt ? null : lastSyncedAt ?? this.lastSyncedAt,
+      syncError: clearSyncError ? null : syncError ?? this.syncError,
     );
   }
 
@@ -1836,6 +1851,7 @@ class AppState {
       'friends': friends.map((item) => item.toJson()).toList(),
       'workoutPosts': workoutPosts.map((item) => item.toJson()).toList(),
       'pendingVerificationEmail': pendingVerificationEmail,
+      'lastSyncedAt': lastSyncedAt?.toIso8601String(),
     };
   }
 
@@ -1909,6 +1925,11 @@ class AppState {
       pendingVerificationEmail: json['pendingVerificationEmail']?.toString(),
       noticeMessage: null,
       errorMessage: null,
+      isSyncing: false,
+      lastSyncedAt: json['lastSyncedAt'] != null
+          ? DateTime.tryParse(json['lastSyncedAt'].toString())
+          : null,
+      syncError: null,
     );
   }
 

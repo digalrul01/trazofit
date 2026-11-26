@@ -10,6 +10,7 @@ import '../../../../core/data/app_repository.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../core/notifications/notification_service.dart';
 import '../../../../core/providers/app_providers.dart';
+import '../../../../core/supabase/supabase_sync_service.dart';
 
 final appRepositoryProvider = Provider<AppRepository>((ref) {
   return IsarAppRepository();
@@ -45,23 +46,58 @@ class TrazofitController extends StateNotifier<AppState> {
   })  : _repository = repository,
         _notifications = notifications,
         _supabaseClient = supabaseClient,
+        _syncService = supabaseClient != null
+            ? SupabaseSyncService(supabaseClient)
+            : null,
         _authRedirectUrl = authRedirectUrl,
         super(AppState.loading());
 
   final AppRepository _repository;
   final NotificationService _notifications;
   final SupabaseClient? _supabaseClient;
+  final SupabaseSyncService? _syncService;
   final String _authRedirectUrl;
   final _uuid = const Uuid();
+  Timer? _syncTimer;
 
   Future<void> load() async {
     final loaded = await _repository.load();
     final profile = loaded.profile ??
         _newProfile(email: 'user@trazofit.local', name: 'Atleta');
+
+    AuthMode initialAuthMode;
+    if (_supabaseClient != null) {
+      final user = _supabaseClient.auth.currentUser;
+      if (user != null && _isSupabaseEmailVerified(user)) {
+        initialAuthMode = AuthMode.signedIn;
+      } else if (user != null && !_isSupabaseEmailVerified(user)) {
+        initialAuthMode = AuthMode.pendingVerification;
+      } else {
+        initialAuthMode = AuthMode.signedOut;
+      }
+    } else {
+      initialAuthMode = AuthMode.signedIn;
+    }
+
     state = loaded.copyWith(
       bootstrapped: true,
-      authMode: AuthMode.signedIn,
+      authMode: initialAuthMode,
       profile: profile,
+      clearPendingVerificationEmail:
+          initialAuthMode != AuthMode.pendingVerification,
+      clearError: true,
+    );
+
+    if (initialAuthMode == AuthMode.signedIn && _syncService != null) {
+      unawaited(syncWithSupabase());
+    }
+  }
+
+  void continueInOfflineMode() {
+    state = state.copyWith(
+      authMode: AuthMode.signedIn,
+      profile: state.profile ??
+          _newProfile(email: 'local@trazofit.local', name: 'Atleta'),
       clearPendingVerificationEmail: true,
       clearError: true,
     );
@@ -107,6 +143,7 @@ class TrazofitController extends StateNotifier<AppState> {
         clearError: true,
       );
       await _persist();
+      unawaited(syncWithSupabase());
     });
   }
 
@@ -155,6 +192,7 @@ class TrazofitController extends StateNotifier<AppState> {
         clearError: true,
       );
       await _persist();
+      unawaited(syncWithSupabase());
     });
   }
 
@@ -203,6 +241,7 @@ class TrazofitController extends StateNotifier<AppState> {
         clearError: true,
       );
       await _persist();
+      unawaited(syncWithSupabase());
     }
   }
 
@@ -239,6 +278,7 @@ class TrazofitController extends StateNotifier<AppState> {
   }
 
   Future<void> logout() async {
+    _syncTimer?.cancel();
     if (_supabaseClient != null) {
       await _supabaseClient.auth.signOut();
     }
@@ -248,8 +288,46 @@ class TrazofitController extends StateNotifier<AppState> {
       clearPendingVerificationEmail: true,
       clearNotice: true,
       clearError: true,
+      clearLastSyncedAt: true,
+      clearSyncError: true,
     );
-    await _persist();
+    await _repository.save(state);
+  }
+
+  Future<void> syncWithSupabase() async {
+    if (_syncService == null || !state.isAuthenticated) {
+      return;
+    }
+    state = state.copyWith(isSyncing: true, clearSyncError: true);
+    try {
+      final syncedState = await _syncService.sync(state);
+      state = syncedState.copyWith(isSyncing: false, clearSyncError: true);
+      await _repository.save(state);
+    } catch (e) {
+      state = state.copyWith(
+        isSyncing: false,
+        syncError: 'Error al sincronizar con la nube.',
+      );
+    }
+  }
+
+  WorkoutSetEntry? getPreviousExerciseSet(String exerciseId, int setNumber) {
+    final activeId = state.activeSession?.id;
+    for (final session in state.completedSessions) {
+      if (session.id == activeId) continue;
+      final matchingSets = session.sets
+          .where((s) => s.exerciseId == exerciseId && s.completed)
+          .toList();
+      if (matchingSets.isEmpty) continue;
+
+      final match =
+          matchingSets.where((s) => s.setNumber == setNumber).firstOrNull;
+      if (match != null) {
+        return match;
+      }
+      return matchingSets.last;
+    }
+    return null;
   }
 
   Future<void> completeOnboarding({
@@ -325,6 +403,7 @@ class TrazofitController extends StateNotifier<AppState> {
   }
 
   Future<void> deleteRoutine(String routineId) async {
+    _syncService?.softDelete('routines', routineId);
     state = state.copyWith(
       routines: state.routines.where((routine) => routine.id != routineId).toList(),
     );
@@ -696,6 +775,10 @@ class TrazofitController extends StateNotifier<AppState> {
   }
 
   Future<void> deleteBodyMetric(String day) async {
+    final user = _supabaseClient?.auth.currentUser;
+    if (user != null) {
+      _syncService?.softDelete('body_weights', '${user.id}_$day');
+    }
     final metrics = state.bodyMetrics.where((m) => m.day != day).toList()
       ..sort((a, b) => a.day.compareTo(b.day));
     final latestWeight = metrics.isNotEmpty
@@ -870,6 +953,7 @@ class TrazofitController extends StateNotifier<AppState> {
   }
 
   Future<void> deleteCustomMeal(String id) async {
+    _syncService?.softDelete('custom_meals', id);
     state = state.copyWith(
       customMeals: state.customMeals.where((m) => m.id != id).toList(),
     );
@@ -900,6 +984,7 @@ class TrazofitController extends StateNotifier<AppState> {
   }
 
   Future<void> deleteFoodLog(String id) async {
+    _syncService?.softDelete('food_logs', id);
     state = state.copyWith(
       foodLogs: state.foodLogs.where((entry) => entry.id != id).toList(),
     );
@@ -1088,8 +1173,17 @@ class TrazofitController extends StateNotifier<AppState> {
     return user.emailConfirmedAt != null;
   }
 
+  void _scheduleSync() {
+    if (_syncService == null || !state.isAuthenticated) return;
+    _syncTimer?.cancel();
+    _syncTimer = Timer(const Duration(seconds: 2), () {
+      unawaited(syncWithSupabase());
+    });
+  }
+
   Future<void> _persist() async {
     await _repository.save(state.copyWith(bootstrapped: true));
+    _scheduleSync();
   }
 
   List<PersonalRecord> _buildPersonalRecords(WorkoutSession session) {

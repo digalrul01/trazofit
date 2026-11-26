@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/models/app_models.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 
@@ -18,7 +19,10 @@ class StartupPage extends ConsumerWidget {
       if (!context.mounted || !state.bootstrapped) {
         return;
       }
-      if (!state.onboardingCompleted) {
+      if (state.authMode == AuthMode.signedOut ||
+          state.authMode == AuthMode.pendingVerification) {
+        context.go(AppRoutes.auth);
+      } else if (!state.onboardingCompleted) {
         context.go(AppRoutes.onboarding);
       } else {
         context.go(AppRoutes.home);
@@ -34,11 +38,11 @@ class StartupPage extends ConsumerWidget {
               PepeMark(size: 88),
               SizedBox(height: AppSpacing.lg),
               Text(
-                'Trazofit',
+                'TrazoFit',
                 style: TextStyle(fontSize: 32, fontWeight: FontWeight.w900),
               ),
               SizedBox(height: AppSpacing.sm),
-              Text('Pepe esta preparando tu entreno.'),
+              Text('Pepe está preparando tu entreno.'),
             ],
           ),
         ),

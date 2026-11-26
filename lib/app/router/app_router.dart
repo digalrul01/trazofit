@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/presentation/pages/auth_page.dart';
 import '../../features/auth/presentation/pages/startup_page.dart';
 import '../../features/exercises/presentation/pages/exercises_pages.dart';
 import '../../features/history/presentation/pages/history_page.dart';
@@ -19,6 +20,7 @@ import '../../core/models/app_models.dart';
 
 abstract final class AppRoutes {
   static const splash = '/splash';
+  static const auth = '/auth';
   static const onboarding = '/onboarding';
   static const home = '/app/home';
   static const routines = '/app/routines';
@@ -41,11 +43,15 @@ abstract final class AppRoutes {
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
-    initialLocation: AppRoutes.home,
+    initialLocation: AppRoutes.splash,
     routes: [
       GoRoute(
         path: AppRoutes.splash,
         builder: (context, state) => const StartupPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.auth,
+        builder: (context, state) => const AuthPage(),
       ),
       GoRoute(
         path: AppRoutes.onboarding,

@@ -573,6 +573,51 @@ class _SetRowState extends ConsumerState<_SetRow> {
         ? AppColors.success.withValues(alpha: 0.26)
         : AppColors.border;
 
+    final controller = ref.read(trazofitControllerProvider.notifier);
+    final previous =
+        controller.getPreviousExerciseSet(set.exerciseId, set.setNumber);
+
+    String? previousText;
+    Widget? progressionBadge;
+
+    if (previous != null) {
+      final prevWeightStr =
+          previous.weightKg.truncateToDouble() == previous.weightKg
+              ? previous.weightKg.toStringAsFixed(0)
+              : previous.weightKg.toStringAsFixed(1);
+      previousText = 'Anterior: $prevWeightStr kg × ${previous.reps}';
+
+      final currentWeight = set.weightKg;
+      final currentReps = set.reps;
+      final currentVolume = currentWeight * currentReps;
+      final prevVolume = previous.volume;
+
+      if (currentWeight > 0 && currentReps > 0) {
+        if (currentWeight > previous.weightKg) {
+          final diff = currentWeight - previous.weightKg;
+          final diffStr = diff.truncateToDouble() == diff
+              ? diff.toStringAsFixed(0)
+              : diff.toStringAsFixed(1);
+          progressionBadge = _ProgressionBadge(
+            label: '▲ +$diffStr kg',
+            color: AppColors.success,
+          );
+        } else if (currentWeight == previous.weightKg &&
+            currentReps > previous.reps) {
+          final diff = currentReps - previous.reps;
+          progressionBadge = _ProgressionBadge(
+            label: '▲ +$diff reps',
+            color: AppColors.success,
+          );
+        } else if (currentVolume > prevVolume) {
+          progressionBadge = const _ProgressionBadge(
+            label: '▲ +Volumen',
+            color: AppColors.success,
+          );
+        }
+      }
+    }
+
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
@@ -582,72 +627,131 @@ class _SetRowState extends ConsumerState<_SetRow> {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: borderColor),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(
-            width: 34,
-            child: Text(
-              set.isWarmup ? 'C${set.setNumber}' : '${set.setNumber}',
-              style: TextStyle(
-                fontWeight: FontWeight.w900,
-                color: set.completed ? AppColors.success : AppColors.textPrimary,
-              ),
-            ),
-          ),
-          Expanded(
-            child: TextField(
-              controller: _weightController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'kg',
-                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              ),
-              onChanged: (value) => ref
-                  .read(trazofitControllerProvider.notifier)
-                  .updateWorkoutSet(
-                    setId: set.id,
-                    weightKg: double.tryParse(value.replaceAll(',', '.')) ?? 0,
+          if (previousText != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 34, bottom: 4),
+              child: Row(
+                children: [
+                  Text(
+                    previousText,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: TextField(
-              controller: _repsController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'reps',
-                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  if (progressionBadge != null) ...[
+                    const SizedBox(width: AppSpacing.xs),
+                    progressionBadge,
+                  ],
+                ],
               ),
-              onChanged: (value) => ref
-                  .read(trazofitControllerProvider.notifier)
-                  .updateWorkoutSet(
-                    setId: set.id,
-                    reps: int.tryParse(value) ?? 0,
+            ),
+          Row(
+            children: [
+              SizedBox(
+                width: 34,
+                child: Text(
+                  set.isWarmup ? 'C${set.setNumber}' : '${set.setNumber}',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: set.completed
+                        ? AppColors.success
+                        : AppColors.textPrimary,
                   ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          IconButton.filled(
-            style: IconButton.styleFrom(
-              backgroundColor:
-                  set.completed ? AppColors.success : AppColors.primary,
-            ),
-            onPressed: () async {
-              await HapticFeedback.selectionClick();
-              final rest = await ref
-                  .read(trazofitControllerProvider.notifier)
-                  .toggleSetCompleted(set.id);
-              if (rest != null) {
-                ref.read(restTimerProvider.notifier).start(rest);
-              }
-            },
-            icon: Icon(
-              set.completed ? Icons.check : Icons.check_circle_outline,
-              color: Colors.white,
-            ),
+                ),
+              ),
+              Expanded(
+                child: TextField(
+                  controller: _weightController,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    labelText: 'kg',
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  ),
+                  onChanged: (value) => ref
+                      .read(trazofitControllerProvider.notifier)
+                      .updateWorkoutSet(
+                        setId: set.id,
+                        weightKg:
+                            double.tryParse(value.replaceAll(',', '.')) ?? 0,
+                      ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: TextField(
+                  controller: _repsController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'reps',
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  ),
+                  onChanged: (value) => ref
+                      .read(trazofitControllerProvider.notifier)
+                      .updateWorkoutSet(
+                        setId: set.id,
+                        reps: int.tryParse(value) ?? 0,
+                      ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              IconButton.filled(
+                style: IconButton.styleFrom(
+                  backgroundColor:
+                      set.completed ? AppColors.success : AppColors.primary,
+                ),
+                onPressed: () async {
+                  await HapticFeedback.selectionClick();
+                  final rest = await ref
+                      .read(trazofitControllerProvider.notifier)
+                      .toggleSetCompleted(set.id);
+                  if (rest != null) {
+                    ref.read(restTimerProvider.notifier).start(rest);
+                  }
+                },
+                icon: Icon(
+                  set.completed ? Icons.check : Icons.check_circle_outline,
+                  color: Colors.white,
+                ),
+              ),
+            ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ProgressionBadge extends StatelessWidget {
+  const _ProgressionBadge({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+          color: color,
+        ),
       ),
     );
   }
