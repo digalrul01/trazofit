@@ -1333,6 +1333,48 @@ class BodyMetric {
   }
 }
 
+class WaterLogEntry {
+  const WaterLogEntry({
+    required this.day,
+    required this.amountMl,
+    this.updatedAt,
+  });
+
+  final String day;
+  final int amountMl;
+  final DateTime? updatedAt;
+
+  WaterLogEntry copyWith({
+    String? day,
+    int? amountMl,
+    DateTime? updatedAt,
+  }) {
+    return WaterLogEntry(
+      day: day ?? this.day,
+      amountMl: amountMl ?? this.amountMl,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'day': day,
+      'amountMl': amountMl,
+      'updatedAt': (updatedAt ?? DateTime.now()).toIso8601String(),
+    };
+  }
+
+  factory WaterLogEntry.fromJson(Map<String, dynamic> json) {
+    return WaterLogEntry(
+      day: json['day']?.toString() ?? dateKey(DateTime.now()),
+      amountMl: (json['amountMl'] as num?)?.toInt() ?? 0,
+      updatedAt: json['updatedAt'] != null
+          ? DateTime.tryParse(json['updatedAt'].toString())
+          : null,
+    );
+  }
+}
+
 class FoodProduct {
   const FoodProduct({
     required this.id,
@@ -1699,6 +1741,7 @@ class AppState {
     required this.habitLogs,
     required this.nutritionGoal,
     required this.bodyMetrics,
+    this.waterLogs = const [],
     required this.foodLogs,
     required this.recentFoods,
     required this.favoriteFoods,
@@ -1726,6 +1769,7 @@ class AppState {
   final List<HabitLog> habitLogs;
   final NutritionGoal nutritionGoal;
   final List<BodyMetric> bodyMetrics;
+  final List<WaterLogEntry> waterLogs;
   final List<FoodLogEntry> foodLogs;
   final List<FoodProduct> recentFoods;
   final List<FoodProduct> favoriteFoods;
@@ -1775,6 +1819,7 @@ class AppState {
     List<HabitLog>? habitLogs,
     NutritionGoal? nutritionGoal,
     List<BodyMetric>? bodyMetrics,
+    List<WaterLogEntry>? waterLogs,
     List<FoodLogEntry>? foodLogs,
     List<FoodProduct>? recentFoods,
     List<FoodProduct>? favoriteFoods,
@@ -1808,6 +1853,7 @@ class AppState {
       habitLogs: habitLogs ?? this.habitLogs,
       nutritionGoal: nutritionGoal ?? this.nutritionGoal,
       bodyMetrics: bodyMetrics ?? this.bodyMetrics,
+      waterLogs: waterLogs ?? this.waterLogs,
       foodLogs: foodLogs ?? this.foodLogs,
       recentFoods: recentFoods ?? this.recentFoods,
       favoriteFoods: favoriteFoods ?? this.favoriteFoods,
@@ -1842,6 +1888,7 @@ class AppState {
       'habitLogs': habitLogs.map((item) => item.toJson()).toList(),
       'nutritionGoal': nutritionGoal.toJson(),
       'bodyMetrics': bodyMetrics.map((item) => item.toJson()).toList(),
+      'waterLogs': waterLogs.map((item) => item.toJson()).toList(),
       'foodLogs': foodLogs.map((item) => item.toJson()).toList(),
       'recentFoods': recentFoods.map((item) => item.toJson()).toList(),
       'favoriteFoods': favoriteFoods.map((item) => item.toJson()).toList(),
@@ -1899,6 +1946,10 @@ class AppState {
             ),
       bodyMetrics: (json['bodyMetrics'] as List? ?? const [])
           .map((item) => BodyMetric.fromJson(Map<String, dynamic>.from(item)))
+          .toList(),
+      waterLogs: (json['waterLogs'] as List? ?? const [])
+          .map((item) => WaterLogEntry.fromJson(
+              Map<String, dynamic>.from(item as Map)))
           .toList(),
       foodLogs: (json['foodLogs'] as List? ?? const [])
           .map((item) => FoodLogEntry.fromJson(Map<String, dynamic>.from(item)))
@@ -1977,6 +2028,7 @@ class AppState {
         waterMl: 2600,
       ),
       bodyMetrics: _seedBodyMetrics(),
+      waterLogs: const [],
       foodLogs: const [],
       recentFoods: const [],
       favoriteFoods: const [],

@@ -27,6 +27,7 @@ class SupabaseSyncService {
     await _pushCustomMeals(localState.customMeals, userId);
     await _pushFoodLogs(localState.foodLogs, userId);
     await _pushBodyWeights(localState.bodyMetrics, userId);
+    await _pushWaterLogs(localState.waterLogs, userId);
 
     // 2. Pull remote changes & merge
     final updatedProfile = await _pullProfile(localState.profile, userId);
@@ -41,6 +42,8 @@ class SupabaseSyncService {
         await _pullFoodLogs(localState.foodLogs, userId);
     final updatedBodyMetrics =
         await _pullBodyWeights(localState.bodyMetrics, userId);
+    final updatedWaterLogs =
+        await _pullWaterLogs(localState.waterLogs, userId);
 
     return localState.copyWith(
       profile: updatedProfile,
@@ -50,6 +53,7 @@ class SupabaseSyncService {
       customMeals: updatedMeals,
       foodLogs: updatedFoodLogs,
       bodyMetrics: updatedBodyMetrics,
+      waterLogs: updatedWaterLogs,
       lastSyncedAt: DateTime.now(),
       clearSyncError: true,
     );
@@ -249,6 +253,22 @@ class SupabaseSyncService {
     }).toList();
 
     await _client.from('tf_body_weights').upsert(payloads);
+  }
+
+  Future<void> _pushWaterLogs(
+      List<WaterLogEntry> logs, String userId) async {
+    if (logs.isEmpty) return;
+    final payloads = logs.map((w) {
+      return {
+        'id': '${userId}_${w.day}',
+        'user_id': userId,
+        'day': w.day,
+        'amount_ml': w.amountMl,
+        'updated_at': (w.updatedAt ?? DateTime.now()).toIso8601String(),
+      };
+    }).toList();
+
+    await _client.from('tf_water_logs').upsert(payloads);
   }
 
   // --- Pull helpers ---
@@ -583,6 +603,48 @@ class SupabaseSyncService {
       }
       for (final m in remoteList) {
         map[m.day] = m;
+      }
+      final list = map.values.toList();
+      list.sort((a, b) => a.day.compareTo(b.day));
+      return list;
+    } catch (_) {
+      return local;
+    }
+  }
+
+  Future<List<WaterLogEntry>> _pullWaterLogs(
+      List<WaterLogEntry> local, String userId) async {
+    try {
+      final res = await _client
+          .from('tf_water_logs')
+          .select()
+          .eq('user_id', userId)
+          .isFilter('deleted_at', null)
+          .order('day', ascending: true);
+
+      final remoteList = (res as List).map((row) {
+        return WaterLogEntry(
+          day: row['day'] as String,
+          amountMl: (row['amount_ml'] as num?)?.toInt() ?? 0,
+          updatedAt: DateTime.tryParse(row['updated_at'] as String? ?? ''),
+        );
+      }).toList();
+
+      final map = <String, WaterLogEntry>{};
+      for (final l in local) {
+        map[l.day] = l;
+      }
+      for (final r in remoteList) {
+        final existing = map[r.day];
+        if (existing == null) {
+          map[r.day] = r;
+        } else {
+          final localTime = existing.updatedAt ?? DateTime(1970);
+          final remoteTime = r.updatedAt ?? DateTime(1970);
+          if (remoteTime.isAfter(localTime)) {
+            map[r.day] = r;
+          }
+        }
       }
       final list = map.values.toList();
       list.sort((a, b) => a.day.compareTo(b.day));

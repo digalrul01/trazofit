@@ -358,5 +358,45 @@ CREATE POLICY "tf_body_weights_delete_own" ON public.tf_body_weights
   FOR DELETE USING (auth.uid() = user_id);
 
 -- ============================================================================
+-- 5.8 TABLA Y SEGURIDAD: TF_WATER_LOGS (Registro de hidratación / agua diaria)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.tf_water_logs (
+  id text NOT NULL PRIMARY KEY,
+  user_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
+  day text NOT NULL CHECK (day ~ '^\d{4}-\d{2}-\d{2}$'),
+  amount_ml int NOT NULL DEFAULT 0 CHECK (amount_ml >= 0 AND amount_ml <= 20000),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  deleted_at timestamptz DEFAULT NULL,
+  CONSTRAINT unique_tf_user_water_day UNIQUE (user_id, day)
+);
+
+CREATE INDEX IF NOT EXISTS idx_tf_water_logs_user_day
+  ON public.tf_water_logs(user_id, day DESC);
+
+DROP TRIGGER IF EXISTS tr_tf_water_logs_updated_at ON public.tf_water_logs;
+CREATE TRIGGER tr_tf_water_logs_updated_at
+  BEFORE UPDATE ON public.tf_water_logs
+  FOR EACH ROW EXECUTE FUNCTION public.tf_handle_updated_at();
+
+ALTER TABLE public.tf_water_logs ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "tf_water_logs_select_own" ON public.tf_water_logs;
+CREATE POLICY "tf_water_logs_select_own" ON public.tf_water_logs
+  FOR SELECT USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "tf_water_logs_insert_own" ON public.tf_water_logs;
+CREATE POLICY "tf_water_logs_insert_own" ON public.tf_water_logs
+  FOR INSERT WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "tf_water_logs_update_own" ON public.tf_water_logs;
+CREATE POLICY "tf_water_logs_update_own" ON public.tf_water_logs
+  FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "tf_water_logs_delete_own" ON public.tf_water_logs;
+CREATE POLICY "tf_water_logs_delete_own" ON public.tf_water_logs
+  FOR DELETE USING (auth.uid() = user_id);
+
+-- ============================================================================
 -- FIN DE SCRIPT
 -- ============================================================================

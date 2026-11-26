@@ -98,6 +98,8 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
     final goal = state.nutritionGoal;
     final totals = controller.foodTotalsForDay(_selectedDate);
     final allDayLogs = controller.foodLogsForDay(_selectedDate);
+    final waterCurrent = controller.waterForDay(_selectedDate);
+    final waterGoal = goal.waterMl > 0 ? goal.waterMl : 2500;
 
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -156,9 +158,21 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
               date: _selectedDate,
               onRefresh: () => setState(() {}),
             ),
+            const SizedBox(height: AppSpacing.lg),
+
+            // 4. Tarjeta de Agua / Hidratación
+            _WaterTrackerCard(
+              currentMl: waterCurrent,
+              goalMl: waterGoal,
+              isDark: isDark,
+              onAddWater: (delta) async {
+                await controller.addWater(dateKey(_selectedDate), delta);
+                setState(() {});
+              },
+            ),
             const SizedBox(height: AppSpacing.xl),
 
-            // 4. Bloques del día: Desayuno, Comida, Merienda, Cena
+            // 5. Bloques del día: Desayuno, Comida, Merienda, Cena
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -949,6 +963,295 @@ class _MealItemTile extends StatelessWidget {
         Icons.fastfood_rounded,
         size: 18,
         color: Theme.of(context).colorScheme.primary,
+      ),
+    );
+  }
+}
+
+/// Tarjeta visual compacta de Agua / Hidratación estilo "My Diary"
+class _WaterTrackerCard extends StatelessWidget {
+  const _WaterTrackerCard({
+    required this.currentMl,
+    required this.goalMl,
+    required this.isDark,
+    required this.onAddWater,
+  });
+
+  final int currentMl;
+  final int goalMl;
+  final bool isDark;
+  final ValueChanged<int> onAddWater;
+
+  String _formatMl(int ml) {
+    if (ml >= 1000) {
+      final thousands = ml ~/ 1000;
+      final remainder = (ml % 1000).toString().padLeft(3, '0');
+      return '$thousands.$remainder';
+    }
+    return ml.toString();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = context.tr;
+    final theme = Theme.of(context);
+    final isGoalReached = currentMl >= goalMl && goalMl > 0;
+    final progress = goalMl > 0 ? (currentMl / goalMl).clamp(0.0, 1.0) : 0.0;
+    final percent = (progress * 100).toInt();
+
+    final cardBg = isDark ? const Color(0xFF1E2230) : Colors.white;
+    final borderColor = isGoalReached
+        ? const Color(0xFF2E7D32).withOpacity(0.35)
+        : theme.colorScheme.outlineVariant.withOpacity(0.5);
+
+    const primaryBlue = Color(0xFF2979FF);
+    const successGreen = Color(0xFF2E7D32);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: borderColor),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Fila superior: Icono, Título y Badge de porcentaje
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: isGoalReached
+                      ? (isDark ? const Color(0xFF1B3B2B) : const Color(0xFFE8F5E9))
+                      : (isDark ? const Color(0xFF162A45) : const Color(0xFFE3F2FD)),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  isGoalReached
+                      ? Icons.check_circle_rounded
+                      : Icons.water_drop_rounded,
+                  color: isGoalReached ? successGreen : primaryBlue,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr.water,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      isGoalReached
+                          ? tr.waterGoalReached
+                          : '${_formatMl(currentMl)} ${tr.waterOfGoal} ${_formatMl(goalMl)} ml',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: isGoalReached
+                            ? (isDark ? const Color(0xFF81C784) : successGreen)
+                            : theme.colorScheme.onSurfaceVariant,
+                        fontWeight: isGoalReached ? FontWeight.w800 : FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              // Badge de porcentaje / check
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: isGoalReached
+                      ? (isDark ? const Color(0xFF1B3B2B) : const Color(0xFFE8F5E9))
+                      : (isDark ? const Color(0xFF162A45) : const Color(0xFFE3F2FD)),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isGoalReached
+                        ? successGreen.withOpacity(0.3)
+                        : primaryBlue.withOpacity(0.3),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (isGoalReached) ...[
+                      const Icon(Icons.check, size: 14, color: successGreen),
+                      const SizedBox(width: 4),
+                    ],
+                    Text(
+                      '$percent%',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: isGoalReached
+                            ? (isDark ? const Color(0xFF81C784) : successGreen)
+                            : (isDark ? const Color(0xFF82B1FF) : primaryBlue),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+
+          // Display numérico principal: e.g. 1.250 / 2.600 ml
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                _formatMl(currentMl),
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  color: isGoalReached
+                      ? (isDark ? const Color(0xFF81C784) : successGreen)
+                      : (isDark ? Colors.white : const Color(0xFF1A237E)),
+                  letterSpacing: -0.5,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '/ ${_formatMl(goalMl)} ml',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+
+          // Barra de progreso estilizada
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: Container(
+              height: 10,
+              decoration: BoxDecoration(
+                color: isDark
+                    ? const Color(0xFF1B2332)
+                    : const Color(0xFFE8EEF5),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Stack(
+                children: [
+                  FractionallySizedBox(
+                    widthFactor: progress,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: isGoalReached
+                              ? [const Color(0xFF66BB6A), const Color(0xFF2E7D32)]
+                              : [const Color(0xFF64B5F6), const Color(0xFF1E88E5)],
+                        ),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+
+          // Botones de acción rápida: +250 ml (principal con 1 vaso), +500 ml, -250 ml
+          Row(
+            children: [
+              // Botón principal de 1 toque: +250 ml (1 vaso)
+              Expanded(
+                flex: 5,
+                child: FilledButton.tonalIcon(
+                  onPressed: () async {
+                    await HapticFeedback.lightImpact();
+                    onAddWater(250);
+                  },
+                  icon: const Icon(Icons.local_drink_rounded, size: 18),
+                  label: Text(
+                    '${tr.add250ml} (${tr.oneGlass})',
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: isDark
+                        ? const Color(0xFF1E3A5F)
+                        : const Color(0xFFE3F2FD),
+                    foregroundColor: isDark
+                        ? const Color(0xFF90CAF9)
+                        : const Color(0xFF1565C0),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+
+              // Botón secundario: +500 ml
+              Expanded(
+                flex: 3,
+                child: OutlinedButton(
+                  onPressed: () async {
+                    await HapticFeedback.lightImpact();
+                    onAddWater(500);
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: isDark ? Colors.white : primaryBlue,
+                    side: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF37474F)
+                          : const Color(0xFFBBDEFB),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: Text(
+                    tr.add500ml,
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+
+              // Botón restar: -250 ml
+              IconButton.outlined(
+                tooltip: tr.sub250ml,
+                onPressed: currentMl > 0
+                    ? () async {
+                        await HapticFeedback.selectionClick();
+                        onAddWater(-250);
+                      }
+                    : null,
+                icon: const Icon(Icons.remove_rounded, size: 18),
+                style: IconButton.styleFrom(
+                  foregroundColor: theme.colorScheme.onSurfaceVariant,
+                  side: BorderSide(
+                    color: theme.colorScheme.outlineVariant.withOpacity(0.5),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

@@ -147,6 +147,15 @@ class AppTranslations {
   String get lunch => isEnglish ? 'Lunch' : 'Comida';
   String get snack => isEnglish ? 'Snack' : 'Merienda';
   String get dinner => isEnglish ? 'Dinner' : 'Cena';
+  String get water => isEnglish ? 'Water' : 'Agua';
+  String get hydration => isEnglish ? 'Hydration' : 'Hidratación';
+  String get waterOfGoal => isEnglish ? 'of' : 'de';
+  String get waterGoalReached =>
+      isEnglish ? 'Goal reached!' : '¡Objetivo alcanzado!';
+  String get add250ml => '+250 ml';
+  String get add500ml => '+500 ml';
+  String get sub250ml => '-250 ml';
+  String get oneGlass => isEnglish ? '1 glass' : '1 vaso';
 
   // ==========================================
   // Historial (History Page)

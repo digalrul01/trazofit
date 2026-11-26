@@ -753,6 +753,55 @@ class TrazofitController extends StateNotifier<AppState> {
     await _persist();
   }
 
+  int waterForDay(DateTime date) {
+    final day = dateKey(date);
+    for (final entry in state.waterLogs) {
+      if (entry.day == day) {
+        return entry.amountMl;
+      }
+    }
+    return 0;
+  }
+
+  Future<void> addWater(String day, int deltaMl) async {
+    final current = state.waterLogs
+        .where((entry) => entry.day == day)
+        .firstOrNull
+        ?.amountMl ?? 0;
+    final nextAmount = (current + deltaMl).clamp(0, 20000);
+    final now = DateTime.now();
+    final newEntry = WaterLogEntry(
+      day: day,
+      amountMl: nextAmount,
+      updatedAt: now,
+    );
+    final updatedLogs = [
+      ...state.waterLogs.where((entry) => entry.day != day),
+      newEntry,
+    ]..sort((a, b) => a.day.compareTo(b.day));
+
+    final waterHabit = state.habits.where((h) => h.kind == HabitKind.water).firstOrNull;
+    var updatedHabitLogs = state.habitLogs;
+    if (waterHabit != null) {
+      updatedHabitLogs = [
+        ...state.habitLogs.where((log) => !(log.kind == HabitKind.water && log.day == day)),
+        HabitLog(kind: HabitKind.water, day: day, value: nextAmount),
+      ];
+    }
+
+    final previousGoalReached = current >= state.nutritionGoal.waterMl;
+    final nowGoalReached = nextAmount >= state.nutritionGoal.waterMl;
+    if (!previousGoalReached && nowGoalReached && state.nutritionGoal.waterMl > 0) {
+      await _notifications.showHabitCompleted('Objetivo de agua');
+    }
+
+    state = state.copyWith(
+      waterLogs: updatedLogs,
+      habitLogs: updatedHabitLogs,
+    );
+    await _persist();
+  }
+
   Future<void> addBodyWeight(
     double weightKg, {
     String notes = '',
