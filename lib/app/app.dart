@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/localization/app_translations.dart';
 import '../core/models/app_models.dart';
 import '../features/home/presentation/controllers/app_controller.dart';
 import 'router/app_router.dart';
@@ -28,6 +29,7 @@ class TrazofitApp extends ConsumerWidget {
         Locale('en'),
       ],
       localizationsDelegates: const [
+        AppTranslations.delegate,
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,

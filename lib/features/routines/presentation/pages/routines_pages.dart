@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/exercise_media_image.dart';
@@ -33,6 +34,7 @@ class _RoutinesPageState extends ConsumerState<RoutinesPage> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(trazofitControllerProvider);
+    final tr = ref.watch(appTranslationsProvider);
     final routines = state.routines;
     final filtered = routines.where((routine) {
       final query = _query.trim().toLowerCase();
@@ -42,10 +44,10 @@ class _RoutinesPageState extends ConsumerState<RoutinesPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Rutinas'),
+        title: Text(tr.routinesTitle),
         actions: [
           IconButton(
-            tooltip: 'Nueva rutina',
+            tooltip: tr.newRoutine,
             onPressed: () => context.push(AppRoutes.newRoutine),
             icon: const Icon(Icons.add),
           ),
@@ -62,7 +64,7 @@ class _RoutinesPageState extends ConsumerState<RoutinesPage> {
           children: [
             _PremiumSearchField(
               controller: _search,
-              hintText: 'Buscar rutina',
+              hintText: tr.searchRoutineHint,
               onChanged: (value) => setState(() => _query = value),
             ),
             const SizedBox(height: AppSpacing.lg),
@@ -70,17 +72,17 @@ class _RoutinesPageState extends ConsumerState<RoutinesPage> {
               const _RoutineSkeletonList()
             else if (routines.isEmpty)
               EmptyState(
-                title: 'Sin rutinas',
-                message: 'Crea tu primera rutina para entrenar más rápido.',
+                title: tr.noRoutinesTitle,
+                message: tr.noRoutinesMsg,
                 action: FilledButton(
                   onPressed: () => context.push(AppRoutes.newRoutine),
-                  child: const Text('Crear rutina'),
+                  child: Text(tr.createRoutine),
                 ),
               )
             else if (filtered.isEmpty)
-              const EmptyState(
-                title: 'Sin resultados',
-                message: 'Prueba con otro nombre de rutina.',
+              EmptyState(
+                title: tr.noResultsTitle,
+                message: tr.noResultsMsg,
               )
             else
               ...filtered.map(
@@ -135,7 +137,9 @@ class _RoutineListCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${routine.exercises.length} ejercicios · ${routine.totalSets} series',
+                        context.tr.isEnglish
+                            ? '${routine.exercises.length} exercises · ${routine.totalSets} sets'
+                            : '${routine.exercises.length} ejercicios · ${routine.totalSets} series',
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     ],
@@ -158,6 +162,7 @@ class RoutineDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final tr = ref.watch(appTranslationsProvider);
     final language = ref.watch(trazofitControllerProvider).profile?.exerciseLanguage.code ?? 'es';
     final controller = ref.watch(trazofitControllerProvider.notifier);
     final routine = controller.routineById(routineId);
@@ -165,11 +170,11 @@ class RoutineDetailPage extends ConsumerWidget {
       return Scaffold(
         appBar: AppBar(
           leading: _BackArrow(fallback: AppRoutes.routines),
-          title: const Text('Rutina'),
+          title: Text(tr.isEnglish ? 'Routine' : 'Rutina'),
         ),
-        body: const EmptyState(
-          title: 'Rutina no encontrada',
-          message: 'Esta rutina ya no existe.',
+        body: EmptyState(
+          title: tr.isEnglish ? 'Routine not found' : 'Rutina no encontrada',
+          message: tr.isEnglish ? 'This routine no longer exists.' : 'Esta rutina ya no existe.',
         ),
       );
     }
@@ -180,11 +185,11 @@ class RoutineDetailPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         leading: _BackArrow(fallback: AppRoutes.routines),
-        title: const Text('Rutina'),
+        title: Text(tr.isEnglish ? 'Routine' : 'Rutina'),
         centerTitle: true,
         actions: [
           IconButton(
-            tooltip: 'Editar',
+            tooltip: tr.edit,
             onPressed: () => context.push('/routines/${routine.id}/edit'),
             icon: const Icon(Icons.edit_outlined),
           ),
@@ -200,9 +205,9 @@ class RoutineDetailPage extends ConsumerWidget {
                 if (context.mounted) context.go(AppRoutes.routines);
               }
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'duplicate', child: Text('Duplicar')),
-              PopupMenuItem(value: 'delete', child: Text('Borrar')),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'duplicate', child: Text(tr.duplicate)),
+              PopupMenuItem(value: 'delete', child: Text(tr.delete)),
             ],
           ),
         ],
@@ -234,12 +239,14 @@ class RoutineDetailPage extends ConsumerWidget {
                 }
               },
               icon: const Icon(Icons.play_arrow),
-              label: const Text('Empezar entrenamiento'),
+              label: Text(tr.isEnglish ? 'Start workout' : 'Empezar entrenamiento'),
             ),
             const SizedBox(height: AppSpacing.xl),
             AppSectionHeader(
-              title: 'Ejercicios',
-              subtitle: '${items.length} bloques · ${routine.totalSets} series',
+              title: tr.isEnglish ? 'Exercises' : 'Ejercicios',
+              subtitle: tr.isEnglish
+                  ? '${items.length} blocks · ${routine.totalSets} sets'
+                  : '${items.length} bloques · ${routine.totalSets} series',
             ),
             const SizedBox(height: AppSpacing.md),
             ...items.map((item) {

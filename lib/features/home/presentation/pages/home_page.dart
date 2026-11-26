@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
-import '../../../../core/models/app_models.dart';
+import '../../../../core/localization/app_translations.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../controllers/app_controller.dart';
 
@@ -14,6 +14,7 @@ class HomePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(trazofitControllerProvider);
+    final tr = ref.watch(appTranslationsProvider);
     final controller = ref.read(trazofitControllerProvider.notifier);
     final profile = state.profile;
     final nextRoutine = state.routines.isNotEmpty ? state.routines.first : null;
@@ -21,15 +22,15 @@ class HomePage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Trazofit'),
+        title: Text(tr.appTitle),
         actions: [
           IconButton(
-            tooltip: 'Biblioteca de ejercicios',
+            tooltip: tr.tooltipExercises,
             onPressed: () => context.push(AppRoutes.exercises),
             icon: const Icon(Icons.fitness_center),
           ),
           IconButton(
-            tooltip: 'Perfil y Ajustes',
+            tooltip: tr.tooltipProfile,
             onPressed: () => context.push(AppRoutes.profile),
             icon: const Icon(Icons.person_outline),
           ),
@@ -48,15 +49,17 @@ class HomePage extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Hola, ${profile?.displayName ?? 'atleta'}',
+                        tr.helloAthlete(
+                            profile?.displayName ?? (tr.isEnglish ? 'athlete' : 'atleta')),
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.w900,
                             ),
                       ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(
-                        profile?.goal.guidance ??
-                            'Pepe está listo para tu siguiente entreno.',
+                        profile != null
+                            ? tr.fitnessGoalGuidance(profile.goal)
+                            : tr.defaultGuidance,
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     ],
@@ -73,7 +76,7 @@ class HomePage extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Entreno en curso',
+                        tr.workoutInProgress,
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: AppSpacing.sm),
@@ -82,7 +85,7 @@ class HomePage extends ConsumerWidget {
                       FilledButton.icon(
                         onPressed: () => context.push(AppRoutes.activeWorkout),
                         icon: const Icon(Icons.play_arrow),
-                        label: const Text('Volver al entreno'),
+                        label: Text(tr.resumeWorkout),
                       ),
                     ],
                   ),
@@ -99,7 +102,7 @@ class HomePage extends ConsumerWidget {
                   }
                 },
                 icon: const Icon(Icons.timer_outlined),
-                label: Text('Iniciar ${nextRoutine.name}'),
+                label: Text(tr.startRoutine(nextRoutine.name)),
               ),
             const SizedBox(height: AppSpacing.lg),
             GridView.count(
@@ -111,22 +114,22 @@ class HomePage extends ConsumerWidget {
               childAspectRatio: 1.08,
               children: [
                 MetricCard(
-                  title: 'Entrenos semana',
+                  title: tr.weeklyWorkouts,
                   value: '${state.weeklyWorkouts}/${profile?.trainingDaysPerWeek ?? 4}',
                   icon: Icons.calendar_month,
                 ),
                 MetricCard(
-                  title: 'Volumen',
+                  title: tr.volume,
                   value: '${state.weeklyVolume.round()} kg',
                   icon: Icons.bar_chart,
                 ),
                 MetricCard(
-                  title: 'Proteína hoy',
+                  title: tr.proteinToday,
                   value: '${todayTotals.proteinG.round()}/${state.nutritionGoal.proteinG} g',
                   icon: Icons.egg_alt_outlined,
                 ),
                 MetricCard(
-                  title: 'Calorías',
+                  title: tr.caloriesToday,
                   value: '${state.nutritionGoal.calories} kcal',
                   icon: Icons.local_fire_department,
                 ),
@@ -137,8 +140,8 @@ class HomePage extends ConsumerWidget {
               child: ListTile(
                 onTap: () => context.push(AppRoutes.exercises),
                 leading: const Icon(Icons.menu_book_outlined, color: AppColors.primaryDark),
-                title: const Text('Biblioteca de ejercicios'),
-                subtitle: const Text('Técnica paso a paso, errores comunes y récords'),
+                title: Text(tr.exerciseLibrary),
+                subtitle: Text(tr.exerciseLibrarySubtitle),
                 trailing: const Icon(Icons.chevron_right),
               ),
             ),

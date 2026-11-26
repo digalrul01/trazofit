@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../shared/widgets/app_components.dart';
@@ -25,20 +26,22 @@ class ProfilePage extends ConsumerWidget {
 
     if (profile == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Perfil y Ajustes')),
-        body: const EmptyState(
-          title: 'Sin perfil',
-          message: 'No se encontraron datos del perfil.',
+        appBar: AppBar(title: Text(context.tr.profileTitle)),
+        body: EmptyState(
+          title: context.tr.isEnglish ? 'No profile' : 'Sin perfil',
+          message: context.tr.isEnglish
+              ? 'No profile data found.'
+              : 'No se encontraron datos del perfil.',
         ),
       );
     }
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Perfil y Ajustes'),
+        title: Text(context.tr.profileTitle),
         actions: [
           IconButton(
-            tooltip: 'Editar perfil',
+            tooltip: context.tr.editProfileTooltip,
             onPressed: () => context.push(AppRoutes.editProfile),
             icon: const Icon(Icons.edit_outlined),
           ),
@@ -85,12 +88,12 @@ class ProfilePage extends ConsumerWidget {
             FilledButton.tonalIcon(
               onPressed: () => context.push(AppRoutes.editProfile),
               icon: const Icon(Icons.tune),
-              label: const Text('Editar datos y objetivos'),
+              label: Text(context.tr.editDetailsAndGoals),
             ),
             const SizedBox(height: AppSpacing.xl),
-            const AppSectionHeader(
-              title: 'Objetivos diarios de nutrición',
-              subtitle: 'Macros y calorías calculados para tu objetivo.',
+            AppSectionHeader(
+              title: context.tr.dailyNutritionGoalsTitle,
+              subtitle: context.tr.dailyNutritionGoalsSubtitle,
             ),
             const SizedBox(height: AppSpacing.md),
             GridView.count(
@@ -102,22 +105,22 @@ class ProfilePage extends ConsumerWidget {
               childAspectRatio: 1.25,
               children: [
                 MetricCard(
-                  title: 'Calorías objetivo',
+                  title: context.tr.targetCalories,
                   value: '${nutritionGoal.calories} kcal',
                   icon: Icons.local_fire_department_outlined,
                 ),
                 MetricCard(
-                  title: 'Proteína objetivo',
+                  title: context.tr.targetProtein,
                   value: '${nutritionGoal.proteinG} g',
                   icon: Icons.fitness_center_outlined,
                 ),
                 MetricCard(
-                  title: 'Carbohidratos',
+                  title: context.tr.targetCarbs,
                   value: '${nutritionGoal.carbsG} g',
                   icon: Icons.grain_outlined,
                 ),
                 MetricCard(
-                  title: 'Grasas',
+                  title: context.tr.targetFats,
                   value: '${nutritionGoal.fatG} g',
                   icon: Icons.opacity_outlined,
                 ),
@@ -125,14 +128,14 @@ class ProfilePage extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             MetricCard(
-              title: 'Agua recomendada',
+              title: context.tr.recommendedWater,
               value: '${nutritionGoal.waterMl} ml',
               icon: Icons.water_drop_outlined,
             ),
             const SizedBox(height: AppSpacing.xl),
-            const AppSectionHeader(
-              title: 'Datos físicos y entrenamiento',
-              subtitle: 'Información base de tu estado físico actual.',
+            AppSectionHeader(
+              title: context.tr.physicalStatsTitle,
+              subtitle: context.tr.physicalStatsSubtitle,
             ),
             const SizedBox(height: AppSpacing.md),
             Card(
@@ -145,43 +148,43 @@ class ProfilePage extends ConsumerWidget {
                   children: [
                     _SettingRow(
                       icon: Icons.flag_outlined,
-                      label: 'Objetivo físico',
-                      value: profile.goal.label,
+                      label: context.tr.physicalGoal,
+                      value: context.tr.fitnessGoalName(profile.goal),
                     ),
                     const Divider(height: 1),
                     _SettingRow(
                       icon: Icons.monitor_weight_outlined,
-                      label: 'Peso actual',
+                      label: context.tr.currentWeight,
                       value: '${profile.weightKg.toStringAsFixed(1)} kg',
                     ),
                     const Divider(height: 1),
                     _SettingRow(
                       icon: Icons.height_outlined,
-                      label: 'Altura',
+                      label: context.tr.height,
                       value: '${profile.heightCm.toStringAsFixed(0)} cm',
                     ),
                     const Divider(height: 1),
                     _SettingRow(
                       icon: Icons.trending_up_outlined,
-                      label: 'Nivel',
-                      value: profile.level.label,
+                      label: context.tr.level,
+                      value: context.tr.trainingLevelName(profile.level),
                     ),
                     const Divider(height: 1),
                     _SettingRow(
                       icon: Icons.directions_run_outlined,
-                      label: 'Actividad diaria',
-                      value: profile.activityLevel.label,
+                      label: context.tr.dailyActivity,
+                      value: context.tr.activityLevelName(profile.activityLevel),
                     ),
                     const Divider(height: 1),
                     _SettingRow(
                       icon: Icons.calendar_today_outlined,
-                      label: 'Días de entreno / semana',
-                      value: '${profile.trainingDaysPerWeek} días',
+                      label: context.tr.trainingDaysLabel,
+                      value: context.tr.trainingDaysValue(profile.trainingDaysPerWeek),
                     ),
                     const Divider(height: 1),
                     _SettingRow(
                       icon: Icons.schedule_outlined,
-                      label: 'Hora habitual',
+                      label: context.tr.typicalTime,
                       value: profile.trainingTime,
                     ),
                   ],
@@ -574,10 +577,9 @@ class _BackupSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const AppSectionHeader(
-          title: 'Copia de seguridad',
-          subtitle:
-              'Exporta o restaura tus rutinas, historial, peso y comidas guardadas.',
+        AppSectionHeader(
+          title: context.tr.backupSectionTitle,
+          subtitle: context.tr.backupSectionSubtitle,
         ),
         const SizedBox(height: AppSpacing.md),
         Card(
@@ -600,12 +602,16 @@ class _BackupSection extends ConsumerWidget {
                     color: AppColors.primaryDark,
                   ),
                 ),
-                title: const Text(
-                  'Exportar copia de seguridad (JSON)',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                title: Text(
+                  context.tr.isEnglish
+                      ? 'Export backup (JSON)'
+                      : 'Exportar copia de seguridad (JSON)',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
-                subtitle: const Text(
-                  'Guarda y copia al portapapeles todos tus datos locales.',
+                subtitle: Text(
+                  context.tr.isEnglish
+                      ? 'Save and copy all local data to clipboard.'
+                      : 'Guarda y copia al portapapeles todos tus datos locales.',
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _exportBackup(context, ref),
@@ -628,12 +634,16 @@ class _BackupSection extends ConsumerWidget {
                     color: AppColors.accent,
                   ),
                 ),
-                title: const Text(
-                  'Importar copia de seguridad (JSON)',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                title: Text(
+                  context.tr.isEnglish
+                      ? 'Import backup (JSON)'
+                      : 'Importar copia de seguridad (JSON)',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
-                subtitle: const Text(
-                  'Restaura tus datos desde un texto o archivo JSON.',
+                subtitle: Text(
+                  context.tr.isEnglish
+                      ? 'Restore your data from JSON text or file.'
+                      : 'Restaura tus datos desde un texto o archivo JSON.',
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _importBackup(context, ref),
@@ -812,10 +822,9 @@ class _LanguagePreferencesSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const AppSectionHeader(
-          title: 'Idioma y Preferencias',
-          subtitle:
-              'Selecciona el idioma de la aplicación y la biblioteca de ejercicios.',
+        AppSectionHeader(
+          title: context.tr.languageSectionTitle,
+          subtitle: context.tr.languageSectionSubtitle,
         ),
         const SizedBox(height: AppSpacing.md),
         Card(
@@ -839,21 +848,21 @@ class _LanguagePreferencesSection extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Idioma del sistema',
-                            style: TextStyle(
+                            context.tr.systemLanguage,
+                            style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 15,
                             ),
                           ),
-                          SizedBox(height: 2),
+                          const SizedBox(height: 2),
                           Text(
-                            'Español por defecto. Actualiza la interfaz al instante.',
-                            style: TextStyle(
+                            context.tr.systemLanguageSubtitle,
+                            style: const TextStyle(
                               fontSize: 12,
                               color: AppColors.textSecondary,
                             ),
@@ -867,14 +876,14 @@ class _LanguagePreferencesSection extends ConsumerWidget {
                 SizedBox(
                   width: double.infinity,
                   child: SegmentedButton<ExerciseCatalogLanguage>(
-                    segments: const [
+                    segments: [
                       ButtonSegment(
                         value: ExerciseCatalogLanguage.spanish,
-                        label: Text('Español 🇪🇸'),
+                        label: Text(context.tr.spanishLabel),
                       ),
                       ButtonSegment(
                         value: ExerciseCatalogLanguage.english,
-                        label: Text('English 🇬🇧'),
+                        label: Text(context.tr.englishLabel),
                       ),
                     ],
                     selected: {currentLanguage},
@@ -910,24 +919,29 @@ class _CloudSyncSection extends ConsumerWidget {
 
     String syncSubtitle;
     if (isSyncing) {
-      syncSubtitle = 'Sincronizando con Supabase...';
+      syncSubtitle = context.tr.isEnglish
+          ? 'Syncing with Supabase...'
+          : 'Sincronizando con Supabase...';
     } else if (syncError != null) {
       syncSubtitle = syncError;
     } else if (lastSynced != null) {
       final hour = lastSynced.hour.toString().padLeft(2, '0');
       final minute = lastSynced.minute.toString().padLeft(2, '0');
-      syncSubtitle = 'Sincronizado hoy a las $hour:$minute';
+      syncSubtitle = context.tr.isEnglish
+          ? 'Synced today at $hour:$minute'
+          : 'Sincronizado hoy a las $hour:$minute';
     } else {
-      syncSubtitle = 'Sincronización activa con la nube';
+      syncSubtitle = context.tr.cloudSyncActive;
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const AppSectionHeader(
-          title: 'Sincronización en la nube',
-          subtitle:
-              'Tus rutinas, entrenos, nutrición y peso respaldados en tu cuenta.',
+        AppSectionHeader(
+          title: context.tr.cloudSyncTitle,
+          subtitle: context.tr.isEnglish
+              ? 'Your routines, workouts, nutrition and weight backed up to your account.'
+              : 'Tus rutinas, entrenos, nutrición y peso respaldados en tu cuenta.',
         ),
         const SizedBox(height: AppSpacing.md),
         Card(
@@ -981,8 +995,12 @@ class _CloudSyncSection extends ConsumerWidget {
                         children: [
                           Text(
                             hasCloudSession
-                                ? (cloudUser.email ?? state.profile?.email ?? 'Cuenta conectada')
-                                : 'Modo local (sin sincronización)',
+                                ? (cloudUser.email ??
+                                    state.profile?.email ??
+                                    (context.tr.isEnglish
+                                        ? 'Connected account'
+                                        : 'Cuenta conectada'))
+                                : context.tr.localModeTitle,
                             style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 15,
@@ -992,7 +1010,7 @@ class _CloudSyncSection extends ConsumerWidget {
                           Text(
                             hasCloudSession
                                 ? syncSubtitle
-                                : 'Tus datos solo se guardan en este dispositivo. Conecta una cuenta para respaldar tus datos en la nube.',
+                                : context.tr.localModeSubtitle,
                             style: TextStyle(
                               fontSize: 12,
                               color: syncError != null
@@ -1022,7 +1040,7 @@ class _CloudSyncSection extends ConsumerWidget {
                                   .read(trazofitControllerProvider.notifier)
                                   .syncWithSupabase(),
                           icon: const Icon(Icons.sync, size: 18),
-                          label: const Text('Sincronizar ahora'),
+                          label: Text(context.tr.syncNow),
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
@@ -1031,18 +1049,16 @@ class _CloudSyncSection extends ConsumerWidget {
                           final confirm = await showDialog<bool>(
                             context: context,
                             builder: (ctx) => AlertDialog(
-                              title: const Text('¿Cerrar sesión?'),
-                              content: const Text(
-                                'Se cerrará tu sesión en este dispositivo y volverás a la pantalla de acceso. Tus datos en la nube seguirán respaldados.',
-                              ),
+                              title: Text(context.tr.logOutConfirmTitle),
+                              content: Text(context.tr.logOutConfirmMsg),
                               actions: [
                                 TextButton(
                                   onPressed: () => Navigator.of(ctx).pop(false),
-                                  child: const Text('Cancelar'),
+                                  child: Text(context.tr.cancel),
                                 ),
                                 FilledButton(
                                   onPressed: () => Navigator.of(ctx).pop(true),
-                                  child: const Text('Cerrar sesión'),
+                                  child: Text(context.tr.logOut),
                                 ),
                               ],
                             ),
@@ -1057,7 +1073,7 @@ class _CloudSyncSection extends ConsumerWidget {
                           }
                         },
                         icon: const Icon(Icons.logout, size: 18),
-                        label: const Text('Cerrar sesión'),
+                        label: Text(context.tr.logOut),
                       ),
                     ],
                   )
@@ -1067,7 +1083,7 @@ class _CloudSyncSection extends ConsumerWidget {
                     child: FilledButton.icon(
                       onPressed: () => context.push(AppRoutes.auth),
                       icon: const Icon(Icons.cloud_upload_outlined),
-                      label: const Text('Iniciar sesión / Conectar cuenta'),
+                      label: Text(context.tr.connectAccount),
                     ),
                   ),
               ],
