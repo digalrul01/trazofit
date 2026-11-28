@@ -404,6 +404,18 @@ class AppTranslations {
   String get foodQualityGood => isEnglish ? 'Good' : 'Buena calidad';
   String get foodQualityModerate => isEnglish ? 'Moderate' : 'Calidad media';
   String get foodQualityPoor => isEnglish ? 'Poor' : 'Baja calidad';
+  String get nutritionalQuality =>
+      isEnglish ? 'Nutritional quality' : 'Calidad nutricional';
+  String get foodQualityNoDataDesc => isEnglish
+      ? 'NOVA group or Nutri-Score data is missing in Open Food Facts.'
+      : 'Faltan datos de grupo NOVA o Nutri-Score en Open Food Facts.';
+  String get rate => isEnglish ? 'Rate' : 'Valorar';
+  String get rateProduct => isEnglish ? 'Rate product' : 'Valorar producto';
+  String get rateScannerHint => isEnglish
+      ? 'Point at a barcode to inspect its 1–10 quality rating.'
+      : 'Apunta a un código de barras para ver su valoración del 1 al 10.';
+  String get scanAnother => isEnglish ? 'Scan another' : 'Escanear otro';
+  String get addToDiary => isEnglish ? 'Add to diary' : 'Añadir al diario';
 
   String foodScoringModeName(FoodScoringMode mode) => switch (mode) {
         FoodScoringMode.normal => foodQualityModeNormal,

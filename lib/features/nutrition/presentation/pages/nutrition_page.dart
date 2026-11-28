@@ -626,6 +626,12 @@ class _QuickActionsRow extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           _ActionPill(
+            icon: Icons.star_rate_rounded,
+            label: context.tr.rate,
+            onTap: () => context.push(AppRoutes.foodScanner, extra: true),
+          ),
+          const SizedBox(width: 8),
+          _ActionPill(
             icon: Icons.search,
             label: context.tr.quickSearch,
             onTap: () => AddMealBottomSheet.show(

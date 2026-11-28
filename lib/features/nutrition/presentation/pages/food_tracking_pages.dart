@@ -19,9 +19,15 @@ import '../../data/local_food_catalog.dart';
 import '../../data/nutrition_ocr_service.dart';
 import '../../data/open_food_facts_service.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
+import '../widgets/food_quality_card.dart';
 
 class FoodScannerPage extends ConsumerStatefulWidget {
-  const FoodScannerPage({super.key});
+  const FoodScannerPage({
+    super.key,
+    this.rateOnly = false,
+  });
+
+  final bool rateOnly;
 
   @override
   ConsumerState<FoodScannerPage> createState() => _FoodScannerPageState();
@@ -49,7 +55,9 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
           onPressed: () =>
               context.canPop() ? context.pop() : context.go(AppRoutes.nutrition),
         ),
-        title: const Text('Escanear alimento'),
+        title: Text(widget.rateOnly
+            ? context.tr.rateProduct
+            : (context.tr.isEnglish ? 'Scan food' : 'Escanear alimento')),
       ),
       body: Stack(
         children: [
@@ -97,14 +105,18 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'Apunta al código de barras',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                  Text(
+                    widget.rateOnly
+                        ? context.tr.rateProduct
+                        : 'Apunta al código de barras',
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Text(
                     _message ??
-                        'Trazofit consultará Open Food Facts y rellenará los macros automáticamente.',
+                        (widget.rateOnly
+                            ? context.tr.rateScannerHint
+                            : 'Trazofit consultará Open Food Facts y rellenará los macros automáticamente.'),
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
@@ -158,13 +170,152 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
       }
       await HapticFeedback.mediumImpact();
       if (mounted) {
-        context.push(AppRoutes.foodLog, extra: product);
+        if (widget.rateOnly) {
+          await _showRateProductSheet(product);
+        } else {
+          context.push(AppRoutes.foodLog, extra: product);
+        }
       }
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _busy = false;
         _message = 'No se pudo consultar la base de datos. Inténtalo otra vez.';
+      });
+      await _scanner.start();
+    }
+  }
+
+  Future<void> _showRateProductSheet(FoodProduct product) async {
+    final theme = Theme.of(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: theme.scaffoldBackgroundColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (bottomContext) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            AppSpacing.xl,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Row(
+                children: [
+                  _FoodImage(food: product, size: 56),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          product.name,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (product.brand.trim().isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            product.brand,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              FoodQualityCard(product: product),
+              const SizedBox(height: AppSpacing.md),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _MacroInfoItem(
+                      label: 'kcal',
+                      value: '${product.caloriesPer100g.round()}',
+                    ),
+                    _MacroInfoItem(
+                      label: context.tr.protein,
+                      value: '${product.proteinPer100g.toStringAsFixed(1)}g',
+                    ),
+                    _MacroInfoItem(
+                      label: context.tr.carbs,
+                      value: '${product.carbsPer100g.toStringAsFixed(1)}g',
+                    ),
+                    _MacroInfoItem(
+                      label: context.tr.fat,
+                      value: '${product.fatPer100g.toStringAsFixed(1)}g',
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.of(bottomContext).pop();
+                        context.push(AppRoutes.foodLog, extra: product);
+                      },
+                      icon: const Icon(Icons.add, size: 18),
+                      label: Text(context.tr.addToDiary),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () => Navigator.of(bottomContext).pop(),
+                      icon: const Icon(Icons.qr_code_scanner, size: 18),
+                      label: Text(context.tr.scanAnother),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _message = null;
       });
       await _scanner.start();
     }
@@ -935,6 +1086,8 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                 ),
               ],
             ),
+            const SizedBox(height: AppSpacing.md),
+            FoodQualityCard(product: product),
             const SizedBox(height: AppSpacing.xl),
             Text('Comida', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: AppSpacing.sm),
@@ -1299,6 +1452,33 @@ class _FoodImage extends StatelessWidget {
       height: size,
       color: AppColors.primary.withValues(alpha: 0.1),
       child: const Icon(Icons.restaurant, color: AppColors.primaryDark),
+    );
+  }
+}
+
+class _MacroInfoItem extends StatelessWidget {
+  const _MacroInfoItem({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(
+          value,
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 }
