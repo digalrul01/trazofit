@@ -392,6 +392,11 @@ class TrazofitController extends StateNotifier<AppState> {
     await _persist();
   }
 
+  Future<void> setFoodScoringMode(FoodScoringMode mode) async {
+    state = state.copyWith(foodScoringMode: mode);
+    await _persist();
+  }
+
   Exercise? exerciseById(String id) {
     return state.exercises.where((exercise) => exercise.id == id).firstOrNull;
   }

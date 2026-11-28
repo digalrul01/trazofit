@@ -52,6 +52,8 @@ enum MealType { breakfast, lunch, dinner, snacks, extra }
 
 enum WorkoutPrivacy { privateOnly, friends, public }
 
+enum FoodScoringMode { normal, fitness }
+
 extension SexLabel on Sex {
   String get label {
     return switch (this) {
@@ -1442,6 +1444,11 @@ class FoodProduct {
     this.isUserCreated = false,
     this.localFrontImagePath = '',
     this.localNutritionImagePath = '',
+    this.novaGroup,
+    this.nutriscoreGrade,
+    this.nutriscoreScore,
+    this.additivesCount = 0,
+    this.saturatedFatPer100g = 0,
   });
 
   final String id;
@@ -1462,6 +1469,12 @@ class FoodProduct {
   final bool isUserCreated;
   final String localFrontImagePath;
   final String localNutritionImagePath;
+  // Food quality scoring fields (from Open Food Facts)
+  final int? novaGroup;
+  final String? nutriscoreGrade;
+  final int? nutriscoreScore;
+  final int additivesCount;
+  final double saturatedFatPer100g;
 
   bool get hasBarcode => barcode.trim().isNotEmpty;
 
@@ -1487,6 +1500,11 @@ class FoodProduct {
       'isUserCreated': isUserCreated,
       'localFrontImagePath': localFrontImagePath,
       'localNutritionImagePath': localNutritionImagePath,
+      'novaGroup': novaGroup,
+      'nutriscoreGrade': nutriscoreGrade,
+      'nutriscoreScore': nutriscoreScore,
+      'additivesCount': additivesCount,
+      'saturatedFatPer100g': saturatedFatPer100g,
     };
   }
 
@@ -1511,6 +1529,12 @@ class FoodProduct {
       localFrontImagePath: json['localFrontImagePath']?.toString() ?? '',
       localNutritionImagePath:
           json['localNutritionImagePath']?.toString() ?? '',
+      novaGroup: (json['novaGroup'] as num?)?.toInt(),
+      nutriscoreGrade: json['nutriscoreGrade']?.toString(),
+      nutriscoreScore: (json['nutriscoreScore'] as num?)?.toInt(),
+      additivesCount: (json['additivesCount'] as num?)?.toInt() ?? 0,
+      saturatedFatPer100g:
+          (json['saturatedFatPer100g'] as num?)?.toDouble() ?? 0,
     );
   }
 }
@@ -1792,6 +1816,7 @@ class AppState {
     required this.bodyMetrics,
     this.waterLogs = const [],
     this.notificationSettings = const AppNotificationSettings(),
+    this.foodScoringMode = FoodScoringMode.normal,
     required this.foodLogs,
     required this.recentFoods,
     required this.favoriteFoods,
@@ -1821,6 +1846,7 @@ class AppState {
   final List<BodyMetric> bodyMetrics;
   final List<WaterLogEntry> waterLogs;
   final AppNotificationSettings notificationSettings;
+  final FoodScoringMode foodScoringMode;
   final List<FoodLogEntry> foodLogs;
   final List<FoodProduct> recentFoods;
   final List<FoodProduct> favoriteFoods;
@@ -1872,6 +1898,7 @@ class AppState {
     List<BodyMetric>? bodyMetrics,
     List<WaterLogEntry>? waterLogs,
     AppNotificationSettings? notificationSettings,
+    FoodScoringMode? foodScoringMode,
     List<FoodLogEntry>? foodLogs,
     List<FoodProduct>? recentFoods,
     List<FoodProduct>? favoriteFoods,
@@ -1907,6 +1934,7 @@ class AppState {
       bodyMetrics: bodyMetrics ?? this.bodyMetrics,
       waterLogs: waterLogs ?? this.waterLogs,
       notificationSettings: notificationSettings ?? this.notificationSettings,
+      foodScoringMode: foodScoringMode ?? this.foodScoringMode,
       foodLogs: foodLogs ?? this.foodLogs,
       recentFoods: recentFoods ?? this.recentFoods,
       favoriteFoods: favoriteFoods ?? this.favoriteFoods,
@@ -1943,6 +1971,7 @@ class AppState {
       'bodyMetrics': bodyMetrics.map((item) => item.toJson()).toList(),
       'waterLogs': waterLogs.map((item) => item.toJson()).toList(),
       'notificationSettings': notificationSettings.toJson(),
+      'foodScoringMode': foodScoringMode.name,
       'foodLogs': foodLogs.map((item) => item.toJson()).toList(),
       'recentFoods': recentFoods.map((item) => item.toJson()).toList(),
       'favoriteFoods': favoriteFoods.map((item) => item.toJson()).toList(),
@@ -2009,6 +2038,10 @@ class AppState {
           ? const AppNotificationSettings()
           : AppNotificationSettings.fromJson(
               Map<String, dynamic>.from(json['notificationSettings'] as Map)),
+      foodScoringMode: enumFromName(
+          FoodScoringMode.values,
+          json['foodScoringMode'],
+          FoodScoringMode.normal),
       foodLogs: (json['foodLogs'] as List? ?? const [])
           .map((item) => FoodLogEntry.fromJson(Map<String, dynamic>.from(item)))
           .toList(),

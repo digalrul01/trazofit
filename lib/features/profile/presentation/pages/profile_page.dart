@@ -196,6 +196,8 @@ class ProfilePage extends ConsumerWidget {
             const SizedBox(height: AppSpacing.xl),
             const _LanguagePreferencesSection(),
             const SizedBox(height: AppSpacing.xl),
+            const _FoodQualitySection(),
+            const SizedBox(height: AppSpacing.xl),
             const _BackupSection(),
             const SizedBox(height: AppSpacing.xl),
             const _CloudSyncSection(),
@@ -896,6 +898,188 @@ class _LanguagePreferencesSection extends ConsumerWidget {
                     },
                   ),
                 ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FoodQualitySection extends ConsumerWidget {
+  const _FoodQualitySection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(trazofitControllerProvider);
+    final currentMode = state.foodScoringMode;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppSectionHeader(
+          title: context.tr.foodQualitySectionTitle,
+          subtitle: context.tr.foodQualitySectionSubtitle,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.star_rate_rounded,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            context.tr.foodQualitySectionTitle,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            context.tr.isEnglish
+                                ? 'Score mode applied when scanning or searching foods.'
+                                : 'Modo de puntuación al escanear o buscar alimentos.',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<FoodScoringMode>(
+                    segments: [
+                      ButtonSegment(
+                        value: FoodScoringMode.normal,
+                        label: Text(context.tr.foodQualityModeNormal),
+                      ),
+                      ButtonSegment(
+                        value: FoodScoringMode.fitness,
+                        label: Text(context.tr.foodQualityModeFitness),
+                      ),
+                    ],
+                    selected: {currentMode},
+                    onSelectionChanged: (newSelection) {
+                      ref
+                          .read(trazofitControllerProvider.notifier)
+                          .setFoodScoringMode(newSelection.first);
+                    },
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: Text(
+                    context.tr.isEnglish
+                        ? 'What does each mode do?'
+                        : '¿Qué hace cada modo?',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _ModeDescRow(
+                            icon: Icons.health_and_safety_outlined,
+                            label: context.tr.foodQualityModeNormal,
+                            desc: context.tr.foodQualityModeNormalDesc,
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          _ModeDescRow(
+                            icon: Icons.fitness_center_outlined,
+                            label: context.tr.foodQualityModeFitness,
+                            desc: context.tr.foodQualityModeFitnessDesc,
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          Container(
+                            padding: const EdgeInsets.all(AppSpacing.sm),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(alpha: 0.07),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              context.tr.foodQualityInfoExample,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                                fontStyle: FontStyle.italic,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ModeDescRow extends StatelessWidget {
+  const _ModeDescRow({
+    required this.icon,
+    required this.label,
+    required this.desc,
+  });
+
+  final IconData icon;
+  final String label;
+  final String desc;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: AppColors.primary),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: RichText(
+            text: TextSpan(
+              style: DefaultTextStyle.of(context).style.copyWith(fontSize: 13),
+              children: [
+                TextSpan(
+                  text: '$label: ',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                TextSpan(text: desc),
               ],
             ),
           ),

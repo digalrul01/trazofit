@@ -379,4 +379,34 @@ class AppTranslations {
       Sex.other => 'Other',
     };
   }
+
+  // ==========================================
+  // Valoración de alimentos (Food Quality Score)
+  // ==========================================
+  String get foodQualitySectionTitle =>
+      isEnglish ? 'Food quality score' : 'Valoración de alimentos';
+  String get foodQualitySectionSubtitle => isEnglish
+      ? 'How TrazoFit evaluates the nutritional quality of foods you scan or search.'
+      : 'Cómo TrazoFit valora la calidad nutricional de los alimentos que escaneas o buscas.';
+  String get foodQualityModeNormal => 'Normal';
+  String get foodQualityModeFitness => 'Fitness';
+  String get foodQualityModeNormalDesc => isEnglish
+      ? 'Rates overall healthiness: penalises ultra-processed foods (NOVA 4), additives, sugar, salt and saturated fat; rewards fibre. Best for general well-being.'
+      : 'Valora la salud general: penaliza ultraprocesados (NOVA 4), aditivos, azúcar, sal y grasas saturadas; premia la fibra. Ideal para bienestar general.';
+  String get foodQualityModeFitnessDesc => isEnglish
+      ? 'Same base, but rewards high-protein foods (≥ 15 g/100 g) and softens the penalty for minimally processed calorie-dense foods like oats, nuts or 100% peanut butter (NOVA 1–2). Best for performance goals.'
+      : 'La misma base, pero premia alimentos ricos en proteína (≥ 15 g/100 g) y suaviza la penalización en alimentos mínimamente procesados y calóricos como avena, frutos secos o crema de cacahuete 100% (NOVA 1–2). Ideal para objetivos de rendimiento.';
+  String get foodQualityInfoExample => isEnglish
+      ? 'Example: 100% peanut butter scores ~5/10 in Normal mode (high fat, Nutri-Score D) but ~7/10 in Fitness mode (NOVA 1, high protein).'
+      : 'Ejemplo: la crema de cacahuete 100% puntúa ~5/10 en modo Normal (alta en grasa, Nutri-Score D) pero ~7/10 en modo Fitness (NOVA 1, rica en proteína).';
+  String get foodQualityNoData =>
+      isEnglish ? 'Not enough data to rate' : 'Sin datos suficientes para valorar';
+  String get foodQualityGood => isEnglish ? 'Good' : 'Buena calidad';
+  String get foodQualityModerate => isEnglish ? 'Moderate' : 'Calidad media';
+  String get foodQualityPoor => isEnglish ? 'Poor' : 'Baja calidad';
+
+  String foodScoringModeName(FoodScoringMode mode) => switch (mode) {
+        FoodScoringMode.normal => foodQualityModeNormal,
+        FoodScoringMode.fitness => foodQualityModeFitness,
+      };
 }

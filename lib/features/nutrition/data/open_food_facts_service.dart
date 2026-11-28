@@ -16,7 +16,7 @@ class OpenFoodFactsService {
 
   static const _host = 'world.openfoodfacts.org';
   static const _fields =
-      'code,product_name,product_name_es,generic_name,brands,image_front_small_url,image_url,nutriments,serving_quantity,serving_size';
+      'code,product_name,product_name_es,generic_name,brands,image_front_small_url,image_url,nutriments,serving_quantity,serving_size,nova_group,nutriscore_grade,nutriscore_score,additives_tags';
 
   Future<FoodProduct?> findByBarcode(String barcode) async {
     final clean = barcode.trim();
@@ -121,6 +121,12 @@ class OpenFoodFactsService {
       fiberPer100g: _number(nutriments, const ['fiber_100g', 'fiber']),
       saltPer100g: _number(nutriments, const ['salt_100g', 'salt']),
       sodiumPer100g: _number(nutriments, const ['sodium_100g', 'sodium']),
+      novaGroup: (json['nova_group'] as num?)?.toInt(),
+      nutriscoreGrade: json['nutriscore_grade']?.toString().toLowerCase(),
+      nutriscoreScore: (json['nutriscore_score'] as num?)?.toInt(),
+      additivesCount: (json['additives_tags'] as List?)?.length ?? 0,
+      saturatedFatPer100g: _number(
+          nutriments, const ['saturated-fat_100g', 'saturated-fat']),
     );
   }
 
