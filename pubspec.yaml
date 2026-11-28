@@ -41,6 +41,7 @@ dev_dependencies:
     sdk: flutter
 
   build_runner: ^2.4.13
+  flutter_launcher_icons: ^0.14.3
   flutter_lints: ^6.0.0
   freezed: ^2.5.2
   isar_generator: ^3.1.0+1
@@ -49,6 +50,13 @@ dev_dependencies:
 dependency_overrides:
   isar_flutter_libs:
     path: third_party/isar_flutter_libs
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/app_icon.png"
+  adaptive_icon_background: "#0B0F19"
+  adaptive_icon_foreground: "assets/icon/app_icon.png"
 
 flutter:
   uses-material-design: true
