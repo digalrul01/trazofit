@@ -757,13 +757,13 @@ class _MealDayBlock extends StatelessWidget {
   double get _totalCarbs => entries.fold(0, (sum, e) => sum + e.carbsG);
   double get _totalFat => entries.fold(0, (sum, e) => sum + e.fatG);
 
-  (IconData, Color) get _mealVisuals {
+  IconData get _mealIcon {
     return switch (mealType) {
-      MealType.breakfast => (Icons.wb_sunny_outlined, const Color(0xFFF59E0B)),
-      MealType.lunch => (Icons.restaurant, const Color(0xFF3B82F6)),
-      MealType.snacks => (Icons.bakery_dining_outlined, const Color(0xFFEC4899)),
-      MealType.dinner => (Icons.nights_stay_outlined, const Color(0xFF8B5CF6)),
-      MealType.extra => (Icons.local_cafe_outlined, const Color(0xFF10B981)),
+      MealType.breakfast => Icons.wb_sunny_outlined,
+      MealType.lunch => Icons.restaurant_rounded,
+      MealType.snacks => Icons.bakery_dining_outlined,
+      MealType.dinner => Icons.nights_stay_outlined,
+      MealType.extra => Icons.local_cafe_outlined,
     };
   }
 
@@ -773,7 +773,8 @@ class _MealDayBlock extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final cardBg = isDark ? const Color(0xFF131926) : Colors.white;
     final border = isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB);
-    final (icon, color) = _mealVisuals;
+    final iconBg = isDark ? const Color(0xFF1B2335) : const Color(0xFFF1F5F9);
+    final iconColor = theme.colorScheme.onSurface;
 
     return Container(
       decoration: BoxDecoration(
@@ -803,10 +804,10 @@ class _MealDayBlock extends StatelessWidget {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.14),
+                    color: iconBg,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(icon, color: color, size: 20),
+                  child: Icon(_mealIcon, color: iconColor, size: 20),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
@@ -1228,7 +1229,7 @@ class _WaterTrackerCard extends StatelessWidget {
                   },
                   icon: const Icon(Icons.local_drink_rounded, size: 18),
                   label: Text(
-                    '${tr.add250ml} (${tr.oneGlass})',
+                    tr.add250ml,
                     style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
                     overflow: TextOverflow.ellipsis,
                   ),

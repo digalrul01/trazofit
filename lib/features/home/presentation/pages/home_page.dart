@@ -103,12 +103,18 @@ class HomePage extends ConsumerWidget {
           IconButton(
             tooltip: tr.tooltipExercises,
             onPressed: () => context.push(AppRoutes.exercises),
-            icon: const Icon(Icons.fitness_center_rounded),
+            icon: Icon(
+              Icons.fitness_center_rounded,
+              color: theme.colorScheme.onSurface,
+            ),
           ),
           IconButton(
             tooltip: tr.tooltipProfile,
             onPressed: () => context.push(AppRoutes.profile),
-            icon: const Icon(Icons.person_outline_rounded),
+            icon: Icon(
+              Icons.person_outline_rounded,
+              color: theme.colorScheme.onSurface,
+            ),
           ),
         ],
       ),
@@ -171,8 +177,8 @@ class HomePage extends ConsumerWidget {
                 // Bento 1: Próxima rutina / Iniciar entreno
                 _BentoCard(
                   icon: Icons.play_arrow_rounded,
-                  iconColor: AppColors.primary,
-                  iconBgColor: AppColors.primary.withValues(alpha: 0.15),
+                  iconColor: theme.colorScheme.primary,
+                  iconBgColor: theme.colorScheme.primary.withValues(alpha: 0.14),
                   title: nextRoutine != null
                       ? nextRoutine.name
                       : (tr.isEnglish ? 'Workouts' : 'Rutinas'),
@@ -815,12 +821,12 @@ class _ExerciseLibraryBentoCard extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.15),
+                  color: theme.colorScheme.primary.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.menu_book_rounded,
-                  color: AppColors.primary,
+                  color: theme.colorScheme.primary,
                   size: 22,
                 ),
               ),

@@ -58,7 +58,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
                 borderRadius: BorderRadius.circular(12),
               ),
               indicatorSize: TabBarIndicatorSize.tab,
-              labelColor: Colors.white,
+              labelColor: theme.colorScheme.onPrimary,
               unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
               labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
               dividerColor: Colors.transparent,
@@ -110,7 +110,12 @@ class _WorkoutsHistoryView extends ConsumerWidget {
     }
 
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.lg,
+        120,
+      ),
       children: [
         Row(
           children: [
@@ -250,7 +255,12 @@ class _BodyWeightHistoryViewState
     final filteredMetrics = _filterByRange(allMetrics, _rangeFilter);
 
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.lg,
+        120,
+      ),
       children: [
         // 1. Tarjeta resumen: Peso actual + Cambio semanal + Botón registrar
         _WeightHeroCard(
@@ -262,8 +272,8 @@ class _BodyWeightHistoryViewState
         const SizedBox(height: AppSpacing.lg),
 
         // 2. Filtros de rango: 1M, 3M, Todo
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               context.tr.weightEvolution,
@@ -271,19 +281,23 @@ class _BodyWeightHistoryViewState
                 fontWeight: FontWeight.w800,
               ),
             ),
-            SegmentedButton<String>(
-              segments: [
-                const ButtonSegment(value: '1M', label: Text('1M')),
-                const ButtonSegment(value: '3M', label: Text('3M')),
-                ButtonSegment(
-                  value: 'Todo',
-                  label: Text(context.tr.isEnglish ? 'All' : 'Todo'),
-                ),
-              ],
-              selected: {_rangeFilter},
-              onSelectionChanged: (val) {
-                setState(() => _rangeFilter = val.first);
-              },
+            const SizedBox(height: AppSpacing.sm),
+            SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<String>(
+                segments: [
+                  const ButtonSegment(value: '1M', label: Text('1M')),
+                  const ButtonSegment(value: '3M', label: Text('3M')),
+                  ButtonSegment(
+                    value: 'Todo',
+                    label: Text(context.tr.isEnglish ? 'All' : 'Todo'),
+                  ),
+                ],
+                selected: {_rangeFilter},
+                onSelectionChanged: (val) {
+                  setState(() => _rangeFilter = val.first);
+                },
+              ),
             ),
           ],
         ),
@@ -292,10 +306,11 @@ class _BodyWeightHistoryViewState
         // 3. Gráfica de línea suavizada (LineChart)
         Container(
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E2230) : Colors.white,
+            color: isDark ? const Color(0xFF131926) : Colors.white,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+              color: isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB),
+              width: 1,
             ),
             boxShadow: [
               BoxShadow(
@@ -670,10 +685,11 @@ class _WeightHeroCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2230) : Colors.white,
+        color: isDark ? const Color(0xFF131926) : Colors.white,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+          color: isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB),
+          width: 1,
         ),
         boxShadow: [
           BoxShadow(
@@ -767,6 +783,7 @@ class _WeightLineChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lineColor = Theme.of(context).colorScheme.primary;
     final weights = metrics.map((m) => m.weightKg).toList();
     final minWeight = weights.reduce(min);
     final maxWeight = weights.reduce(max);
@@ -863,7 +880,7 @@ class _WeightLineChart extends StatelessWidget {
             spots: spots,
             isCurved: true,
             curveSmoothness: 0.35,
-            color: const Color(0xFF6366F1),
+            color: lineColor,
             barWidth: 3,
             isStrokeCapRound: true,
             dotData: FlDotData(
@@ -871,9 +888,9 @@ class _WeightLineChart extends StatelessWidget {
               getDotPainter: (spot, percent, barData, index) {
                 return FlDotCirclePainter(
                   radius: 3.5,
-                  color: Colors.white,
+                  color: isDark ? const Color(0xFF0B0F19) : Colors.white,
                   strokeWidth: 2,
-                  strokeColor: const Color(0xFF6366F1),
+                  strokeColor: lineColor,
                 );
               },
             ),
@@ -881,8 +898,8 @@ class _WeightLineChart extends StatelessWidget {
               show: true,
               gradient: LinearGradient(
                 colors: [
-                  const Color(0xFF6366F1).withValues(alpha: 0.28),
-                  const Color(0xFF6366F1).withValues(alpha: 0.0),
+                  lineColor.withValues(alpha: isDark ? 0.28 : 0.18),
+                  lineColor.withValues(alpha: 0.0),
                 ],
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
@@ -925,10 +942,11 @@ class _WeightRecordTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: AppSpacing.xs),
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 10),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2230) : Colors.white,
+        color: isDark ? const Color(0xFF131926) : Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+          color: isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB),
+          width: 1,
         ),
       ),
       child: Row(

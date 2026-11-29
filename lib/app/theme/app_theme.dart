@@ -190,6 +190,8 @@ abstract final class AppTheme {
         scrolledUnderElevation: 0,
         backgroundColor: const Color(0xFF0B0F19),
         foregroundColor: const Color(0xFFF8FAFC),
+        iconTheme: const IconThemeData(color: Color(0xFFF8FAFC)),
+        actionsIconTheme: const IconThemeData(color: Color(0xFFF8FAFC)),
         titleTextStyle: GoogleFonts.plusJakartaSans(
           color: const Color(0xFFF8FAFC),
           fontSize: 20,
@@ -310,6 +312,8 @@ abstract final class AppTheme {
         scrolledUnderElevation: 0,
         backgroundColor: const Color(0xFFF5F7FA),
         foregroundColor: const Color(0xFF0F172A),
+        iconTheme: const IconThemeData(color: Color(0xFF0F172A)),
+        actionsIconTheme: const IconThemeData(color: Color(0xFF0F172A)),
         titleTextStyle: GoogleFonts.plusJakartaSans(
           color: const Color(0xFF0F172A),
           fontSize: 20,
