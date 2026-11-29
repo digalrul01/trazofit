@@ -48,7 +48,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
           child: Container(
             margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 4),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceVariant.withOpacity(0.4),
+              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
               borderRadius: BorderRadius.circular(14),
             ),
             child: TabBar(
@@ -153,7 +153,7 @@ class _WorkoutsHistoryView extends ConsumerWidget {
                       height: 140,
                       width: double.infinity,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
                     ),
                   ListTile(
                     title: Text(session.routineName),
@@ -295,11 +295,11 @@ class _BodyWeightHistoryViewState
             color: isDark ? const Color(0xFF1E2230) : Colors.white,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: theme.colorScheme.outlineVariant.withOpacity(0.5),
+              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(isDark ? 0.25 : 0.04),
+                color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
@@ -315,7 +315,7 @@ class _BodyWeightHistoryViewState
                       Icon(
                         Icons.show_chart_rounded,
                         size: 38,
-                        color: theme.colorScheme.primary.withOpacity(0.4),
+                        color: theme.colorScheme.primary.withValues(alpha: 0.4),
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -504,8 +504,8 @@ class _BodyWeightHistoryViewState
                       decoration: BoxDecoration(
                         color: Theme.of(ctx)
                             .colorScheme
-                            .surfaceVariant
-                            .withOpacity(0.35),
+                            .surfaceContainerHighest
+                            .withValues(alpha: 0.35),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Row(
@@ -673,11 +673,11 @@ class _WeightHeroCard extends StatelessWidget {
         color: isDark ? const Color(0xFF1E2230) : Colors.white,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: theme.colorScheme.outlineVariant.withOpacity(0.5),
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.25 : 0.04),
+            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -723,7 +723,7 @@ class _WeightHeroCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: changeColor.withOpacity(0.12),
+                  color: changeColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(
@@ -881,8 +881,8 @@ class _WeightLineChart extends StatelessWidget {
               show: true,
               gradient: LinearGradient(
                 colors: [
-                  const Color(0xFF6366F1).withOpacity(0.28),
-                  const Color(0xFF6366F1).withOpacity(0.0),
+                  const Color(0xFF6366F1).withValues(alpha: 0.28),
+                  const Color(0xFF6366F1).withValues(alpha: 0.0),
                 ],
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
@@ -928,7 +928,7 @@ class _WeightRecordTile extends StatelessWidget {
         color: isDark ? const Color(0xFF1E2230) : Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: theme.colorScheme.outlineVariant.withOpacity(0.4),
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
         ),
       ),
       child: Row(
@@ -937,7 +937,7 @@ class _WeightRecordTile extends StatelessWidget {
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-              color: theme.colorScheme.primary.withOpacity(0.1),
+              color: theme.colorScheme.primary.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(

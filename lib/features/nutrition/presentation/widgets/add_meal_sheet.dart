@@ -143,7 +143,7 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
                 width: 44,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.onSurfaceVariant.withOpacity(0.3),
+                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -165,7 +165,7 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withOpacity(0.12),
+                      color: theme.colorScheme.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: DropdownButtonHideUnderline(
@@ -210,7 +210,7 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
             Container(
               margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
               decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceVariant.withOpacity(0.4),
+                color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: TabBar(
@@ -273,7 +273,7 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
               Icon(
                 Icons.bookmark_border_rounded,
                 size: 48,
-                color: Theme.of(context).colorScheme.primary.withOpacity(0.5),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5),
               ),
               const SizedBox(height: AppSpacing.md),
               const Text(
@@ -305,7 +305,7 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
       itemCount: meals.length + 1,
-      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
       itemBuilder: (context, index) {
         if (index == meals.length) {
           return Center(
@@ -628,11 +628,11 @@ class _QuickAddMealTile extends StatelessWidget {
         color: isDark ? const Color(0xFF1E2230) : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: theme.colorScheme.outlineVariant.withOpacity(0.5),
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.2 : 0.03),
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -717,7 +717,7 @@ class _QuickAddMealTile extends StatelessWidget {
       width: 38,
       height: 38,
       decoration: BoxDecoration(
-        color: color.withOpacity(0.16),
+        color: color.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Center(
@@ -751,12 +751,12 @@ class _QuickPortionChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: isPrimary
               ? theme.colorScheme.primary
-              : theme.colorScheme.primary.withOpacity(0.09),
+              : theme.colorScheme.primary.withValues(alpha: 0.09),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: isPrimary
                 ? theme.colorScheme.primary
-                : theme.colorScheme.primary.withOpacity(0.2),
+                : theme.colorScheme.primary.withValues(alpha: 0.2),
           ),
         ),
         child: Column(
@@ -775,7 +775,7 @@ class _QuickPortionChip extends StatelessWidget {
                 fontSize: 9,
                 fontWeight: FontWeight.w600,
                 color: isPrimary
-                    ? Colors.white.withOpacity(0.85)
+                    ? Colors.white.withValues(alpha: 0.85)
                     : theme.colorScheme.onSurfaceVariant,
               ),
             ),

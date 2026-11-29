@@ -112,7 +112,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         AppTextField(controller: _name, label: 'Nombre visible'),
         const SizedBox(height: AppSpacing.md),
         DropdownButtonFormField<Sex>(
-          value: _sex,
+          initialValue: _sex,
           decoration: const InputDecoration(labelText: 'Sexo'),
           items: Sex.values
               .map((item) => DropdownMenuItem(value: item, child: Text(item.label)))
@@ -159,7 +159,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         ),
         const SizedBox(height: AppSpacing.lg),
         DropdownButtonFormField<FitnessGoal>(
-          value: _goal,
+          initialValue: _goal,
           decoration: const InputDecoration(labelText: 'Objetivo'),
           items: FitnessGoal.values
               .map((item) => DropdownMenuItem(value: item, child: Text(item.label)))
@@ -168,7 +168,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         ),
         const SizedBox(height: AppSpacing.md),
         DropdownButtonFormField<TrainingLevel>(
-          value: _level,
+          initialValue: _level,
           decoration: const InputDecoration(labelText: 'Nivel'),
           items: TrainingLevel.values
               .map((item) => DropdownMenuItem(value: item, child: Text(item.label)))
@@ -177,7 +177,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         ),
         const SizedBox(height: AppSpacing.md),
         DropdownButtonFormField<ActivityLevel>(
-          value: _activityLevel,
+          initialValue: _activityLevel,
           decoration: const InputDecoration(labelText: 'Actividad diaria'),
           items: ActivityLevel.values
               .map((item) => DropdownMenuItem(value: item, child: Text(item.label)))

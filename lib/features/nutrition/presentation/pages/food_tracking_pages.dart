@@ -1432,7 +1432,7 @@ class _FoodImage extends StatelessWidget {
               width: size,
               height: size,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => _fallback(),
+              errorBuilder: (_, _, _) => _fallback(),
             )
           : food.hasImage
           ? Image.network(
@@ -1440,7 +1440,7 @@ class _FoodImage extends StatelessWidget {
               width: size,
               height: size,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => _fallback(),
+              errorBuilder: (_, _, _) => _fallback(),
             )
           : _fallback(),
     );

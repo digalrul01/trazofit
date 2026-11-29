@@ -43,7 +43,7 @@ class ExerciseMediaImage extends StatelessWidget {
       return Image.network(
         exercise.animationUrl,
         fit: fit,
-        errorBuilder: (_, __, ___) => _fallback(),
+        errorBuilder: (_, _, _) => _fallback(),
         loadingBuilder: (context, child, progress) {
           if (progress == null) {
             return child;
@@ -57,15 +57,15 @@ class ExerciseMediaImage extends StatelessWidget {
       return CachedNetworkImage(
         imageUrl: exercise.imageUrl,
         fit: fit,
-        placeholder: (_, __) => _placeholder(),
-        errorWidget: (_, __, ___) => _fallback(),
+        placeholder: (_, _) => _placeholder(),
+        errorWidget: (_, _, _) => _fallback(),
       );
     }
 
     return Image.asset(
       exercise.imageAsset,
       fit: fit,
-      errorBuilder: (_, __, ___) => _fallback(),
+      errorBuilder: (_, _, _) => _fallback(),
     );
   }
 

@@ -269,12 +269,12 @@ class _DateSelectorBar extends StatelessWidget {
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
                 color: isToday
-                    ? theme.colorScheme.primary.withOpacity(0.35)
-                    : theme.colorScheme.outlineVariant.withOpacity(0.5),
+                    ? theme.colorScheme.primary.withValues(alpha: 0.35)
+                    : theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
+                  color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
                 ),
@@ -361,11 +361,11 @@ class _MyDiaryHeroCard extends StatelessWidget {
         color: isDark ? const Color(0xFF1E2230) : Colors.white,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: theme.colorScheme.outlineVariant.withOpacity(0.5),
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
+            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
             blurRadius: 18,
             offset: const Offset(0, 6),
           ),
@@ -452,7 +452,7 @@ class _MyDiaryHeroCard extends StatelessWidget {
                       child: CircularProgressIndicator(
                         value: 1.0,
                         strokeWidth: 9,
-                        color: theme.colorScheme.surfaceVariant.withOpacity(0.5),
+                        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
                       ),
                     ),
                     // Anillo de progreso
@@ -503,7 +503,7 @@ class _MyDiaryHeroCard extends StatelessWidget {
 
           const SizedBox(height: AppSpacing.lg),
           Divider(
-            color: theme.colorScheme.outlineVariant.withOpacity(0.3),
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
             height: 1,
           ),
           const SizedBox(height: AppSpacing.md),
@@ -591,7 +591,7 @@ class _MacroProgressBar extends StatelessWidget {
           child: LinearProgressIndicator(
             value: ratio,
             minHeight: 8,
-            backgroundColor: theme.colorScheme.surfaceVariant.withOpacity(0.5),
+            backgroundColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
             color: color,
           ),
         ),
@@ -693,11 +693,11 @@ class _ActionPill extends StatelessWidget {
             color: isDark ? const Color(0xFF1E2230) : Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: theme.colorScheme.outlineVariant.withOpacity(0.5),
+              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(isDark ? 0.2 : 0.03),
+                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -762,11 +762,11 @@ class _MealDayBlock extends StatelessWidget {
         color: isDark ? const Color(0xFF1E2230) : Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: theme.colorScheme.outlineVariant.withOpacity(0.5),
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.25 : 0.04),
+            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -784,7 +784,7 @@ class _MealDayBlock extends StatelessWidget {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: color.withOpacity(0.14),
+                    color: color.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(icon, color: color, size: 20),
@@ -831,7 +831,7 @@ class _MealDayBlock extends StatelessWidget {
           // Lista de alimentos del bloque
           if (entries.isNotEmpty) ...[
             Divider(
-              color: theme.colorScheme.outlineVariant.withOpacity(0.3),
+              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
               height: 1,
             ),
             ListView.separated(
@@ -842,8 +842,8 @@ class _MealDayBlock extends StatelessWidget {
                 vertical: AppSpacing.sm,
               ),
               itemCount: entries.length,
-              separatorBuilder: (_, __) => Divider(
-                color: theme.colorScheme.outlineVariant.withOpacity(0.2),
+              separatorBuilder: (_, _) => Divider(
+                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.2),
                 height: 1,
               ),
               itemBuilder: (context, index) {
@@ -931,7 +931,7 @@ class _MealItemTile extends StatelessWidget {
             icon: Icon(
               Icons.close,
               size: 18,
-              color: theme.colorScheme.onSurfaceVariant.withOpacity(0.7),
+              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
             ),
             tooltip: context.tr.delete,
             onPressed: onDelete,
@@ -951,7 +951,7 @@ class _MealItemTile extends StatelessWidget {
           width: 38,
           height: 38,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _defaultThumb(context),
+          errorBuilder: (_, _, _) => _defaultThumb(context),
         ),
       );
     }
@@ -963,7 +963,7 @@ class _MealItemTile extends StatelessWidget {
       width: 38,
       height: 38,
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Icon(
@@ -1008,8 +1008,8 @@ class _WaterTrackerCard extends StatelessWidget {
 
     final cardBg = isDark ? const Color(0xFF1E2230) : Colors.white;
     final borderColor = isGoalReached
-        ? const Color(0xFF2E7D32).withOpacity(0.35)
-        : theme.colorScheme.outlineVariant.withOpacity(0.5);
+        ? const Color(0xFF2E7D32).withValues(alpha: 0.35)
+        : theme.colorScheme.outlineVariant.withValues(alpha: 0.5);
 
     const primaryBlue = Color(0xFF2979FF);
     const successGreen = Color(0xFF2E7D32);
@@ -1021,7 +1021,7 @@ class _WaterTrackerCard extends StatelessWidget {
         border: Border.all(color: borderColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
+            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
             blurRadius: 18,
             offset: const Offset(0, 6),
           ),
@@ -1088,8 +1088,8 @@ class _WaterTrackerCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: isGoalReached
-                        ? successGreen.withOpacity(0.3)
-                        : primaryBlue.withOpacity(0.3),
+                        ? successGreen.withValues(alpha: 0.3)
+                        : primaryBlue.withValues(alpha: 0.3),
                   ),
                 ),
                 child: Row(
@@ -1249,7 +1249,7 @@ class _WaterTrackerCard extends StatelessWidget {
                 style: IconButton.styleFrom(
                   foregroundColor: theme.colorScheme.onSurfaceVariant,
                   side: BorderSide(
-                    color: theme.colorScheme.outlineVariant.withOpacity(0.5),
+                    color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
                   ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),

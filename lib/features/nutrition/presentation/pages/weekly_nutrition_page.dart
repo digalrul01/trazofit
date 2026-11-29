@@ -189,11 +189,11 @@ class _WeeklyNutritionPageState extends ConsumerState<WeeklyNutritionPage> {
                 color: isDark ? const Color(0xFF1E2230) : Colors.white,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: theme.colorScheme.outlineVariant.withOpacity(0.5),
+                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(isDark ? 0.25 : 0.04),
+                    color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
@@ -282,12 +282,12 @@ class _WeekSelectorHeader extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: isCurrentWeek
-                  ? theme.colorScheme.primary.withOpacity(0.4)
-                  : theme.colorScheme.outlineVariant.withOpacity(0.5),
+                  ? theme.colorScheme.primary.withValues(alpha: 0.4)
+                  : theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
+                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -369,11 +369,11 @@ class _MetricSummaryCard extends StatelessWidget {
         color: isDark ? const Color(0xFF1E2230) : Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: theme.colorScheme.outlineVariant.withOpacity(0.5),
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.2 : 0.03),
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -388,7 +388,7 @@ class _MetricSummaryCard extends StatelessWidget {
                 width: 32,
                 height: 32,
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.12),
+                  color: color.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(icon, color: color, size: 18),
@@ -452,11 +452,11 @@ class _DaysOnTargetCard extends StatelessWidget {
         color: isDark ? const Color(0xFF1E2230) : Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: theme.colorScheme.outlineVariant.withOpacity(0.5),
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.2 : 0.03),
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -474,7 +474,7 @@ class _DaysOnTargetCard extends StatelessWidget {
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF59E0B).withOpacity(0.12),
+                      color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Icon(
@@ -502,7 +502,7 @@ class _DaysOnTargetCard extends StatelessWidget {
             child: LinearProgressIndicator(
               value: ratio,
               minHeight: 8,
-              backgroundColor: theme.colorScheme.surfaceVariant.withOpacity(0.5),
+              backgroundColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
               color: const Color(0xFF10B981),
             ),
           ),
@@ -635,7 +635,7 @@ class _WeeklyBarChart extends StatelessWidget {
           horizontalLines: [
             HorizontalLine(
               y: targetCalories,
-              color: const Color(0xFF6366F1).withOpacity(0.8),
+              color: const Color(0xFF6366F1).withValues(alpha: 0.8),
               strokeWidth: 1.5,
               dashArray: [6, 4],
               label: HorizontalLineLabel(
@@ -658,7 +658,7 @@ class _WeeklyBarChart extends StatelessWidget {
 
           Color barColor;
           if (!d.hasRecords) {
-            barColor = isDark ? Colors.white10 : Colors.black.withOpacity(0.06);
+            barColor = isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.06);
           } else if (d.totals.calories > targetCalories + 150) {
             barColor = const Color(0xFFEF4444); // Excede
           } else if (d.totals.calories >= targetCalories - 200) {
@@ -713,7 +713,7 @@ class _DayDetailTile extends StatelessWidget {
         color: isDark ? const Color(0xFF1E2230) : Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: theme.colorScheme.outlineVariant.withOpacity(0.35),
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
         ),
       ),
       child: Row(
@@ -723,8 +723,8 @@ class _DayDetailTile extends StatelessWidget {
             height: 28,
             decoration: BoxDecoration(
               color: data.hasRecords
-                  ? theme.colorScheme.primary.withOpacity(0.12)
-                  : theme.colorScheme.surfaceVariant.withOpacity(0.4),
+                  ? theme.colorScheme.primary.withValues(alpha: 0.12)
+                  : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
               shape: BoxShape.circle,
             ),
             child: Center(
@@ -761,7 +761,7 @@ class _DayDetailTile extends StatelessWidget {
                   Text(
                     'Sin registros',
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant.withOpacity(0.6),
+                      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
                       fontSize: 11,
                     ),
                   ),

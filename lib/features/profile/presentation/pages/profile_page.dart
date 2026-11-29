@@ -369,7 +369,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             ),
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<Sex>(
-              value: _sex,
+              initialValue: _sex,
               decoration: const InputDecoration(labelText: 'Sexo'),
               items: Sex.values
                   .map((item) => DropdownMenuItem(value: item, child: Text(item.label)))
@@ -404,7 +404,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             ),
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<FitnessGoal>(
-              value: _goal,
+              initialValue: _goal,
               decoration: const InputDecoration(labelText: 'Objetivo físico'),
               items: FitnessGoal.values
                   .map((item) => DropdownMenuItem(value: item, child: Text(item.label)))
@@ -413,7 +413,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             ),
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<TrainingLevel>(
-              value: _level,
+              initialValue: _level,
               decoration: const InputDecoration(labelText: 'Nivel de entrenamiento'),
               items: TrainingLevel.values
                   .map((item) => DropdownMenuItem(value: item, child: Text(item.label)))
@@ -422,7 +422,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             ),
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<ActivityLevel>(
-              value: _activityLevel,
+              initialValue: _activityLevel,
               decoration: const InputDecoration(labelText: 'Nivel de actividad diaria'),
               items: ActivityLevel.values
                   .map((item) => DropdownMenuItem(value: item, child: Text(item.label)))
@@ -550,7 +550,7 @@ class _ProfileAvatar extends StatelessWidget {
           width: size,
           height: size,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => PepeMark(size: size),
+          errorBuilder: (_, _, _) => PepeMark(size: size),
         ),
       );
     }
@@ -564,7 +564,7 @@ class _ProfileAvatar extends StatelessWidget {
           width: size,
           height: size,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => PepeMark(size: size),
+          errorBuilder: (_, _, _) => PepeMark(size: size),
         ),
       );
     }

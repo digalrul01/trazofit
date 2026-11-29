@@ -153,7 +153,7 @@ class RecipeDetailPage extends ConsumerWidget {
               child: Image.network(
                 recipe.imageUrl,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
+                errorBuilder: (_, _, _) => Container(
                   color: AppColors.surface,
                   alignment: Alignment.center,
                   child: const PepeMark(size: 86),
@@ -307,7 +307,7 @@ class _RecipeCard extends ConsumerWidget {
               child: Image.network(
                 recipe.imageUrl,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
+                errorBuilder: (_, _, _) => Container(
                   color: AppColors.surface,
                   alignment: Alignment.center,
                   child: const PepeMark(size: 74),

@@ -22,6 +22,8 @@ class TrazofitApp extends ConsumerWidget {
       title: 'Trazofit',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: ThemeMode.dark,
       routerConfig: router,
       locale: Locale(language.code),
       supportedLocales: const [

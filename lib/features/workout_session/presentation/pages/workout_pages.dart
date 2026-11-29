@@ -1089,7 +1089,7 @@ class _PersonalRecordsCard extends StatelessWidget {
                       ),
                     );
                   },
-                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  separatorBuilder: (_, _) => const Divider(height: 1),
                   itemCount: records.length,
                 ),
               ),
@@ -1201,7 +1201,7 @@ class _ExercisesDoneCard extends StatelessWidget {
                     ),
                   );
                 },
-                separatorBuilder: (_, __) => const Divider(height: 1),
+                separatorBuilder: (_, _) => const Divider(height: 1),
                 itemCount: summary.length,
               ),
             ),
@@ -1248,7 +1248,7 @@ class _ShareCard extends StatelessWidget {
                         File(photoPath),
                         height: 132,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
                     )
                   else
