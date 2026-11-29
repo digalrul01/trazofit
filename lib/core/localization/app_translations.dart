@@ -116,6 +116,19 @@ class AppTranslations {
   String get duplicate => isEnglish ? 'Duplicate' : 'Duplicar';
   String get delete => isEnglish ? 'Delete' : 'Eliminar';
   String get customBadge => isEnglish ? 'Custom' : 'Personalizada';
+  String get routineExercisesTitle =>
+      isEnglish ? 'Routine exercises' : 'Ejercicios de la rutina';
+  String routineExercisesSubtitle(int count) => isEnglish
+      ? '$count ${count == 1 ? 'exercise' : 'exercises'} selected'
+      : '$count ${count == 1 ? 'ejercicio seleccionado' : 'ejercicios seleccionados'}';
+  String get addExercise => isEnglish ? 'Add exercise' : 'Añadir ejercicio';
+  String get addFirstExercise =>
+      isEnglish ? 'Add first exercise' : 'Añadir primer ejercicio';
+  String get noExercisesAdded =>
+      isEnglish ? 'No exercises added' : 'No hay ejercicios añadidos';
+  String get noExercisesAddedSubtitle => isEnglish
+      ? 'Tap the button below to search and add exercises.'
+      : 'Pulsa el botón de abajo para buscar y añadir ejercicios.';
 
   // ==========================================
   // Nutrición (Nutrition Page)

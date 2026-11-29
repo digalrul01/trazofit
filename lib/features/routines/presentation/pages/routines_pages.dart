@@ -530,21 +530,16 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
             const SizedBox(height: AppSpacing.md),
             AppTextField(controller: _notes, label: 'Notas (opcional)', maxLines: 2),
             const SizedBox(height: AppSpacing.xl),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: AppSectionHeader(
-                    title: 'Ejercicios de la rutina',
-                    subtitle: '${_items.length} ejercicios seleccionados',
-                  ),
-                ),
-                FilledButton.tonalIcon(
-                  onPressed: () => _openExercisePicker(context),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Añadir ejercicio'),
-                ),
-              ],
+            AppSectionHeader(
+              title: context.tr.routineExercisesTitle,
+              subtitle: context.tr.routineExercisesSubtitle(_items.length),
+              action: _items.isNotEmpty
+                  ? FilledButton.tonalIcon(
+                      onPressed: () => _openExercisePicker(context),
+                      icon: const Icon(Icons.add),
+                      label: Text(context.tr.addExercise),
+                    )
+                  : null,
             ),
             const SizedBox(height: AppSpacing.md),
             if (_items.isEmpty)
@@ -563,21 +558,21 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
                       color: AppColors.textSecondary,
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    const Text(
-                      'No hay ejercicios añadidos',
-                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                    Text(
+                      context.tr.noExercisesAdded,
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    const Text(
-                      'Pulsa el botón de abajo para buscar y añadir ejercicios.',
+                    Text(
+                      context.tr.noExercisesAddedSubtitle,
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: AppColors.textSecondary),
+                      style: const TextStyle(color: AppColors.textSecondary),
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     FilledButton.icon(
                       onPressed: () => _openExercisePicker(context),
                       icon: const Icon(Icons.add),
-                      label: const Text('+ Añadir primer ejercicio'),
+                      label: Text(context.tr.addFirstExercise),
                     ),
                   ],
                 ),
