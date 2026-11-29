@@ -25,9 +25,9 @@ abstract final class AppColors {
 
   // Semantic accents
   static const water = Color(0xFF38BDF8);
-  static const carbs = Color(0xFFF59E0B);
-  static const fat = Color(0xFFF59E0B);
-  static const protein = Color(0xFFB4F72E);
+  static const protein = Color(0xFFF97316);
+  static const carbs = Color(0xFFFBBF24);
+  static const fat = Color(0xFFEC4899);
   static const warning = Color(0xFFF59E0B);
   static const error = Color(0xFFF43F5E);
   static const success = Color(0xFFB4F72E);

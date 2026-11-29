@@ -131,7 +131,7 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
             AppSpacing.lg,
             AppSpacing.xs,
             AppSpacing.lg,
-            40,
+            120, // Espacio suficiente para no quedar tapado por la barra flotante
           ),
           children: [
             // 1. Selector de fecha (< Ayer | Hoy | Mañana >)
@@ -265,12 +265,13 @@ class _DateSelectorBar extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E2230) : Colors.white,
+              color: isDark ? const Color(0xFF131926) : Colors.white,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
                 color: isToday
-                    ? theme.colorScheme.primary.withValues(alpha: 0.35)
-                    : theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+                    ? theme.colorScheme.primary.withValues(alpha: 0.5)
+                    : (isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB)),
+                width: 1,
               ),
               boxShadow: [
                 BoxShadow(
@@ -351,6 +352,10 @@ class _MyDiaryHeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final cardBg = isDark ? const Color(0xFF131926) : Colors.white;
+    final border = isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB);
+    final primaryColor = theme.colorScheme.primary;
+
     final remainingKcal = max<double>(0, goal.calories - totals.calories);
     final progress = goal.calories <= 0
         ? 0.0
@@ -358,14 +363,12 @@ class _MyDiaryHeroCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2230) : Colors.white,
+        color: cardBg,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-        ),
+        border: Border.all(color: border, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
+            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.05),
             blurRadius: 18,
             offset: const Offset(0, 6),
           ),
@@ -389,8 +392,8 @@ class _MyDiaryHeroCard extends StatelessWidget {
                         Container(
                           width: 8,
                           height: 8,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF6366F1),
+                          decoration: BoxDecoration(
+                            color: primaryColor,
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -399,12 +402,12 @@ class _MyDiaryHeroCard extends StatelessWidget {
                           context.tr.eaten,
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 4),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.baseline,
                       textBaseline: TextBaseline.alphabetic,
@@ -414,6 +417,7 @@ class _MyDiaryHeroCard extends StatelessWidget {
                           style: theme.textTheme.headlineMedium?.copyWith(
                             fontWeight: FontWeight.w900,
                             letterSpacing: -0.5,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                         const SizedBox(width: 4),
@@ -426,19 +430,20 @@ class _MyDiaryHeroCard extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.sm),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
                       '${context.tr.isEnglish ? 'Target' : 'Objetivo'}: ${goal.calories.round()} kcal',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
                 ),
               ),
 
-              // Columna derecha: Anillo circular estilo My Diary
+              // Columna derecha: Anillo circular estilo Musemind / Fitbit
               SizedBox(
                 width: 104,
                 height: 104,
@@ -447,25 +452,27 @@ class _MyDiaryHeroCard extends StatelessWidget {
                   children: [
                     // Anillo de fondo
                     SizedBox(
-                      width: 104,
-                      height: 104,
+                      width: 100,
+                      height: 100,
                       child: CircularProgressIndicator(
                         value: 1.0,
                         strokeWidth: 9,
-                        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                        color: isDark
+                            ? const Color(0xFF1B2335)
+                            : const Color(0xFFF1F5F9),
                       ),
                     ),
                     // Anillo de progreso
                     SizedBox(
-                      width: 104,
-                      height: 104,
+                      width: 100,
+                      height: 100,
                       child: CircularProgressIndicator(
                         value: progress,
                         strokeWidth: 9,
                         strokeCap: StrokeCap.round,
                         color: totals.calories > goal.calories
-                            ? const Color(0xFFEF4444)
-                            : const Color(0xFF6366F1),
+                            ? AppColors.error
+                            : primaryColor,
                       ),
                     ),
                     // Texto central
@@ -478,9 +485,10 @@ class _MyDiaryHeroCard extends StatelessWidget {
                             fontSize: 18,
                             fontWeight: FontWeight.w900,
                             color: totals.calories > goal.calories
-                                ? const Color(0xFFEF4444)
+                                ? AppColors.error
                                 : theme.colorScheme.onSurface,
                             letterSpacing: -0.5,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                         Text(
@@ -503,7 +511,7 @@ class _MyDiaryHeroCard extends StatelessWidget {
 
           const SizedBox(height: AppSpacing.lg),
           Divider(
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
+            color: border,
             height: 1,
           ),
           const SizedBox(height: AppSpacing.md),
@@ -513,21 +521,24 @@ class _MyDiaryHeroCard extends StatelessWidget {
             label: context.tr.protein,
             consumed: totals.proteinG,
             target: goal.proteinG.toDouble(),
-            color: const Color(0xFF6366F1),
+            color: AppColors.protein,
+            isDark: isDark,
           ),
           const SizedBox(height: AppSpacing.sm),
           _MacroProgressBar(
             label: context.tr.carbs,
             consumed: totals.carbsG,
             target: goal.carbsG.toDouble(),
-            color: const Color(0xFFF59E0B),
+            color: AppColors.carbs,
+            isDark: isDark,
           ),
           const SizedBox(height: AppSpacing.sm),
           _MacroProgressBar(
             label: context.tr.fat,
             consumed: totals.fatG,
             target: goal.fatG.toDouble(),
-            color: const Color(0xFF10B981),
+            color: AppColors.fat,
+            isDark: isDark,
           ),
         ],
       ),
@@ -542,12 +553,14 @@ class _MacroProgressBar extends StatelessWidget {
     required this.consumed,
     required this.target,
     required this.color,
+    required this.isDark,
   });
 
   final String label;
   final double consumed;
   final double target;
   final Color color;
+  final bool isDark;
 
   @override
   Widget build(BuildContext context) {
@@ -581,17 +594,20 @@ class _MacroProgressBar extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w600,
                 fontSize: 12,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ],
         ),
         const SizedBox(height: 5),
         ClipRRect(
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(999),
           child: LinearProgressIndicator(
             value: ratio,
-            minHeight: 8,
-            backgroundColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+            minHeight: 6,
+            backgroundColor: isDark
+                ? const Color(0xFF1B2335)
+                : const Color(0xFFF1F5F9),
             color: color,
           ),
         ),
@@ -681,6 +697,8 @@ class _ActionPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final cardBg = isDark ? const Color(0xFF1B2335) : const Color(0xFFF1F5F9);
+    final border = isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB);
 
     return Material(
       color: Colors.transparent,
@@ -690,11 +708,9 @@ class _ActionPill extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E2230) : Colors.white,
+            color: cardBg,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-            ),
+            border: Border.all(color: border, width: 1),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
@@ -755,14 +771,17 @@ class _MealDayBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final cardBg = isDark ? const Color(0xFF131926) : Colors.white;
+    final border = isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB);
     final (icon, color) = _mealVisuals;
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2230) : Colors.white,
+        color: cardBg,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+          color: border,
+          width: 1,
         ),
         boxShadow: [
           BoxShadow(
@@ -798,6 +817,7 @@ class _MealDayBlock extends StatelessWidget {
                         context.tr.mealTypeName(mealType),
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w800,
+                          fontSize: 15,
                         ),
                       ),
                       if (entries.isNotEmpty)
@@ -806,6 +826,7 @@ class _MealDayBlock extends StatelessWidget {
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         )
                       else
@@ -813,16 +834,30 @@ class _MealDayBlock extends StatelessWidget {
                           '0 kcal',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                     ],
                   ),
                 ),
-                IconButton.filledTonal(
-                  tooltip:
-                      '${context.tr.isEnglish ? 'Add to' : 'Añadir a'} ${context.tr.mealTypeName(mealType)}',
-                  icon: const Icon(Icons.add, size: 20),
-                  onPressed: onAddTap,
+                Material(
+                  color: theme.colorScheme.primary.withValues(alpha: 0.15),
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      onAddTap();
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: Icon(
+                        Icons.add,
+                        size: 20,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -918,6 +953,7 @@ class _MealItemTile extends StatelessWidget {
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     fontSize: 11,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1006,19 +1042,19 @@ class _WaterTrackerCard extends StatelessWidget {
     final progress = goalMl > 0 ? (currentMl / goalMl).clamp(0.0, 1.0) : 0.0;
     final percent = (progress * 100).toInt();
 
-    final cardBg = isDark ? const Color(0xFF1E2230) : Colors.white;
+    final cardBg = isDark ? const Color(0xFF131926) : Colors.white;
     final borderColor = isGoalReached
-        ? const Color(0xFF2E7D32).withValues(alpha: 0.35)
-        : theme.colorScheme.outlineVariant.withValues(alpha: 0.5);
+        ? const Color(0xFF10B981).withValues(alpha: 0.35)
+        : (isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB));
 
-    const primaryBlue = Color(0xFF2979FF);
-    const successGreen = Color(0xFF2E7D32);
+    const waterBlue = AppColors.water;
+    const successGreen = Color(0xFF10B981);
 
     return Container(
       decoration: BoxDecoration(
         color: cardBg,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: borderColor),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor, width: 1),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
@@ -1039,15 +1075,15 @@ class _WaterTrackerCard extends StatelessWidget {
                 height: 42,
                 decoration: BoxDecoration(
                   color: isGoalReached
-                      ? (isDark ? const Color(0xFF1B3B2B) : const Color(0xFFE8F5E9))
-                      : (isDark ? const Color(0xFF162A45) : const Color(0xFFE3F2FD)),
+                      ? successGreen.withValues(alpha: 0.15)
+                      : waterBlue.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(
                   isGoalReached
                       ? Icons.check_circle_rounded
                       : Icons.water_drop_rounded,
-                  color: isGoalReached ? successGreen : primaryBlue,
+                  color: isGoalReached ? successGreen : waterBlue,
                   size: 24,
                 ),
               ),
@@ -1070,9 +1106,10 @@ class _WaterTrackerCard extends StatelessWidget {
                           : '${_formatMl(currentMl)} ${tr.waterOfGoal} ${_formatMl(goalMl)} ml',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: isGoalReached
-                            ? (isDark ? const Color(0xFF81C784) : successGreen)
+                            ? successGreen
                             : theme.colorScheme.onSurfaceVariant,
                         fontWeight: isGoalReached ? FontWeight.w800 : FontWeight.w600,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
@@ -1083,13 +1120,13 @@ class _WaterTrackerCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: isGoalReached
-                      ? (isDark ? const Color(0xFF1B3B2B) : const Color(0xFFE8F5E9))
-                      : (isDark ? const Color(0xFF162A45) : const Color(0xFFE3F2FD)),
+                      ? successGreen.withValues(alpha: 0.15)
+                      : waterBlue.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: isGoalReached
                         ? successGreen.withValues(alpha: 0.3)
-                        : primaryBlue.withValues(alpha: 0.3),
+                        : waterBlue.withValues(alpha: 0.3),
                   ),
                 ),
                 child: Row(
@@ -1105,8 +1142,9 @@ class _WaterTrackerCard extends StatelessWidget {
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
                         color: isGoalReached
-                            ? (isDark ? const Color(0xFF81C784) : successGreen)
-                            : (isDark ? const Color(0xFF82B1FF) : primaryBlue),
+                            ? successGreen
+                            : (isDark ? const Color(0xFF7DD3FC) : waterBlue),
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
@@ -1126,9 +1164,10 @@ class _WaterTrackerCard extends StatelessWidget {
                 style: theme.textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.w900,
                   color: isGoalReached
-                      ? (isDark ? const Color(0xFF81C784) : successGreen)
-                      : (isDark ? Colors.white : const Color(0xFF1A237E)),
+                      ? successGreen
+                      : (isDark ? Colors.white : const Color(0xFF0F172A)),
                   letterSpacing: -0.5,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
               const SizedBox(width: 6),
@@ -1137,6 +1176,7 @@ class _WaterTrackerCard extends StatelessWidget {
                 style: theme.textTheme.titleSmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],
@@ -1145,14 +1185,14 @@ class _WaterTrackerCard extends StatelessWidget {
 
           // Barra de progreso estilizada
           ClipRRect(
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(999),
             child: Container(
-              height: 10,
+              height: 8,
               decoration: BoxDecoration(
                 color: isDark
-                    ? const Color(0xFF1B2332)
-                    : const Color(0xFFE8EEF5),
-                borderRadius: BorderRadius.circular(6),
+                    ? const Color(0xFF1B2335)
+                    : const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(999),
               ),
               child: Stack(
                 children: [
@@ -1162,10 +1202,10 @@ class _WaterTrackerCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: isGoalReached
-                              ? [const Color(0xFF66BB6A), const Color(0xFF2E7D32)]
-                              : [const Color(0xFF64B5F6), const Color(0xFF1E88E5)],
+                              ? [const Color(0xFF34D399), const Color(0xFF10B981)]
+                              : [const Color(0xFF38BDF8), const Color(0xFF0284C7)],
                         ),
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(999),
                       ),
                     ),
                   ),
@@ -1194,11 +1234,11 @@ class _WaterTrackerCard extends StatelessWidget {
                   ),
                   style: FilledButton.styleFrom(
                     backgroundColor: isDark
-                        ? const Color(0xFF1E3A5F)
-                        : const Color(0xFFE3F2FD),
+                        ? waterBlue.withValues(alpha: 0.18)
+                        : const Color(0xFFE0F2FE),
                     foregroundColor: isDark
-                        ? const Color(0xFF90CAF9)
-                        : const Color(0xFF1565C0),
+                        ? const Color(0xFFBAE6FD)
+                        : const Color(0xFF0369A1),
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -1217,11 +1257,11 @@ class _WaterTrackerCard extends StatelessWidget {
                     onAddWater(500);
                   },
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: isDark ? Colors.white : primaryBlue,
+                    foregroundColor: isDark ? Colors.white : const Color(0xFF0284C7),
                     side: BorderSide(
                       color: isDark
-                          ? const Color(0xFF37474F)
-                          : const Color(0xFFBBDEFB),
+                          ? const Color(0xFF1F2937)
+                          : const Color(0xFFBAE6FD),
                     ),
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
                     shape: RoundedRectangleBorder(
@@ -1249,7 +1289,9 @@ class _WaterTrackerCard extends StatelessWidget {
                 style: IconButton.styleFrom(
                   foregroundColor: theme.colorScheme.onSurfaceVariant,
                   side: BorderSide(
-                    color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+                    color: isDark
+                        ? const Color(0xFF1F2937)
+                        : const Color(0xFFE5E7EB),
                   ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
