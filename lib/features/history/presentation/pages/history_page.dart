@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/ble/okok_scale_service.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../shared/widgets/app_components.dart';
@@ -236,11 +237,71 @@ class _BodyWeightHistoryViewState
   String _rangeFilter = '1M'; // '1M', '3M', 'Todo'
 
   @override
+  void dispose() {
+    ref.read(okokScaleServiceProvider.notifier).stopListening();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final state = ref.watch(trazofitControllerProvider);
     final controller = ref.read(trazofitControllerProvider.notifier);
+    final bleState = ref.watch(okokScaleServiceProvider);
+
+    // Escuchar lecturas estabilizadas de la báscula BLE para guardado automático
+    ref.listen<OkokScaleState>(okokScaleServiceProvider, (prev, next) async {
+      final tr = context.tr;
+      final messenger = ScaffoldMessenger.of(context);
+
+      if (next.status == OkokScaleStatus.stabilized && next.currentReading != null) {
+        final weight = next.currentReading!.weightKg;
+        await HapticFeedback.heavyImpact();
+        await controller.addBodyWeight(
+          weight,
+          notes: tr.scaleBleNotes,
+          date: DateTime.now(),
+        );
+        ref.read(okokScaleServiceProvider.notifier).markAsSaved();
+        if (mounted) {
+          messenger.showSnackBar(
+            SnackBar(
+              content: Row(
+                children: [
+                  const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+                  const SizedBox(width: 8),
+                  Text(tr.scaleWeightSaved(weight.toStringAsFixed(1))),
+                ],
+              ),
+              backgroundColor: const Color(0xFF10B981),
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 4),
+            ),
+          );
+        }
+      } else if (next.status == OkokScaleStatus.bluetoothDisabled &&
+          prev?.status != OkokScaleStatus.bluetoothDisabled) {
+        if (mounted) {
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(tr.scaleBluetoothOff),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      } else if (next.status == OkokScaleStatus.permissionDenied &&
+          prev?.status != OkokScaleStatus.permissionDenied) {
+        if (mounted) {
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(tr.scalePermissionDenied),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+    });
 
     // Métricas ordenadas cronológicamente
     final allMetrics = [...state.bodyMetrics]..sort((a, b) => a.day.compareTo(b.day));
@@ -262,14 +323,28 @@ class _BodyWeightHistoryViewState
         120,
       ),
       children: [
-        // 1. Tarjeta resumen: Peso actual + Cambio semanal + Botón registrar
+        // 1. Tarjeta resumen: Peso actual + Cambio semanal + Botón registrar + Botón Báscula BLE
         _WeightHeroCard(
           currentWeight: currentWeight,
           weeklyChange: weeklyChange,
           onAddWeight: () => _openWeightDialog(context, controller),
           isDark: isDark,
+          isBleListening: bleState.isListening,
+          onToggleBle: () =>
+              ref.read(okokScaleServiceProvider.notifier).toggleListening(),
         ),
-        const SizedBox(height: AppSpacing.lg),
+        const SizedBox(height: AppSpacing.md),
+
+        // 1.1 Banner de estado activo de la báscula BLE
+        if (bleState.isListening) ...[
+          _BleScaleBanner(
+            bleState: bleState,
+            onStop: () =>
+                ref.read(okokScaleServiceProvider.notifier).stopListening(),
+            isDark: isDark,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
 
         // 2. Filtros de rango: 1M, 3M, Todo
         Column(
@@ -644,12 +719,16 @@ class _WeightHeroCard extends StatelessWidget {
     required this.weeklyChange,
     required this.onAddWeight,
     required this.isDark,
+    required this.isBleListening,
+    required this.onToggleBle,
   });
 
   final double currentWeight;
   final double? weeklyChange;
   final VoidCallback onAddWeight;
   final bool isDark;
+  final bool isBleListening;
+  final VoidCallback onToggleBle;
 
   @override
   Widget build(BuildContext context) {
@@ -760,10 +839,202 @@ class _WeightHeroCard extends StatelessWidget {
               ),
             ],
           ),
-          FilledButton.icon(
-            onPressed: onAddWeight,
-            icon: const Icon(Icons.add),
-            label: Text(context.tr.logWeight),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              FilledButton.icon(
+                onPressed: onAddWeight,
+                icon: const Icon(Icons.add, size: 18),
+                label: Text(context.tr.logWeight),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: onToggleBle,
+                style: OutlinedButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  side: BorderSide(
+                    color: isBleListening
+                        ? AppColors.water
+                        : theme.colorScheme.outlineVariant,
+                  ),
+                  backgroundColor: isBleListening
+                      ? AppColors.water.withValues(alpha: 0.12)
+                      : null,
+                ),
+                icon: Icon(
+                  isBleListening
+                      ? Icons.bluetooth_connected_rounded
+                      : Icons.bluetooth_rounded,
+                  size: 16,
+                  color: isBleListening
+                      ? AppColors.water
+                      : theme.colorScheme.onSurfaceVariant,
+                ),
+                label: Text(
+                  context.tr.scaleBle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isBleListening
+                        ? AppColors.water
+                        : theme.colorScheme.onSurfaceVariant,
+                    fontWeight:
+                        isBleListening ? FontWeight.w700 : FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Banner animado / informativo para la báscula BLE activa
+class _BleScaleBanner extends StatelessWidget {
+  const _BleScaleBanner({
+    required this.bleState,
+    required this.onStop,
+    required this.isDark,
+  });
+
+  final OkokScaleState bleState;
+  final VoidCallback onStop;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    Color statusColor;
+    IconData statusIcon;
+    String statusTitle;
+    String? statusSubtitle;
+    bool showProgress = false;
+
+    switch (bleState.status) {
+      case OkokScaleStatus.waiting:
+        statusColor = AppColors.water;
+        statusIcon = Icons.bluetooth_searching_rounded;
+        statusTitle = context.tr.scaleWaiting;
+        statusSubtitle = context.tr.isEnglish
+            ? 'Step onto the scale to weigh in'
+            : 'Súbete a la báscula para medirte';
+        showProgress = true;
+        break;
+      case OkokScaleStatus.measuring:
+        statusColor = AppColors.warning;
+        statusIcon = Icons.scale_rounded;
+        final weightStr =
+            bleState.currentReading?.weightKg.toStringAsFixed(1) ?? '--';
+        statusTitle = context.tr.scaleMeasuring(weightStr);
+        statusSubtitle = context.tr.isEnglish
+            ? 'Hold still while measuring...'
+            : 'Quédate quieto mientras mide...';
+        break;
+      case OkokScaleStatus.stabilized:
+      case OkokScaleStatus.saved:
+        statusColor = AppColors.successGreen;
+        statusIcon = Icons.check_circle_rounded;
+        final weightStr =
+            bleState.currentReading?.weightKg.toStringAsFixed(1) ?? '--';
+        statusTitle = context.tr.scaleWeightSaved(weightStr);
+        statusSubtitle = bleState.currentReading?.impedance != null &&
+                bleState.currentReading!.impedance > 0
+            ? 'Impedancia: ${bleState.currentReading!.impedance} Ω'
+            : null;
+        break;
+      case OkokScaleStatus.bluetoothDisabled:
+        statusColor = theme.colorScheme.error;
+        statusIcon = Icons.bluetooth_disabled_rounded;
+        statusTitle = context.tr.scaleBluetoothOff;
+        break;
+      case OkokScaleStatus.permissionDenied:
+        statusColor = theme.colorScheme.error;
+        statusIcon = Icons.security_rounded;
+        statusTitle = context.tr.scalePermissionDenied;
+        break;
+      case OkokScaleStatus.error:
+        statusColor = theme.colorScheme.error;
+        statusIcon = Icons.error_outline_rounded;
+        statusTitle = bleState.errorMessage ?? 'Error de conexión';
+        break;
+      case OkokScaleStatus.idle:
+        statusColor = theme.colorScheme.onSurfaceVariant;
+        statusIcon = Icons.bluetooth_rounded;
+        statusTitle = context.tr.scaleBle;
+        break;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: statusColor.withValues(alpha: isDark ? 0.12 : 0.08),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: statusColor.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: statusColor.withValues(alpha: 0.18),
+              shape: BoxShape.circle,
+            ),
+            child: showProgress
+                ? SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: statusColor,
+                    ),
+                  )
+                : Icon(statusIcon, size: 18, color: statusColor),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  statusTitle,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? Colors.white : AppColors.lightTextPrimary,
+                  ),
+                ),
+                if (statusSubtitle != null) ...[
+                  const SizedBox(height: 1),
+                  Text(
+                    statusSubtitle,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: isDark
+                          ? AppColors.darkTextSecondary
+                          : AppColors.lightTextSecondary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          IconButton(
+            onPressed: onStop,
+            tooltip: context.tr.cancel,
+            icon: Icon(
+              Icons.close_rounded,
+              size: 18,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),

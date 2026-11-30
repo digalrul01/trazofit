@@ -204,6 +204,23 @@ class AppTranslations {
   String get weightHistory => isEnglish ? 'Weight log' : 'Historial de peso';
   String recordsCount(int count) =>
       isEnglish ? '$count records' : '$count registros';
+  String get scaleBle => isEnglish ? 'BLE Scale' : 'Báscula BLE';
+  String get scaleWaiting =>
+      isEnglish ? 'Waiting for scale...' : 'Esperando báscula...';
+  String scaleMeasuring(String weight) =>
+      isEnglish ? '$weight kg (measuring...)' : '$weight kg (midiendo...)';
+  String get scaleStabilized =>
+      isEnglish ? 'Weight stabilized' : 'Peso estabilizado';
+  String scaleWeightSaved(String weight) =>
+      isEnglish ? 'Weight recorded: $weight kg' : 'Peso registrado: $weight kg';
+  String get scaleBluetoothOff => isEnglish
+      ? 'Turn on Bluetooth to connect the scale'
+      : 'Activa el Bluetooth para conectar la báscula';
+  String get scalePermissionDenied => isEnglish
+      ? 'Bluetooth permission required'
+      : 'Permiso de Bluetooth necesario';
+  String get scaleBleNotes =>
+      isEnglish ? 'OKOK BLE Scale' : 'Báscula OKOK BLE';
 
   // ==========================================
   // Perfil y Ajustes (Profile Page)
