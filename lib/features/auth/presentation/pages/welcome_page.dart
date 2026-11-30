@@ -7,7 +7,6 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/localization/app_translations.dart';
-import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 
 class WelcomePage extends ConsumerWidget {
@@ -31,6 +30,7 @@ class WelcomePage extends ConsumerWidget {
             Image.asset(
               'assets/images/welcome_bg.jpg',
               fit: BoxFit.cover,
+              alignment: const Alignment(0.0, -0.25),
               errorBuilder: (context, error, stackTrace) {
                 return Container(
                   decoration: const BoxDecoration(
@@ -55,10 +55,10 @@ class WelcomePage extends ConsumerWidget {
                   end: Alignment.bottomCenter,
                   colors: [
                     Colors.black.withValues(alpha: 0.85),
-                    Colors.black.withValues(alpha: 0.15),
+                    Colors.transparent,
                     Colors.black.withValues(alpha: 0.95),
                   ],
-                  stops: const [0.0, 0.45, 0.82],
+                  stops: const [0.0, 0.45, 0.85],
                 ),
               ),
             ),
@@ -71,23 +71,37 @@ class WelcomePage extends ConsumerWidget {
                   children: [
                     const SizedBox(height: AppSpacing.xxl),
 
-                    // Cabecera: Logo de TrazoFit + Wordmark centrado
-                    const PepeMark(size: 80),
-                    const SizedBox(height: AppSpacing.md),
-                    Text(
-                      'TrazoFit',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 34,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -0.5,
-                        color: Colors.white,
+                    // Cabecera: Wordmark tipográfico centrado ("TRAZO" en blanco + "FIT" en primary)
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: 'TRAZO',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: Colors.white,
+                              fontSize: 32,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 4.5,
+                            ),
+                          ),
+                          TextSpan(
+                            text: 'FIT',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: AppColors.primary,
+                              fontSize: 32,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 4.5,
+                            ),
+                          ),
+                        ],
                       ),
+                      textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
                       tr.welcomeTagline,
                       style: GoogleFonts.plusJakartaSans(
-                        fontSize: 15,
+                        fontSize: 14,
                         fontWeight: FontWeight.w500,
                         color: Colors.white.withValues(alpha: 0.75),
                       ),

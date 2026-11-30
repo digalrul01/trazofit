@@ -65,7 +65,7 @@ void main() {
       await tester.pumpWidget(buildTestApp(const WelcomePage()));
       await tester.pump();
 
-      expect(find.text('TrazoFit'), findsOneWidget);
+      expect(find.text('TRAZOFIT', findRichText: true), findsOneWidget);
       expect(find.text('Entrena. Registra. Progresa.'), findsOneWidget);
       expect(find.text('Registrarse con correo'), findsOneWidget);
       expect(find.text('Continuar en modo local'), findsOneWidget);
