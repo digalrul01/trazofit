@@ -212,7 +212,7 @@ abstract final class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: const Color(0xFFB4F72E),
           foregroundColor: const Color(0xFF0B0F19),
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size(0, 48),
           shape: const StadiumBorder(),
           textStyle: GoogleFonts.plusJakartaSans(
             fontSize: 16,
@@ -223,8 +223,20 @@ abstract final class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: const Color(0xFFF8FAFC),
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size(0, 48),
           side: const BorderSide(color: Color(0xFF1F2937), width: 1),
+          shape: const StadiumBorder(),
+          textStyle: GoogleFonts.plusJakartaSans(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: const Color(0xFF1B2335),
+          foregroundColor: const Color(0xFFF8FAFC),
+          minimumSize: const Size(0, 48),
           shape: const StadiumBorder(),
           textStyle: GoogleFonts.plusJakartaSans(
             fontSize: 16,
@@ -334,7 +346,7 @@ abstract final class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: const Color(0xFF4D7C0F),
           foregroundColor: const Color(0xFFFFFFFF),
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size(0, 48),
           shape: const StadiumBorder(),
           textStyle: GoogleFonts.plusJakartaSans(
             fontSize: 16,
@@ -345,8 +357,20 @@ abstract final class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: const Color(0xFF0F172A),
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size(0, 48),
           side: const BorderSide(color: Color(0xFFE5E7EB), width: 1),
+          shape: const StadiumBorder(),
+          textStyle: GoogleFonts.plusJakartaSans(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: const Color(0xFFF1F5F9),
+          foregroundColor: const Color(0xFF0F172A),
+          minimumSize: const Size(0, 48),
           shape: const StadiumBorder(),
           textStyle: GoogleFonts.plusJakartaSans(
             fontSize: 16,

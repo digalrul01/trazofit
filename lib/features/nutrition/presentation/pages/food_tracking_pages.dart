@@ -736,10 +736,13 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
               ],
             ),
             const SizedBox(height: AppSpacing.xl),
-            FilledButton.icon(
-              onPressed: _saveProduct,
-              icon: const Icon(Icons.check),
-              label: const Text('Guardar y registrar'),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _saveProduct,
+                icon: const Icon(Icons.check),
+                label: const Text('Guardar y registrar'),
+              ),
             ),
           ],
         ),
@@ -1253,33 +1256,36 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
               fat: fat,
             ),
             const SizedBox(height: AppSpacing.xl),
-            FilledButton.icon(
-              onPressed: grams <= 0
-                  ? null
-                  : () async {
-                      await HapticFeedback.mediumImpact();
-                      await ref.read(trazofitControllerProvider.notifier).logFood(
-                            product: product,
-                            mealType: _mealType,
-                            quantityGrams: grams,
-                            servings: servings,
-                            loggedAt: _loggedDate,
-                            customCalories: calories,
-                            customProtein: protein,
-                            customCarbs: carbs,
-                            customFat: fat,
-                          );
-                      if (context.mounted) {
-                        if (context.canPop()) {
-                          context.pop();
-                        } else {
-                          context.go(AppRoutes.nutrition);
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: grams <= 0
+                    ? null
+                    : () async {
+                        await HapticFeedback.mediumImpact();
+                        await ref.read(trazofitControllerProvider.notifier).logFood(
+                              product: product,
+                              mealType: _mealType,
+                              quantityGrams: grams,
+                              servings: servings,
+                              loggedAt: _loggedDate,
+                              customCalories: calories,
+                              customProtein: protein,
+                              customCarbs: carbs,
+                              customFat: fat,
+                            );
+                        if (context.mounted) {
+                          if (context.canPop()) {
+                            context.pop();
+                          } else {
+                            context.go(AppRoutes.nutrition);
+                          }
                         }
-                      }
-                    },
-              icon: const Icon(Icons.check),
-              label: Text(
-                '${context.tr.isEnglish ? 'Log in' : 'Registrar en'} ${context.tr.mealTypeName(_mealType)}',
+                      },
+                icon: const Icon(Icons.check),
+                label: Text(
+                  '${context.tr.isEnglish ? 'Log in' : 'Registrar en'} ${context.tr.mealTypeName(_mealType)}',
+                ),
               ),
             ),
           ],

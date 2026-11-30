@@ -171,10 +171,13 @@ class _ActiveWorkoutPageState extends ConsumerState<ActiveWorkoutPage> {
             AppSpacing.lg,
             AppSpacing.sm,
           ),
-          child: FilledButton.icon(
-            onPressed: () => _finishWorkout(context),
-            icon: const Icon(Icons.check_circle_outline),
-            label: const Text('Finalizar entrenamiento'),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: () => _finishWorkout(context),
+              icon: const Icon(Icons.check_circle_outline),
+              label: const Text('Finalizar entrenamiento'),
+            ),
           ),
         ),
       ),
@@ -921,10 +924,13 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
-            FilledButton.icon(
-              onPressed: () => _saveSummary(context, session),
-              icon: const Icon(Icons.check),
-              label: const Text('Guardar entrenamiento'),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () => _saveSummary(context, session),
+                icon: const Icon(Icons.check),
+                label: const Text('Guardar entrenamiento'),
+              ),
             ),
             const SizedBox(height: AppSpacing.sm),
             TextButton(

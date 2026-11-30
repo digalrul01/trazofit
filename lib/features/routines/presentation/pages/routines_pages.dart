@@ -609,16 +609,22 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
                 },
               ),
               const SizedBox(height: AppSpacing.md),
-              OutlinedButton.icon(
-                onPressed: () => _openExercisePicker(context),
-                icon: const Icon(Icons.add),
-                label: const Text('+ Añadir otro ejercicio'),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => _openExercisePicker(context),
+                  icon: const Icon(Icons.add),
+                  label: const Text('+ Añadir otro ejercicio'),
+                ),
               ),
             ],
             const SizedBox(height: AppSpacing.xl),
-            FilledButton(
-              onPressed: _items.isEmpty ? null : _save,
-              child: const Text('Guardar rutina'),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _items.isEmpty ? null : _save,
+                child: const Text('Guardar rutina'),
+              ),
             ),
           ],
         ),

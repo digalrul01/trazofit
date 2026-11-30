@@ -1189,10 +1189,13 @@ class _CustomMealEditorPageState extends ConsumerState<CustomMealEditorPage> {
 
             const SizedBox(height: AppSpacing.xxl),
 
-            FilledButton.icon(
-              onPressed: _saveMeal,
-              icon: const Icon(Icons.check),
-              label: Text(isEditing ? 'Guardar cambios' : 'Crear comida'),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _saveMeal,
+                icon: const Icon(Icons.check),
+                label: Text(isEditing ? 'Guardar cambios' : 'Crear comida'),
+              ),
             ),
           ],
         ),
