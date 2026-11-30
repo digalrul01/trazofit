@@ -316,12 +316,17 @@ class _BodyWeightHistoryViewState
     // Métricas ordenadas cronológicamente
     final allMetrics = [...state.bodyMetrics]..sort((a, b) => a.day.compareTo(b.day));
 
-    final rawWeight = allMetrics.isNotEmpty
-        ? allMetrics.last.weightKg
-        : (state.profile?.weightKg ?? 70.0);
-    final currentWeight = (rawWeight > 0 && !rawWeight.isNaN && !rawWeight.isInfinite)
-        ? rawWeight
-        : 70.0;
+    final double? currentWeight = () {
+      if (allMetrics.isNotEmpty) {
+        final lastW = allMetrics.last.weightKg;
+        if (lastW > 0 && !lastW.isNaN && !lastW.isInfinite) return lastW;
+      }
+      final profileW = state.profile?.weightKg;
+      if (profileW != null && profileW > 0 && !profileW.isNaN && !profileW.isInfinite) {
+        return profileW;
+      }
+      return null;
+    }();
 
     final weeklyChange = _calculateWeeklyChange(allMetrics);
 
@@ -339,6 +344,7 @@ class _BodyWeightHistoryViewState
         // 1. Tarjeta resumen: Peso actual + Cambio semanal + Botón registrar + Botón Báscula BLE
         _WeightHeroCard(
           currentWeight: currentWeight,
+          hasRecords: allMetrics.isNotEmpty,
           weeklyChange: weeklyChange,
           onAddWeight: () => _openWeightDialog(context, controller),
           isDark: isDark,
@@ -737,6 +743,7 @@ class _BodyWeightHistoryViewState
 class _WeightHeroCard extends StatelessWidget {
   const _WeightHeroCard({
     required this.currentWeight,
+    required this.hasRecords,
     required this.weeklyChange,
     required this.onAddWeight,
     required this.isDark,
@@ -744,7 +751,8 @@ class _WeightHeroCard extends StatelessWidget {
     required this.onToggleBle,
   });
 
-  final double currentWeight;
+  final double? currentWeight;
+  final bool hasRecords;
   final double? weeklyChange;
   final VoidCallback onAddWeight;
   final bool isDark;
@@ -759,7 +767,11 @@ class _WeightHeroCard extends StatelessWidget {
     Color changeColor;
     IconData changeIcon;
 
-    if (weeklyChange == null) {
+    if (!hasRecords) {
+      changeText = context.tr.isEnglish ? 'No records' : 'Sin registros';
+      changeColor = theme.colorScheme.onSurfaceVariant;
+      changeIcon = Icons.remove;
+    } else if (weeklyChange == null) {
       changeText = context.tr.isEnglish ? 'First entry' : 'Primer registro';
       changeColor = theme.colorScheme.onSurfaceVariant;
       changeIcon = Icons.remove;
@@ -817,7 +829,9 @@ class _WeightHeroCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Text(
-                currentWeight.toStringAsFixed(1),
+                currentWeight != null
+                    ? currentWeight!.toStringAsFixed(1)
+                    : '--',
                 style: theme.textTheme.headlineLarge?.copyWith(
                   fontWeight: FontWeight.w900,
                   letterSpacing: -1,

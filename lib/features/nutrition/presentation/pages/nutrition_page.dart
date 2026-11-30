@@ -457,9 +457,9 @@ class _EnergyAndBalanceCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 alignment: Alignment.center,
-                child: Icon(
+                child: const Icon(
                   Icons.scale_rounded,
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: Color(0xFF94A3B8),
                   size: 18,
                 ),
               ),
@@ -648,7 +648,11 @@ class _MacrosAndHydrationCard extends StatelessWidget {
             target: goal.proteinG.toDouble(),
             unit: 'g',
             color: const Color(0xFF3B82F6),
-            icon: Icons.fitness_center_rounded,
+            icon: const Icon(
+              Icons.fitness_center_rounded,
+              color: Color(0xFF3B82F6),
+              size: 16,
+            ),
             trackBg: trackBg,
           ),
           const SizedBox(height: 12),
@@ -659,7 +663,11 @@ class _MacrosAndHydrationCard extends StatelessWidget {
             target: goal.carbsG.toDouble(),
             unit: 'g',
             color: const Color(0xFF22C55E),
-            icon: Icons.grain_rounded,
+            icon: const Icon(
+              Icons.grain_rounded,
+              color: Color(0xFF22C55E),
+              size: 16,
+            ),
             trackBg: trackBg,
           ),
           const SizedBox(height: 12),
@@ -670,7 +678,11 @@ class _MacrosAndHydrationCard extends StatelessWidget {
             target: goal.fatG.toDouble(),
             unit: 'g',
             color: const Color(0xFFF59E0B),
-            icon: Icons.opacity_rounded,
+            icon: const Icon(
+              Icons.water_drop_rounded,
+              color: Color(0xFFF59E0B),
+              size: 16,
+            ),
             trackBg: trackBg,
           ),
           const SizedBox(height: 12),
@@ -681,7 +693,11 @@ class _MacrosAndHydrationCard extends StatelessWidget {
             target: waterGoal.toDouble(),
             unit: 'ml',
             color: const Color(0xFF06B6D4),
-            icon: Icons.water_drop_rounded,
+            icon: const Icon(
+              Icons.water_drop_rounded,
+              color: Color(0xFF06B6D4),
+              size: 16,
+            ),
             trackBg: trackBg,
           ),
           const SizedBox(height: 10),
@@ -690,7 +706,7 @@ class _MacrosAndHydrationCard extends StatelessWidget {
             children: [
               _QuickWaterButton(
                 label: '+250 ml',
-                icon: Icons.local_drink_rounded,
+                icon: const Icon(Icons.local_drink_rounded, size: 14),
                 isDark: isDark,
                 onTap: () {
                   HapticFeedback.lightImpact();
@@ -700,7 +716,7 @@ class _MacrosAndHydrationCard extends StatelessWidget {
               const SizedBox(width: 8),
               _QuickWaterButton(
                 label: '+500 ml',
-                icon: Icons.water_drop_rounded,
+                icon: const Icon(Icons.water_drop_rounded, size: 14),
                 isDark: isDark,
                 onTap: () {
                   HapticFeedback.lightImpact();
@@ -711,7 +727,7 @@ class _MacrosAndHydrationCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 _QuickWaterButton(
                   label: '-250 ml',
-                  icon: Icons.remove_rounded,
+                  icon: const Icon(Icons.remove_rounded, size: 14),
                   isDark: isDark,
                   onTap: () {
                     HapticFeedback.selectionClick();
@@ -744,7 +760,7 @@ class _MacroRowItem extends StatelessWidget {
   final double target;
   final String unit;
   final Color color;
-  final IconData icon;
+  final Widget icon;
   final Color trackBg;
 
   @override
@@ -765,7 +781,7 @@ class _MacroRowItem extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
               ),
               alignment: Alignment.center,
-              child: Icon(icon, color: color, size: 16),
+              child: icon,
             ),
             const SizedBox(width: 10),
             Text(
@@ -822,7 +838,7 @@ class _QuickWaterButton extends StatelessWidget {
   });
 
   final String label;
-  final IconData icon;
+  final Widget icon;
   final bool isDark;
   final VoidCallback onTap;
 
@@ -849,7 +865,10 @@ class _QuickWaterButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 14, color: fg),
+              IconTheme(
+                data: IconThemeData(size: 14, color: fg),
+                child: icon,
+              ),
               const SizedBox(width: 4),
               Text(
                 label,

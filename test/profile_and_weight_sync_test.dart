@@ -60,5 +60,10 @@ void main() {
       expect(userOnly.length, equals(1));
       expect(userOnly.first.notes, equals('Registro real de usuario'));
     });
+
+    test('AppState.seeded initializes with empty body metrics and zero mock weight', () {
+      final state = AppState.seeded();
+      expect(state.bodyMetrics, isEmpty);
+    });
   });
 }

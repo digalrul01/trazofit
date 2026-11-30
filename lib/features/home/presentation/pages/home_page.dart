@@ -89,9 +89,16 @@ class HomePage extends ConsumerWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final latestWeight = state.bodyMetrics.isNotEmpty
-        ? state.bodyMetrics.first.weightKg
-        : profile?.weightKg;
+    final latestWeight = () {
+      if (state.bodyMetrics.isNotEmpty) {
+        final sorted = [...state.bodyMetrics]..sort((a, b) => b.day.compareTo(a.day));
+        if (sorted.first.weightKg > 0) return sorted.first.weightKg;
+      }
+      if (profile != null && profile.weightKg > 0) {
+        return profile.weightKg;
+      }
+      return null;
+    }();
 
     return Scaffold(
       appBar: AppBar(

@@ -8,6 +8,8 @@ class SupabaseSyncService {
 
   final SupabaseClient _client;
 
+  bool get hasActiveUser => _client.auth.currentUser != null;
+
   /// Synchronizes local AppState with Supabase.
   /// 1. Pulls remote profile and data first.
   /// 2. Merges with local changes (never overwriting remote profile with local defaults).
@@ -55,10 +57,9 @@ class SupabaseSyncService {
       await pushProfile(finalProfile, finalGoal);
     }
 
-    // 2. BODY WEIGHTS: Pull remote first, then push any unpushed local entries
-    final updatedBodyMetrics =
-        await _pullBodyWeights(localState.bodyMetrics, userId);
-    await _pushBodyWeights(updatedBodyMetrics, userId);
+    // 2. BODY WEIGHTS: Push pending user logs if any, then pull remote
+    await _pushBodyWeights(localState.bodyMetrics, userId);
+    final updatedBodyMetrics = await _pullBodyWeights(userId);
 
     if (updatedBodyMetrics.isNotEmpty) {
       final latestWeight = updatedBodyMetrics.last.weightKg;
@@ -710,8 +711,7 @@ class SupabaseSyncService {
     }
   }
 
-  Future<List<BodyMetric>> _pullBodyWeights(
-      List<BodyMetric> local, String userId) async {
+  Future<List<BodyMetric>> _pullBodyWeights(String userId) async {
     try {
       List<dynamic>? res;
       try {
@@ -738,7 +738,7 @@ class SupabaseSyncService {
                 .isFilter('deleted_at', null)
                 .order('date', ascending: true);
           } catch (_) {
-            return local;
+            return const [];
           }
         }
       }
@@ -751,27 +751,10 @@ class SupabaseSyncService {
         );
       }).toList();
 
-      final map = <String, BodyMetric>{};
-      // Remote entries are the source of truth for synced weights
-      for (final r in remoteList) {
-        map[r.day] = r;
-      }
-      // Preserve local entries not yet synced, filtering out default mock seeds if remote has data
-      for (final m in local) {
-        if (!map.containsKey(m.day)) {
-          final isSeedNote = m.notes == 'Inicio de seguimiento' ||
-              m.notes == 'Buen progreso' ||
-              m.notes == 'Ajuste calórico';
-          if (remoteList.isEmpty || !isSeedNote) {
-            map[m.day] = m;
-          }
-        }
-      }
-      final list = map.values.toList();
-      list.sort((a, b) => a.day.compareTo(b.day));
-      return list;
+      remoteList.sort((a, b) => a.day.compareTo(b.day));
+      return remoteList;
     } catch (_) {
-      return local;
+      return const [];
     }
   }
 

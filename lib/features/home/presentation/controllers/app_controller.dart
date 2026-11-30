@@ -291,6 +291,7 @@ class TrazofitController extends StateNotifier<AppState> {
     }
     state = state.copyWith(
       authMode: AuthMode.signedOut,
+      bodyMetrics: const [],
       clearProfile: true,
       clearPendingVerificationEmail: true,
       clearNotice: true,
@@ -298,6 +299,7 @@ class TrazofitController extends StateNotifier<AppState> {
       clearLastSyncedAt: true,
       clearSyncError: true,
     );
+    await _repository.clear();
     await _repository.save(state);
   }
 
@@ -890,9 +892,8 @@ class TrazofitController extends StateNotifier<AppState> {
     ]..sort((a, b) => a.day.compareTo(b.day));
 
     final latestWeight = metrics.isNotEmpty ? metrics.last.weightKg : weightKg;
-    final profile = state.profile?.copyWith(weightKg: latestWeight);
-    final nutritionGoal =
-        profile == null ? state.nutritionGoal : calculateNutritionGoal(profile);
+    final profile = (state.profile ?? _newProfile(email: 'user@trazofit.local', name: 'Atleta')).copyWith(weightKg: latestWeight);
+    final nutritionGoal = calculateNutritionGoal(profile);
     state = state.copyWith(
       bodyMetrics: metrics,
       profile: profile,
@@ -900,15 +901,15 @@ class TrazofitController extends StateNotifier<AppState> {
       habits: _syncNutritionHabitTargets(state.habits, nutritionGoal),
     );
     await _persist();
-    if (_syncService != null && state.isAuthenticated) {
-      unawaited(_syncService.pushSingleBodyWeight(
+    final syncService = _syncService;
+    final hasUser = syncService != null && (state.isAuthenticated || syncService.hasActiveUser);
+    if (hasUser) {
+      unawaited(syncService.pushSingleBodyWeight(
         weightKg: weightKg,
         day: targetDay,
         notes: notes.trim(),
       ));
-      if (profile != null) {
-        unawaited(_syncService.pushProfile(profile, nutritionGoal));
-      }
+      unawaited(syncService.pushProfile(profile, nutritionGoal));
     }
   }
 
@@ -923,7 +924,7 @@ class TrazofitController extends StateNotifier<AppState> {
       ..sort((a, b) => a.day.compareTo(b.day));
     final latestWeight = metrics.isNotEmpty
         ? metrics.last.weightKg
-        : (state.profile?.weightKg ?? 70.0);
+        : (state.profile?.weightKg ?? 0.0);
     final profile = state.profile?.copyWith(weightKg: latestWeight);
     final nutritionGoal =
         profile == null ? state.nutritionGoal : calculateNutritionGoal(profile);
@@ -933,6 +934,11 @@ class TrazofitController extends StateNotifier<AppState> {
       nutritionGoal: nutritionGoal,
     );
     await _persist();
+    final syncService = _syncService;
+    final hasUser = syncService != null && (state.isAuthenticated || syncService.hasActiveUser);
+    if (hasUser && profile != null) {
+      unawaited(syncService.pushProfile(profile, nutritionGoal));
+    }
   }
 
   String exportBackupJson() {
