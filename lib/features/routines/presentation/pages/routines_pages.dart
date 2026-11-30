@@ -637,34 +637,56 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
       builder: (ctx) => _ExerciseSearchModal(
         exercises: exercises,
         language: language,
-        onExerciseSelected: (exercise) {
-          _addExercise(exercise);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('${exercise.nameForLanguage(language)} añadido a la rutina'),
-              duration: const Duration(seconds: 1),
-            ),
-          );
+        routineExercises: _items,
+        onSaveExercise: (exercise, sets, reps, restSeconds) {
+          _saveConfiguredExercise(exercise, sets, reps, restSeconds);
+        },
+        onRemoveExercise: (exerciseId) {
+          _removeExerciseById(exerciseId);
         },
       ),
     );
   }
 
-  void _addExercise(Exercise exercise) {
-    HapticFeedback.selectionClick();
+  void _saveConfiguredExercise(
+    Exercise exercise,
+    int sets,
+    int reps,
+    int restSeconds,
+  ) {
     setState(() {
-      _items.add(
-        RoutineExercise(
-          id: _uuid.v4(),
-          exerciseId: exercise.id,
-          order: _items.length,
-          warmupSets: 1,
-          workingSets: 3,
-          targetReps: 10,
-          restSeconds: 90,
-          notes: '',
-        ),
-      );
+      final index = _items.indexWhere((it) => it.exerciseId == exercise.id);
+      if (index >= 0) {
+        _items[index] = _items[index].copyWith(
+          workingSets: sets,
+          targetReps: reps,
+          targetRepsMin: reps,
+          targetRepsMax: reps,
+          restSeconds: restSeconds,
+        );
+      } else {
+        _items.add(
+          RoutineExercise(
+            id: _uuid.v4(),
+            exerciseId: exercise.id,
+            order: _items.length,
+            warmupSets: 1,
+            workingSets: sets,
+            targetReps: reps,
+            restSeconds: restSeconds,
+            notes: '',
+          ),
+        );
+      }
+    });
+  }
+
+  void _removeExerciseById(String exerciseId) {
+    setState(() {
+      _items.removeWhere((it) => it.exerciseId == exerciseId);
+      for (var i = 0; i < _items.length; i++) {
+        _items[i] = _items[i].copyWith(order: i);
+      }
     });
   }
 
@@ -696,12 +718,17 @@ class _ExerciseSearchModal extends StatefulWidget {
   const _ExerciseSearchModal({
     required this.exercises,
     required this.language,
-    required this.onExerciseSelected,
+    required this.routineExercises,
+    required this.onSaveExercise,
+    required this.onRemoveExercise,
   });
 
   final List<Exercise> exercises;
   final String language;
-  final ValueChanged<Exercise> onExerciseSelected;
+  final List<RoutineExercise> routineExercises;
+  final void Function(Exercise exercise, int sets, int reps, int restSeconds)
+      onSaveExercise;
+  final void Function(String exerciseId) onRemoveExercise;
 
   @override
   State<_ExerciseSearchModal> createState() => _ExerciseSearchModalState();
@@ -711,6 +738,15 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
   final _searchController = TextEditingController();
   String _query = '';
   MuscleGroup? _selectedGroup;
+  late final Map<String, RoutineExercise> _addedExercises;
+
+  @override
+  void initState() {
+    super.initState();
+    _addedExercises = {
+      for (final item in widget.routineExercises) item.exerciseId: item,
+    };
+  }
 
   @override
   void dispose() {
@@ -718,8 +754,75 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
     super.dispose();
   }
 
+  Future<void> _handleExerciseTap(Exercise exercise) async {
+    final current = _addedExercises[exercise.id];
+    final result = await showModalBottomSheet<_ExerciseConfigResult>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => _ExerciseConfigSheet(
+        exercise: exercise,
+        language: widget.language,
+        initialConfig: current,
+      ),
+    );
+
+    if (result == null || !mounted) return;
+
+    if (result.action == _ExerciseConfigAction.remove) {
+      HapticFeedback.lightImpact();
+      widget.onRemoveExercise(exercise.id);
+      setState(() {
+        _addedExercises.remove(exercise.id);
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(context.tr.exerciseRemoved),
+            duration: const Duration(seconds: 1),
+          ),
+        );
+      }
+    } else if (result.action == _ExerciseConfigAction.save) {
+      HapticFeedback.lightImpact();
+      widget.onSaveExercise(
+        exercise,
+        result.workingSets,
+        result.targetReps,
+        result.restSeconds,
+      );
+      setState(() {
+        final existing = _addedExercises[exercise.id];
+        _addedExercises[exercise.id] = RoutineExercise(
+          id: existing?.id ?? 'temp_${exercise.id}',
+          exerciseId: exercise.id,
+          order: existing?.order ?? _addedExercises.length,
+          warmupSets: existing?.warmupSets ?? 1,
+          workingSets: result.workingSets,
+          targetReps: result.targetReps,
+          restSeconds: result.restSeconds,
+          notes: existing?.notes ?? '',
+        );
+      });
+      if (mounted) {
+        final isNew = current == null;
+        final msg = isNew
+            ? '${exercise.nameForLanguage(widget.language)} ${context.tr.exerciseAdded}'
+            : '${exercise.nameForLanguage(widget.language)}: ${context.tr.exerciseUpdated}';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(msg),
+            duration: const Duration(seconds: 1),
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final queryTerms = _query
         .toLowerCase()
         .split(RegExp(r'[^a-záéíóúüñ0-9]+'))
@@ -747,9 +850,17 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
       maxChildSize: 0.95,
       builder: (context, scrollController) {
         return Container(
-          decoration: const BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF131926) : Colors.white,
+            borderRadius:
+                const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border(
+              top: BorderSide(
+                color:
+                    isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB),
+                width: 1,
+              ),
+            ),
           ),
           child: Column(
             children: [
@@ -758,7 +869,8 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppColors.border,
+                  color:
+                      isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -774,9 +886,9 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
                   children: [
                     Text(
                       'Buscar ejercicio',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w900,
-                          ),
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close),
@@ -817,7 +929,8 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
                       child: ChoiceChip(
                         label: const Text('Todos'),
                         selected: _selectedGroup == null,
-                        onSelected: (_) => setState(() => _selectedGroup = null),
+                        onSelected: (_) =>
+                            setState(() => _selectedGroup = null),
                       ),
                     ),
                     ...MuscleGroup.values.map(
@@ -826,7 +939,8 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
                         child: ChoiceChip(
                           label: Text(group.label),
                           selected: _selectedGroup == group,
-                          onSelected: (_) => setState(() => _selectedGroup = group),
+                          onSelected: (_) =>
+                              setState(() => _selectedGroup = group),
                         ),
                       ),
                     ),
@@ -844,18 +958,89 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
                       )
                     : ListView.builder(
                         controller: scrollController,
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.lg),
                         itemCount: filtered.length,
                         itemBuilder: (context, index) {
                           final exercise = filtered[index];
+                          final addedItem = _addedExercises[exercise.id];
                           return _ExercisePickerTile(
                             exercise: exercise,
                             language: widget.language,
-                            onAdd: () => widget.onExerciseSelected(exercise),
+                            addedItem: addedItem,
+                            onConfigure: () => _handleExerciseTap(exercise),
                           );
                         },
                       ),
               ),
+              // Barra inferior con contador de ejercicios seleccionados
+              if (_addedExercises.isNotEmpty)
+                Container(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.sm,
+                    AppSpacing.lg,
+                    MediaQuery.of(context).viewInsets.bottom > 0
+                        ? AppSpacing.sm
+                        : (MediaQuery.of(context).padding.bottom +
+                            AppSpacing.sm),
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF131926) : Colors.white,
+                    border: Border(
+                      top: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF1F2937)
+                            : const Color(0xFFE5E7EB),
+                      ),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primary
+                              .withValues(alpha: isDark ? 0.16 : 0.12),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.fitness_center_rounded,
+                          size: 18,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          context.tr.exercisesAddedCount(_addedExercises.length),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: theme.colorScheme.primary,
+                          foregroundColor: theme.colorScheme.onPrimary,
+                          shape: RoundedRectangleBorder(
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.pill),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 10),
+                        ),
+                        child: Text(
+                          context.tr.done,
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
             ],
           ),
         );
@@ -868,29 +1053,528 @@ class _ExercisePickerTile extends StatelessWidget {
   const _ExercisePickerTile({
     required this.exercise,
     required this.language,
-    required this.onAdd,
+    required this.onConfigure,
+    this.addedItem,
   });
 
   final Exercise exercise;
   final String language;
-  final VoidCallback onAdd;
+  final VoidCallback onConfigure;
+  final RoutineExercise? addedItem;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: AppColors.background,
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final isAdded = addedItem != null;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Material(
+        color: isDark ? const Color(0xFF131926) : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.border),
+        clipBehavior: Clip.antiAlias,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(
+              color: isAdded
+                  ? theme.colorScheme.primary
+                      .withValues(alpha: isDark ? 0.5 : 0.7)
+                  : (isDark
+                      ? const Color(0xFF1F2937)
+                      : const Color(0xFFE5E7EB)),
+              width: isAdded ? 1.5 : 1.0,
+            ),
+          ),
+          child: ListTile(
+            onTap: onConfigure,
+            leading: _ExerciseAvatar(exercise: exercise),
+            title: Text(
+              exercise.nameForLanguage(language),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            subtitle: Text(
+              '${exercise.muscleGroup.label} · ${exercise.equipment}',
+              style: TextStyle(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontSize: 13,
+              ),
+            ),
+            trailing: isAdded
+                ? InkWell(
+                    onTap: onConfigure,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primary
+                            .withValues(alpha: isDark ? 0.16 : 0.12),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                        border: Border.all(
+                          color: theme.colorScheme.primary,
+                          width: 1.2,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.check_rounded,
+                            size: 15,
+                            color: theme.colorScheme.primary,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${addedItem!.workingSets}×${addedItem!.targetReps}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: theme.colorScheme.primary,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures()
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : IconButton.filledTonal(
+                    onPressed: onConfigure,
+                    icon: const Icon(Icons.add),
+                  ),
+          ),
+        ),
       ),
-      child: ListTile(
-        leading: _ExerciseAvatar(exercise: exercise),
-        title: Text(exercise.nameForLanguage(language)),
-        subtitle: Text('${exercise.muscleGroup.label} · ${exercise.equipment}'),
-        trailing: IconButton.filledTonal(
-          onPressed: onAdd,
-          icon: const Icon(Icons.add),
+    );
+  }
+}
+
+enum _ExerciseConfigAction { save, remove }
+
+class _ExerciseConfigResult {
+  const _ExerciseConfigResult({
+    required this.action,
+    this.workingSets = 3,
+    this.targetReps = 10,
+    this.restSeconds = 90,
+  });
+
+  final _ExerciseConfigAction action;
+  final int workingSets;
+  final int targetReps;
+  final int restSeconds;
+}
+
+class _ExerciseConfigSheet extends StatefulWidget {
+  const _ExerciseConfigSheet({
+    required this.exercise,
+    required this.language,
+    this.initialConfig,
+  });
+
+  final Exercise exercise;
+  final String language;
+  final RoutineExercise? initialConfig;
+
+  @override
+  State<_ExerciseConfigSheet> createState() => _ExerciseConfigSheetState();
+}
+
+class _ExerciseConfigSheetState extends State<_ExerciseConfigSheet> {
+  late int _sets;
+  late int _reps;
+  late int _rest;
+
+  @override
+  void initState() {
+    super.initState();
+    _sets = (widget.initialConfig?.workingSets ?? 3).clamp(1, 12);
+    _reps = (widget.initialConfig?.targetReps ?? 10).clamp(1, 50);
+    _rest = widget.initialConfig?.restSeconds ?? 90;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final isEditing = widget.initialConfig != null;
+    final surfaceElevated =
+        isDark ? const Color(0xFF1B2335) : const Color(0xFFF1F5F9);
+    final borderColor =
+        isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF131926) : Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border(
+          top: BorderSide(color: borderColor, width: 1),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.sm,
+            AppSpacing.lg,
+            MediaQuery.of(context).viewInsets.bottom + AppSpacing.lg,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Handle superior
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: borderColor,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // Cabecera: Avatar, Nombre y grupo muscular + Cerrar
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _ExerciseAvatar(exercise: widget.exercise),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.exercise.nameForLanguage(widget.language),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${widget.exercise.muscleGroup.label} · ${widget.exercise.equipment}',
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+
+              // ── Selector de Series ──
+              Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: surfaceElevated,
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            context.tr.sets,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            '1 – 12 series',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton.filledTonal(
+                      onPressed: _sets > 1
+                          ? () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _sets--);
+                            }
+                          : null,
+                      icon: const Icon(Icons.remove_rounded),
+                    ),
+                    SizedBox(
+                      width: 56,
+                      child: Center(
+                        child: Text(
+                          '$_sets',
+                          style: theme.textTheme.headlineMedium?.copyWith(
+                            fontWeight: FontWeight.w900,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ),
+                    IconButton.filledTonal(
+                      onPressed: _sets < 12
+                          ? () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _sets++);
+                            }
+                          : null,
+                      icon: const Icon(Icons.add_rounded),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // ── Selector de Repeticiones ──
+              Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: surfaceElevated,
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                context.tr.reps,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                'Repeticiones por serie',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton.filledTonal(
+                          onPressed: _reps > 1
+                              ? () {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _reps--);
+                                }
+                              : null,
+                          icon: const Icon(Icons.remove_rounded),
+                        ),
+                        SizedBox(
+                          width: 56,
+                          child: Center(
+                            child: Text(
+                              '$_reps',
+                              style: theme.textTheme.headlineMedium?.copyWith(
+                                fontWeight: FontWeight.w900,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        IconButton.filledTonal(
+                          onPressed: _reps < 50
+                              ? () {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _reps++);
+                                }
+                              : null,
+                          icon: const Icon(Icons.add_rounded),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    // Chips rápidos de repeticiones (8, 10, 12, 15)
+                    Row(
+                      children: [
+                        for (final chipVal in [8, 10, 12, 15]) ...[
+                          Expanded(
+                            child: Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 3),
+                              child: ChoiceChip(
+                                showCheckmark: false,
+                                label: Center(
+                                  child: Text(
+                                    '$chipVal',
+                                    style: TextStyle(
+                                      fontWeight: _reps == chipVal
+                                          ? FontWeight.w800
+                                          : FontWeight.w600,
+                                      fontSize: 13,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures()
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                selected: _reps == chipVal,
+                                onSelected: (_) {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _reps = chipVal);
+                                },
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // ── Selector de Descanso ──
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: surfaceElevated,
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          context.tr.restTime,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          _formatRest(_rest),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: theme.colorScheme.primary,
+                            fontFeatures: const [
+                              FontFeature.tabularFigures()
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      children: [
+                        for (final seconds in [60, 90, 120, 180]) ...[
+                          Expanded(
+                            child: Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 3),
+                              child: ChoiceChip(
+                                showCheckmark: false,
+                                label: Center(
+                                  child: Text(
+                                    '${seconds}s',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: _rest == seconds
+                                          ? FontWeight.w800
+                                          : FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                selected: _rest == seconds,
+                                onSelected: (_) {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _rest = seconds);
+                                },
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+
+              // ── Botón Principal ──
+              FilledButton(
+                onPressed: () {
+                  Navigator.of(context).pop(
+                    _ExerciseConfigResult(
+                      action: _ExerciseConfigAction.save,
+                      workingSets: _sets,
+                      targetReps: _reps,
+                      restSeconds: _rest,
+                    ),
+                  );
+                },
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                  backgroundColor: theme.colorScheme.primary,
+                  foregroundColor: theme.colorScheme.onPrimary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                ),
+                child: Text(
+                  isEditing
+                      ? context.tr.updateInRoutine
+                      : context.tr.addToRoutine,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+
+              // Botón Quitar de la rutina (si estaba añadido)
+              if (isEditing) ...[
+                const SizedBox(height: AppSpacing.xs),
+                TextButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).pop(
+                      const _ExerciseConfigResult(
+                        action: _ExerciseConfigAction.remove,
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.delete_outline,
+                      color: AppColors.error, size: 20),
+                  label: Text(
+                    context.tr.removeFromRoutine,
+                    style: const TextStyle(
+                      color: AppColors.error,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

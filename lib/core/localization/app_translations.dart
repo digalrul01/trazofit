@@ -129,6 +129,26 @@ class AppTranslations {
   String get noExercisesAddedSubtitle => isEnglish
       ? 'Tap the button below to search and add exercises.'
       : 'Pulsa el botón de abajo para buscar y añadir ejercicios.';
+  String get configureExercise =>
+      isEnglish ? 'Configure exercise' : 'Configurar ejercicio';
+  String get addToRoutine =>
+      isEnglish ? 'Add to routine' : 'Añadir a la rutina';
+  String get updateInRoutine =>
+      isEnglish ? 'Update' : 'Actualizar';
+  String get removeFromRoutine =>
+      isEnglish ? 'Remove from routine' : 'Quitar de la rutina';
+  String get reps => isEnglish ? 'Reps' : 'Repeticiones';
+  String get restTime => isEnglish ? 'Rest' : 'Descanso';
+  String exercisesAddedCount(int count) => isEnglish
+      ? '$count ${count == 1 ? 'exercise added' : 'exercises added'}'
+      : '$count ${count == 1 ? 'ejercicio añadido' : 'ejercicios añadidos'}';
+  String get done => isEnglish ? 'Done' : 'Listo';
+  String get exerciseUpdated =>
+      isEnglish ? 'Exercise updated' : 'Ejercicio actualizado';
+  String get exerciseRemoved =>
+      isEnglish ? 'Exercise removed from routine' : 'Ejercicio quitado de la rutina';
+  String get exerciseAdded =>
+      isEnglish ? 'added to routine' : 'añadido a la rutina';
 
   // ==========================================
   // Nutrición (Nutrition Page)
