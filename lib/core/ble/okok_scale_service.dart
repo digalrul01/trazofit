@@ -77,6 +77,7 @@ class OkokScaleNotifier extends StateNotifier<OkokScaleState> {
   Future<void> _init(SharedPreferences? prefs) async {
     try {
       final p = prefs ?? await SharedPreferences.getInstance();
+      if (!mounted) return;
       final mac = p.getString(_prefKeySavedMac);
       if (mac != null && mac.trim().isNotEmpty) {
         state = state.copyWith(savedMacAddress: mac.trim());
@@ -121,59 +122,71 @@ class OkokScaleNotifier extends StateNotifier<OkokScaleState> {
   }
 
   Future<void> startListening() async {
-    // 1. Permisos
-    final hasPerm = await _requestPermissions();
-    if (!hasPerm) {
+    try {
+      // 1. Permisos
+      final hasPerm = await _requestPermissions();
+      if (!mounted) return;
+      if (!hasPerm) {
+        state = state.copyWith(
+          status: OkokScaleStatus.permissionDenied,
+          isListening: false,
+        );
+        return;
+      }
+
+      // 2. Estado de Bluetooth
+      try {
+        final isSupported = await FlutterBluePlus.isSupported.timeout(
+          const Duration(seconds: 3),
+          onTimeout: () => false,
+        );
+        if (!mounted) return;
+        if (!isSupported) {
+          state = state.copyWith(
+            status: OkokScaleStatus.error,
+            errorMessage: 'BLE no soportado en este dispositivo.',
+            isListening: false,
+          );
+          return;
+        }
+
+        final adapterState = await FlutterBluePlus.adapterState.first.timeout(
+          const Duration(seconds: 3),
+          onTimeout: () => BluetoothAdapterState.unknown,
+        );
+        if (!mounted) return;
+        if (adapterState != BluetoothAdapterState.on) {
+          state = state.copyWith(
+            status: OkokScaleStatus.bluetoothDisabled,
+            isListening: false,
+          );
+          return;
+        }
+      } catch (e) {
+        debugPrint('BLE check error: $e');
+      }
+
+      // 3. Iniciar escucha
+      await _stopScanInternal();
+      if (!mounted) return;
+
       state = state.copyWith(
-        status: OkokScaleStatus.permissionDenied,
-        isListening: false,
+        status: OkokScaleStatus.waiting,
+        isListening: true,
+        clearReading: true,
+        clearError: true,
       );
-      return;
-    }
 
-    // 2. Estado de Bluetooth
-    try {
-      final isSupported = await FlutterBluePlus.isSupported;
-      if (!isSupported) {
-        state = state.copyWith(
-          status: OkokScaleStatus.error,
-          errorMessage: 'BLE no soportado en este dispositivo.',
-          isListening: false,
-        );
-        return;
-      }
-
-      final adapterState = await FlutterBluePlus.adapterState.first;
-      if (adapterState != BluetoothAdapterState.on) {
-        state = state.copyWith(
-          status: OkokScaleStatus.bluetoothDisabled,
-          isListening: false,
-        );
-        return;
-      }
-    } catch (e) {
-      debugPrint('BLE check error: $e');
-    }
-
-    // 3. Iniciar escucha
-    await _stopScanInternal();
-
-    state = state.copyWith(
-      status: OkokScaleStatus.waiting,
-      isListening: true,
-      clearReading: true,
-      clearError: true,
-    );
-
-    try {
       _scanSub = FlutterBluePlus.onScanResults.listen(
         _handleScanResults,
         onError: (err) {
           debugPrint('OkokScale onScanResults error: $err');
-          state = state.copyWith(
-            status: OkokScaleStatus.error,
-            errorMessage: err.toString(),
-          );
+          if (mounted) {
+            state = state.copyWith(
+              status: OkokScaleStatus.error,
+              errorMessage: err.toString(),
+            );
+          }
         },
       );
 
@@ -183,15 +196,18 @@ class OkokScaleNotifier extends StateNotifier<OkokScaleState> {
       );
     } catch (e) {
       debugPrint('FlutterBluePlus.startScan error: $e');
-      state = state.copyWith(
-        status: OkokScaleStatus.error,
-        errorMessage: e.toString(),
-        isListening: false,
-      );
+      if (mounted) {
+        state = state.copyWith(
+          status: OkokScaleStatus.error,
+          errorMessage: e.toString(),
+          isListening: false,
+        );
+      }
     }
   }
 
   void _handleScanResults(List<ScanResult> results) {
+    if (!mounted) return;
     for (final result in results) {
       final mfgData = result.advertisementData.manufacturerData;
       if (mfgData.isEmpty) continue;
@@ -238,11 +254,15 @@ class OkokScaleNotifier extends StateNotifier<OkokScaleState> {
   }
 
   void markAsSaved() {
-    state = state.copyWith(status: OkokScaleStatus.saved);
+    if (mounted) {
+      state = state.copyWith(status: OkokScaleStatus.saved);
+    }
   }
 
   Future<void> setSavedMacAddress(String mac) async {
-    state = state.copyWith(savedMacAddress: mac);
+    if (mounted) {
+      state = state.copyWith(savedMacAddress: mac);
+    }
     try {
       final p = await SharedPreferences.getInstance();
       await p.setString(_prefKeySavedMac, mac);
@@ -252,7 +272,9 @@ class OkokScaleNotifier extends StateNotifier<OkokScaleState> {
   }
 
   Future<void> clearSavedMacAddress() async {
-    state = state.copyWith(clearSavedMac: true);
+    if (mounted) {
+      state = state.copyWith(clearSavedMac: true);
+    }
     try {
       final p = await SharedPreferences.getInstance();
       await p.remove(_prefKeySavedMac);
@@ -262,7 +284,9 @@ class OkokScaleNotifier extends StateNotifier<OkokScaleState> {
   }
 
   Future<void> _stopScanInternal() async {
-    await _scanSub?.cancel();
+    try {
+      await _scanSub?.cancel();
+    } catch (_) {}
     _scanSub = null;
     try {
       await FlutterBluePlus.stopScan();
@@ -271,17 +295,21 @@ class OkokScaleNotifier extends StateNotifier<OkokScaleState> {
 
   Future<void> stopListening() async {
     await _stopScanInternal();
-    state = state.copyWith(
-      status: OkokScaleStatus.idle,
-      isListening: false,
-    );
+    if (mounted) {
+      state = state.copyWith(
+        status: OkokScaleStatus.idle,
+        isListening: false,
+      );
+    }
   }
 
   @override
   void dispose() {
-    _scanSub?.cancel();
-    _adapterSub?.cancel();
-    FlutterBluePlus.stopScan();
+    try {
+      _scanSub?.cancel();
+      _adapterSub?.cancel();
+      FlutterBluePlus.stopScan();
+    } catch (_) {}
     super.dispose();
   }
 }

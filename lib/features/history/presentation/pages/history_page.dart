@@ -235,10 +235,19 @@ class _BodyWeightHistoryView extends ConsumerStatefulWidget {
 class _BodyWeightHistoryViewState
     extends ConsumerState<_BodyWeightHistoryView> {
   String _rangeFilter = '1M'; // '1M', '3M', 'Todo'
+  late OkokScaleNotifier _scaleNotifier;
+
+  @override
+  void initState() {
+    super.initState();
+    _scaleNotifier = ref.read(okokScaleServiceProvider.notifier);
+  }
 
   @override
   void dispose() {
-    ref.read(okokScaleServiceProvider.notifier).stopListening();
+    try {
+      _scaleNotifier.stopListening();
+    } catch (_) {}
     super.dispose();
   }
 
@@ -252,6 +261,7 @@ class _BodyWeightHistoryViewState
 
     // Escuchar lecturas estabilizadas de la báscula BLE para guardado automático
     ref.listen<OkokScaleState>(okokScaleServiceProvider, (prev, next) async {
+      if (!mounted) return;
       final tr = context.tr;
       final messenger = ScaffoldMessenger.of(context);
 
@@ -263,8 +273,8 @@ class _BodyWeightHistoryViewState
           notes: tr.scaleBleNotes,
           date: DateTime.now(),
         );
-        ref.read(okokScaleServiceProvider.notifier).markAsSaved();
         if (mounted) {
+          _scaleNotifier.markAsSaved();
           messenger.showSnackBar(
             SnackBar(
               content: Row(
@@ -306,9 +316,12 @@ class _BodyWeightHistoryViewState
     // Métricas ordenadas cronológicamente
     final allMetrics = [...state.bodyMetrics]..sort((a, b) => a.day.compareTo(b.day));
 
-    final currentWeight = allMetrics.isNotEmpty
+    final rawWeight = allMetrics.isNotEmpty
         ? allMetrics.last.weightKg
         : (state.profile?.weightKg ?? 70.0);
+    final currentWeight = (rawWeight > 0 && !rawWeight.isNaN && !rawWeight.isInfinite)
+        ? rawWeight
+        : 70.0;
 
     final weeklyChange = _calculateWeeklyChange(allMetrics);
 
@@ -330,8 +343,7 @@ class _BodyWeightHistoryViewState
           onAddWeight: () => _openWeightDialog(context, controller),
           isDark: isDark,
           isBleListening: bleState.isListening,
-          onToggleBle: () =>
-              ref.read(okokScaleServiceProvider.notifier).toggleListening(),
+          onToggleBle: () => _scaleNotifier.toggleListening(),
         ),
         const SizedBox(height: AppSpacing.md),
 
@@ -339,8 +351,7 @@ class _BodyWeightHistoryViewState
         if (bleState.isListening) ...[
           _BleScaleBanner(
             bleState: bleState,
-            onStop: () =>
-                ref.read(okokScaleServiceProvider.notifier).stopListening(),
+            onStop: () => _scaleNotifier.stopListening(),
             isDark: isDark,
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -483,40 +494,50 @@ class _BodyWeightHistoryViewState
 
   List<BodyMetric> _filterByRange(List<BodyMetric> metrics, String range) {
     if (range == 'Todo' || metrics.isEmpty) return metrics;
-    final now = DateTime.now();
-    final cutoffDays = range == '1M' ? 30 : 90;
-    final cutoffDate = now.subtract(Duration(days: cutoffDays));
+    try {
+      final now = DateTime.now();
+      final cutoffDays = range == '1M' ? 30 : 90;
+      final cutoffDate = now.subtract(Duration(days: cutoffDays));
 
-    return metrics.where((m) {
-      final date = DateTime.tryParse(m.day);
-      if (date == null) return false;
-      return date.isAfter(cutoffDate) || date.isAtSameMomentAs(cutoffDate);
-    }).toList();
+      return metrics.where((m) {
+        final date = DateTime.tryParse(m.day);
+        if (date == null) return false;
+        return date.isAfter(cutoffDate) || date.isAtSameMomentAs(cutoffDate);
+      }).toList();
+    } catch (_) {
+      return metrics;
+    }
   }
 
   double? _calculateWeeklyChange(List<BodyMetric> sorted) {
     if (sorted.length < 2) return null;
-    final latest = sorted.last;
-    final latestDate = DateTime.tryParse(latest.day) ?? DateTime.now();
-    final targetPastDate = latestDate.subtract(const Duration(days: 7));
+    try {
+      final latest = sorted.last;
+      final latestDate = DateTime.tryParse(latest.day) ?? DateTime.now();
+      final targetPastDate = latestDate.subtract(const Duration(days: 7));
 
-    BodyMetric? bestMatch;
-    int minDiff = 999999;
-    for (final m in sorted) {
-      if (m.day == latest.day) continue;
-      final d = DateTime.tryParse(m.day);
-      if (d == null) continue;
-      final diff = (d.difference(targetPastDate).inDays).abs();
-      if (diff < minDiff && diff <= 10) {
-        minDiff = diff;
-        bestMatch = m;
+      BodyMetric? bestMatch;
+      int minDiff = 999999;
+      for (final m in sorted) {
+        if (m.day == latest.day) continue;
+        final d = DateTime.tryParse(m.day);
+        if (d == null) continue;
+        final diff = (d.difference(targetPastDate).inDays).abs();
+        if (diff < minDiff && diff <= 10) {
+          minDiff = diff;
+          bestMatch = m;
+        }
       }
-    }
 
-    if (bestMatch != null) {
-      return latest.weightKg - bestMatch.weightKg;
+      if (bestMatch != null) {
+        final change = latest.weightKg - bestMatch.weightKg;
+        return (change.isNaN || change.isInfinite) ? null : change;
+      }
+      final change = latest.weightKg - sorted[sorted.length - 2].weightKg;
+      return (change.isNaN || change.isInfinite) ? null : change;
+    } catch (_) {
+      return null;
     }
-    return latest.weightKg - sorted[sorted.length - 2].weightKg;
   }
 
   Future<void> _openWeightDialog(
@@ -780,65 +801,74 @@ class _WeightHeroCard extends StatelessWidget {
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                context.tr.currentWeight,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(
-                    currentWeight.toStringAsFixed(1),
-                    style: theme.textTheme.headlineLarge?.copyWith(
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -1,
-                    ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  context.tr.currentWeight,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
                   ),
-                  const SizedBox(width: 4),
-                  Text(
-                    'kg',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: changeColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                const SizedBox(height: 2),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
                   children: [
-                    Icon(changeIcon, size: 14, color: changeColor),
+                    Text(
+                      currentWeight.toStringAsFixed(1),
+                      style: theme.textTheme.headlineLarge?.copyWith(
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -1,
+                      ),
+                    ),
                     const SizedBox(width: 4),
                     Text(
-                      changeText,
+                      'kg',
                       style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: changeColor,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
                 ),
-              ),
-            ],
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: changeColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(changeIcon, size: 14, color: changeColor),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          changeText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: changeColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
+          const SizedBox(width: AppSpacing.sm),
           Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -1006,6 +1036,8 @@ class _BleScaleBanner extends StatelessWidget {
               children: [
                 Text(
                   statusTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -1016,6 +1048,8 @@ class _BleScaleBanner extends StatelessWidget {
                   const SizedBox(height: 1),
                   Text(
                     statusSubtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 11,
                       color: isDark
@@ -1055,7 +1089,13 @@ class _WeightLineChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lineColor = Theme.of(context).colorScheme.primary;
-    final weights = metrics.map((m) => m.weightKg).toList();
+    final weights = metrics
+        .map((m) => m.weightKg)
+        .where((w) => !w.isNaN && !w.isInfinite && w > 0)
+        .toList();
+    if (weights.length < 2) {
+      return const SizedBox.shrink();
+    }
     final minWeight = weights.reduce(min);
     final maxWeight = weights.reduce(max);
     final yMargin = max(0.5, (maxWeight - minWeight) * 0.2);
