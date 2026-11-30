@@ -799,120 +799,125 @@ class _WeightHeroCard extends StatelessWidget {
           ),
         ],
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.center,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  context.tr.currentWeight,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w700,
-                  ),
+          // ── 1. Etiqueta ──────────────────────────────────────────────────
+          Text(
+            context.tr.currentWeight,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 2),
+          // ── 2. Peso grande + badge de tendencia ──────────────────────────
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                currentWeight.toStringAsFixed(1),
+                style: theme.textTheme.headlineLarge?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -1,
                 ),
-                const SizedBox(height: 2),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                'kg',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(width: 10),
+              // Badge tendencia semanal
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: changeColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      currentWeight.toStringAsFixed(1),
-                      style: theme.textTheme.headlineLarge?.copyWith(
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -1,
-                      ),
-                    ),
+                    Icon(changeIcon, size: 14, color: changeColor),
                     const SizedBox(width: 4),
                     Text(
-                      'kg',
+                      changeText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: changeColor,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: changeColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(changeIcon, size: 14, color: changeColor),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          changeText,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: changeColor,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              FilledButton.icon(
-                onPressed: onAddWeight,
-                icon: const Icon(Icons.add, size: 18),
-                label: Text(context.tr.logWeight),
               ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: onToggleBle,
-                style: OutlinedButton.styleFrom(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  side: BorderSide(
-                    color: isBleListening
-                        ? AppColors.water
-                        : theme.colorScheme.outlineVariant,
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          // ── 3. Botones de acción ─────────────────────────────────────────
+          Row(
+            children: [
+              // Botón Báscula BLE (izquierda)
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: onToggleBle,
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
+                    side: BorderSide(
+                      color: isBleListening
+                          ? AppColors.water
+                          : theme.colorScheme.outline,
+                    ),
+                    backgroundColor: isBleListening
+                        ? AppColors.water.withValues(alpha: 0.12)
+                        : null,
                   ),
-                  backgroundColor: isBleListening
-                      ? AppColors.water.withValues(alpha: 0.12)
-                      : null,
-                ),
-                icon: Icon(
-                  isBleListening
-                      ? Icons.bluetooth_connected_rounded
-                      : Icons.bluetooth_rounded,
-                  size: 16,
-                  color: isBleListening
-                      ? AppColors.water
-                      : theme.colorScheme.onSurfaceVariant,
-                ),
-                label: Text(
-                  context.tr.scaleBle,
-                  style: TextStyle(
-                    fontSize: 12,
+                  icon: Icon(
+                    isBleListening
+                        ? Icons.bluetooth_connected_rounded
+                        : Icons.bluetooth_rounded,
+                    size: 18,
                     color: isBleListening
                         ? AppColors.water
                         : theme.colorScheme.onSurfaceVariant,
-                    fontWeight:
-                        isBleListening ? FontWeight.w700 : FontWeight.w600,
+                  ),
+                  label: Text(
+                    context.tr.scaleBle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: isBleListening
+                          ? AppColors.water
+                          : theme.colorScheme.onSurfaceVariant,
+                      fontWeight:
+                          isBleListening ? FontWeight.w700 : FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              // Botón Registrar peso (derecha)
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: onAddWeight,
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
+                  ),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: Text(
+                    context.tr.logWeight,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ),
