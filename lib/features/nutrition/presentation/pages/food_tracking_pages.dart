@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:path_provider/path_provider.dart';
@@ -972,7 +973,6 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
   final _carbsPer100 = TextEditingController();
   final _fatPer100 = TextEditingController();
 
-  String _mode = 'grams';
   late MealType _mealType;
   late DateTime _loggedDate;
   bool _editNutriments = false;
@@ -1040,6 +1040,23 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
         .favoriteFoods
         .any((food) => food.id == product.id);
 
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = isDark ? const Color(0xFF131926) : Colors.white;
+    final cardBorder = isDark ? const Color(0xFF1F2937) : const Color(0xFFE2E8F0);
+    final trackBg = isDark ? const Color(0xFF1B2335) : const Color(0xFFF1F5F9);
+
+    final dailyGoal = ref.watch(trazofitControllerProvider).nutritionGoal;
+    final goalCal = dailyGoal.calories > 0 ? dailyGoal.calories : 2000.0;
+    final goalProt = dailyGoal.proteinG > 0 ? dailyGoal.proteinG.toDouble() : 120.0;
+    final goalCarbs = dailyGoal.carbsG > 0 ? dailyGoal.carbsG.toDouble() : 250.0;
+    final goalFat = dailyGoal.fatG > 0 ? dailyGoal.fatG.toDouble() : 65.0;
+
+    final calRatio = (calories / goalCal).clamp(0.05, 1.0);
+    final protRatio = (protein / goalProt).clamp(0.05, 1.0);
+    final carbsRatio = (carbs / goalCarbs).clamp(0.05, 1.0);
+    final fatRatio = (fat / goalFat).clamp(0.05, 1.0);
+
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -1047,7 +1064,10 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
           onPressed: () =>
               context.canPop() ? context.pop() : context.go(AppRoutes.nutrition),
         ),
-        title: const Text('Registrar alimento'),
+        title: Text(
+          context.tr.isEnglish ? 'Log food' : 'Registrar alimento',
+          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800),
+        ),
         actions: [
           IconButton(
             tooltip: isFavorite ? 'Quitar favorito' : 'Guardar favorito',
@@ -1065,9 +1085,11 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
+            // Cabecera limpia con imagen, nombre y macros por 100g
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _FoodImage(food: product, size: 82),
+                _FoodImage(food: product, size: 76),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
@@ -1075,24 +1097,174 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                     children: [
                       Text(
                         product.name,
-                        style: Theme.of(context).textTheme.titleLarge,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: theme.colorScheme.onSurface,
+                        ),
                       ),
-                      if (product.brand.trim().isNotEmpty)
-                        Text(product.brand, style: Theme.of(context).textTheme.bodyMedium),
-                      const SizedBox(height: AppSpacing.sm),
+                      if (product.brand.trim().isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          product.brand,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 6),
                       Text(
                         '${product.caloriesPer100g.round()} kcal · P ${product.proteinPer100g.toStringAsFixed(1)} · C ${product.carbsPer100g.toStringAsFixed(1)} · G ${product.fatPer100g.toStringAsFixed(1)} / 100 g',
-                        style: Theme.of(context).textTheme.bodyMedium,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ],
                   ),
                 ),
               ],
             ),
+            const SizedBox(height: AppSpacing.lg),
+
+            // Selector de cantidad: Stepper [- 1 +] y Badge editable [490 g]
+            Row(
+              children: [
+                // Stepper pill [- 1 +]
+                Container(
+                  decoration: BoxDecoration(
+                    color: trackBg,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: cardBorder, width: 1),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.remove_rounded, size: 18),
+                        splashRadius: 18,
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          _decrementServings();
+                        },
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Text(
+                          _servingsCount % 1 == 0
+                              ? _servingsCount.toInt().toString()
+                              : _servingsCount.toStringAsFixed(1),
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.add_rounded, size: 18),
+                        splashRadius: 18,
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          _incrementServings();
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+
+                // Badge editable con los gramos (ej. 490 g)
+                Expanded(
+                  child: Container(
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: trackBg,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: cardBorder, width: 1),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _grams,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            textAlign: TextAlign.right,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                              color: theme.colorScheme.onSurface,
+                            ),
+                            decoration: const InputDecoration(
+                              border: InputBorder.none,
+                              isDense: true,
+                              contentPadding: EdgeInsets.zero,
+                            ),
+                            onChanged: (val) {
+                              final g = double.tryParse(val.replaceAll(',', '.')) ?? 0;
+                              final servingG = max(1.0, product.servingQuantityG);
+                              final s = g / servingG;
+                              _servings.text = s.toStringAsFixed(s % 1 == 0 ? 0 : 1);
+                              setState(() {});
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'g',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+
+            // Chips rápidos de cantidad
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                _QuickAmount(label: '100 g', onTap: () => _setGrams(100)),
+                _QuickAmount(
+                  label: product.servingLabel,
+                  onTap: () => _setGrams(product.servingQuantityG),
+                ),
+                _QuickAmount(label: '200 g', onTap: () => _setGrams(200)),
+              ],
+            ),
             const SizedBox(height: AppSpacing.md),
+
+            // Tarjeta de Calidad Nutricional
             FoodQualityCard(product: product),
-            const SizedBox(height: AppSpacing.xl),
-            Text('Comida', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: AppSpacing.lg),
+
+            // Selector de Comida
+            Text(
+              context.tr.isEnglish ? 'Meal' : 'Comida',
+              style: GoogleFonts.plusJakartaSans(
+                fontWeight: FontWeight.w800,
+                fontSize: 15,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
             const SizedBox(height: AppSpacing.sm),
             Wrap(
               spacing: AppSpacing.sm,
@@ -1107,49 +1279,130 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                   )
                   .toList(),
             ),
-            const SizedBox(height: AppSpacing.xl),
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'grams', label: Text('Gramos')),
-                ButtonSegment(value: 'servings', label: Text('Raciones')),
-              ],
-              selected: {_mode},
-              onSelectionChanged: (value) {
-                setState(() => _mode = value.first);
-              },
-            ),
-            const SizedBox(height: AppSpacing.md),
-            if (_mode == 'grams')
-              TextField(
-                controller: _grams,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Cantidad en gramos'),
-                onChanged: (_) => setState(() {}),
-              )
-            else
-              TextField(
-                controller: _servings,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: 'Raciones',
-                  helperText: '1 ración = ${product.servingLabel}',
-                ),
-                onChanged: (_) => setState(() {}),
+            const SizedBox(height: AppSpacing.lg),
+
+            // Bloque "Macronutrientes" estilo Micron
+            Text(
+              context.tr.macronutrients,
+              style: GoogleFonts.plusJakartaSans(
+                fontWeight: FontWeight.w800,
+                fontSize: 16,
+                color: theme.colorScheme.onSurface,
               ),
+            ),
             const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
+
+            // Tarjeta superior a ancho completo para las Calorías
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: cardBg,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: cardBorder, width: 1),
+                boxShadow: isDark
+                    ? []
+                    : [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.04),
+                          blurRadius: 16,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${calories.round()} kcal',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w900,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          context.tr.calories,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(
+                    width: 54,
+                    height: 54,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        SizedBox(
+                          width: 50,
+                          height: 50,
+                          child: CircularProgressIndicator(
+                            value: calRatio,
+                            strokeWidth: 5,
+                            strokeCap: StrokeCap.round,
+                            backgroundColor: trackBg,
+                            color: const Color(0xFFF97316),
+                          ),
+                        ),
+                        const Icon(
+                          Icons.local_fire_department_rounded,
+                          color: Color(0xFFF97316),
+                          size: 22,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // Fila de 3 tarjetas tipo Bento de igual tamaño
+            Row(
               children: [
-                _QuickAmount(label: '100 g', onTap: () => _setGrams(100)),
-                _QuickAmount(
-                  label: product.servingLabel,
-                  onTap: () => _setGrams(product.servingQuantityG),
+                Expanded(
+                  child: _BentoMacroCard(
+                    title: context.tr.protein,
+                    amountG: protein,
+                    ratio: protRatio,
+                    color: const Color(0xFF3B82F6),
+                    isDark: isDark,
+                  ),
                 ),
-                _QuickAmount(label: '200 g', onTap: () => _setGrams(200)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _BentoMacroCard(
+                    title: context.tr.carbohydrates,
+                    amountG: carbs,
+                    ratio: carbsRatio,
+                    color: const Color(0xFF22C55E),
+                    isDark: isDark,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _BentoMacroCard(
+                    title: context.tr.fat,
+                    amountG: fat,
+                    ratio: fatRatio,
+                    color: const Color(0xFFF59E0B),
+                    isDark: isDark,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
+
             // Opción de ajustar valores por cada 100g (inspirado en OpenNutriTracker)
             Row(
               children: [
@@ -1246,18 +1499,12 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
               ),
               const SizedBox(height: AppSpacing.md),
             ],
-            const SizedBox(height: AppSpacing.lg),
-            _ConsumedMacrosCard(
-              grams: grams,
-              servings: servings,
-              calories: calories,
-              protein: protein,
-              carbs: carbs,
-              fat: fat,
-            ),
             const SizedBox(height: AppSpacing.xl),
+
+            // Botón inferior de confirmación tipo píldora de alto contraste
             SizedBox(
               width: double.infinity,
+              height: 50,
               child: FilledButton.icon(
                 onPressed: grams <= 0
                     ? null
@@ -1282,9 +1529,20 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                           }
                         }
                       },
-                icon: const Icon(Icons.check),
+                icon: const Icon(Icons.check, size: 20),
                 label: Text(
-                  '${context.tr.isEnglish ? 'Log in' : 'Registrar en'} ${context.tr.mealTypeName(_mealType)}',
+                  context.tr.isEnglish
+                      ? 'Add to ${context.tr.mealTypeName(_mealType)}'
+                      : 'Añadir a ${context.tr.mealTypeName(_mealType)}',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                style: FilledButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
               ),
             ),
@@ -1294,20 +1552,142 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
     );
   }
 
+  double get _servingsCount {
+    final s = double.tryParse(_servings.text.replaceAll(',', '.')) ?? 1.0;
+    return s > 0 ? s : 1.0;
+  }
+
+  void _decrementServings() {
+    final servingG = max(1.0, product.servingQuantityG);
+    final current = _servingsCount;
+    final next = current > 1.0 ? current - 1.0 : (current > 0.5 ? 0.5 : 0.5);
+    setState(() {
+      _servings.text = next.toStringAsFixed(next % 1 == 0 ? 0 : 1);
+      _grams.text = (next * servingG).round().toString();
+    });
+  }
+
+  void _incrementServings() {
+    final servingG = max(1.0, product.servingQuantityG);
+    final current = _servingsCount;
+    final next = current + 1.0;
+    setState(() {
+      _servings.text = next.toStringAsFixed(next % 1 == 0 ? 0 : 1);
+      _grams.text = (next * servingG).round().toString();
+    });
+  }
+
   double _currentGrams() {
-    if (_mode == 'servings') {
-      final servings =
-          double.tryParse(_servings.text.replaceAll(',', '.')) ?? 0;
-      return servings * max(1, product.servingQuantityG);
-    }
     return double.tryParse(_grams.text.replaceAll(',', '.')) ?? 0;
   }
 
   void _setGrams(double grams) {
+    final servingG = max(1.0, product.servingQuantityG);
+    final s = grams / servingG;
     setState(() {
-      _mode = 'grams';
       _grams.text = grams.toStringAsFixed(grams % 1 == 0 ? 0 : 1);
+      _servings.text = s.toStringAsFixed(s % 1 == 0 ? 0 : 1);
     });
+  }
+}
+
+/// Tarjeta individual tipo Bento para un macronutriente
+class _BentoMacroCard extends StatelessWidget {
+  const _BentoMacroCard({
+    required this.title,
+    required this.amountG,
+    required this.ratio,
+    required this.color,
+    required this.isDark,
+  });
+
+  final String title;
+  final double amountG;
+  final double ratio;
+  final Color color;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cardBg = isDark ? const Color(0xFF131926) : Colors.white;
+    final cardBorder = isDark ? const Color(0xFF1F2937) : const Color(0xFFE2E8F0);
+    final trackBg = isDark ? const Color(0xFF1B2335) : const Color(0xFFF1F5F9);
+
+    final percent = (ratio * 100).round();
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: cardBorder, width: 1),
+        boxShadow: isDark
+            ? []
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 12,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '${amountG.round()} g',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: 38,
+            height: 38,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                SizedBox(
+                  width: 36,
+                  height: 36,
+                  child: CircularProgressIndicator(
+                    value: ratio,
+                    strokeWidth: 3.5,
+                    strokeCap: StrokeCap.round,
+                    backgroundColor: trackBg,
+                    color: color,
+                  ),
+                ),
+                Text(
+                  '$percent%',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: color,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -1327,80 +1707,6 @@ class _FoodResultTile extends StatelessWidget {
           '${food.caloriesPer100g.round()} kcal · P ${food.proteinPer100g.toStringAsFixed(1)} g · ${food.servingLabel}',
         ),
         trailing: const Icon(Icons.chevron_right),
-      ),
-    );
-  }
-}
-
-class _ConsumedMacrosCard extends StatelessWidget {
-  const _ConsumedMacrosCard({
-    required this.grams,
-    required this.servings,
-    required this.calories,
-    required this.protein,
-    required this.carbs,
-    required this.fat,
-  });
-
-  final double grams;
-  final double servings;
-  final double calories;
-  final double protein;
-  final double carbs;
-  final double fat;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Macros calculados', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              '${grams.toStringAsFixed(0)} g · ${servings.toStringAsFixed(2)} raciones',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              children: [
-                _MacroPill(label: 'kcal', value: calories.round().toString()),
-                _MacroPill(label: 'P', value: protein.toStringAsFixed(1)),
-                _MacroPill(label: 'C', value: carbs.toStringAsFixed(1)),
-                _MacroPill(label: 'G', value: fat.toStringAsFixed(1)),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MacroPill extends StatelessWidget {
-  const _MacroPill({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        margin: const EdgeInsets.only(right: AppSpacing.xs),
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          children: [
-            Text(value, style: const TextStyle(fontWeight: FontWeight.w900)),
-            Text(label, style: Theme.of(context).textTheme.bodyMedium),
-          ],
-        ),
       ),
     );
   }

@@ -166,9 +166,17 @@ class AppTranslations {
   String get over => isEnglish ? 'over' : 'de más';
   String get kcalLeft => isEnglish ? 'kcal left' : 'kcal restantes';
   String get kcalOver => isEnglish ? 'kcal over' : 'kcal de más';
+  String get calories => isEnglish ? 'Calories' : 'Calorías';
   String get protein => isEnglish ? 'Protein' : 'Proteína';
   String get carbs => isEnglish ? 'Carbs' : 'Carbos';
+  String get carbohydrates => isEnglish ? 'Carbohydrates' : 'Carbohidratos';
   String get fat => isEnglish ? 'Fat' : 'Grasas';
+  String get macronutrients => isEnglish ? 'Macronutrients' : 'Macronutrientes';
+  String get energyAndBalance => isEnglish ? 'Energy & Balance' : 'Energía y Balance';
+  String get calorieBalance => isEnglish ? 'Calorie balance' : 'Balance calórico';
+  String get macrosAndHydration => isEnglish ? 'Macronutrients & Hydration' : 'Macronutrientes e Hidratación';
+  String get deficitLabel => isEnglish ? 'Deficit' : 'Déficit';
+  String get surplusLabel => isEnglish ? 'Surplus' : 'Superávit';
   String get quickScan => isEnglish ? 'Scan' : 'Escanear';
   String get quickSearch => isEnglish ? 'Search' : 'Buscar';
   String get quickMyMeals => isEnglish ? 'My Meals' : 'Mis Comidas';
