@@ -134,17 +134,20 @@ class TrazofitController extends StateNotifier<AppState> {
 
       state = state.copyWith(
         authMode: AuthMode.signedIn,
-        profile: state.profile ??
-            _newProfile(
-              email: normalizedEmail,
-              name: normalizedEmail.split('@').first,
-            ),
         clearPendingVerificationEmail: true,
         clearNotice: true,
         clearError: true,
       );
-      await _persist();
       await syncWithSupabase();
+      if (state.profile == null) {
+        state = state.copyWith(
+          profile: _newProfile(
+            email: normalizedEmail,
+            name: normalizedEmail.split('@').first,
+          ),
+        );
+        await _persist();
+      }
     });
   }
 
@@ -176,18 +179,21 @@ class TrazofitController extends StateNotifier<AppState> {
         }
       }
 
+      final existingProfile = state.profile;
+      final profile = (existingProfile != null &&
+              existingProfile.displayName != 'Atleta' &&
+              existingProfile.onboardingCompleted)
+          ? existingProfile.copyWith(email: normalizedEmail)
+          : _newProfile(
+              email: normalizedEmail,
+              name: normalizedEmail.split('@').first,
+            );
+      final nutritionGoal = calculateNutritionGoal(profile);
+
       state = state.copyWith(
         authMode: AuthMode.signedIn,
-        profile: _newProfile(
-          email: normalizedEmail,
-          name: normalizedEmail.split('@').first,
-        ),
-        nutritionGoal: calculateNutritionGoal(
-          _newProfile(
-            email: normalizedEmail,
-            name: normalizedEmail.split('@').first,
-          ),
-        ),
+        profile: profile,
+        nutritionGoal: nutritionGoal,
         clearPendingVerificationEmail: true,
         clearNotice: true,
         clearError: true,
@@ -765,6 +771,9 @@ class TrazofitController extends StateNotifier<AppState> {
   Future<void> updateNutrition(NutritionGoal goal) async {
     state = state.copyWith(nutritionGoal: goal);
     await _persist();
+    if (_syncService != null && state.isAuthenticated && state.profile != null) {
+      unawaited(_syncService.pushProfile(state.profile!, goal));
+    }
   }
 
   Future<void> updateNotificationSettings({
@@ -897,6 +906,9 @@ class TrazofitController extends StateNotifier<AppState> {
         day: targetDay,
         notes: notes.trim(),
       ));
+      if (profile != null) {
+        unawaited(_syncService.pushProfile(profile, nutritionGoal));
+      }
     }
   }
 
@@ -904,6 +916,8 @@ class TrazofitController extends StateNotifier<AppState> {
     final user = _supabaseClient?.auth.currentUser;
     if (user != null) {
       _syncService?.softDelete('tf_body_weights', '${user.id}_$day');
+      _syncService?.softDelete('body_weight_entries', '${user.id}_$day');
+      _syncService?.softDelete('weight_logs', '${user.id}_$day');
     }
     final metrics = state.bodyMetrics.where((m) => m.day != day).toList()
       ..sort((a, b) => a.day.compareTo(b.day));

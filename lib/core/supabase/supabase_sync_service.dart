@@ -34,11 +34,16 @@ class SupabaseSyncService {
           localState.profile!.displayName == 'Atleta' ||
           !localState.profile!.onboardingCompleted;
 
-      if (localIsDefault || remoteProfile.onboardingCompleted) {
+      final bool remoteHasData = remoteProfile.displayName != 'Atleta' ||
+          remoteProfile.onboardingCompleted ||
+          remoteProfile.bio.isNotEmpty ||
+          remoteProfile.photoUrl.isNotEmpty;
+
+      if (remoteHasData || localIsDefault) {
         finalProfile = remoteProfile;
-        finalGoal = remoteGoal ?? localState.nutritionGoal;
+        finalGoal = remoteGoal ?? calculateNutritionGoal(remoteProfile);
       } else {
-        // Local has real custom profile updated by user
+        // Local has real custom profile updated by user offline
         finalProfile = localState.profile!;
         finalGoal = localState.nutritionGoal;
         await pushProfile(finalProfile, finalGoal);
@@ -54,6 +59,11 @@ class SupabaseSyncService {
     final updatedBodyMetrics =
         await _pullBodyWeights(localState.bodyMetrics, userId);
     await _pushBodyWeights(updatedBodyMetrics, userId);
+
+    if (updatedBodyMetrics.isNotEmpty) {
+      final latestWeight = updatedBodyMetrics.last.weightKg;
+      finalProfile = finalProfile.copyWith(weightKg: latestWeight);
+    }
 
     // 3. Routines, Workout Sessions, Custom Meals, Food Logs, Water Logs
     await _pushRoutines(localState.routines, userId);
@@ -88,14 +98,14 @@ class SupabaseSyncService {
 
   // --- Push helpers ---
 
-  /// Upserts user profile and nutrition goals to `tf_profiles`.
+  /// Upserts user profile and nutrition goals to `tf_profiles` (with fallback to `profiles`).
   Future<void> pushProfile(UserProfile profile, NutritionGoal goal) async {
     try {
       final user = _client.auth.currentUser;
       if (user == null) return;
       final userId = user.id;
 
-      await _client.from('tf_profiles').upsert({
+      final payload = {
         'user_id': userId,
         'display_name': profile.displayName,
         'username': profile.username,
@@ -118,11 +128,17 @@ class SupabaseSyncService {
         'water_goal_ml': goal.waterMl,
         'onboarding_completed': profile.onboardingCompleted,
         'updated_at': DateTime.now().toIso8601String(),
-      });
+      };
+
+      try {
+        await _client.from('tf_profiles').upsert(payload);
+      } catch (_) {
+        await _client.from('profiles').upsert(payload);
+      }
     } catch (_) {}
   }
 
-  /// Pushes a single body weight reading to `tf_body_weights`.
+  /// Pushes a single body weight reading to `tf_body_weights` (with fallback to `body_weight_entries` / `weight_logs`).
   Future<void> pushSingleBodyWeight({
     required double weightKg,
     required String day,
@@ -133,14 +149,24 @@ class SupabaseSyncService {
       if (user == null) return;
       final userId = user.id;
 
-      await _client.from('tf_body_weights').upsert({
+      final payload = {
         'id': '${userId}_$day',
         'user_id': userId,
         'date': day,
         'weight_kg': weightKg,
         'notes': notes,
         'updated_at': DateTime.now().toIso8601String(),
-      });
+      };
+
+      try {
+        await _client.from('tf_body_weights').upsert(payload);
+      } catch (_) {
+        try {
+          await _client.from('body_weight_entries').upsert(payload);
+        } catch (_) {
+          await _client.from('weight_logs').upsert(payload);
+        }
+      }
     } catch (_) {}
   }
 
@@ -319,7 +345,15 @@ class SupabaseSyncService {
       };
     }).toList();
 
-    await _client.from('tf_body_weights').upsert(payloads);
+    try {
+      await _client.from('tf_body_weights').upsert(payloads);
+    } catch (_) {
+      try {
+        await _client.from('body_weight_entries').upsert(payloads);
+      } catch (_) {
+        await _client.from('weight_logs').upsert(payloads);
+      }
+    }
   }
 
   Future<void> _pushWaterLogs(
@@ -342,12 +376,33 @@ class SupabaseSyncService {
 
   Future<UserProfile?> fetchRemoteProfile(String userId) async {
     try {
-      final res = await _client
-          .from('tf_profiles')
-          .select()
-          .eq('user_id', userId)
-          .isFilter('deleted_at', null)
-          .maybeSingle();
+      Map<String, dynamic>? res;
+      try {
+        res = await _client
+            .from('tf_profiles')
+            .select()
+            .eq('user_id', userId)
+            .isFilter('deleted_at', null)
+            .maybeSingle();
+      } catch (_) {
+        res = await _client
+            .from('profiles')
+            .select()
+            .eq('user_id', userId)
+            .isFilter('deleted_at', null)
+            .maybeSingle();
+      }
+
+      if (res == null) {
+        try {
+          res = await _client
+              .from('profiles')
+              .select()
+              .eq('user_id', userId)
+              .isFilter('deleted_at', null)
+              .maybeSingle();
+        } catch (_) {}
+      }
 
       if (res == null) return null;
 
@@ -355,6 +410,10 @@ class SupabaseSyncService {
       final goalStr = res['goal'] as String?;
       final levelStr = res['level'] as String?;
       final actStr = res['activity_level'] as String?;
+
+      final weight = (res['weight_kg'] as num?)?.toDouble() ??
+          (res['target_weight_kg'] as num?)?.toDouble() ??
+          75.0;
 
       return UserProfile(
         id: userId,
@@ -366,7 +425,7 @@ class SupabaseSyncService {
         sex: Sex.values.asNameMap()[sexStr] ?? Sex.other,
         age: (res['age'] as num?)?.toInt() ?? 28,
         heightCm: (res['height_cm'] as num?)?.toDouble() ?? 175.0,
-        weightKg: (res['weight_kg'] as num?)?.toDouble() ?? 75.0,
+        weightKg: weight,
         goal: FitnessGoal.values.asNameMap()[goalStr] ?? FitnessGoal.recomposition,
         level: TrainingLevel.values.asNameMap()[levelStr] ?? TrainingLevel.intermediate,
         activityLevel: ActivityLevel.values.asNameMap()[actStr] ?? ActivityLevel.moderate,
@@ -383,12 +442,33 @@ class SupabaseSyncService {
 
   Future<NutritionGoal?> fetchRemoteNutritionGoal(String userId) async {
     try {
-      final res = await _client
-          .from('tf_profiles')
-          .select(
-              'calories_goal, protein_goal_g, carbs_goal_g, fat_goal_g, water_goal_ml')
-          .eq('user_id', userId)
-          .maybeSingle();
+      Map<String, dynamic>? res;
+      try {
+        res = await _client
+            .from('tf_profiles')
+            .select(
+                'calories_goal, protein_goal_g, carbs_goal_g, fat_goal_g, water_goal_ml')
+            .eq('user_id', userId)
+            .maybeSingle();
+      } catch (_) {
+        res = await _client
+            .from('profiles')
+            .select(
+                'calories_goal, protein_goal_g, carbs_goal_g, fat_goal_g, water_goal_ml')
+            .eq('user_id', userId)
+            .maybeSingle();
+      }
+
+      if (res == null) {
+        try {
+          res = await _client
+              .from('profiles')
+              .select(
+                  'calories_goal, protein_goal_g, carbs_goal_g, fat_goal_g, water_goal_ml')
+              .eq('user_id', userId)
+              .maybeSingle();
+        } catch (_) {}
+      }
 
       if (res == null) return null;
 
@@ -633,14 +713,37 @@ class SupabaseSyncService {
   Future<List<BodyMetric>> _pullBodyWeights(
       List<BodyMetric> local, String userId) async {
     try {
-      final res = await _client
-          .from('tf_body_weights')
-          .select()
-          .eq('user_id', userId)
-          .isFilter('deleted_at', null)
-          .order('date', ascending: true);
+      List<dynamic>? res;
+      try {
+        res = await _client
+            .from('tf_body_weights')
+            .select()
+            .eq('user_id', userId)
+            .isFilter('deleted_at', null)
+            .order('date', ascending: true);
+      } catch (_) {
+        try {
+          res = await _client
+              .from('body_weight_entries')
+              .select()
+              .eq('user_id', userId)
+              .isFilter('deleted_at', null)
+              .order('date', ascending: true);
+        } catch (_) {
+          try {
+            res = await _client
+                .from('weight_logs')
+                .select()
+                .eq('user_id', userId)
+                .isFilter('deleted_at', null)
+                .order('date', ascending: true);
+          } catch (_) {
+            return local;
+          }
+        }
+      }
 
-      final remoteList = (res as List).map((row) {
+      final remoteList = res.map((row) {
         return BodyMetric(
           day: row['date'] as String,
           weightKg: (row['weight_kg'] as num?)?.toDouble() ?? 70,
