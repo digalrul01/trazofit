@@ -64,6 +64,7 @@ void main() {
 
     // Check elements
     expect(find.text('Báscula BLE'), findsOneWidget);
+    expect(find.text('Manual'), findsOneWidget);
     expect(find.text('1M'), findsOneWidget);
     expect(find.text('3M'), findsOneWidget);
     expect(find.text('Todo'), findsOneWidget);
@@ -85,6 +86,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Báscula BLE'), findsOneWidget);
+    expect(find.text('Manual'), findsOneWidget);
     expect(find.text('1M'), findsOneWidget);
     expect(find.text('3M'), findsOneWidget);
     expect(find.text('Todo'), findsOneWidget);

@@ -432,8 +432,8 @@ class _BodyWeightHistoryViewState
                       const SizedBox(height: 4),
                       Text(
                         context.tr.isEnglish
-                            ? 'Tap "+ Log weight" to start.'
-                            : 'Pulsa "+ Registrar peso" para empezar.',
+                            ? 'Tap "+ Manual" to start.'
+                            : 'Pulsa "+ Manual" para empezar.',
                         style: theme.textTheme.bodySmall,
                       ),
                     ],

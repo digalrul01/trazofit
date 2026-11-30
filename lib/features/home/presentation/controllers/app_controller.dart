@@ -144,7 +144,7 @@ class TrazofitController extends StateNotifier<AppState> {
         clearError: true,
       );
       await _persist();
-      unawaited(syncWithSupabase());
+      await syncWithSupabase();
     });
   }
 
@@ -242,7 +242,7 @@ class TrazofitController extends StateNotifier<AppState> {
         clearError: true,
       );
       await _persist();
-      unawaited(syncWithSupabase());
+      await syncWithSupabase();
     }
   }
 
@@ -371,6 +371,13 @@ class TrazofitController extends StateNotifier<AppState> {
       clearError: true,
     );
     await _persist();
+    if (_syncService != null && state.isAuthenticated) {
+      unawaited(_syncService.pushProfile(profile, nutritionGoal));
+      unawaited(_syncService.pushSingleBodyWeight(
+        weightKg: weightKg,
+        day: dateKey(DateTime.now()),
+      ));
+    }
   }
 
   Future<void> updateProfile(UserProfile profile) async {
@@ -382,6 +389,9 @@ class TrazofitController extends StateNotifier<AppState> {
       clearError: true,
     );
     await _persist();
+    if (_syncService != null && state.isAuthenticated) {
+      unawaited(_syncService.pushProfile(profile, nutritionGoal));
+    }
   }
 
   Future<void> setAppLanguage(ExerciseCatalogLanguage language) async {
@@ -881,6 +891,13 @@ class TrazofitController extends StateNotifier<AppState> {
       habits: _syncNutritionHabitTargets(state.habits, nutritionGoal),
     );
     await _persist();
+    if (_syncService != null && state.isAuthenticated) {
+      unawaited(_syncService.pushSingleBodyWeight(
+        weightKg: weightKg,
+        day: targetDay,
+        notes: notes.trim(),
+      ));
+    }
   }
 
   Future<void> deleteBodyMetric(String day) async {

@@ -9,9 +9,10 @@ class SupabaseSyncService {
   final SupabaseClient _client;
 
   /// Synchronizes local AppState with Supabase.
-  /// 1. Pushes local records to Supabase (upsert).
-  /// 2. Pulls remote changes from Supabase.
-  /// 3. Returns the merged AppState.
+  /// 1. Pulls remote profile and data first.
+  /// 2. Merges with local changes (never overwriting remote profile with local defaults).
+  /// 3. Pushes unpushed local changes.
+  /// 4. Returns the merged AppState.
   Future<AppState> sync(AppState localState) async {
     final user = _client.auth.currentUser;
     if (user == null) {
@@ -20,19 +21,47 @@ class SupabaseSyncService {
 
     final userId = user.id;
 
-    // 1. Push local changes (creates tf_profiles if not present for existing auth user)
-    await _pushProfile(localState, userId, user.email);
+    // 1. PULL REMOTE PROFILE & NUTRITION GOAL FIRST
+    final remoteProfile = await fetchRemoteProfile(userId);
+    final remoteGoal = await fetchRemoteNutritionGoal(userId);
+
+    UserProfile finalProfile;
+    NutritionGoal finalGoal;
+
+    if (remoteProfile != null) {
+      // Remote profile exists: adopt it and NEVER overwrite with local default "Atleta"
+      final bool localIsDefault = localState.profile == null ||
+          localState.profile!.displayName == 'Atleta' ||
+          !localState.profile!.onboardingCompleted;
+
+      if (localIsDefault || remoteProfile.onboardingCompleted) {
+        finalProfile = remoteProfile;
+        finalGoal = remoteGoal ?? localState.nutritionGoal;
+      } else {
+        // Local has real custom profile updated by user
+        finalProfile = localState.profile!;
+        finalGoal = localState.nutritionGoal;
+        await pushProfile(finalProfile, finalGoal);
+      }
+    } else {
+      // Remote profile does not exist yet: push initial local profile
+      finalProfile = localState.profile ?? _defaultProfile(userId, user.email);
+      finalGoal = localState.nutritionGoal;
+      await pushProfile(finalProfile, finalGoal);
+    }
+
+    // 2. BODY WEIGHTS: Pull remote first, then push any unpushed local entries
+    final updatedBodyMetrics =
+        await _pullBodyWeights(localState.bodyMetrics, userId);
+    await _pushBodyWeights(updatedBodyMetrics, userId);
+
+    // 3. Routines, Workout Sessions, Custom Meals, Food Logs, Water Logs
     await _pushRoutines(localState.routines, userId);
     await _pushWorkoutSessions(localState.completedSessions, userId);
     await _pushCustomMeals(localState.customMeals, userId);
     await _pushFoodLogs(localState.foodLogs, userId);
-    await _pushBodyWeights(localState.bodyMetrics, userId);
     await _pushWaterLogs(localState.waterLogs, userId);
 
-    // 2. Pull remote changes & merge
-    final updatedProfile = await _pullProfile(localState.profile, userId);
-    final updatedNutritionGoal =
-        await _pullNutritionGoal(localState.nutritionGoal, userId);
     final updatedRoutines = await _pullRoutines(localState.routines, userId);
     final updatedSessions =
         await _pullWorkoutSessions(localState.completedSessions, userId);
@@ -40,14 +69,12 @@ class SupabaseSyncService {
         await _pullCustomMeals(localState.customMeals, userId);
     final updatedFoodLogs =
         await _pullFoodLogs(localState.foodLogs, userId);
-    final updatedBodyMetrics =
-        await _pullBodyWeights(localState.bodyMetrics, userId);
     final updatedWaterLogs =
         await _pullWaterLogs(localState.waterLogs, userId);
 
     return localState.copyWith(
-      profile: updatedProfile,
-      nutritionGoal: updatedNutritionGoal,
+      profile: finalProfile,
+      nutritionGoal: finalGoal,
       routines: updatedRoutines,
       completedSessions: updatedSessions,
       customMeals: updatedMeals,
@@ -61,57 +88,87 @@ class SupabaseSyncService {
 
   // --- Push helpers ---
 
-  Future<void> _pushProfile(
-      AppState state, String userId, String? email) async {
-    final profile = state.profile ??
-        UserProfile(
-          id: userId,
-          email: email ?? '',
-          displayName: email != null && email.contains('@')
-              ? email.split('@').first
-              : 'Atleta',
-          username: email != null && email.contains('@')
-              ? email.split('@').first
-              : 'atleta',
-          bio: '',
-          photoUrl: '',
-          sex: Sex.other,
-          age: 28,
-          heightCm: 175,
-          weightKg: 75,
-          goal: FitnessGoal.recomposition,
-          level: TrainingLevel.intermediate,
-          activityLevel: ActivityLevel.moderate,
-          trainingDaysPerWeek: 4,
-          trainingTime: '18:30',
-          isPrivate: true,
-          onboardingCompleted: true,
-          exerciseLanguage: ExerciseCatalogLanguage.spanish,
-        );
+  /// Upserts user profile and nutrition goals to `tf_profiles`.
+  Future<void> pushProfile(UserProfile profile, NutritionGoal goal) async {
+    try {
+      final user = _client.auth.currentUser;
+      if (user == null) return;
+      final userId = user.id;
 
-    final goal = state.nutritionGoal;
-    await _client.from('tf_profiles').upsert({
-      'user_id': userId,
-      'display_name': profile.displayName,
-      'username': profile.username,
-      'email': email ?? profile.email,
-      'sex': profile.sex.name,
-      'age': profile.age,
-      'height_cm': profile.heightCm,
-      'weight_kg': profile.weightKg,
-      'goal': profile.goal.name,
-      'level': profile.level.name,
-      'activity_level': profile.activityLevel.name,
-      'training_days_per_week': profile.trainingDaysPerWeek,
-      'training_time': profile.trainingTime,
-      'calories_goal': goal.calories,
-      'protein_goal_g': goal.proteinG,
-      'carbs_goal_g': goal.carbsG,
-      'fat_goal_g': goal.fatG,
-      'water_goal_ml': goal.waterMl,
-      'onboarding_completed': profile.onboardingCompleted,
-      'updated_at': DateTime.now().toIso8601String(),
-    });
+      await _client.from('tf_profiles').upsert({
+        'user_id': userId,
+        'display_name': profile.displayName,
+        'username': profile.username,
+        'email': user.email ?? profile.email,
+        'bio': profile.bio,
+        'photo_url': profile.photoUrl,
+        'sex': profile.sex.name,
+        'age': profile.age,
+        'height_cm': profile.heightCm,
+        'weight_kg': profile.weightKg,
+        'goal': profile.goal.name,
+        'level': profile.level.name,
+        'activity_level': profile.activityLevel.name,
+        'training_days_per_week': profile.trainingDaysPerWeek,
+        'training_time': profile.trainingTime,
+        'calories_goal': goal.calories,
+        'protein_goal_g': goal.proteinG,
+        'carbs_goal_g': goal.carbsG,
+        'fat_goal_g': goal.fatG,
+        'water_goal_ml': goal.waterMl,
+        'onboarding_completed': profile.onboardingCompleted,
+        'updated_at': DateTime.now().toIso8601String(),
+      });
+    } catch (_) {}
+  }
+
+  /// Pushes a single body weight reading to `tf_body_weights`.
+  Future<void> pushSingleBodyWeight({
+    required double weightKg,
+    required String day,
+    String notes = '',
+  }) async {
+    try {
+      final user = _client.auth.currentUser;
+      if (user == null) return;
+      final userId = user.id;
+
+      await _client.from('tf_body_weights').upsert({
+        'id': '${userId}_$day',
+        'user_id': userId,
+        'date': day,
+        'weight_kg': weightKg,
+        'notes': notes,
+        'updated_at': DateTime.now().toIso8601String(),
+      });
+    } catch (_) {}
+  }
+
+  UserProfile _defaultProfile(String userId, String? email) {
+    return UserProfile(
+      id: userId,
+      email: email ?? '',
+      displayName: email != null && email.contains('@')
+          ? email.split('@').first
+          : 'Atleta',
+      username: email != null && email.contains('@')
+          ? email.split('@').first
+          : 'atleta',
+      bio: '',
+      photoUrl: '',
+      sex: Sex.other,
+      age: 28,
+      heightCm: 175,
+      weightKg: 75,
+      goal: FitnessGoal.recomposition,
+      level: TrainingLevel.intermediate,
+      activityLevel: ActivityLevel.moderate,
+      trainingDaysPerWeek: 4,
+      trainingTime: '18:30',
+      isPrivate: true,
+      onboardingCompleted: true,
+      exerciseLanguage: ExerciseCatalogLanguage.spanish,
+    );
   }
 
   Future<void> _pushRoutines(List<Routine> routines, String userId) async {
@@ -241,7 +298,17 @@ class SupabaseSyncService {
   Future<void> _pushBodyWeights(
       List<BodyMetric> metrics, String userId) async {
     if (metrics.isEmpty) return;
-    final payloads = metrics.map((m) {
+    // Don't push mock seed samples to remote Supabase database
+    final userMetrics = metrics.where((m) {
+      final isSeedNote = m.notes == 'Inicio de seguimiento' ||
+          m.notes == 'Buen progreso' ||
+          m.notes == 'Ajuste calórico';
+      return !isSeedNote;
+    }).toList();
+
+    if (userMetrics.isEmpty) return;
+
+    final payloads = userMetrics.map((m) {
       return {
         'id': '${userId}_${m.day}',
         'user_id': userId,
@@ -273,8 +340,7 @@ class SupabaseSyncService {
 
   // --- Pull helpers ---
 
-  Future<UserProfile?> _pullProfile(
-      UserProfile? local, String userId) async {
+  Future<UserProfile?> fetchRemoteProfile(String userId) async {
     try {
       final res = await _client
           .from('tf_profiles')
@@ -283,55 +349,39 @@ class SupabaseSyncService {
           .isFilter('deleted_at', null)
           .maybeSingle();
 
-      if (res == null) return local;
+      if (res == null) return null;
 
-      final base = local ??
-          const UserProfile(
-            id: 'remote-user',
-            email: '',
-            displayName: 'Atleta',
-            username: 'atleta',
-            bio: '',
-            photoUrl: '',
-            sex: Sex.other,
-            age: 28,
-            heightCm: 175,
-            weightKg: 75,
-            goal: FitnessGoal.recomposition,
-            level: TrainingLevel.intermediate,
-            activityLevel: ActivityLevel.moderate,
-            trainingDaysPerWeek: 4,
-            trainingTime: '18:30',
-            isPrivate: true,
-            onboardingCompleted: true,
-            exerciseLanguage: ExerciseCatalogLanguage.spanish,
-          );
+      final sexStr = res['sex'] as String?;
+      final goalStr = res['goal'] as String?;
+      final levelStr = res['level'] as String?;
+      final actStr = res['activity_level'] as String?;
 
-      return base.copyWith(
-        displayName: res['display_name'] as String? ?? base.displayName,
-        username: res['username'] as String? ?? base.username,
-        email: res['email'] as String? ?? base.email,
-        sex: Sex.values.asNameMap()[res['sex']] ?? base.sex,
-        age: (res['age'] as num?)?.toInt() ?? base.age,
-        heightCm: (res['height_cm'] as num?)?.toDouble() ?? base.heightCm,
-        weightKg: (res['weight_kg'] as num?)?.toDouble() ?? base.weightKg,
-        goal: FitnessGoal.values.asNameMap()[res['goal']] ?? base.goal,
-        level: TrainingLevel.values.asNameMap()[res['level']] ?? base.level,
-        activityLevel: ActivityLevel.values.asNameMap()[res['activity_level']] ??
-            base.activityLevel,
-        trainingDaysPerWeek: (res['training_days_per_week'] as num?)?.toInt() ??
-            base.trainingDaysPerWeek,
-        trainingTime: res['training_time'] as String? ?? base.trainingTime,
-        onboardingCompleted:
-            res['onboarding_completed'] as bool? ?? base.onboardingCompleted,
+      return UserProfile(
+        id: userId,
+        email: res['email'] as String? ?? '',
+        displayName: res['display_name'] as String? ?? 'Atleta',
+        username: res['username'] as String? ?? 'atleta',
+        bio: res['bio'] as String? ?? '',
+        photoUrl: res['photo_url'] as String? ?? '',
+        sex: Sex.values.asNameMap()[sexStr] ?? Sex.other,
+        age: (res['age'] as num?)?.toInt() ?? 28,
+        heightCm: (res['height_cm'] as num?)?.toDouble() ?? 175.0,
+        weightKg: (res['weight_kg'] as num?)?.toDouble() ?? 75.0,
+        goal: FitnessGoal.values.asNameMap()[goalStr] ?? FitnessGoal.recomposition,
+        level: TrainingLevel.values.asNameMap()[levelStr] ?? TrainingLevel.intermediate,
+        activityLevel: ActivityLevel.values.asNameMap()[actStr] ?? ActivityLevel.moderate,
+        trainingDaysPerWeek: (res['training_days_per_week'] as num?)?.toInt() ?? 4,
+        trainingTime: res['training_time'] as String? ?? '18:30',
+        isPrivate: true,
+        onboardingCompleted: res['onboarding_completed'] as bool? ?? true,
+        exerciseLanguage: ExerciseCatalogLanguage.spanish,
       );
     } catch (_) {
-      return local;
+      return null;
     }
   }
 
-  Future<NutritionGoal> _pullNutritionGoal(
-      NutritionGoal local, String userId) async {
+  Future<NutritionGoal?> fetchRemoteNutritionGoal(String userId) async {
     try {
       final res = await _client
           .from('tf_profiles')
@@ -340,19 +390,19 @@ class SupabaseSyncService {
           .eq('user_id', userId)
           .maybeSingle();
 
-      if (res == null) return local;
+      if (res == null) return null;
 
       return NutritionGoal(
-        calories: (res['calories_goal'] as num?)?.toInt() ?? local.calories,
+        calories: (res['calories_goal'] as num?)?.toInt() ?? 2400,
         proteinG:
-            (res['protein_goal_g'] as num?)?.toInt() ?? local.proteinG,
+            (res['protein_goal_g'] as num?)?.toInt() ?? 150,
         carbsG:
-            (res['carbs_goal_g'] as num?)?.toInt() ?? local.carbsG,
-        fatG: (res['fat_goal_g'] as num?)?.toInt() ?? local.fatG,
-        waterMl: (res['water_goal_ml'] as num?)?.toInt() ?? local.waterMl,
+            (res['carbs_goal_g'] as num?)?.toInt() ?? 290,
+        fatG: (res['fat_goal_g'] as num?)?.toInt() ?? 70,
+        waterMl: (res['water_goal_ml'] as num?)?.toInt() ?? 2600,
       );
     } catch (_) {
-      return local;
+      return null;
     }
   }
 
@@ -599,11 +649,20 @@ class SupabaseSyncService {
       }).toList();
 
       final map = <String, BodyMetric>{};
-      for (final m in local) {
-        map[m.day] = m;
+      // Remote entries are the source of truth for synced weights
+      for (final r in remoteList) {
+        map[r.day] = r;
       }
-      for (final m in remoteList) {
-        map[m.day] = m;
+      // Preserve local entries not yet synced, filtering out default mock seeds if remote has data
+      for (final m in local) {
+        if (!map.containsKey(m.day)) {
+          final isSeedNote = m.notes == 'Inicio de seguimiento' ||
+              m.notes == 'Buen progreso' ||
+              m.notes == 'Ajuste calórico';
+          if (remoteList.isEmpty || !isSeedNote) {
+            map[m.day] = m;
+          }
+        }
       }
       final list = map.values.toList();
       list.sort((a, b) => a.day.compareTo(b.day));

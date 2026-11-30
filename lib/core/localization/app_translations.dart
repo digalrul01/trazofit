@@ -210,7 +210,7 @@ class AppTranslations {
   String get duration => isEnglish ? 'Duration' : 'Duración';
   String get sets => isEnglish ? 'Sets' : 'Series';
   String get personalRecords => isEnglish ? 'Records' : 'Récords';
-  String get logWeight => isEnglish ? 'Log weight' : 'Registrar peso';
+  String get logWeight => isEnglish ? 'Manual' : 'Manual';
   String get weightEvolution =>
       isEnglish ? 'Body weight evolution' : 'Evolución de peso corporal';
   String get noWeightRecordsTitle =>
