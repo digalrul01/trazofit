@@ -61,12 +61,11 @@ void main() {
   });
 
   group('WelcomePage', () {
-    testWidgets('renders TrazoFit brand and action buttons in Spanish', (tester) async {
+    testWidgets('renders action buttons in Spanish without duplicate header', (tester) async {
       await tester.pumpWidget(buildTestApp(const WelcomePage()));
       await tester.pump();
 
-      expect(find.text('TRAZOFIT', findRichText: true), findsOneWidget);
-      expect(find.text('Entrena. Registra. Progresa.'), findsOneWidget);
+      expect(find.text('TRAZOFIT'), findsNothing);
       expect(find.text('Registrarse con correo'), findsOneWidget);
       expect(find.text('Continuar en modo local'), findsOneWidget);
       expect(find.text('¿Ya tienes cuenta? '), findsOneWidget);

@@ -47,66 +47,28 @@ class WelcomePage extends ConsumerWidget {
               },
             ),
 
-            // ── 2. Overlay de contraste vertical ───────────────────────────
+            // ── 2. Overlay de contraste vertical (zona inferior para botones) ──
             Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Colors.black.withValues(alpha: 0.85),
                     Colors.transparent,
+                    Colors.black.withValues(alpha: 0.3),
                     Colors.black.withValues(alpha: 0.95),
                   ],
-                  stops: const [0.0, 0.45, 0.85],
+                  stops: const [0.0, 0.55, 0.85],
                 ),
               ),
             ),
 
-            // ── 3. Contenido (Header arriba y Acciones abajo) ───────────────
+            // ── 3. Contenido (Bloque de acciones inferior) ─────────────────
             SafeArea(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
                 child: Column(
                   children: [
-                    const SizedBox(height: AppSpacing.xxl),
-
-                    // Cabecera: Wordmark tipográfico centrado ("TRAZO" en blanco + "FIT" en primary)
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: 'TRAZO',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: Colors.white,
-                              fontSize: 32,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 4.5,
-                            ),
-                          ),
-                          TextSpan(
-                            text: 'FIT',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: AppColors.primary,
-                              fontSize: 32,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 4.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      tr.welcomeTagline,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white.withValues(alpha: 0.75),
-                      ),
-                    ),
-
                     const Spacer(),
 
                     // Bloque de acciones inferior
