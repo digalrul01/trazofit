@@ -467,6 +467,29 @@ class AppTranslations {
   String get scanAnother => isEnglish ? 'Scan another' : 'Escanear otro';
   String get addToDiary => isEnglish ? 'Add to diary' : 'Añadir al diario';
 
+  // --- Welcome & Auth ---
+  String get welcomeTagline =>
+      isEnglish ? 'Train. Track. Progress.' : 'Entrena. Registra. Progresa.';
+  String get signUpWithEmail =>
+      isEnglish ? 'Sign up with email' : 'Registrarse con correo';
+  String get continueOffline =>
+      isEnglish ? 'Continue in offline mode' : 'Continuar en modo local';
+  String get alreadyHaveAccount =>
+      isEnglish ? 'Already have an account? ' : '¿Ya tienes cuenta? ';
+  String get dontHaveAccount =>
+      isEnglish ? "Don't have an account? " : '¿No tienes cuenta? ';
+  String get logInAction => isEnglish ? 'Log in' : 'Iniciar sesión';
+  String get signUpAction => isEnglish ? 'Sign up free' : 'Regístrate gratis';
+  String get emailLabel => isEnglish ? 'Email address' : 'Correo electrónico';
+  String get passwordLabel =>
+      isEnglish ? 'Password (at least 6 chars)' : 'Contraseña (mínimo 6 caracteres)';
+  String get signInSubtitle => isEnglish
+      ? 'Sign in to sync your progress and keep your data safe in the cloud.'
+      : 'Inicia sesión para sincronizar tus progresos y mantener tus datos seguros.';
+  String get signUpSubtitle => isEnglish
+      ? 'Create your account to back up workouts, routines, and nutrition.'
+      : 'Crea tu cuenta para respaldar tus entrenos, rutinas y nutrición en la nube.';
+
   String foodScoringModeName(FoodScoringMode mode) => switch (mode) {
         FoodScoringMode.normal => foodQualityModeNormal,
         FoodScoringMode.fitness => foodQualityModeFitness,

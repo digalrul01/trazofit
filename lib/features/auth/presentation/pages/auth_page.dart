@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 
 class AuthPage extends ConsumerStatefulWidget {
-  const AuthPage({super.key});
+  const AuthPage({
+    super.key,
+    this.initialRegisterMode = false,
+  });
+
+  final bool initialRegisterMode;
 
   @override
   ConsumerState<AuthPage> createState() => _AuthPageState();
@@ -18,9 +25,15 @@ class AuthPage extends ConsumerStatefulWidget {
 class _AuthPageState extends ConsumerState<AuthPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  bool _registerMode = false;
+  late bool _registerMode;
   bool _loading = false;
   bool _obscurePassword = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _registerMode = widget.initialRegisterMode;
+  }
 
   @override
   void dispose() {
@@ -32,14 +45,30 @@ class _AuthPageState extends ConsumerState<AuthPage> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(trazofitControllerProvider);
+    final tr = context.tr;
 
     return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          tooltip: tr.isEnglish ? 'Back' : 'Volver',
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go(AppRoutes.welcome);
+            }
+          },
+        ),
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.lg,
-              vertical: AppSpacing.xl,
+              vertical: AppSpacing.md,
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
@@ -47,21 +76,22 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Center(child: PepeMark(size: 76)),
+                  const Center(child: PepeMark(size: 72)),
                   const SizedBox(height: AppSpacing.md),
                   Text(
-                    'TrazoFit',
+                    _registerMode
+                        ? (tr.isEnglish ? 'Create account' : 'Crear cuenta')
+                        : (tr.isEnglish ? 'Welcome back' : 'Iniciar sesión'),
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.5,
-                        ),
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.5,
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
-                    _registerMode
-                        ? 'Crea tu cuenta para respaldar tus entrenos, rutinas y nutrición en la nube.'
-                        : 'Inicia sesión para sincronizar tus progresos y mantener tus datos seguros.',
+                    _registerMode ? tr.signUpSubtitle : tr.signInSubtitle,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: AppColors.textSecondary,
@@ -70,7 +100,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                   const SizedBox(height: AppSpacing.xl),
                   AppTextField(
                     controller: _emailController,
-                    label: 'Correo electrónico',
+                    label: tr.emailLabel,
                     keyboardType: TextInputType.emailAddress,
                   ),
                   const SizedBox(height: AppSpacing.md),
@@ -78,7 +108,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                     controller: _passwordController,
                     obscureText: _obscurePassword,
                     decoration: InputDecoration(
-                      labelText: 'Contraseña (mínimo 6 caracteres)',
+                      labelText: tr.passwordLabel,
                       suffixIcon: IconButton(
                         icon: Icon(
                           _obscurePassword
@@ -138,9 +168,11 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                     Container(
                       padding: const EdgeInsets.all(AppSpacing.md),
                       decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(AppRadius.lg),
-                        border: Border.all(color: AppColors.border),
+                        color: AppColors.primary.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(
+                          color: AppColors.primary.withValues(alpha: 0.2),
+                        ),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -189,18 +221,23 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                     ),
                   ],
                   const SizedBox(height: AppSpacing.lg),
-                  FilledButton(
-                    onPressed: _loading ? null : _submit,
-                    child: _loading
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : Text(_registerMode ? 'Crear cuenta' : 'Iniciar sesión'),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _loading ? null : _submit,
+                      child: _loading
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Text(_registerMode
+                              ? (tr.isEnglish ? 'Create account' : 'Crear cuenta')
+                              : tr.logInAction),
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   TextButton(
@@ -213,21 +250,15 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                           },
                     child: Text(
                       _registerMode
-                          ? '¿Ya tienes una cuenta? Inicia sesión'
-                          : '¿No tienes cuenta? Regístrate gratis',
+                          ? (tr.isEnglish
+                              ? 'Already have an account? Log in'
+                              : '¿Ya tienes una cuenta? Inicia sesión')
+                          : (tr.isEnglish
+                              ? "Don't have an account? Sign up free"
+                              : '¿No tienes cuenta? Regístrate gratis'),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  const Divider(),
-                  const SizedBox(height: AppSpacing.xs),
-                  TextButton.icon(
-                    onPressed: _loading ? null : _continueOffline,
-                    icon: const Icon(Icons.offline_bolt_outlined, size: 18),
-                    label: const Text('Continuar en modo local (sin cuenta)'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.textSecondary,
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -243,14 +274,25 @@ class _AuthPageState extends ConsumerState<AuthPage> {
 
     if (email.isEmpty || !email.contains('@')) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Introduce un correo electrónico válido.')),
+        SnackBar(
+          content: Text(
+            context.tr.isEnglish
+                ? 'Please enter a valid email address.'
+                : 'Introduce un correo electrónico válido.',
+          ),
+        ),
       );
       return;
     }
     if (password.length < 6) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('La contraseña debe tener al menos 6 caracteres.')),
+        SnackBar(
+          content: Text(
+            context.tr.isEnglish
+                ? 'Password must be at least 6 characters.'
+                : 'La contraseña debe tener al menos 6 caracteres.',
+          ),
+        ),
       );
       return;
     }
@@ -285,11 +327,6 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       setState(() => _loading = false);
       _goNext();
     }
-  }
-
-  void _continueOffline() {
-    ref.read(trazofitControllerProvider.notifier).continueInOfflineMode();
-    _goNext();
   }
 
   void _goNext() {

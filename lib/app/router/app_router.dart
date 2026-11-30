@@ -2,7 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/presentation/pages/auth_page.dart';
-import '../../features/auth/presentation/pages/startup_page.dart';
+import '../../features/auth/presentation/pages/splash_page.dart';
+import '../../features/auth/presentation/pages/welcome_page.dart';
 import '../../features/exercises/presentation/pages/exercises_pages.dart';
 import '../../features/history/presentation/pages/history_page.dart';
 import '../../features/home/presentation/pages/app_shell.dart';
@@ -20,6 +21,7 @@ import '../../core/models/app_models.dart';
 
 abstract final class AppRoutes {
   static const splash = '/splash';
+  static const welcome = '/welcome';
   static const auth = '/auth';
   static const onboarding = '/onboarding';
   static const home = '/app/home';
@@ -47,11 +49,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: AppRoutes.splash,
-        builder: (context, state) => const StartupPage(),
+        builder: (context, state) => const SplashPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.welcome,
+        builder: (context, state) => const WelcomePage(),
       ),
       GoRoute(
         path: AppRoutes.auth,
-        builder: (context, state) => const AuthPage(),
+        builder: (context, state) {
+          final extra = state.extra as Map<String, dynamic>?;
+          final register = extra?['register'] as bool? ?? false;
+          return AuthPage(initialRegisterMode: register);
+        },
       ),
       GoRoute(
         path: AppRoutes.onboarding,
