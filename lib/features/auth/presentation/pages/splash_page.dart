@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../app/router/app_router.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
@@ -28,7 +29,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 900),
+      duration: const Duration(milliseconds: 700),
     );
 
     _fadeAnimation = CurvedAnimation(
@@ -87,37 +88,72 @@ class _SplashPageState extends ConsumerState<SplashPage>
       }
     });
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    const lightSplashBg = AppColors.lightBackground;
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light.copyWith(
+      value: (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+          .copyWith(
         statusBarColor: Colors.transparent,
-        systemNavigationBarColor: Colors.black,
+        systemNavigationBarColor: isDark ? Colors.black : lightSplashBg,
       ),
       child: Scaffold(
-        backgroundColor: Colors.black,
-        body: Center(
-          child: FadeTransition(
-            opacity: _fadeAnimation,
-            child: ScaleTransition(
-              scale: _scaleAnimation,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const PepeMark(size: 92),
-                  const SizedBox(height: 20),
-                  Text(
-                    'TRAZOFIT',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 4.5,
-                      color: Colors.white,
+        backgroundColor: isDark ? Colors.black : lightSplashBg,
+        body: isDark
+            ? Center(
+                child: FadeTransition(
+                  opacity: _fadeAnimation,
+                  child: ScaleTransition(
+                    scale: _scaleAnimation,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const PepeMark(size: 92),
+                        const SizedBox(height: 20),
+                        Text(
+                          'TRAZOFIT',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 4.5,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
+                ),
+              )
+            : FadeTransition(
+                opacity: _fadeAnimation,
+                child: SizedBox.expand(
+                  child: Image.asset(
+                    'assets/images/pepe_splash_light.jpg',
+                    fit: BoxFit.contain,
+                    alignment: Alignment.center,
+                    errorBuilder: (context, error, stackTrace) {
+                      return Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const PepeMark(size: 92),
+                            const SizedBox(height: 20),
+                            Text(
+                              'TRAZOFIT',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 28,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 4.5,
+                                color: AppColors.ink,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
               ),
-            ),
-          ),
-        ),
       ),
     );
   }

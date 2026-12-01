@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:trazofit/app/theme/app_theme.dart';
 import 'package:trazofit/core/localization/app_translations.dart';
 import 'package:trazofit/core/models/app_models.dart';
 import 'package:trazofit/features/auth/presentation/pages/auth_page.dart';
@@ -25,7 +26,11 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  Widget buildTestApp(Widget child, {AppState? state}) {
+  Widget buildTestApp(
+    Widget child, {
+    AppState? state,
+    ThemeMode themeMode = ThemeMode.light,
+  }) {
     return ProviderScope(
       overrides: [
         trazofitControllerProvider.overrideWith((ref) {
@@ -33,6 +38,9 @@ void main() {
         }),
       ],
       child: MaterialApp(
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        themeMode: themeMode,
         locale: const Locale('es'),
         localizationsDelegates: const [
           AppTranslations.delegate,
@@ -50,8 +58,28 @@ void main() {
   }
 
   group('SplashPage', () {
-    testWidgets('renders pure black background and TRAZOFIT wordmark', (tester) async {
-      await tester.pumpWidget(buildTestApp(const SplashPage()));
+    testWidgets('renders light splash asset on #F7F4EB background in light mode',
+        (tester) async {
+      await tester.pumpWidget(
+        buildTestApp(const SplashPage(), themeMode: ThemeMode.light),
+      );
+      await tester.pump();
+
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+      expect(scaffold.backgroundColor, equals(const Color(0xFFF7F4EB)));
+      final image = tester.widget<Image>(find.byType(Image));
+      expect(
+        image.image,
+        equals(const AssetImage('assets/images/pepe_splash_light.jpg')),
+      );
+      expect(image.fit, equals(BoxFit.contain));
+    });
+
+    testWidgets('renders pure black background and TRAZOFIT wordmark in dark mode',
+        (tester) async {
+      await tester.pumpWidget(
+        buildTestApp(const SplashPage(), themeMode: ThemeMode.dark),
+      );
       await tester.pump();
 
       expect(find.text('TRAZOFIT'), findsOneWidget);
