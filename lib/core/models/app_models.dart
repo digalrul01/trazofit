@@ -1265,6 +1265,7 @@ class NutritionGoal {
     required this.fatG,
     required this.carbsG,
     required this.waterMl,
+    this.isCustom = false,
   });
 
   final int calories;
@@ -1272,6 +1273,7 @@ class NutritionGoal {
   final int fatG;
   final int carbsG;
   final int waterMl;
+  final bool isCustom;
 
   NutritionGoal copyWith({
     int? calories,
@@ -1279,6 +1281,7 @@ class NutritionGoal {
     int? fatG,
     int? carbsG,
     int? waterMl,
+    bool? isCustom,
   }) {
     return NutritionGoal(
       calories: calories ?? this.calories,
@@ -1286,6 +1289,7 @@ class NutritionGoal {
       fatG: fatG ?? this.fatG,
       carbsG: carbsG ?? this.carbsG,
       waterMl: waterMl ?? this.waterMl,
+      isCustom: isCustom ?? this.isCustom,
     );
   }
 
@@ -1296,6 +1300,7 @@ class NutritionGoal {
       'fatG': fatG,
       'carbsG': carbsG,
       'waterMl': waterMl,
+      'isCustom': isCustom,
     };
   }
 
@@ -1306,6 +1311,7 @@ class NutritionGoal {
       fatG: (json['fatG'] as num?)?.toInt() ?? 70,
       carbsG: (json['carbsG'] as num?)?.toInt() ?? 290,
       waterMl: (json['waterMl'] as num?)?.toInt() ?? 2600,
+      isCustom: json['isCustom'] as bool? ?? false,
     );
   }
 }

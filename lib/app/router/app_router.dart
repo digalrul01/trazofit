@@ -188,9 +188,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.foodScanner,
         builder: (context, state) {
-          final rateOnly = state.extra == true ||
-              (state.extra is Map && (state.extra as Map)['rateOnly'] == true);
-          return FoodScannerPage(rateOnly: rateOnly);
+          final extra = state.extra;
+          final rateOnly = extra == true ||
+              (extra is Map && extra['rateOnly'] == true);
+          final returnProduct =
+              extra is Map && extra['returnProduct'] == true;
+          return FoodScannerPage(
+            rateOnly: rateOnly,
+            returnProduct: returnProduct,
+          );
         },
       ),
       GoRoute(

@@ -572,6 +572,33 @@ class AppTranslations {
   String kcalOverText(int kcal) =>
       isEnglish ? '$kcal kcal over' : '$kcal kcal de más';
 
+  // --- Custom Nutrition Goals (Edit Profile) ---
+  String get nutritionGoalsSectionTitle =>
+      isEnglish ? 'Nutrition targets' : 'Objetivos nutricionales';
+  String get nutritionGoalsSectionSubtitle => isEnglish
+      ? 'Customize your daily calories and macros or recalculate them automatically.'
+      : 'Personaliza tus calorías y macros diarios o recálculalos automáticamente.';
+  String get caloriesKcalLabel =>
+      isEnglish ? 'Calories (kcal)' : 'Calorías (kcal)';
+  String get proteinGramsLabel => isEnglish ? 'Protein (g)' : 'Proteína (g)';
+  String get carbsGramsLabel =>
+      isEnglish ? 'Carbohydrates (g)' : 'Carbohidratos (g)';
+  String get fatGramsLabel => isEnglish ? 'Fat (g)' : 'Grasas (g)';
+  String get autoRecalculateMacros =>
+      isEnglish ? 'Auto recalculate' : 'Recalcular automático';
+
+  // --- Ingredient Modal ---
+  String get searchOpenFoodFactsHint => isEnglish
+      ? 'Search Open Food Facts...'
+      : 'Buscar en Open Food Facts...';
+  String get scanBarcodeTooltip =>
+      isEnglish ? 'Scan barcode' : 'Escanear código de barras';
+  String get macrosPer100g =>
+      isEnglish ? 'Macros per 100 g' : 'Macros por 100 g';
+  String get proteinShortLabel => 'Prot (g)';
+  String get carbsShortLabel => 'Carbs (g)';
+  String get fatShortLabel => isEnglish ? 'Fat (g)' : 'Grasas (g)';
+
   String foodScoringModeName(FoodScoringMode mode) => switch (mode) {
         FoodScoringMode.normal => foodQualityModeNormal,
         FoodScoringMode.fitness => foodQualityModeFitness,

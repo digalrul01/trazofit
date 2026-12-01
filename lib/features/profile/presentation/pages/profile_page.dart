@@ -271,6 +271,10 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   late final TextEditingController _weight;
   late final TextEditingController _trainingDays;
   late final TextEditingController _trainingTime;
+  late final TextEditingController _caloriesCtrl;
+  late final TextEditingController _proteinCtrl;
+  late final TextEditingController _carbsCtrl;
+  late final TextEditingController _fatCtrl;
   final _picker = ImagePicker();
   Sex _sex = Sex.other;
   FitnessGoal _goal = FitnessGoal.recomposition;
@@ -278,11 +282,14 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   ActivityLevel _activityLevel = ActivityLevel.moderate;
   String _photoPath = '';
   bool _savingPhoto = false;
+  bool _hasCustomMacros = false;
 
   @override
   void initState() {
     super.initState();
-    final profile = ref.read(trazofitControllerProvider).profile;
+    final appState = ref.read(trazofitControllerProvider);
+    final profile = appState.profile;
+    final goal = appState.nutritionGoal;
     _name = TextEditingController(text: profile?.displayName ?? '');
     _username = TextEditingController(text: profile?.username ?? '');
     _bio = TextEditingController(text: profile?.bio ?? '');
@@ -299,6 +306,11 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     _trainingTime = TextEditingController(
       text: profile?.trainingTime ?? '18:30',
     );
+    _caloriesCtrl = TextEditingController(text: '${goal.calories}');
+    _proteinCtrl = TextEditingController(text: '${goal.proteinG}');
+    _carbsCtrl = TextEditingController(text: '${goal.carbsG}');
+    _fatCtrl = TextEditingController(text: '${goal.fatG}');
+    _hasCustomMacros = goal.isCustom;
     _sex = profile?.sex ?? Sex.other;
     _goal = profile?.goal ?? FitnessGoal.recomposition;
     _level = profile?.level ?? TrainingLevel.intermediate;
@@ -316,7 +328,47 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     _weight.dispose();
     _trainingDays.dispose();
     _trainingTime.dispose();
+    _caloriesCtrl.dispose();
+    _proteinCtrl.dispose();
+    _carbsCtrl.dispose();
+    _fatCtrl.dispose();
     super.dispose();
+  }
+
+  UserProfile _buildDraftProfile(UserProfile profile) {
+    return profile.copyWith(
+      displayName: _name.text.trim(),
+      username: _username.text.trim(),
+      photoUrl: _photoPath.trim(),
+      bio: _bio.text.trim(),
+      sex: _sex,
+      age: int.tryParse(_age.text) ?? profile.age,
+      heightCm:
+          double.tryParse(_height.text.replaceAll(',', '.')) ?? profile.heightCm,
+      weightKg:
+          double.tryParse(_weight.text.replaceAll(',', '.')) ?? profile.weightKg,
+      goal: _goal,
+      level: _level,
+      activityLevel: _activityLevel,
+      trainingDaysPerWeek:
+          int.tryParse(_trainingDays.text) ?? profile.trainingDaysPerWeek,
+      trainingTime: _trainingTime.text.trim().isEmpty
+          ? profile.trainingTime
+          : _trainingTime.text.trim(),
+      exerciseLanguage: profile.exerciseLanguage,
+      isPrivate: true,
+    );
+  }
+
+  void _recalculateMacros(UserProfile profile) {
+    final calculated = calculateNutritionGoal(_buildDraftProfile(profile));
+    setState(() {
+      _caloriesCtrl.text = '${calculated.calories}';
+      _proteinCtrl.text = '${calculated.proteinG}';
+      _carbsCtrl.text = '${calculated.carbsG}';
+      _fatCtrl.text = '${calculated.fatG}';
+      _hasCustomMacros = false;
+    });
   }
 
   @override
@@ -372,7 +424,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             const SizedBox(height: AppSpacing.xl),
             const AppSectionHeader(
               title: 'Datos físicos y objetivos',
-              subtitle: 'Al guardar, se recalcularán automáticamente tus calorías y macros.',
+              subtitle: 'Tus medidas y objetivo sirven de base para calcular calorías y macros.',
             ),
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<Sex>(
@@ -457,41 +509,100 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
               ],
             ),
             const SizedBox(height: AppSpacing.xl),
+            AppSectionHeader(
+              title: context.tr.nutritionGoalsSectionTitle,
+              subtitle: context.tr.nutritionGoalsSectionSubtitle,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              children: [
+                Expanded(
+                  child: AppTextField(
+                    controller: _caloriesCtrl,
+                    label: context.tr.caloriesKcalLabel,
+                    keyboardType: TextInputType.number,
+                    onChanged: (_) => setState(() => _hasCustomMacros = true),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: AppTextField(
+                    controller: _proteinCtrl,
+                    label: context.tr.proteinGramsLabel,
+                    keyboardType: TextInputType.number,
+                    onChanged: (_) => setState(() => _hasCustomMacros = true),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              children: [
+                Expanded(
+                  child: AppTextField(
+                    controller: _carbsCtrl,
+                    label: context.tr.carbsGramsLabel,
+                    keyboardType: TextInputType.number,
+                    onChanged: (_) => setState(() => _hasCustomMacros = true),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: AppTextField(
+                    controller: _fatCtrl,
+                    label: context.tr.fatGramsLabel,
+                    keyboardType: TextInputType.number,
+                    onChanged: (_) => setState(() => _hasCustomMacros = true),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: profile == null ? null : () => _recalculateMacros(profile),
+                icon: const Icon(Icons.calculate_outlined),
+                label: Text(context.tr.autoRecalculateMacros),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xl),
             FilledButton(
               onPressed: profile == null
                   ? null
                   : () async {
+                      final updatedProfile = _buildDraftProfile(profile);
+                      final autoGoal = calculateNutritionGoal(updatedProfile);
+                      final nextGoal = _hasCustomMacros
+                          ? NutritionGoal(
+                              calories: (int.tryParse(_caloriesCtrl.text.trim()) ??
+                                      autoGoal.calories)
+                                  .clamp(0, 20000),
+                              proteinG: (int.tryParse(_proteinCtrl.text.trim()) ??
+                                      autoGoal.proteinG)
+                                  .clamp(0, 2000),
+                              carbsG: (int.tryParse(_carbsCtrl.text.trim()) ??
+                                      autoGoal.carbsG)
+                                  .clamp(0, 2000),
+                              fatG: (int.tryParse(_fatCtrl.text.trim()) ??
+                                      autoGoal.fatG)
+                                  .clamp(0, 2000),
+                              waterMl: autoGoal.waterMl,
+                              isCustom: true,
+                            )
+                          : autoGoal;
                       await ref.read(trazofitControllerProvider.notifier).updateProfile(
-                            profile.copyWith(
-                              displayName: _name.text.trim(),
-                              username: _username.text.trim(),
-                              photoUrl: _photoPath.trim(),
-                              bio: _bio.text.trim(),
-                              sex: _sex,
-                              age: int.tryParse(_age.text) ?? profile.age,
-                              heightCm:
-                                  double.tryParse(_height.text.replaceAll(',', '.')) ??
-                                      profile.heightCm,
-                              weightKg:
-                                  double.tryParse(_weight.text.replaceAll(',', '.')) ??
-                                      profile.weightKg,
-                              goal: _goal,
-                              level: _level,
-                              activityLevel: _activityLevel,
-                              trainingDaysPerWeek:
-                                  int.tryParse(_trainingDays.text) ??
-                                      profile.trainingDaysPerWeek,
-                              trainingTime: _trainingTime.text.trim().isEmpty
-                                  ? profile.trainingTime
-                                  : _trainingTime.text.trim(),
-                              exerciseLanguage: profile.exerciseLanguage,
-                              isPrivate: true,
-                            ),
+                            updatedProfile,
+                            nutritionGoal: nextGoal,
                           );
-                      if (!mounted) return;
-                      context.pop();
+                      if (!context.mounted) return;
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        context.go(AppRoutes.profile);
+                      }
                     },
-              child: const Text('Guardar cambios'),
+              child: Text(context.tr.saveChanges),
             ),
           ],
         ),

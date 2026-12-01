@@ -466,17 +466,23 @@ class TrazofitController extends StateNotifier<AppState> {
     }
   }
 
-  Future<void> updateProfile(UserProfile profile) async {
-    final nutritionGoal = calculateNutritionGoal(profile);
+  Future<void> updateProfile(
+    UserProfile profile, {
+    NutritionGoal? nutritionGoal,
+  }) async {
+    final nextGoal = nutritionGoal ??
+        (state.nutritionGoal.isCustom
+            ? state.nutritionGoal
+            : calculateNutritionGoal(profile));
     state = state.copyWith(
       profile: profile,
-      nutritionGoal: nutritionGoal,
-      habits: _syncNutritionHabitTargets(state.habits, nutritionGoal),
+      nutritionGoal: nextGoal,
+      habits: _syncNutritionHabitTargets(state.habits, nextGoal),
       clearError: true,
     );
     await _persist();
     if (_syncService != null && state.isAuthenticated) {
-      unawaited(_syncService.pushProfile(profile, nutritionGoal));
+      unawaited(_syncService.pushProfile(profile, nextGoal));
     }
   }
 
@@ -982,7 +988,9 @@ class TrazofitController extends StateNotifier<AppState> {
 
     final latestWeight = metrics.isNotEmpty ? metrics.last.weightKg : weightKg;
     final profile = (state.profile ?? _newProfile(email: 'user@trazofit.local', name: 'Atleta')).copyWith(weightKg: latestWeight);
-    final nutritionGoal = calculateNutritionGoal(profile);
+    final nutritionGoal = state.nutritionGoal.isCustom
+        ? state.nutritionGoal
+        : calculateNutritionGoal(profile);
     state = state.copyWith(
       bodyMetrics: metrics,
       profile: profile,
@@ -1015,8 +1023,9 @@ class TrazofitController extends StateNotifier<AppState> {
         ? metrics.last.weightKg
         : (state.profile?.weightKg ?? 0.0);
     final profile = state.profile?.copyWith(weightKg: latestWeight);
-    final nutritionGoal =
-        profile == null ? state.nutritionGoal : calculateNutritionGoal(profile);
+    final nutritionGoal = (profile == null || state.nutritionGoal.isCustom)
+        ? state.nutritionGoal
+        : calculateNutritionGoal(profile);
     state = state.copyWith(
       bodyMetrics: metrics,
       profile: profile,
@@ -1566,6 +1575,12 @@ class TrazofitController extends StateNotifier<AppState> {
       return '$hours:$minutes:$seconds';
     }
     return '$minutes:$seconds';
+  }
+
+  @override
+  void dispose() {
+    _syncTimer?.cancel();
+    super.dispose();
   }
 }
 

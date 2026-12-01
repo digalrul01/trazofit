@@ -11,6 +11,7 @@ import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 import '../../data/open_food_facts_service.dart';
+import 'food_tracking_pages.dart';
 
 /// Biblioteca personal "Mis Comidas" (plantillas reutilizables)
 class CustomMealsPage extends ConsumerStatefulWidget {
@@ -781,9 +782,14 @@ class _StatItem extends StatelessWidget {
 
 /// Editor de Comida Personalizada: Por ingredientes o Manual directo
 class CustomMealEditorPage extends ConsumerStatefulWidget {
-  const CustomMealEditorPage({super.key, this.initialMeal});
+  const CustomMealEditorPage({
+    super.key,
+    this.initialMeal,
+    this.scanIngredientProduct,
+  });
 
   final CustomMeal? initialMeal;
+  final Future<FoodProduct?> Function(BuildContext context)? scanIngredientProduct;
 
   @override
   ConsumerState<CustomMealEditorPage> createState() =>
@@ -983,12 +989,18 @@ class _CustomMealEditorPageState extends ConsumerState<CustomMealEditorPage> {
               segments: const [
                 ButtonSegment(
                   value: false,
-                  label: Text('Por ingredientes'),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('Por ingredientes'),
+                  ),
                   icon: Icon(Icons.list_alt_rounded),
                 ),
                 ButtonSegment(
                   value: true,
-                  label: Text('Manual directo'),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('Manual directo'),
+                  ),
                   icon: Icon(Icons.edit_note_rounded),
                 ),
               ],
@@ -1004,13 +1016,20 @@ class _CustomMealEditorPageState extends ConsumerState<CustomMealEditorPage> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Ingredientes (${_ingredients.length})',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
+                  Expanded(
+                    child: Text(
+                      'Ingredientes (${_ingredients.length})',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: AppSpacing.sm),
                   FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                    ),
                     onPressed: _openAddIngredientSheet,
                     icon: const Icon(Icons.add, size: 18),
                     label: const Text('Añadir'),
@@ -1211,6 +1230,7 @@ class _CustomMealEditorPageState extends ConsumerState<CustomMealEditorPage> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) => _AddIngredientModal(
+        scanIngredientProduct: widget.scanIngredientProduct,
         onAdd: (ingredient) {
           setState(() => _ingredients.add(ingredient));
         },
@@ -1271,9 +1291,13 @@ class _CustomMealEditorPageState extends ConsumerState<CustomMealEditorPage> {
 
 /// Modal para añadir un ingrediente buscando o metiendo a mano
 class _AddIngredientModal extends ConsumerStatefulWidget {
-  const _AddIngredientModal({required this.onAdd});
+  const _AddIngredientModal({
+    required this.onAdd,
+    this.scanIngredientProduct,
+  });
 
   final ValueChanged<CustomMealIngredient> onAdd;
+  final Future<FoodProduct?> Function(BuildContext context)? scanIngredientProduct;
 
   @override
   ConsumerState<_AddIngredientModal> createState() => _AddIngredientModalState();
@@ -1321,6 +1345,20 @@ class _AddIngredientModalState extends ConsumerState<_AddIngredientModal> {
     }
   }
 
+  Future<void> _scanBarcode() async {
+    final override = widget.scanIngredientProduct;
+    final scanned = override != null
+        ? await override(context)
+        : await Navigator.of(context).push<FoodProduct>(
+            MaterialPageRoute(
+              builder: (_) => const FoodScannerPage(returnProduct: true),
+            ),
+          );
+    if (scanned != null && mounted) {
+      _selectProduct(scanned);
+    }
+  }
+
   void _selectProduct(FoodProduct product) {
     setState(() {
       _selectedProduct = product;
@@ -1336,6 +1374,7 @@ class _AddIngredientModalState extends ConsumerState<_AddIngredientModal> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final tr = context.tr;
     final recent = ref.watch(trazofitControllerProvider).recentFoods;
 
     return Padding(
@@ -1353,10 +1392,12 @@ class _AddIngredientModalState extends ConsumerState<_AddIngredientModal> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Añadir ingrediente',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
+                Expanded(
+                  child: Text(
+                    'Añadir ingrediente',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
                 IconButton(
@@ -1367,25 +1408,29 @@ class _AddIngredientModalState extends ConsumerState<_AddIngredientModal> {
             ),
             const SizedBox(height: AppSpacing.sm),
 
-            if (_selectedProduct == null) ...[
-              TextField(
-                controller: _searchCtrl,
-                decoration: InputDecoration(
-                  hintText: 'Buscar en Open Food Facts...',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: _isSearching
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: Padding(
-                            padding: EdgeInsets.all(12),
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        )
-                      : null,
-                ),
-                onSubmitted: _search,
+            TextField(
+              controller: _searchCtrl,
+              decoration: InputDecoration(
+                hintText: tr.searchOpenFoodFactsHint,
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _isSearching
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: Padding(
+                          padding: EdgeInsets.all(12),
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : IconButton(
+                        tooltip: tr.scanBarcodeTooltip,
+                        icon: const Icon(Icons.qr_code_scanner),
+                        onPressed: _scanBarcode,
+                      ),
               ),
+              onSubmitted: _search,
+            ),
+            if (_selectedProduct == null) ...[
               if (_searchResults.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 ConstrainedBox(
@@ -1432,7 +1477,8 @@ class _AddIngredientModalState extends ConsumerState<_AddIngredientModal> {
                 Expanded(
                   child: TextField(
                     controller: _gramsCtrl,
-                    keyboardType: TextInputType.number,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
                     decoration: const InputDecoration(
                       labelText: 'Cantidad *',
                       suffixText: 'g',
@@ -1443,7 +1489,8 @@ class _AddIngredientModalState extends ConsumerState<_AddIngredientModal> {
                 Expanded(
                   child: TextField(
                     controller: _calCtrl,
-                    keyboardType: TextInputType.number,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
                     decoration: const InputDecoration(
                       labelText: 'Kcal / 100g *',
                       suffixText: 'kcal',
@@ -1453,15 +1500,22 @@ class _AddIngredientModalState extends ConsumerState<_AddIngredientModal> {
               ],
             ),
             const SizedBox(height: AppSpacing.md),
+            Text(
+              tr.macrosPer100g,
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
             Row(
               children: [
                 Expanded(
                   child: TextField(
                     controller: _protCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Prot / 100g',
-                      suffixText: 'g',
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                      labelText: tr.proteinShortLabel,
                     ),
                   ),
                 ),
@@ -1469,10 +1523,10 @@ class _AddIngredientModalState extends ConsumerState<_AddIngredientModal> {
                 Expanded(
                   child: TextField(
                     controller: _carbsCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Carb / 100g',
-                      suffixText: 'g',
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                      labelText: tr.carbsShortLabel,
                     ),
                   ),
                 ),
@@ -1480,10 +1534,10 @@ class _AddIngredientModalState extends ConsumerState<_AddIngredientModal> {
                 Expanded(
                   child: TextField(
                     controller: _fatCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Grasa / 100g',
-                      suffixText: 'g',
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                      labelText: tr.fatShortLabel,
                     ),
                   ),
                 ),

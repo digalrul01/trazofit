@@ -26,9 +26,11 @@ class FoodScannerPage extends ConsumerStatefulWidget {
   const FoodScannerPage({
     super.key,
     this.rateOnly = false,
+    this.returnProduct = false,
   });
 
   final bool rateOnly;
+  final bool returnProduct;
 
   @override
   ConsumerState<FoodScannerPage> createState() => _FoodScannerPageState();
@@ -53,8 +55,15 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () =>
-              context.canPop() ? context.pop() : context.go(AppRoutes.nutrition),
+          onPressed: () {
+            if (widget.returnProduct) {
+              Navigator.of(context).pop();
+            } else if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go(AppRoutes.nutrition);
+            }
+          },
         ),
         title: Text(widget.rateOnly
             ? context.tr.rateProduct
@@ -171,7 +180,9 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
       }
       await HapticFeedback.mediumImpact();
       if (mounted) {
-        if (widget.rateOnly) {
+        if (widget.returnProduct) {
+          Navigator.of(context).pop<FoodProduct>(product);
+        } else if (widget.rateOnly) {
           await _showRateProductSheet(product);
         } else {
           context.push(AppRoutes.foodLog, extra: product);

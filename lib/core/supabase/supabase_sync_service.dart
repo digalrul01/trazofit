@@ -44,7 +44,16 @@ class SupabaseSyncService {
 
       if (remoteHasData || localIsDefault) {
         finalProfile = remoteProfile;
-        finalGoal = remoteGoal ?? calculateNutritionGoal(remoteProfile);
+        final calculated = calculateNutritionGoal(remoteProfile);
+        if (remoteGoal != null) {
+          final differsFromFormula = remoteGoal.calories != calculated.calories ||
+              remoteGoal.proteinG != calculated.proteinG ||
+              remoteGoal.carbsG != calculated.carbsG ||
+              remoteGoal.fatG != calculated.fatG;
+          finalGoal = remoteGoal.copyWith(isCustom: differsFromFormula);
+        } else {
+          finalGoal = calculated;
+        }
       } else {
         // Local has real custom profile updated by user offline
         finalProfile = localState.profile!;
@@ -65,7 +74,9 @@ class SupabaseSyncService {
     if (updatedBodyMetrics.isNotEmpty) {
       final latestWeight = updatedBodyMetrics.last.weightKg;
       finalProfile = finalProfile.copyWith(weightKg: latestWeight);
-      finalGoal = calculateNutritionGoal(finalProfile);
+      if (!finalGoal.isCustom) {
+        finalGoal = calculateNutritionGoal(finalProfile);
+      }
     }
 
     // 3. Routines, Workout Sessions, Custom Meals, Food Logs, Water Logs
