@@ -7,34 +7,357 @@ import '../../app/theme/app_theme.dart';
 import '../localization/app_translations.dart';
 import '../models/app_models.dart';
 
-/// All anatomical SVG muscle path IDs present across `muscle_front.svg` and
-/// `muscle_back.svg`.
+/// Deep-projection and joint overlay region IDs rendered with dashed strokes
+/// and hidden (`fill="none" stroke="none"`) when inactive so surface anatomy
+/// stays crisp.
+const Set<String> deepMuscleSvgIds = {
+  // Front deep & joint overlays
+  'front-iliopsoas-projection-r',
+  'front-iliopsoas-projection-l',
+  'front-vastus-intermedius-projection-r',
+  'front-vastus-intermedius-projection-l',
+  'front-ankle-region-r',
+  'front-ankle-region-l',
+  // Back deep & joint overlays
+  'back-rhomboid-projection-l',
+  'back-rhomboid-projection-r',
+  'back-quadratus-lumborum-projection-l',
+  'back-quadratus-lumborum-projection-r',
+  'back-multifidus-projection-l',
+  'back-multifidus-projection-r',
+  'back-gluteus-minimus-projection-l',
+  'back-gluteus-minimus-projection-r',
+  'back-ankle-region-l',
+  'back-ankle-region-r',
+};
+
+/// All anatomical SVG muscle path IDs present across `regions-front.svg` and
+/// `regions-back.svg` (110 paths total).
 const List<String> allMuscleSvgIds = [
-  // Front
-  'chest',
-  'front_delt',
-  'side_delt',
-  'biceps',
-  'forearm_front',
-  'abs',
-  'obliques',
-  'hip_flexors',
-  'quads',
-  'adductors',
-  'tibialis',
-  // Back
-  'rear_delt',
-  'triceps',
-  'forearm_back',
-  'upper_traps',
-  'mid_traps',
-  'lats',
-  'lower_back',
-  'glute_max',
-  'glute_med',
-  'hamstrings',
-  'calves',
+  // Front surface (50)
+  'front-sternocleidomastoid-r',
+  'front-sternocleidomastoid-l',
+  'front-trapezius-upper-r',
+  'front-trapezius-upper-l',
+  'front-pectoralis-major-r',
+  'front-pectoralis-major-l',
+  'front-deltoid-r',
+  'front-deltoid-l',
+  'front-biceps-brachii-r',
+  'front-biceps-brachii-l',
+  'front-triceps-edge-r',
+  'front-triceps-edge-l',
+  'front-brachioradialis-r',
+  'front-brachioradialis-l',
+  'front-forearm-flexors-r',
+  'front-forearm-flexors-l',
+  'front-latissimus-edge-r',
+  'front-latissimus-edge-l',
+  'front-rectus-abdominis-upper-r',
+  'front-rectus-abdominis-upper-l',
+  'front-rectus-abdominis-middle-r',
+  'front-rectus-abdominis-middle-l',
+  'front-rectus-abdominis-lower-r',
+  'front-rectus-abdominis-lower-l',
+  'front-rectus-abdominis-inferior-r',
+  'front-rectus-abdominis-inferior-l',
+  'front-external-oblique-r',
+  'front-external-oblique-l',
+  'front-tensor-fasciae-latae-r',
+  'front-tensor-fasciae-latae-l',
+  'front-rectus-femoris-r',
+  'front-rectus-femoris-l',
+  'front-vastus-lateralis-r',
+  'front-vastus-lateralis-l',
+  'front-vastus-medialis-r',
+  'front-vastus-medialis-l',
+  'front-sartorius-r',
+  'front-sartorius-l',
+  'front-adductors-r',
+  'front-adductors-l',
+  'front-gracilis-r',
+  'front-gracilis-l',
+  'front-tibialis-anterior-r',
+  'front-tibialis-anterior-l',
+  'front-anterior-extensors-r',
+  'front-anterior-extensors-l',
+  'front-calf-medial-edge-r',
+  'front-calf-medial-edge-l',
+  'front-soleus-edge-r',
+  'front-soleus-edge-l',
+  // Front deep projections & joint overlays (6)
+  'front-iliopsoas-projection-r',
+  'front-iliopsoas-projection-l',
+  'front-vastus-intermedius-projection-r',
+  'front-vastus-intermedius-projection-l',
+  'front-ankle-region-r',
+  'front-ankle-region-l',
+  // Back surface (44)
+  'back-posterior-neck-l',
+  'back-posterior-neck-r',
+  'back-trapezius-upper-l',
+  'back-trapezius-upper-r',
+  'back-trapezius-middle-l',
+  'back-trapezius-middle-r',
+  'back-trapezius-lower-l',
+  'back-trapezius-lower-r',
+  'back-deltoid-l',
+  'back-deltoid-r',
+  'back-triceps-lateral-l',
+  'back-triceps-lateral-r',
+  'back-triceps-long-l',
+  'back-triceps-long-r',
+  'back-forearm-extensors-l',
+  'back-forearm-extensors-r',
+  'back-brachioradialis-edge-l',
+  'back-brachioradialis-edge-r',
+  'back-latissimus-dorsi-l',
+  'back-latissimus-dorsi-r',
+  'back-external-oblique-edge-l',
+  'back-external-oblique-edge-r',
+  'back-lumbar-erectors-l',
+  'back-lumbar-erectors-r',
+  'back-gluteus-medius-l',
+  'back-gluteus-medius-r',
+  'back-gluteus-maximus-l',
+  'back-gluteus-maximus-r',
+  'back-biceps-femoris-l',
+  'back-biceps-femoris-r',
+  'back-semitendinosus-l',
+  'back-semitendinosus-r',
+  'back-semimembranosus-l',
+  'back-semimembranosus-r',
+  'back-adductor-magnus-edge-l',
+  'back-adductor-magnus-edge-r',
+  'back-gastrocnemius-lateral-l',
+  'back-gastrocnemius-lateral-r',
+  'back-gastrocnemius-medial-l',
+  'back-gastrocnemius-medial-r',
+  'back-soleus-lateral-l',
+  'back-soleus-lateral-r',
+  'back-soleus-medial-l',
+  'back-soleus-medial-r',
+  // Back deep projections & joint overlays (10)
+  'back-rhomboid-projection-l',
+  'back-rhomboid-projection-r',
+  'back-quadratus-lumborum-projection-l',
+  'back-quadratus-lumborum-projection-r',
+  'back-multifidus-projection-l',
+  'back-multifidus-projection-r',
+  'back-gluteus-minimus-projection-l',
+  'back-gluteus-minimus-projection-r',
+  'back-ankle-region-l',
+  'back-ankle-region-r',
 ];
+
+const Set<String> _chestIds = {
+  'front-pectoralis-major-r',
+  'front-pectoralis-major-l',
+};
+
+const Set<String> _frontDeltsIds = {
+  'front-deltoid-r',
+  'front-deltoid-l',
+};
+
+const Set<String> _rearDeltsIds = {
+  'back-deltoid-l',
+  'back-deltoid-r',
+};
+
+const Set<String> _allDeltsIds = {
+  ..._frontDeltsIds,
+  ..._rearDeltsIds,
+};
+
+const Set<String> _bicepsIds = {
+  'front-biceps-brachii-r',
+  'front-biceps-brachii-l',
+};
+
+const Set<String> _tricepsIds = {
+  'back-triceps-lateral-l',
+  'back-triceps-lateral-r',
+  'back-triceps-long-l',
+  'back-triceps-long-r',
+  'front-triceps-edge-r',
+  'front-triceps-edge-l',
+};
+
+const Set<String> _forearmsIds = {
+  'front-brachioradialis-r',
+  'front-brachioradialis-l',
+  'front-forearm-flexors-r',
+  'front-forearm-flexors-l',
+  'back-forearm-extensors-l',
+  'back-forearm-extensors-r',
+  'back-brachioradialis-edge-l',
+  'back-brachioradialis-edge-r',
+};
+
+const Set<String> _absIds = {
+  'front-rectus-abdominis-upper-r',
+  'front-rectus-abdominis-upper-l',
+  'front-rectus-abdominis-middle-r',
+  'front-rectus-abdominis-middle-l',
+  'front-rectus-abdominis-lower-r',
+  'front-rectus-abdominis-lower-l',
+  'front-rectus-abdominis-inferior-r',
+  'front-rectus-abdominis-inferior-l',
+};
+
+const Set<String> _obliquesIds = {
+  'front-external-oblique-r',
+  'front-external-oblique-l',
+  'back-external-oblique-edge-l',
+  'back-external-oblique-edge-r',
+};
+
+const Set<String> _latsIds = {
+  'back-latissimus-dorsi-l',
+  'back-latissimus-dorsi-r',
+  'front-latissimus-edge-r',
+  'front-latissimus-edge-l',
+};
+
+const Set<String> _trapsIds = {
+  'front-trapezius-upper-r',
+  'front-trapezius-upper-l',
+  'back-trapezius-upper-l',
+  'back-trapezius-upper-r',
+  'back-trapezius-middle-l',
+  'back-trapezius-middle-r',
+  'back-trapezius-lower-l',
+  'back-trapezius-lower-r',
+};
+
+const Set<String> _upperBackIds = {
+  'back-trapezius-middle-l',
+  'back-trapezius-middle-r',
+  'back-trapezius-lower-l',
+  'back-trapezius-lower-r',
+  'back-rhomboid-projection-l',
+  'back-rhomboid-projection-r',
+};
+
+const Set<String> _lowerBackIds = {
+  'back-lumbar-erectors-l',
+  'back-lumbar-erectors-r',
+  'back-quadratus-lumborum-projection-l',
+  'back-quadratus-lumborum-projection-r',
+  'back-multifidus-projection-l',
+  'back-multifidus-projection-r',
+};
+
+const Set<String> _genericBackIds = {
+  ..._latsIds,
+  'back-trapezius-middle-l',
+  'back-trapezius-middle-r',
+  'back-trapezius-lower-l',
+  'back-trapezius-lower-r',
+  'back-lumbar-erectors-l',
+  'back-lumbar-erectors-r',
+};
+
+const Set<String> _glutesIds = {
+  'back-gluteus-maximus-l',
+  'back-gluteus-maximus-r',
+  'back-gluteus-medius-l',
+  'back-gluteus-medius-r',
+  'back-gluteus-minimus-projection-l',
+  'back-gluteus-minimus-projection-r',
+};
+
+const Set<String> _abductorsIds = {
+  'back-gluteus-medius-l',
+  'back-gluteus-medius-r',
+  'back-gluteus-minimus-projection-l',
+  'back-gluteus-minimus-projection-r',
+  'front-tensor-fasciae-latae-r',
+  'front-tensor-fasciae-latae-l',
+};
+
+const Set<String> _hipFlexorsIds = {
+  'front-iliopsoas-projection-r',
+  'front-iliopsoas-projection-l',
+  'front-tensor-fasciae-latae-r',
+  'front-tensor-fasciae-latae-l',
+  'front-sartorius-r',
+  'front-sartorius-l',
+  'front-rectus-femoris-r',
+  'front-rectus-femoris-l',
+};
+
+const Set<String> _quadsIds = {
+  'front-rectus-femoris-r',
+  'front-rectus-femoris-l',
+  'front-vastus-lateralis-r',
+  'front-vastus-lateralis-l',
+  'front-vastus-medialis-r',
+  'front-vastus-medialis-l',
+  'front-vastus-intermedius-projection-r',
+  'front-vastus-intermedius-projection-l',
+  'front-sartorius-r',
+  'front-sartorius-l',
+};
+
+const Set<String> _hamstringsIds = {
+  'back-biceps-femoris-l',
+  'back-biceps-femoris-r',
+  'back-semitendinosus-l',
+  'back-semitendinosus-r',
+  'back-semimembranosus-l',
+  'back-semimembranosus-r',
+};
+
+const Set<String> _adductorsIds = {
+  'front-adductors-r',
+  'front-adductors-l',
+  'front-gracilis-r',
+  'front-gracilis-l',
+  'back-adductor-magnus-edge-l',
+  'back-adductor-magnus-edge-r',
+};
+
+const Set<String> _soleusIds = {
+  'back-soleus-lateral-l',
+  'back-soleus-lateral-r',
+  'back-soleus-medial-l',
+  'back-soleus-medial-r',
+  'front-soleus-edge-r',
+  'front-soleus-edge-l',
+};
+
+const Set<String> _calvesIds = {
+  'back-gastrocnemius-lateral-l',
+  'back-gastrocnemius-lateral-r',
+  'back-gastrocnemius-medial-l',
+  'back-gastrocnemius-medial-r',
+  'front-calf-medial-edge-r',
+  'front-calf-medial-edge-l',
+  ..._soleusIds,
+};
+
+const Set<String> _shinsIds = {
+  'front-tibialis-anterior-r',
+  'front-tibialis-anterior-l',
+  'front-anterior-extensors-r',
+  'front-anterior-extensors-l',
+};
+
+const Set<String> _neckIds = {
+  'front-sternocleidomastoid-r',
+  'front-sternocleidomastoid-l',
+  'back-posterior-neck-l',
+  'back-posterior-neck-r',
+};
+
+const Set<String> _ankleIds = {
+  'front-ankle-region-r',
+  'front-ankle-region-l',
+  'back-ankle-region-l',
+  'back-ankle-region-r',
+};
 
 /// Translates raw ES/EN muscle labels (from `exercises_dataset.json`, UI chips,
 /// or `MuscleGroup`) into canonical anatomical SVG muscle IDs.
@@ -61,18 +384,18 @@ Set<String> mapSingleMuscleNameToSvgIds(String rawName) {
   if (normalized.contains('pectoral') ||
       normalized.contains('pecho') ||
       normalized.contains('chest')) {
-    return const {'chest'};
+    return _chestIds;
   }
   if (normalized.contains('latissimus') ||
       normalized.contains('dorsal') ||
       normalized == 'lats') {
-    return const {'lats'};
+    return _latsIds;
   }
   if (normalized.contains('upper back') ||
       normalized.contains('espalda superior') ||
       normalized.contains('rhomboid') ||
       normalized.contains('romboides')) {
-    return const {'mid_traps'};
+    return _upperBackIds;
   }
   if (normalized.contains('lower back') ||
       normalized.contains('espalda baja') ||
@@ -80,48 +403,56 @@ Set<String> mapSingleMuscleNameToSvgIds(String rawName) {
       normalized.contains('spine') ||
       normalized.contains('columna vertebral') ||
       normalized.contains('erector')) {
-    return const {'lower_back'};
+    return _lowerBackIds;
   }
   if (normalized == 'back' || normalized == 'espalda') {
-    return const {'lats', 'mid_traps', 'lower_back'};
+    return _genericBackIds;
   }
   if (normalized.contains('trap') ||
       normalized.contains('levator scapulae') ||
       normalized.contains('elevador de la escapula')) {
-    return const {'upper_traps', 'mid_traps'};
+    return _trapsIds;
+  }
+  if (normalized.contains('neck') ||
+      normalized.contains('cuello') ||
+      normalized.contains('sternocleidomastoid') ||
+      normalized.contains('esternocleidomastoideo')) {
+    return _neckIds;
   }
   if (normalized.contains('rear delt') ||
       normalized.contains('posterior delt') ||
       normalized.contains('deltoides posterior') ||
       normalized.contains('rotator cuff') ||
       normalized.contains('manguito rotador')) {
-    return const {'rear_delt'};
+    return _rearDeltsIds;
   }
   if (normalized.contains('front delt') ||
       normalized.contains('anterior delt') ||
       normalized.contains('deltoides anterior')) {
-    return const {'front_delt'};
+    return _frontDeltsIds;
   }
   if (normalized.contains('side delt') ||
       normalized.contains('lateral delt') ||
       normalized.contains('deltoides lateral')) {
-    return const {'side_delt'};
+    return _frontDeltsIds;
   }
   if (normalized.contains('delt') ||
       normalized.contains('shoulder') ||
       normalized.contains('hombro')) {
-    return const {'front_delt', 'side_delt', 'rear_delt'};
+    return _allDeltsIds;
   }
   if (normalized.contains('bicep') ||
       normalized.contains('brachialis') ||
       normalized.contains('braquial')) {
-    return const {'biceps'};
+    return _bicepsIds;
   }
   if (normalized.contains('tricep')) {
-    return const {'triceps'};
+    return _tricepsIds;
   }
   if (normalized.contains('forearm') ||
       normalized.contains('antebrazo') ||
+      normalized.contains('brachioradialis') ||
+      normalized.contains('braquiorradial') ||
       normalized.contains('lower arm') ||
       normalized.contains('wrist') ||
       normalized.contains('muneca') ||
@@ -129,69 +460,88 @@ Set<String> mapSingleMuscleNameToSvgIds(String rawName) {
       normalized.contains('agarre') ||
       normalized == 'hands' ||
       normalized == 'manos') {
-    return const {'forearm_front', 'forearm_back'};
+    return _forearmsIds;
   }
   if (normalized.contains('upper arm') ||
       normalized == 'arms' ||
       normalized == 'brazos') {
-    return const {'biceps', 'triceps'};
+    return {..._bicepsIds, ..._tricepsIds};
   }
   if (normalized.contains('oblique') ||
       normalized.contains('oblicuo') ||
       normalized.contains('serratus') ||
       normalized.contains('serrato')) {
-    return const {'obliques'};
+    return _obliquesIds;
   }
   if (normalized == 'core') {
-    return const {'abs', 'obliques', 'lower_back'};
+    return {..._absIds, ..._obliquesIds, ..._lowerBackIds};
   }
-  if (normalized.contains('abs') ||
-      normalized.contains('abdom')) {
-    return const {'abs'};
+  if (normalized.contains('abs') || normalized.contains('abdom')) {
+    return _absIds;
   }
   if (normalized.contains('hip flexor') ||
-      normalized.contains('flexores de cadera')) {
-    return const {'hip_flexors'};
+      normalized.contains('flexores de cadera') ||
+      normalized.contains('iliopsoas') ||
+      normalized.contains('psoas')) {
+    return _hipFlexorsIds;
   }
   if (normalized.contains('adductor') ||
       normalized.contains('aductor') ||
+      normalized.contains('gracilis') ||
       normalized.contains('inner thigh') ||
       normalized.contains('muslos internos') ||
       normalized.contains('groin') ||
       normalized.contains('ingle')) {
-    return const {'adductors'};
+    return _adductorsIds;
   }
   if (normalized.contains('abductor')) {
-    return const {'glute_med'};
+    return _abductorsIds;
   }
   if (normalized.contains('glute')) {
-    return const {'glute_max', 'glute_med'};
+    return _glutesIds;
   }
   if (normalized.contains('quad') || normalized.contains('cuadricep')) {
-    return const {'quads'};
+    return _quadsIds;
   }
   if (normalized.contains('hamstring') ||
       normalized.contains('isquiotibial') ||
       normalized.contains('femoral')) {
-    return const {'hamstrings'};
+    return _hamstringsIds;
+  }
+  if (normalized.contains('soleus') || normalized.contains('soleo')) {
+    return _soleusIds;
   }
   if (normalized.contains('calve') ||
       normalized.contains('calf') ||
       normalized.contains('gemelo') ||
-      normalized.contains('soleus') ||
-      normalized.contains('soleo')) {
-    return const {'calves'};
+      normalized.contains('gastrocnemius')) {
+    return _calvesIds;
   }
   if (normalized.contains('shin') ||
       normalized.contains('espinilla') ||
       normalized.contains('tibial')) {
-    return const {'tibialis'};
+    return _shinsIds;
+  }
+  if (normalized.contains('ankle') || normalized.contains('tobillo')) {
+    return _ankleIds;
   }
   if (normalized.contains('leg') || normalized.contains('pierna')) {
-    return const {'quads', 'hamstrings', 'glute_max', 'calves'};
+    return {
+      ..._quadsIds,
+      ..._hamstringsIds,
+      ..._glutesIds,
+      ..._calvesIds,
+    };
   }
   if (normalized.contains('full body')) {
-    return const {'chest', 'lats', 'quads', 'hamstrings', 'abs', 'front_delt'};
+    return {
+      ..._chestIds,
+      ..._latsIds,
+      ..._quadsIds,
+      ..._hamstringsIds,
+      ..._absIds,
+      ..._allDeltsIds,
+    };
   }
   return const {};
 }
@@ -199,22 +549,27 @@ Set<String> mapSingleMuscleNameToSvgIds(String rawName) {
 /// Fallback mapping from high-level [MuscleGroup] to SVG IDs.
 Set<String> mapMuscleGroupToSvgIds(MuscleGroup group) {
   return switch (group) {
-    MuscleGroup.chest => const {'chest'},
-    MuscleGroup.back => const {'lats', 'mid_traps', 'lower_back'},
-    MuscleGroup.shoulders => const {'front_delt', 'side_delt', 'rear_delt'},
-    MuscleGroup.legs => const {'quads', 'hamstrings', 'glute_max', 'calves'},
-    MuscleGroup.biceps => const {'biceps'},
-    MuscleGroup.triceps => const {'triceps'},
-    MuscleGroup.core => const {'abs', 'obliques'},
-    MuscleGroup.calves => const {'calves'},
-    MuscleGroup.arms => const {'biceps', 'triceps', 'forearm_front', 'forearm_back'},
-    MuscleGroup.fullBody => const {
-        'chest',
-        'lats',
-        'quads',
-        'hamstrings',
-        'abs',
-        'front_delt',
+    MuscleGroup.chest => _chestIds,
+    MuscleGroup.back => _genericBackIds,
+    MuscleGroup.shoulders => _allDeltsIds,
+    MuscleGroup.legs => {
+        ..._quadsIds,
+        ..._hamstringsIds,
+        ..._glutesIds,
+        ..._calvesIds,
+      },
+    MuscleGroup.biceps => _bicepsIds,
+    MuscleGroup.triceps => _tricepsIds,
+    MuscleGroup.core => {..._absIds, ..._obliquesIds},
+    MuscleGroup.calves => _calvesIds,
+    MuscleGroup.arms => {..._bicepsIds, ..._tricepsIds, ..._forearmsIds},
+    MuscleGroup.fullBody => {
+        ..._chestIds,
+        ..._latsIds,
+        ..._quadsIds,
+        ..._hamstringsIds,
+        ..._absIds,
+        ..._allDeltsIds,
       },
   };
 }
@@ -248,9 +603,11 @@ String _normalizeMuscleToken(String value) {
   return normalized.replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
 }
 
-/// Replaces `#SILHOUETTE_FILL`, `#SILHOUETTE_STROKE`, `#MUSCLE_STROKE` and every
-/// `#M_<ID>` token in [svgTemplate] according to primary/secondary highlight sets
-/// and [isDark] theme palette.
+String _svgTokenSuffix(String id) => id.toUpperCase().replaceAll('-', '_');
+
+/// Replaces `#SILHOUETTE_FILL`, `#SILHOUETTE_STROKE`, `#MUSCLE_STROKE`, every
+/// `#M_<UPPER_SNAKE_ID>`, and every `#S_<UPPER_SNAKE_ID>` token in [svgTemplate]
+/// according to primary/secondary highlight sets and [isDark] theme palette.
 String applyMuscleMapColors({
   required String svgTemplate,
   required Set<String> primaryIds,
@@ -270,16 +627,29 @@ String applyMuscleMapColors({
       .replaceAll('#MUSCLE_STROKE', muscleStroke);
 
   for (final id in allMuscleSvgIds) {
-    final token = '#M_${id.toUpperCase()}';
+    final tokenSuffix = _svgTokenSuffix(id);
+    final fillToken = '#M_$tokenSuffix';
+    final isPrimary = primaryIds.contains(id);
+    final isSecondary = !isPrimary && secondaryIds.contains(id);
+    final isDeep = deepMuscleSvgIds.contains(id);
+
     final String colorHex;
-    if (primaryIds.contains(id)) {
+    if (isPrimary) {
       colorHex = primaryHex;
-    } else if (secondaryIds.contains(id)) {
+    } else if (isSecondary) {
       colorHex = secondaryHex;
     } else {
-      colorHex = inactiveHex;
+      colorHex = isDeep ? 'none' : inactiveHex;
     }
-    svg = svg.replaceAll(token, colorHex);
+    svg = svg.replaceAll(fillToken, colorHex);
+
+    if (isDeep) {
+      final strokeToken = '#S_$tokenSuffix';
+      svg = svg.replaceAll(
+        strokeToken,
+        (isPrimary || isSecondary) ? muscleStroke : 'none',
+      );
+    }
   }
   return svg;
 }
@@ -303,8 +673,8 @@ class MuscleMapWidget extends StatefulWidget {
   final bool showLegend;
   final bool showViewLabels;
 
-  static const String frontAssetPath = 'assets/svg/muscle_front.svg';
-  static const String backAssetPath = 'assets/svg/muscle_back.svg';
+  static const String frontAssetPath = 'assets/svg/regions-front.svg';
+  static const String backAssetPath = 'assets/svg/regions-back.svg';
 
   static Future<({String front, String back})>? _cachedTemplatesFuture;
   static ({String front, String back})? _memoryTemplates;
