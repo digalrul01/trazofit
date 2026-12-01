@@ -117,11 +117,13 @@ void main() {
     expect(AppColors.darkBackground, equals(const Color(0xFF0D0D0D)));
     expect(AppColors.darkSurface, equals(const Color(0xFF1A1A1A)));
     expect(AppColors.darkBorder, equals(const Color(0xFF2E2E2E)));
+    expect(AppColors.darkHardShadow, equals(const Color(0xFF424242)));
     expect(AppColors.darkTextPrimary, equals(const Color(0xFFFFFFFF)));
     expect(AppColors.darkTextSecondary, equals(const Color(0xFFA1A1AA)));
 
     late ThemeData capturedTheme;
     late BoxDecoration cardDecoration;
+    late BoxDecoration buttonShadow;
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
@@ -131,6 +133,7 @@ void main() {
           builder: (context) {
             capturedTheme = Theme.of(context);
             cardDecoration = AppDecorations.primaryCard(context);
+            buttonShadow = AppDecorations.primaryButtonShadow(context);
             return const SizedBox.shrink();
           },
         ),
@@ -143,9 +146,14 @@ void main() {
     expect(capturedTheme.colorScheme.onPrimary, equals(const Color(0xFF111111)));
     expect(capturedTheme.colorScheme.onSurface, equals(const Color(0xFFFFFFFF)));
     expect(capturedTheme.colorScheme.onSurfaceVariant, equals(const Color(0xFFA1A1AA)));
-    expect(cardDecoration.boxShadow?.first.color, equals(const Color(0xFF000000)));
+    expect((cardDecoration.border as Border?)?.top.color, equals(const Color(0xFF424242)));
+    expect((cardDecoration.border as Border?)?.top.width, equals(1.8));
+    expect(cardDecoration.boxShadow?.first.color, equals(const Color(0xFF424242)));
     expect(cardDecoration.boxShadow?.first.offset, equals(const Offset(3, 4)));
     expect(cardDecoration.boxShadow?.first.blurRadius, equals(0));
+    expect(buttonShadow.boxShadow?.first.color, equals(const Color(0xFF424242)));
+    expect(buttonShadow.boxShadow?.first.offset, equals(const Offset(3, 4)));
+    expect(buttonShadow.boxShadow?.first.blurRadius, equals(0));
   });
 
   testWidgets('HomePage and AppShell render cleanly in Pure-Black Neobrutalist dark theme',

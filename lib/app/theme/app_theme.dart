@@ -13,6 +13,7 @@ abstract final class AppColors {
   static const darkSurface = Color(0xFF1A1A1A);
   static const darkSurfaceElevated = Color(0xFF242424);
   static const darkBorder = Color(0xFF2E2E2E);
+  static const darkHardShadow = Color(0xFF424242);
   static const darkTextPrimary = Color(0xFFFFFFFF);
   static const darkTextSecondary = Color(0xFFA1A1AA);
 
@@ -61,12 +62,12 @@ abstract final class AppDecorations {
       color: color ?? (dark ? AppColors.darkSurface : AppColors.lightSurface),
       borderRadius: BorderRadius.circular(radius),
       border: Border.all(
-        color: dark ? AppColors.darkBorder : AppColors.ink,
+        color: dark ? AppColors.darkHardShadow : AppColors.ink,
         width: 1.8,
       ),
       boxShadow: [
         BoxShadow(
-          color: dark ? const Color(0xFF000000) : AppColors.ink,
+          color: dark ? AppColors.darkHardShadow : AppColors.ink,
           offset: const Offset(3, 4),
           blurRadius: 0,
         ),
@@ -133,7 +134,7 @@ abstract final class AppDecorations {
       borderRadius: BorderRadius.circular(radius),
       boxShadow: [
         BoxShadow(
-          color: dark ? const Color(0xFF000000) : AppColors.ink,
+          color: dark ? AppColors.darkHardShadow : AppColors.ink,
           offset: const Offset(3, 4),
           blurRadius: 0,
         ),
@@ -309,7 +310,7 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: Color(0xFF2E2E2E), width: 1.8),
+          side: const BorderSide(color: Color(0xFF424242), width: 1.8),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -318,7 +319,7 @@ abstract final class AppTheme {
           foregroundColor: const Color(0xFF111111),
           elevation: 0,
           minimumSize: const Size(0, 48),
-          side: const BorderSide(color: Color(0xFF000000), width: 1.8),
+          side: const BorderSide(color: Color(0xFF424242), width: 1.8),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
@@ -374,7 +375,7 @@ abstract final class AppTheme {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xFF000000), width: 1.8),
+          side: const BorderSide(color: Color(0xFF424242), width: 1.8),
         ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
