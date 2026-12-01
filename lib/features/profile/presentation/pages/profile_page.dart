@@ -1328,17 +1328,31 @@ class _CloudSyncSection extends ConsumerWidget {
                     children: [
                       Expanded(
                         child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                          ),
                           onPressed: isSyncing
                               ? null
                               : () => ref
                                   .read(trazofitControllerProvider.notifier)
                                   .syncWithSupabase(),
                           icon: const Icon(Icons.sync, size: 18),
-                          label: Text(context.tr.syncNow),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              context.tr.syncNow,
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        ),
                         onPressed: () async {
                           final confirm = await showDialog<bool>(
                             context: context,
@@ -1367,7 +1381,12 @@ class _CloudSyncSection extends ConsumerWidget {
                           }
                         },
                         icon: const Icon(Icons.logout, size: 18),
-                        label: Text(context.tr.logOut),
+                        label: Text(
+                          context.tr.logOut,
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ],
                   )

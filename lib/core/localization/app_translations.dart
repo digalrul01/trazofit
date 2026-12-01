@@ -359,7 +359,7 @@ class AppTranslations {
   String get localModeSubtitle => isEnglish
       ? 'Your data is only stored on this device. Connect an account to back up your data to the cloud.'
       : 'Tus datos solo se guardan en este dispositivo. Conecta una cuenta para respaldar tus datos en la nube.';
-  String get syncNow => isEnglish ? 'Sync now' : 'Sincronizar ahora';
+  String get syncNow => isEnglish ? 'Sync' : 'Sincronizar';
   String get logOut => isEnglish ? 'Log out' : 'Cerrar sesión';
   String get connectAccount =>
       isEnglish ? 'Log in / Connect account' : 'Iniciar sesión / Conectar cuenta';

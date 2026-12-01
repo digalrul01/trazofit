@@ -47,9 +47,9 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
       appBar: AppBar(
         title: Text(context.tr.historyTitle.toUpperCase()),
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(48),
+          preferredSize: const Size.fromHeight(70),
           child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 4),
+            margin: const EdgeInsets.fromLTRB(AppSpacing.lg, 12, AppSpacing.lg, 6),
             decoration: AppDecorations.subtleBox(
               context,
               color: isDark ? const Color(0xFF141414) : AppColors.lightSurface,
