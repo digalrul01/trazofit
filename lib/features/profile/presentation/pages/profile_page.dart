@@ -11,6 +11,7 @@ import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
+import '../../../../core/nutrition/nutrition_engine.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
@@ -98,6 +99,23 @@ class ProfilePage extends ConsumerWidget {
             AppSectionHeader(
               title: context.tr.dailyNutritionGoalsTitle,
               subtitle: context.tr.dailyNutritionGoalsSubtitle,
+              action: TextButton.icon(
+                onPressed: () => _showHowNutritionCalculatedSheet(
+                  context,
+                  profile,
+                  nutritionGoal,
+                ),
+                icon: const Icon(Icons.info_outline_rounded, size: 16),
+                label: Text(context.tr.howIsCalculated),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
             ),
             const SizedBox(height: AppSpacing.md),
             GridView.count(
@@ -168,6 +186,12 @@ class ProfilePage extends ConsumerWidget {
                     ),
                     const Divider(height: 1),
                     _SettingRow(
+                      icon: Icons.speed_rounded,
+                      label: context.tr.desiredPaceLabel,
+                      value: context.tr.goalPaceName(profile.goalPace),
+                    ),
+                    const Divider(height: 1),
+                    _SettingRow(
                       icon: Icons.monitor_weight_outlined,
                       label: context.tr.currentWeight,
                       value: '${profile.weightKg.toStringAsFixed(1)} kg',
@@ -187,7 +211,7 @@ class ProfilePage extends ConsumerWidget {
                     const Divider(height: 1),
                     _SettingRow(
                       icon: Icons.directions_run_outlined,
-                      label: context.tr.dailyActivity,
+                      label: context.tr.nonGymActivityLabel,
                       value: context.tr.activityLevelName(profile.activityLevel),
                     ),
                     const Divider(height: 1),
@@ -289,6 +313,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   final _picker = ImagePicker();
   Sex _sex = Sex.other;
   FitnessGoal _goal = FitnessGoal.recomposition;
+  GoalPace _goalPace = GoalPace.moderate;
   TrainingLevel _level = TrainingLevel.intermediate;
   ActivityLevel _activityLevel = ActivityLevel.moderate;
   String _photoPath = '';
@@ -324,6 +349,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     _hasCustomMacros = goal.isCustom;
     _sex = profile?.sex ?? Sex.other;
     _goal = profile?.goal ?? FitnessGoal.recomposition;
+    _goalPace = profile?.goalPace ?? GoalPace.moderate;
     _level = profile?.level ?? TrainingLevel.intermediate;
     _activityLevel = profile?.activityLevel ?? ActivityLevel.moderate;
     _photoPath = profile?.photoUrl ?? '';
@@ -359,6 +385,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       weightKg:
           double.tryParse(_weight.text.replaceAll(',', '.')) ?? profile.weightKg,
       goal: _goal,
+      goalPace: _goalPace,
       level: _level,
       activityLevel: _activityLevel,
       trainingDaysPerWeek:
@@ -482,6 +509,20 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
               onChanged: (value) => setState(() => _goal = value ?? _goal),
             ),
             const SizedBox(height: AppSpacing.md),
+            DropdownButtonFormField<GoalPace>(
+              initialValue: _goalPace,
+              decoration: InputDecoration(
+                labelText: context.tr.desiredPaceLabel,
+              ),
+              items: GoalPace.values
+                  .map((item) => DropdownMenuItem(
+                        value: item,
+                        child: Text(context.tr.goalPaceName(item)),
+                      ))
+                  .toList(),
+              onChanged: (value) => setState(() => _goalPace = value ?? _goalPace),
+            ),
+            const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<TrainingLevel>(
               initialValue: _level,
               decoration: const InputDecoration(labelText: 'Nivel de entrenamiento'),
@@ -493,7 +534,9 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<ActivityLevel>(
               initialValue: _activityLevel,
-              decoration: const InputDecoration(labelText: 'Nivel de actividad diaria'),
+              decoration: InputDecoration(
+                labelText: context.tr.nonGymActivityLabel,
+              ),
               items: ActivityLevel.values
                   .map((item) => DropdownMenuItem(value: item, child: Text(item.label)))
                   .toList(),
@@ -609,6 +652,11 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                                       .waterMl
                                   : autoGoal.waterMl,
                               isCustom: true,
+                              audit: ref
+                                      .read(trazofitControllerProvider)
+                                      .nutritionGoal
+                                      .audit ??
+                                  autoGoal.audit,
                             )
                           : autoGoal;
                       await ref.read(trazofitControllerProvider.notifier).updateProfile(
@@ -1644,6 +1692,207 @@ class _NotificationsSection extends ConsumerWidget {
                 ],
               ),
             ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+void _showHowNutritionCalculatedSheet(
+  BuildContext context,
+  UserProfile profile,
+  NutritionGoal goal,
+) {
+  final audit = goal.audit ?? NutritionRecommendations.calculate(profile).audit!;
+  final tr = context.tr;
+  final theme = Theme.of(context);
+  final isDark = AppDecorations.isDark(context);
+  final sheetBg = isDark ? AppColors.darkSurface : AppColors.lightSurface;
+  final borderColor = isDark ? AppColors.darkBorder : AppColors.ink;
+  final pctInt = (audit.calorieAdjustmentPct * 100).round();
+  final pctText = pctInt == 0 ? '0%' : '${pctInt > 0 ? '+' : ''}$pctInt%';
+
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (sheetCtx) {
+      return Container(
+        decoration: BoxDecoration(
+          color: sheetBg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border(
+            top: BorderSide(color: borderColor, width: 2),
+            left: BorderSide(color: borderColor, width: 2),
+            right: BorderSide(color: borderColor, width: 2),
+          ),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: borderColor.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: AppDecorations.limePill(context, radius: 10),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.calculate_outlined,
+                        size: 18,
+                        color: AppDecorations.onLime(context),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        tr.howCalculatedTitle,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(sheetCtx).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  decoration: AppDecorations.subtleBox(context, radius: 14),
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    children: [
+                      _CalculationInfoRow(
+                        label: tr.bmrLabel,
+                        value: '${audit.bmr.round()} kcal',
+                      ),
+                      const Divider(height: 16),
+                      _CalculationInfoRow(
+                        label: tr.activityFactorLabel,
+                        value: 'x${audit.activityFactor.toStringAsFixed(2)}',
+                      ),
+                      const Divider(height: 16),
+                      _CalculationInfoRow(
+                        label: tr.tdeeLabel,
+                        value: '${audit.tdee.round()} kcal',
+                      ),
+                      const Divider(height: 16),
+                      _CalculationInfoRow(
+                        label: tr.calorieAdjustmentLabel,
+                        value: pctText,
+                      ),
+                      const Divider(height: 16),
+                      _CalculationInfoRow(
+                        label: tr.targetProtein,
+                        value:
+                            '${audit.proteinMultiplierGPerKg.toStringAsFixed(1)} g/kg (${audit.proteinReferenceWeightKg.toStringAsFixed(1)} kg)',
+                      ),
+                    ],
+                  ),
+                ),
+                if (audit.usedAdjustedProteinWeight) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: AppDecorations.subtleBox(
+                      context,
+                      color: AppColors.primary.withValues(alpha: 0.14),
+                      radius: 12,
+                    ),
+                    child: Text(
+                      tr.adjustedWeightProteinNote,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                Text(
+                  tr.sourcesTitle,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '• Mifflin-St Jeor (1990) — MB\n'
+                  '• NICE NG246 — Déficit energético y manejo ponderal\n'
+                  '• ISSN Position Stand — Proteína (${audit.proteinMultiplierGPerKg.toStringAsFixed(1)} g/kg)\n'
+                  '• EFSA Dietary Reference Values — Grasas 25% (rango 20–35%)',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: AppDecorations.subtleBox(context, radius: 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.health_and_safety_outlined,
+                        size: 18,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          tr.nutritionDisclaimer,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _CalculationInfoRow extends StatelessWidget {
+  const _CalculationInfoRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: Text(label, style: theme.textTheme.bodyMedium),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          value,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w800,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ],

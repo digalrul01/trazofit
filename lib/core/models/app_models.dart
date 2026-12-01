@@ -1,4 +1,4 @@
-import 'dart:math';
+import '../nutrition/nutrition_recommendations.dart';
 
 extension IterableFirstOrNull<T> on Iterable<T> {
   T? get firstOrNull {
@@ -15,6 +15,8 @@ enum AuthMode { signedOut, pendingVerification, signedIn }
 enum Sex { male, female, other }
 
 enum FitnessGoal { bulk, fatLoss, maintenance, recomposition, bikini }
+
+enum GoalPace { gentle, moderate, aggressive }
 
 enum TrainingLevel { beginner, intermediate, advanced }
 
@@ -82,6 +84,16 @@ extension FitnessGoalLabel on FitnessGoal {
       FitnessGoal.maintenance => 'Consistencia, técnica y energía estable.',
       FitnessGoal.recomposition => 'Proteína alta, progresión y paciencia.',
       FitnessGoal.bikini => 'Déficit moderado, pasos y adherencia diaria.',
+    };
+  }
+}
+
+extension GoalPaceLabel on GoalPace {
+  String get label {
+    return switch (this) {
+      GoalPace.gentle => 'Suave',
+      GoalPace.moderate => 'Moderado',
+      GoalPace.aggressive => 'Exigente',
     };
   }
 }
@@ -248,6 +260,7 @@ class UserProfile {
     required this.heightCm,
     required this.weightKg,
     required this.goal,
+    this.goalPace = GoalPace.moderate,
     required this.level,
     required this.activityLevel,
     required this.trainingDaysPerWeek,
@@ -269,6 +282,7 @@ class UserProfile {
   final double heightCm;
   final double weightKg;
   final FitnessGoal goal;
+  final GoalPace goalPace;
   final TrainingLevel level;
   final ActivityLevel activityLevel;
   final int trainingDaysPerWeek;
@@ -290,6 +304,7 @@ class UserProfile {
     double? heightCm,
     double? weightKg,
     FitnessGoal? goal,
+    GoalPace? goalPace,
     TrainingLevel? level,
     ActivityLevel? activityLevel,
     int? trainingDaysPerWeek,
@@ -311,6 +326,7 @@ class UserProfile {
       heightCm: heightCm ?? this.heightCm,
       weightKg: weightKg ?? this.weightKg,
       goal: goal ?? this.goal,
+      goalPace: goalPace ?? this.goalPace,
       level: level ?? this.level,
       activityLevel: activityLevel ?? this.activityLevel,
       trainingDaysPerWeek: trainingDaysPerWeek ?? this.trainingDaysPerWeek,
@@ -335,6 +351,7 @@ class UserProfile {
       'heightCm': heightCm,
       'weightKg': weightKg,
       'goal': goal.name,
+      'goalPace': goalPace.name,
       'level': level.name,
       'activityLevel': activityLevel.name,
       'trainingDaysPerWeek': trainingDaysPerWeek,
@@ -362,6 +379,11 @@ class UserProfile {
         FitnessGoal.values,
         json['goal'],
         FitnessGoal.recomposition,
+      ),
+      goalPace: enumFromName(
+        GoalPace.values,
+        json['goalPace'],
+        GoalPace.moderate,
       ),
       level: enumFromName(
         TrainingLevel.values,
@@ -1281,6 +1303,151 @@ class HabitLog {
   }
 }
 
+/// Snapshot of the user inputs used to compute a nutritional goal.
+class NutritionAuditInputs {
+  const NutritionAuditInputs({
+    required this.weightKg,
+    required this.heightCm,
+    required this.age,
+    required this.sex,
+    required this.activityLevel,
+    required this.trainingDaysPerWeek,
+    required this.goal,
+    required this.goalPace,
+  });
+
+  final double weightKg;
+  final double heightCm;
+  final int age;
+  final Sex sex;
+  final ActivityLevel activityLevel;
+  final int trainingDaysPerWeek;
+  final FitnessGoal goal;
+  final GoalPace goalPace;
+
+  Map<String, dynamic> toJson() {
+    return {
+      'weightKg': weightKg,
+      'heightCm': heightCm,
+      'age': age,
+      'sex': sex.name,
+      'activityLevel': activityLevel.name,
+      'trainingDaysPerWeek': trainingDaysPerWeek,
+      'goal': goal.name,
+      'goalPace': goalPace.name,
+    };
+  }
+
+  factory NutritionAuditInputs.fromJson(Map<String, dynamic> json) {
+    return NutritionAuditInputs(
+      weightKg: (json['weightKg'] as num?)?.toDouble() ?? 75.0,
+      heightCm: (json['heightCm'] as num?)?.toDouble() ?? 175.0,
+      age: (json['age'] as num?)?.toInt() ?? 28,
+      sex: enumFromName(Sex.values, json['sex'], Sex.other),
+      activityLevel: enumFromName(
+        ActivityLevel.values,
+        json['activityLevel'],
+        ActivityLevel.moderate,
+      ),
+      trainingDaysPerWeek: (json['trainingDaysPerWeek'] as num?)?.toInt() ?? 4,
+      goal: enumFromName(
+        FitnessGoal.values,
+        json['goal'],
+        FitnessGoal.maintenance,
+      ),
+      goalPace: enumFromName(
+        GoalPace.values,
+        json['goalPace'],
+        GoalPace.moderate,
+      ),
+    );
+  }
+}
+
+/// Audit metadata attached to a calculated or adjusted [NutritionGoal].
+class NutritionAudit {
+  const NutritionAudit({
+    required this.formula,
+    required this.algorithmVersion,
+    required this.calculatedAt,
+    required this.bmr,
+    required this.tdee,
+    required this.activityFactor,
+    required this.calorieAdjustmentPct,
+    required this.bmi,
+    required this.usedAdjustedProteinWeight,
+    required this.proteinReferenceWeightKg,
+    required this.proteinMultiplierGPerKg,
+    required this.inputs,
+  });
+
+  final String formula;
+  final String algorithmVersion;
+  final DateTime calculatedAt;
+  final double bmr;
+  final double tdee;
+  final double activityFactor;
+  final double calorieAdjustmentPct;
+  final double bmi;
+  final bool usedAdjustedProteinWeight;
+  final double proteinReferenceWeightKg;
+  final double proteinMultiplierGPerKg;
+  final NutritionAuditInputs inputs;
+
+  Map<String, dynamic> toJson() {
+    return {
+      'formula': formula,
+      'algorithmVersion': algorithmVersion,
+      'calculatedAt': calculatedAt.toUtc().toIso8601String(),
+      'bmr': bmr,
+      'tdee': tdee,
+      'activityFactor': activityFactor,
+      'calorieAdjustmentPct': calorieAdjustmentPct,
+      'bmi': bmi,
+      'usedAdjustedProteinWeight': usedAdjustedProteinWeight,
+      'proteinReferenceWeightKg': proteinReferenceWeightKg,
+      'proteinMultiplierGPerKg': proteinMultiplierGPerKg,
+      'inputs': inputs.toJson(),
+    };
+  }
+
+  factory NutritionAudit.fromJson(Map<String, dynamic> json) {
+    return NutritionAudit(
+      formula: json['formula']?.toString() ?? 'mifflin_st_jeor',
+      algorithmVersion: json['algorithmVersion']?.toString() ?? '2.0.0',
+      calculatedAt:
+          DateTime.tryParse(json['calculatedAt']?.toString() ?? '') ??
+              DateTime.now().toUtc(),
+      bmr: (json['bmr'] as num?)?.toDouble() ?? 0,
+      tdee: (json['tdee'] as num?)?.toDouble() ?? 0,
+      activityFactor: (json['activityFactor'] as num?)?.toDouble() ?? 1.45,
+      calorieAdjustmentPct:
+          (json['calorieAdjustmentPct'] as num?)?.toDouble() ?? 0.0,
+      bmi: (json['bmi'] as num?)?.toDouble() ?? 0.0,
+      usedAdjustedProteinWeight:
+          json['usedAdjustedProteinWeight'] as bool? ?? false,
+      proteinReferenceWeightKg:
+          (json['proteinReferenceWeightKg'] as num?)?.toDouble() ?? 75.0,
+      proteinMultiplierGPerKg:
+          (json['proteinMultiplierGPerKg'] as num?)?.toDouble() ?? 1.8,
+      inputs: json['inputs'] is Map
+          ? NutritionAuditInputs.fromJson(
+              Map<String, dynamic>.from(json['inputs'] as Map),
+            )
+          : const NutritionAuditInputs(
+              weightKg: 75.0,
+              heightCm: 175.0,
+              age: 28,
+              sex: Sex.other,
+              activityLevel: ActivityLevel.moderate,
+              trainingDaysPerWeek: 4,
+              goal: FitnessGoal.maintenance,
+              goalPace: GoalPace.moderate,
+            ),
+    );
+  }
+}
+
 class NutritionGoal {
   const NutritionGoal({
     required this.calories,
@@ -1289,6 +1456,7 @@ class NutritionGoal {
     required this.carbsG,
     required this.waterMl,
     this.isCustom = false,
+    this.audit,
   });
 
   final int calories;
@@ -1297,6 +1465,7 @@ class NutritionGoal {
   final int carbsG;
   final int waterMl;
   final bool isCustom;
+  final NutritionAudit? audit;
 
   NutritionGoal copyWith({
     int? calories,
@@ -1305,6 +1474,8 @@ class NutritionGoal {
     int? carbsG,
     int? waterMl,
     bool? isCustom,
+    NutritionAudit? audit,
+    bool clearAudit = false,
   }) {
     return NutritionGoal(
       calories: calories ?? this.calories,
@@ -1313,6 +1484,7 @@ class NutritionGoal {
       carbsG: carbsG ?? this.carbsG,
       waterMl: waterMl ?? this.waterMl,
       isCustom: isCustom ?? this.isCustom,
+      audit: clearAudit ? null : audit ?? this.audit,
     );
   }
 
@@ -1324,6 +1496,7 @@ class NutritionGoal {
       'carbsG': carbsG,
       'waterMl': waterMl,
       'isCustom': isCustom,
+      if (audit != null) 'audit': audit!.toJson(),
     };
   }
 
@@ -1335,6 +1508,11 @@ class NutritionGoal {
       carbsG: (json['carbsG'] as num?)?.toInt() ?? 290,
       waterMl: (json['waterMl'] as num?)?.toInt() ?? 2600,
       isCustom: json['isCustom'] as bool? ?? false,
+      audit: json['audit'] is Map
+          ? NutritionAudit.fromJson(
+              Map<String, dynamic>.from(json['audit'] as Map),
+            )
+          : null,
     );
   }
 }
@@ -1861,6 +2039,7 @@ class AppState {
     this.isSyncing = false,
     this.lastSyncedAt,
     this.syncError,
+    this.dismissedNutritionSuggestionKey,
   });
 
   final bool bootstrapped;
@@ -1892,6 +2071,7 @@ class AppState {
   final bool isSyncing;
   final DateTime? lastSyncedAt;
   final String? syncError;
+  final String? dismissedNutritionSuggestionKey;
 
   bool get isAuthenticated => authMode == AuthMode.signedIn;
 
@@ -1950,6 +2130,8 @@ class AppState {
     bool clearLastSyncedAt = false,
     String? syncError,
     bool clearSyncError = false,
+    String? dismissedNutritionSuggestionKey,
+    bool clearDismissedNutritionSuggestionKey = false,
   }) {
     return AppState(
       bootstrapped: bootstrapped ?? this.bootstrapped,
@@ -1985,6 +2167,10 @@ class AppState {
       lastSyncedAt:
           clearLastSyncedAt ? null : lastSyncedAt ?? this.lastSyncedAt,
       syncError: clearSyncError ? null : syncError ?? this.syncError,
+      dismissedNutritionSuggestionKey: clearDismissedNutritionSuggestionKey
+          ? null
+          : dismissedNutritionSuggestionKey ??
+              this.dismissedNutritionSuggestionKey,
     );
   }
 
@@ -2016,6 +2202,8 @@ class AppState {
       'workoutPosts': workoutPosts.map((item) => item.toJson()).toList(),
       'pendingVerificationEmail': pendingVerificationEmail,
       'lastSyncedAt': lastSyncedAt?.toIso8601String(),
+      if (dismissedNutritionSuggestionKey != null)
+        'dismissedNutritionSuggestionKey': dismissedNutritionSuggestionKey,
     };
   }
 
@@ -2110,6 +2298,8 @@ class AppState {
           ? DateTime.tryParse(json['lastSyncedAt'].toString())
           : null,
       syncError: null,
+      dismissedNutritionSuggestionKey:
+          json['dismissedNutritionSuggestionKey']?.toString(),
     );
   }
 
@@ -3671,50 +3861,7 @@ List<FitnessHabit> seedHabits() {
 }
 
 NutritionGoal calculateNutritionGoal(UserProfile profile) {
-  final base =
-      (10 * profile.weightKg) + (6.25 * profile.heightCm) - (5 * profile.age);
-  final sexAdjustment = switch (profile.sex) {
-    Sex.male => 5,
-    Sex.female => -161,
-    Sex.other => -80,
-  };
-  final activity =
-      profile.activityLevel.factor + min(profile.trainingDaysPerWeek, 6) * 0.025;
-  final maintenance = ((base + sexAdjustment) * activity).round();
-  final calories = switch (profile.goal) {
-    FitnessGoal.bulk => maintenance + 250,
-    FitnessGoal.fatLoss => maintenance - 450,
-    FitnessGoal.maintenance => maintenance,
-    FitnessGoal.recomposition => maintenance - 100,
-    FitnessGoal.bikini => maintenance - 350,
-  };
-  final proteinMultiplier = switch (profile.goal) {
-    FitnessGoal.bulk => 1.9,
-    FitnessGoal.fatLoss => 2.2,
-    FitnessGoal.maintenance => 1.8,
-    FitnessGoal.recomposition => 2.1,
-    FitnessGoal.bikini => 2.1,
-  };
-  final fatMultiplier = switch (profile.goal) {
-    FitnessGoal.fatLoss => 0.7,
-    FitnessGoal.bikini => 0.7,
-    FitnessGoal.bulk => 0.9,
-    _ => 0.8,
-  };
-  final protein = (profile.weightKg * proteinMultiplier).round();
-  final fat = max(45, (profile.weightKg * fatMultiplier).round());
-  final carbs = max(80, ((calories - protein * 4 - fat * 9) / 4).round());
-  final water = max(
-    1800,
-    (profile.weightKg * 35 + profile.trainingDaysPerWeek * 250).round(),
-  );
-  return NutritionGoal(
-    calories: calories,
-    proteinG: protein,
-    fatG: fat,
-    carbsG: carbs,
-    waterMl: water,
-  );
+  return NutritionRecommendations.calculate(profile);
 }
 
 /// Formats a hydration volume stored in milliliters cleanly in liters (`0.0 L`, `1.25 L`, `3.6 L`).

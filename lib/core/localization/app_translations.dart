@@ -593,6 +593,50 @@ class AppTranslations {
       ? 'Nutrition targets updated.'
       : 'Objetivos nutricionales actualizados.';
 
+  // --- Modular Nutrition Engine & Explainability ---
+  String get desiredPaceLabel =>
+      isEnglish ? 'Desired pace' : 'Ritmo deseado';
+  String get nonGymActivityLabel => isEnglish
+      ? 'Daily activity (outside gym)'
+      : 'Actividad diaria (fuera del gimnasio)';
+  String goalPaceName(GoalPace pace) {
+    return switch (pace) {
+      GoalPace.gentle => isEnglish ? 'Gentle' : 'Suave',
+      GoalPace.moderate => isEnglish ? 'Moderate' : 'Moderado',
+      GoalPace.aggressive => isEnglish ? 'Ambitious' : 'Exigente',
+    };
+  }
+
+  String get howIsCalculated =>
+      isEnglish ? 'How is this calculated?' : '¿Cómo se calcula?';
+  String get howCalculatedTitle => isEnglish
+      ? 'How your targets are calculated'
+      : '¿Cómo se calculan tus objetivos?';
+  String get bmrLabel =>
+      isEnglish ? 'BMR (Mifflin-St Jeor)' : 'MB (Mifflin-St Jeor)';
+  String get tdeeLabel =>
+      isEnglish ? 'Estimated TDEE' : 'GET estimado';
+  String get activityFactorLabel =>
+      isEnglish ? 'Unified activity factor' : 'Factor único de actividad';
+  String get calorieAdjustmentLabel =>
+      isEnglish ? 'Goal & pace adjustment' : 'Ajuste objetivo / ritmo';
+  String get adjustedWeightProteinNote => isEnglish
+      ? 'Protein uses adjusted body weight because BMI ≥ 30.'
+      : 'La proteína usa peso ajustado por IMC ≥ 30.';
+  String get sourcesTitle =>
+      isEnglish ? 'Reference sources' : 'Fuentes de referencia';
+  String get nutritionDisclaimer => isEnglish
+      ? 'This is an initial indicative estimate and does not replace guidance from a healthcare professional or registered dietitian.'
+      : 'Esta es una estimación inicial orientativa y no sustituye la valoración de un profesional sanitario ni dietista-nutricionista.';
+  String get weeklyAdjustmentTitle =>
+      isEnglish ? 'Weekly progress adjustment' : 'Ajuste semanal sugerido';
+  String get applyAdjustment =>
+      isEnglish ? 'Apply adjustment' : 'Aplicar ajuste';
+  String get dismissAdjustment => isEnglish ? 'Dismiss' : 'Descartar';
+  String get adjustmentAppliedSnack => isEnglish
+      ? 'Weekly nutrition adjustment applied.'
+      : 'Ajuste semanal aplicado.';
+
   // --- Ingredient Modal ---
   String get searchOpenFoodFactsHint => isEnglish
       ? 'Search Open Food Facts...'

@@ -113,6 +113,9 @@ class _QuickNutritionGoalSheetState
           .clamp(10, 2000),
       waterMl: nextWaterMl,
       isCustom: _isCustom,
+      audit: _isCustom
+          ? (currentGoal.audit ?? fallbackGoal.audit)
+          : fallbackGoal.audit,
     );
 
     await ref.read(trazofitControllerProvider.notifier).updateNutrition(nextGoal);

@@ -23,7 +23,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   final _trainingTime = TextEditingController(text: '18:30');
   int _step = 0;
   Sex _sex = Sex.other;
-  FitnessGoal _goal = FitnessGoal.recomposition;
+  FitnessGoal _goal = FitnessGoal.fatLoss;
+  GoalPace _goalPace = GoalPace.moderate;
   TrainingLevel _level = TrainingLevel.intermediate;
   ActivityLevel _activityLevel = ActivityLevel.moderate;
   int _days = 4;
@@ -167,6 +168,15 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
           onChanged: (value) => setState(() => _goal = value ?? _goal),
         ),
         const SizedBox(height: AppSpacing.md),
+        DropdownButtonFormField<GoalPace>(
+          initialValue: _goalPace,
+          decoration: const InputDecoration(labelText: 'Ritmo deseado'),
+          items: GoalPace.values
+              .map((item) => DropdownMenuItem(value: item, child: Text(item.label)))
+              .toList(),
+          onChanged: (value) => setState(() => _goalPace = value ?? _goalPace),
+        ),
+        const SizedBox(height: AppSpacing.md),
         DropdownButtonFormField<TrainingLevel>(
           initialValue: _level,
           decoration: const InputDecoration(labelText: 'Nivel'),
@@ -178,7 +188,9 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         const SizedBox(height: AppSpacing.md),
         DropdownButtonFormField<ActivityLevel>(
           initialValue: _activityLevel,
-          decoration: const InputDecoration(labelText: 'Actividad diaria'),
+          decoration: const InputDecoration(
+            labelText: 'Actividad diaria (fuera del gimnasio)',
+          ),
           items: ActivityLevel.values
               .map((item) => DropdownMenuItem(value: item, child: Text(item.label)))
               .toList(),
@@ -187,14 +199,14 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         ),
         const SizedBox(height: AppSpacing.lg),
         Text(
-          'Días por semana: $_days',
+          'Días de entreno por semana: $_days',
           style: Theme.of(context).textTheme.titleMedium,
         ),
         Slider(
           value: _days.toDouble(),
-          min: 1,
+          min: 0,
           max: 7,
-          divisions: 6,
+          divisions: 7,
           label: '$_days',
           onChanged: (value) => setState(() => _days = value.round()),
         ),
@@ -224,6 +236,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
           heightCm: double.tryParse(_height.text.replaceAll(',', '.')) ?? 175,
           weightKg: double.tryParse(_weight.text.replaceAll(',', '.')) ?? 75,
           goal: _goal,
+          goalPace: _goalPace,
           level: _level,
           activityLevel: _activityLevel,
           trainingDaysPerWeek: _days,

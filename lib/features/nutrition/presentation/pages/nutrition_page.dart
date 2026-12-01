@@ -10,6 +10,7 @@ import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
+import '../../../../core/nutrition/nutrition_engine.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 import '../widgets/add_meal_sheet.dart';
 import '../widgets/quick_nutrition_goal_sheet.dart';
@@ -102,6 +103,13 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
     final allDayLogs = controller.foodLogsForDay(_selectedDate);
     final waterCurrent = controller.waterForDay(_selectedDate);
     final waterGoal = goal.waterMl > 0 ? goal.waterMl : 2500;
+    final suggestion = NutritionProgressAdjuster.evaluate(
+      bodyMetrics: state.bodyMetrics,
+      profile: state.profile,
+      goal: goal,
+    );
+    final showWeeklySuggestion = suggestion != null &&
+        state.dismissedNutritionSuggestionKey != suggestion.latestWeekKey;
 
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -161,6 +169,25 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
               },
             ),
             const SizedBox(height: AppSpacing.md),
+
+            if (showWeeklySuggestion) ...[
+              _WeeklyProgressAdjustmentCard(
+                suggestion: suggestion,
+                onApply: () async {
+                  await controller.applyWeeklyNutritionSuggestion(suggestion);
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(tr.adjustmentAppliedSnack)),
+                  );
+                },
+                onDismiss: () async {
+                  await controller.dismissWeeklyNutritionSuggestion(
+                    suggestion.latestWeekKey,
+                  );
+                },
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
 
             // 3. Accesos rápidos
             _QuickActionsRow(
@@ -1311,6 +1338,105 @@ class _MealItemTile extends StatelessWidget {
         Icons.fastfood_rounded,
         size: 18,
         color: Theme.of(context).colorScheme.primary,
+      ),
+    );
+  }
+}
+
+class _WeeklyProgressAdjustmentCard extends StatelessWidget {
+  const _WeeklyProgressAdjustmentCard({
+    required this.suggestion,
+    required this.onApply,
+    required this.onDismiss,
+  });
+
+  final NutritionProgressSuggestion suggestion;
+  final VoidCallback onApply;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tr = context.tr;
+    final deltaText =
+        '${suggestion.calorieDelta > 0 ? '+' : ''}${suggestion.calorieDelta} kcal';
+    final rateText =
+        '${suggestion.observedKgPerWeek >= 0 ? '+' : ''}${suggestion.observedKgPerWeek.toStringAsFixed(2)} kg/${tr.isEnglish ? 'wk' : 'sem'}';
+
+    return Container(
+      decoration: AppDecorations.primaryCard(context),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: AppDecorations.limePill(context, radius: 10),
+                alignment: Alignment.center,
+                child: Icon(
+                  Icons.insights_rounded,
+                  size: 17,
+                  color: AppDecorations.onLime(context),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  tr.weeklyAdjustmentTitle,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: AppDecorations.limePill(context, radius: 999),
+                child: Text(
+                  '$deltaText · $rateText',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: AppDecorations.onLime(context),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            tr.isEnglish ? suggestion.reasonEn : suggestion.reasonEs,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: onDismiss,
+                  child: Text(tr.dismissAdjustment),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton(
+                  onPressed: onApply,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(tr.applyAdjustment),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

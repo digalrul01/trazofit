@@ -11,6 +11,7 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/data/app_repository.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
+import '../../../../core/nutrition/nutrition_engine.dart';
 import '../../../../core/notifications/notification_service.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../core/supabase/supabase_sync_service.dart';
@@ -424,6 +425,7 @@ class TrazofitController extends StateNotifier<AppState> {
     required double heightCm,
     required double weightKg,
     required FitnessGoal goal,
+    GoalPace goalPace = GoalPace.moderate,
     required TrainingLevel level,
     required ActivityLevel activityLevel,
     required int trainingDaysPerWeek,
@@ -440,6 +442,7 @@ class TrazofitController extends StateNotifier<AppState> {
       heightCm: heightCm,
       weightKg: weightKg,
       goal: goal,
+      goalPace: goalPace,
       level: level,
       activityLevel: activityLevel,
       trainingDaysPerWeek: trainingDaysPerWeek,
@@ -1055,6 +1058,33 @@ class TrazofitController extends StateNotifier<AppState> {
       _syncTimer?.cancel();
       await syncService.pushProfile(updatedProfile, goal);
     }
+  }
+
+  Future<void> applyWeeklyNutritionSuggestion(
+    NutritionProgressSuggestion suggestion,
+  ) async {
+    final nowUtc = DateTime.now().toUtc();
+    final updatedProfile = state.profile?.copyWith(updatedAt: nowUtc);
+    final goal = suggestion.suggestedGoal;
+    state = state.copyWith(
+      profile: updatedProfile,
+      nutritionGoal: goal,
+      habits: _syncNutritionHabitTargets(state.habits, goal),
+      dismissedNutritionSuggestionKey: suggestion.latestWeekKey,
+    );
+    await _repository.save(state.copyWith(bootstrapped: true));
+    final syncService = _syncService;
+    if (syncService != null &&
+        (state.isAuthenticated || syncService.hasActiveUser) &&
+        updatedProfile != null) {
+      _syncTimer?.cancel();
+      await syncService.pushProfile(updatedProfile, goal);
+    }
+  }
+
+  Future<void> dismissWeeklyNutritionSuggestion(String weekKey) async {
+    state = state.copyWith(dismissedNutritionSuggestionKey: weekKey);
+    await _persist();
   }
 
   Future<void> updateNotificationSettings({

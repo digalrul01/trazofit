@@ -119,7 +119,11 @@ class SupabaseSyncService {
       final userId = user.id;
 
       final stampedUtc = (profile.updatedAt ?? DateTime.now()).toUtc();
-      final payload = {
+      final metadata = <String, dynamic>{
+        if (goal.audit != null) ...goal.audit!.toJson(),
+        'isCustom': goal.isCustom,
+      };
+      final corePayload = <String, dynamic>{
         'user_id': userId,
         'display_name': profile.displayName,
         'username': profile.username,
@@ -143,17 +147,35 @@ class SupabaseSyncService {
         'onboarding_completed': profile.onboardingCompleted,
         'updated_at': stampedUtc.toIso8601String(),
       };
+      final extendedPayload = <String, dynamic>{
+        ...corePayload,
+        'goal_pace': profile.goalPace.name,
+        'nutrition_metadata': metadata,
+      };
 
       try {
-        await _client.from('tf_profiles').upsert(payload, onConflict: 'user_id');
+        await _client
+            .from('tf_profiles')
+            .upsert(extendedPayload, onConflict: 'user_id');
       } catch (e, st) {
-        debugPrint('SupabaseSyncService.pushProfile tf_profiles error: $e\n$st');
+        debugPrint(
+          'SupabaseSyncService.pushProfile tf_profiles extended error: $e\n$st',
+        );
         try {
-          await _client.from('profiles').upsert(payload);
-        } catch (e2, st2) {
+          await _client
+              .from('tf_profiles')
+              .upsert(corePayload, onConflict: 'user_id');
+        } catch (eCore, stCore) {
           debugPrint(
-            'SupabaseSyncService.pushProfile profiles fallback error: $e2\n$st2',
+            'SupabaseSyncService.pushProfile tf_profiles core error: $eCore\n$stCore',
           );
+          try {
+            await _client.from('profiles').upsert(corePayload);
+          } catch (e2, st2) {
+            debugPrint(
+              'SupabaseSyncService.pushProfile profiles fallback error: $e2\n$st2',
+            );
+          }
         }
       }
     } catch (e, st) {
@@ -550,7 +572,10 @@ class SupabaseSyncService {
           remoteGoal.carbsG != calculated.carbsG ||
           remoteGoal.fatG != calculated.fatG ||
           remoteGoal.waterMl != calculated.waterMl;
-      adoptedGoal = remoteGoal.copyWith(isCustom: differsFromFormula);
+      adoptedGoal = remoteGoal.copyWith(
+        isCustom: remoteGoal.isCustom || (remoteGoal.audit == null && differsFromFormula),
+        audit: remoteGoal.audit ?? calculated.audit,
+      );
     } else {
       adoptedGoal = calculated;
     }
@@ -631,6 +656,8 @@ class SupabaseSyncService {
         heightCm: (res['height_cm'] as num?)?.toDouble() ?? 175.0,
         weightKg: weight,
         goal: FitnessGoal.values.asNameMap()[goalStr] ?? FitnessGoal.recomposition,
+        goalPace: GoalPace.values.asNameMap()[res['goal_pace'] as String?] ??
+            GoalPace.moderate,
         level: TrainingLevel.values.asNameMap()[levelStr] ?? TrainingLevel.intermediate,
         activityLevel: ActivityLevel.values.asNameMap()[actStr] ?? ActivityLevel.moderate,
         trainingDaysPerWeek: (res['training_days_per_week'] as num?)?.toInt() ?? 4,
@@ -653,24 +680,36 @@ class SupabaseSyncService {
         res = await _client
             .from('tf_profiles')
             .select(
-                'calories_goal, protein_goal_g, carbs_goal_g, fat_goal_g, water_goal_ml')
+                'calories_goal, protein_goal_g, carbs_goal_g, fat_goal_g, water_goal_ml, nutrition_metadata')
             .eq('user_id', userId)
             .maybeSingle();
       } catch (e, st) {
         debugPrint(
-          'SupabaseSyncService.fetchRemoteNutritionGoal tf_profiles error: $e\n$st',
+          'SupabaseSyncService.fetchRemoteNutritionGoal tf_profiles extended error: $e\n$st',
         );
         try {
           res = await _client
-              .from('profiles')
+              .from('tf_profiles')
               .select(
                   'calories_goal, protein_goal_g, carbs_goal_g, fat_goal_g, water_goal_ml')
               .eq('user_id', userId)
               .maybeSingle();
-        } catch (e2, st2) {
+        } catch (eBase, stBase) {
           debugPrint(
-            'SupabaseSyncService.fetchRemoteNutritionGoal profiles fallback error: $e2\n$st2',
+            'SupabaseSyncService.fetchRemoteNutritionGoal tf_profiles base error: $eBase\n$stBase',
           );
+          try {
+            res = await _client
+                .from('profiles')
+                .select(
+                    'calories_goal, protein_goal_g, carbs_goal_g, fat_goal_g, water_goal_ml')
+                .eq('user_id', userId)
+                .maybeSingle();
+          } catch (e2, st2) {
+            debugPrint(
+              'SupabaseSyncService.fetchRemoteNutritionGoal profiles fallback error: $e2\n$st2',
+            );
+          }
         }
       }
 
@@ -703,12 +742,25 @@ class SupabaseSyncService {
         return null;
       }
 
+      final rawMeta = res['nutrition_metadata'];
+      NutritionAudit? parsedAudit;
+      bool parsedIsCustom = false;
+      if (rawMeta is Map) {
+        final metaMap = Map<String, dynamic>.from(rawMeta);
+        parsedIsCustom = metaMap['isCustom'] as bool? ?? false;
+        if (metaMap.containsKey('formula')) {
+          parsedAudit = NutritionAudit.fromJson(metaMap);
+        }
+      }
+
       return NutritionGoal(
         calories: calories ?? 2400,
         proteinG: proteinG ?? 150,
         carbsG: carbsG ?? 290,
         fatG: fatG ?? 70,
         waterMl: waterMl ?? 2600,
+        isCustom: parsedIsCustom,
+        audit: parsedAudit,
       );
     } catch (e, st) {
       debugPrint(
