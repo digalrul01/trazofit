@@ -550,9 +550,8 @@ class _HomeHeroCard extends StatelessWidget {
                   icon: Icons.water_drop_rounded,
                   color: AppColors.water,
                   label: tr.isEnglish ? 'Water' : 'Agua',
-                  valueText: todayWater >= 1000
-                      ? '${(todayWater / 1000).toStringAsFixed(1)}/${(targetWater / 1000).toStringAsFixed(1)}L'
-                      : '$todayWater/${targetWater}ml',
+                  valueText:
+                      '${formatWaterLiters(todayWater)} / ${formatWaterLiters(targetWater)}',
                   ratio: waterRatio,
                   isDark: isDark,
                 ),

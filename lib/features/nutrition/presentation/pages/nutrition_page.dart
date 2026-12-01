@@ -12,6 +12,7 @@ import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 import '../widgets/add_meal_sheet.dart';
+import '../widgets/quick_nutrition_goal_sheet.dart';
 
 /// Pantalla Principal de Nutrición estilo "My Diary"
 class NutritionPage extends ConsumerStatefulWidget {
@@ -153,6 +154,7 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
               waterCurrent: waterCurrent,
               waterGoal: waterGoal,
               isDark: isDark,
+              onEditGoals: () => showQuickNutritionGoalSheet(context, ref),
               onAddWater: (delta) async {
                 await controller.addWater(dateKey(_selectedDate), delta);
                 setState(() {});
@@ -329,6 +331,7 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
     required this.waterGoal,
     required this.isDark,
     required this.onAddWater,
+    required this.onEditGoals,
   });
 
   final NutritionGoal goal;
@@ -337,6 +340,7 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
   final int waterGoal;
   final bool isDark;
   final ValueChanged<int> onAddWater;
+  final VoidCallback onEditGoals;
 
   @override
   Widget build(BuildContext context) {
@@ -428,6 +432,31 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: onEditGoals,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Tooltip(
+                    message: tr.editNutritionGoalsTooltip,
+                    child: Container(
+                      width: 30,
+                      height: 30,
+                      decoration: AppDecorations.subtleBox(
+                        context,
+                        radius: 10,
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.edit_outlined,
+                        size: 15,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
@@ -535,10 +564,8 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
               Expanded(
                 child: _CompactMacroRing(
                   label: tr.water,
-                  valueText: waterCurrent >= 1000
-                      ? '${(waterCurrent / 1000).toStringAsFixed(1)}L'
-                      : '${waterCurrent}ml',
-                  targetText: '/ ${(waterGoal / 1000).toStringAsFixed(1)}L',
+                  valueText: formatWaterLiters(waterCurrent),
+                  targetText: '/ ${formatWaterLiters(waterGoal)}',
                   progress: waterGoal > 0
                       ? (waterCurrent / waterGoal).clamp(0.0, 1.0)
                       : 0.0,
@@ -567,7 +594,7 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     _QuickWaterButton(
-                      label: '+250 ml',
+                      label: tr.add250ml,
                       icon: const Icon(Icons.local_drink_rounded, size: 14),
                       isDark: isDark,
                       onTap: () {
@@ -576,7 +603,7 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
                       },
                     ),
                     _QuickWaterButton(
-                      label: '+500 ml',
+                      label: tr.add500ml,
                       icon: const Icon(Icons.water_drop_rounded, size: 14),
                       isDark: isDark,
                       onTap: () {
@@ -586,7 +613,7 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
                     ),
                     if (waterCurrent > 0)
                       _QuickWaterButton(
-                        label: '-250 ml',
+                        label: tr.sub250ml,
                         icon: const Icon(Icons.remove_rounded, size: 14),
                         isDark: isDark,
                         onTap: () {
@@ -599,7 +626,7 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Text(
-                '$waterCurrent / $waterGoal ml',
+                '${formatWaterLiters(waterCurrent)} / ${formatWaterLiters(waterGoal)}',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,

@@ -196,9 +196,9 @@ class AppTranslations {
   String get waterOfGoal => isEnglish ? 'of' : 'de';
   String get waterGoalReached =>
       isEnglish ? 'Goal reached!' : '¡Objetivo alcanzado!';
-  String get add250ml => '+250 ml';
-  String get add500ml => '+500 ml';
-  String get sub250ml => '-250 ml';
+  String get add250ml => '+0.25 L';
+  String get add500ml => '+0.5 L';
+  String get sub250ml => '-0.25 L';
   String get oneGlass => isEnglish ? '1 glass' : '1 vaso';
 
   // ==========================================
@@ -584,8 +584,14 @@ class AppTranslations {
   String get carbsGramsLabel =>
       isEnglish ? 'Carbohydrates (g)' : 'Carbohidratos (g)';
   String get fatGramsLabel => isEnglish ? 'Fat (g)' : 'Grasas (g)';
+  String get waterLitersLabel => isEnglish ? 'Water (L)' : 'Agua (L)';
   String get autoRecalculateMacros =>
       isEnglish ? 'Auto recalculate' : 'Recalcular automático';
+  String get editNutritionGoalsTooltip =>
+      isEnglish ? 'Edit nutrition targets' : 'Editar objetivos nutricionales';
+  String get quickNutritionGoalsSaved => isEnglish
+      ? 'Nutrition targets updated.'
+      : 'Objetivos nutricionales actualizados.';
 
   // --- Ingredient Modal ---
   String get searchOpenFoodFactsHint => isEnglish

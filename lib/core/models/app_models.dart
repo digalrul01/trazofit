@@ -255,6 +255,7 @@ class UserProfile {
     required this.isPrivate,
     required this.onboardingCompleted,
     this.exerciseLanguage = ExerciseCatalogLanguage.spanish,
+    this.updatedAt,
   });
 
   final String id;
@@ -275,6 +276,7 @@ class UserProfile {
   final bool isPrivate;
   final bool onboardingCompleted;
   final ExerciseCatalogLanguage exerciseLanguage;
+  final DateTime? updatedAt;
 
   UserProfile copyWith({
     String? id,
@@ -295,6 +297,7 @@ class UserProfile {
     bool? isPrivate,
     bool? onboardingCompleted,
     ExerciseCatalogLanguage? exerciseLanguage,
+    DateTime? updatedAt,
   }) {
     return UserProfile(
       id: id ?? this.id,
@@ -315,6 +318,7 @@ class UserProfile {
       isPrivate: isPrivate ?? this.isPrivate,
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
       exerciseLanguage: exerciseLanguage ?? this.exerciseLanguage,
+      updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 
@@ -338,6 +342,7 @@ class UserProfile {
       'isPrivate': isPrivate,
       'onboardingCompleted': onboardingCompleted,
       'exerciseLanguage': exerciseLanguage.name,
+      if (updatedAt != null) 'updatedAt': updatedAt!.toUtc().toIso8601String(),
     };
   }
 
@@ -377,6 +382,7 @@ class UserProfile {
         json['exerciseLanguage'],
         ExerciseCatalogLanguage.spanish,
       ),
+      updatedAt: DateTime.tryParse(json['updatedAt']?.toString() ?? ''),
     );
   }
 }
@@ -3709,4 +3715,14 @@ NutritionGoal calculateNutritionGoal(UserProfile profile) {
     carbsG: carbs,
     waterMl: water,
   );
+}
+
+/// Formats a hydration volume stored in milliliters cleanly in liters (`0.0 L`, `1.25 L`, `3.6 L`).
+String formatWaterLiters(int ml) {
+  if (ml <= 0) return '0.0 L';
+  final formatted = (ml / 1000.0).toStringAsFixed(2);
+  if (formatted.endsWith('0')) {
+    return '${formatted.substring(0, formatted.length - 1)} L';
+  }
+  return '$formatted L';
 }

@@ -14,6 +14,7 @@ import '../../../../core/models/app_models.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
+import '../../../nutrition/presentation/widgets/quick_nutrition_goal_sheet.dart';
 
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
@@ -111,29 +112,39 @@ class ProfilePage extends ConsumerWidget {
                   title: context.tr.targetCalories,
                   value: '${nutritionGoal.calories} kcal',
                   icon: Icons.local_fire_department_outlined,
+                  showEditIcon: true,
+                  onTap: () => showQuickNutritionGoalSheet(context, ref),
                 ),
                 MetricCard(
                   title: context.tr.targetProtein,
                   value: '${nutritionGoal.proteinG} g',
                   icon: Icons.fitness_center_outlined,
+                  showEditIcon: true,
+                  onTap: () => showQuickNutritionGoalSheet(context, ref),
                 ),
                 MetricCard(
                   title: context.tr.targetCarbs,
                   value: '${nutritionGoal.carbsG} g',
                   icon: Icons.grain_outlined,
+                  showEditIcon: true,
+                  onTap: () => showQuickNutritionGoalSheet(context, ref),
                 ),
                 MetricCard(
                   title: context.tr.targetFats,
                   value: '${nutritionGoal.fatG} g',
                   icon: Icons.opacity_outlined,
+                  showEditIcon: true,
+                  onTap: () => showQuickNutritionGoalSheet(context, ref),
                 ),
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
             MetricCard(
               title: context.tr.recommendedWater,
-              value: '${nutritionGoal.waterMl} ml',
+              value: formatWaterLiters(nutritionGoal.waterMl),
               icon: Icons.water_drop_outlined,
+              showEditIcon: true,
+              onTap: () => showQuickNutritionGoalSheet(context, ref),
             ),
             const SizedBox(height: AppSpacing.xl),
             AppSectionHeader(
@@ -587,7 +598,16 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                               fatG: (int.tryParse(_fatCtrl.text.trim()) ??
                                       autoGoal.fatG)
                                   .clamp(0, 2000),
-                              waterMl: autoGoal.waterMl,
+                              waterMl: ref
+                                          .read(trazofitControllerProvider)
+                                          .nutritionGoal
+                                          .waterMl >
+                                      0
+                                  ? ref
+                                      .read(trazofitControllerProvider)
+                                      .nutritionGoal
+                                      .waterMl
+                                  : autoGoal.waterMl,
                               isCustom: true,
                             )
                           : autoGoal;

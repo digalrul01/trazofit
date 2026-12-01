@@ -104,49 +104,76 @@ class MetricCard extends StatelessWidget {
     required this.value,
     required this.icon,
     this.subtitle,
+    this.onTap,
+    this.showEditIcon = false,
   });
 
   final String title;
   final String value;
   final IconData icon;
   final String? subtitle;
+  final VoidCallback? onTap;
+  final bool showEditIcon;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final theme = Theme.of(context);
+    final content = Container(
       decoration: AppDecorations.primaryCard(context),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: AppDecorations.limePill(context, radius: 10),
-              alignment: Alignment.center,
-              child: Icon(
-                icon,
-                color: AppDecorations.onLime(context),
-                size: 18,
-              ),
+            Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: AppDecorations.limePill(context, radius: 10),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    icon,
+                    color: AppDecorations.onLime(context),
+                    size: 18,
+                  ),
+                ),
+                const Spacer(),
+                if (showEditIcon || onTap != null)
+                  Icon(
+                    Icons.edit_outlined,
+                    size: 16,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+              ],
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
               value,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w900,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
             const SizedBox(height: AppSpacing.xs),
-            Text(title, style: Theme.of(context).textTheme.bodyMedium),
+            Text(title, style: theme.textTheme.bodyMedium),
             if (subtitle != null) ...[
               const SizedBox(height: AppSpacing.xs),
-              Text(subtitle!, style: Theme.of(context).textTheme.bodySmall),
+              Text(subtitle!, style: theme.textTheme.bodySmall),
             ],
           ],
         ),
+      ),
+    );
+    if (onTap == null) {
+      return content;
+    }
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: content,
       ),
     );
   }

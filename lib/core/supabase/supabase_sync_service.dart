@@ -23,47 +23,32 @@ class SupabaseSyncService {
     }
 
     final userId = user.id;
+    final fallbackWeightKg = (localState.profile != null &&
+            localState.profile!.weightKg > 0)
+        ? localState.profile!.weightKg
+        : (localState.bodyMetrics.isNotEmpty &&
+                localState.bodyMetrics.last.weightKg > 0)
+            ? localState.bodyMetrics.last.weightKg
+            : 75.0;
 
     // 1. PULL REMOTE PROFILE & NUTRITION GOAL FIRST
-    final remoteProfile = await fetchRemoteProfile(userId);
+    final remoteProfile = await fetchRemoteProfile(
+      userId,
+      fallbackWeightKg: fallbackWeightKg,
+    );
     final remoteGoal = await fetchRemoteNutritionGoal(userId);
 
-    UserProfile finalProfile;
-    NutritionGoal finalGoal;
-
-    if (remoteProfile != null) {
-      // Remote profile exists: adopt it and NEVER overwrite with local default "Atleta"
-      final bool localIsDefault = localState.profile == null ||
-          localState.profile!.displayName == 'Atleta' ||
-          !localState.profile!.onboardingCompleted;
-
-      final bool remoteHasData = remoteProfile.displayName != 'Atleta' ||
-          remoteProfile.onboardingCompleted ||
-          remoteProfile.bio.isNotEmpty ||
-          remoteProfile.photoUrl.isNotEmpty;
-
-      if (remoteHasData || localIsDefault) {
-        finalProfile = remoteProfile;
-        final calculated = calculateNutritionGoal(remoteProfile);
-        if (remoteGoal != null) {
-          final differsFromFormula = remoteGoal.calories != calculated.calories ||
-              remoteGoal.proteinG != calculated.proteinG ||
-              remoteGoal.carbsG != calculated.carbsG ||
-              remoteGoal.fatG != calculated.fatG;
-          finalGoal = remoteGoal.copyWith(isCustom: differsFromFormula);
-        } else {
-          finalGoal = calculated;
-        }
-      } else {
-        // Local has real custom profile updated by user offline
-        finalProfile = localState.profile!;
-        finalGoal = localState.nutritionGoal;
-        await pushProfile(finalProfile, finalGoal);
-      }
-    } else {
-      // Remote profile does not exist yet: push initial local profile
-      finalProfile = localState.profile ?? _defaultProfile(userId, user.email);
-      finalGoal = localState.nutritionGoal;
+    final resolution = resolveProfileSyncDecision(
+      localProfile: localState.profile,
+      localGoal: localState.nutritionGoal,
+      remoteProfile: remoteProfile,
+      remoteGoal: remoteGoal,
+      userId: userId,
+      userEmail: user.email,
+    );
+    var finalProfile = resolution.profile;
+    var finalGoal = resolution.goal;
+    if (resolution.shouldPush) {
       await pushProfile(finalProfile, finalGoal);
     }
 
@@ -72,10 +57,24 @@ class SupabaseSyncService {
     final updatedBodyMetrics = await pullBodyWeights(userId);
 
     if (updatedBodyMetrics.isNotEmpty) {
-      final latestWeight = updatedBodyMetrics.last.weightKg;
-      finalProfile = finalProfile.copyWith(weightKg: latestWeight);
-      if (!finalGoal.isCustom) {
-        finalGoal = calculateNutritionGoal(finalProfile);
+      final latestMetric = updatedBodyMetrics.last;
+      final latestWeight = latestMetric.weightKg;
+      final profileUpdatedUtc = finalProfile.updatedAt?.toUtc();
+      final metricDate = DateTime.tryParse(latestMetric.day);
+      final isMetricStrictlyNewerDay = profileUpdatedUtc == null ||
+          (metricDate != null &&
+              DateTime.utc(metricDate.year, metricDate.month, metricDate.day)
+                  .isAfter(DateTime.utc(
+                profileUpdatedUtc.year,
+                profileUpdatedUtc.month,
+                profileUpdatedUtc.day,
+              )));
+      if (latestWeight > 0 &&
+          (finalProfile.weightKg <= 0 || isMetricStrictlyNewerDay)) {
+        finalProfile = finalProfile.copyWith(weightKg: latestWeight);
+        if (!finalGoal.isCustom) {
+          finalGoal = calculateNutritionGoal(finalProfile);
+        }
       }
     }
 
@@ -119,6 +118,7 @@ class SupabaseSyncService {
       if (user == null) return;
       final userId = user.id;
 
+      final stampedUtc = (profile.updatedAt ?? DateTime.now()).toUtc();
       final payload = {
         'user_id': userId,
         'display_name': profile.displayName,
@@ -141,14 +141,20 @@ class SupabaseSyncService {
         'fat_goal_g': goal.fatG,
         'water_goal_ml': goal.waterMl,
         'onboarding_completed': profile.onboardingCompleted,
-        'updated_at': DateTime.now().toIso8601String(),
+        'updated_at': stampedUtc.toIso8601String(),
       };
 
       try {
         await _client.from('tf_profiles').upsert(payload, onConflict: 'user_id');
       } catch (e, st) {
         debugPrint('SupabaseSyncService.pushProfile tf_profiles error: $e\n$st');
-        await _client.from('profiles').upsert(payload);
+        try {
+          await _client.from('profiles').upsert(payload);
+        } catch (e2, st2) {
+          debugPrint(
+            'SupabaseSyncService.pushProfile profiles fallback error: $e2\n$st2',
+          );
+        }
       }
     } catch (e, st) {
       debugPrint('SupabaseSyncService.pushProfile outer error: $e\n$st');
@@ -264,7 +270,7 @@ class SupabaseSyncService {
     }
   }
 
-  UserProfile _defaultProfile(String userId, String? email) {
+  static UserProfile _defaultProfile(String userId, String? email) {
     return UserProfile(
       id: userId,
       email: email ?? '',
@@ -488,7 +494,77 @@ class SupabaseSyncService {
 
   // --- Pull helpers ---
 
-  Future<UserProfile?> fetchRemoteProfile(String userId) async {
+  /// Compares `updatedAt` timestamps so an older remote profile never
+  /// overwrites more recent local profile or custom macro edits.
+  static ({UserProfile profile, NutritionGoal goal, bool shouldPush})
+      resolveProfileSyncDecision({
+    required UserProfile? localProfile,
+    required NutritionGoal localGoal,
+    required UserProfile? remoteProfile,
+    required NutritionGoal? remoteGoal,
+    required String userId,
+    String? userEmail,
+  }) {
+    if (remoteProfile == null) {
+      return (
+        profile: localProfile ?? _defaultProfile(userId, userEmail),
+        goal: localGoal,
+        shouldPush: true,
+      );
+    }
+
+    final bool localIsDefault = localProfile == null ||
+        (!localProfile.onboardingCompleted &&
+            localProfile.displayName == 'Atleta' &&
+            localProfile.updatedAt == null);
+
+    final localUpdated = localProfile?.updatedAt?.toUtc();
+    final remoteUpdated = remoteProfile.updatedAt?.toUtc();
+    final bool localIsStrictlyNewer = !localIsDefault &&
+        localUpdated != null &&
+        (remoteUpdated == null || localUpdated.isAfter(remoteUpdated));
+
+    final bool remoteHasData = remoteProfile.displayName != 'Atleta' ||
+        remoteProfile.onboardingCompleted ||
+        remoteProfile.bio.isNotEmpty ||
+        remoteProfile.photoUrl.isNotEmpty ||
+        remoteUpdated != null;
+
+    if (localIsStrictlyNewer || (!localIsDefault && !remoteHasData)) {
+      return (
+        profile: localProfile,
+        goal: localGoal,
+        shouldPush: true,
+      );
+    }
+
+    final adoptedProfile =
+        (remoteProfile.weightKg <= 0 && (localProfile?.weightKg ?? 0) > 0)
+            ? remoteProfile.copyWith(weightKg: localProfile!.weightKg)
+            : remoteProfile;
+    final calculated = calculateNutritionGoal(adoptedProfile);
+    final NutritionGoal adoptedGoal;
+    if (remoteGoal != null) {
+      final differsFromFormula = remoteGoal.calories != calculated.calories ||
+          remoteGoal.proteinG != calculated.proteinG ||
+          remoteGoal.carbsG != calculated.carbsG ||
+          remoteGoal.fatG != calculated.fatG ||
+          remoteGoal.waterMl != calculated.waterMl;
+      adoptedGoal = remoteGoal.copyWith(isCustom: differsFromFormula);
+    } else {
+      adoptedGoal = calculated;
+    }
+    return (
+      profile: adoptedProfile,
+      goal: adoptedGoal,
+      shouldPush: false,
+    );
+  }
+
+  Future<UserProfile?> fetchRemoteProfile(
+    String userId, {
+    double fallbackWeightKg = 75.0,
+  }) async {
     try {
       Map<String, dynamic>? res;
       try {
@@ -498,13 +574,22 @@ class SupabaseSyncService {
             .eq('user_id', userId)
             .isFilter('deleted_at', null)
             .maybeSingle();
-      } catch (_) {
-        res = await _client
-            .from('profiles')
-            .select()
-            .eq('user_id', userId)
-            .isFilter('deleted_at', null)
-            .maybeSingle();
+      } catch (e, st) {
+        debugPrint(
+          'SupabaseSyncService.fetchRemoteProfile tf_profiles error: $e\n$st',
+        );
+        try {
+          res = await _client
+              .from('profiles')
+              .select()
+              .eq('user_id', userId)
+              .isFilter('deleted_at', null)
+              .maybeSingle();
+        } catch (e2, st2) {
+          debugPrint(
+            'SupabaseSyncService.fetchRemoteProfile profiles fallback error: $e2\n$st2',
+          );
+        }
       }
 
       if (res == null) {
@@ -515,7 +600,11 @@ class SupabaseSyncService {
               .eq('user_id', userId)
               .isFilter('deleted_at', null)
               .maybeSingle();
-        } catch (_) {}
+        } catch (e, st) {
+          debugPrint(
+            'SupabaseSyncService.fetchRemoteProfile profiles error: $e\n$st',
+          );
+        }
       }
 
       if (res == null) return null;
@@ -525,9 +614,10 @@ class SupabaseSyncService {
       final levelStr = res['level'] as String?;
       final actStr = res['activity_level'] as String?;
 
-      final weight = (res['weight_kg'] as num?)?.toDouble() ??
-          (res['target_weight_kg'] as num?)?.toDouble() ??
-          75.0;
+      final rawWeight = (res['weight_kg'] as num?)?.toDouble() ??
+          (res['target_weight_kg'] as num?)?.toDouble();
+      final weight =
+          (rawWeight != null && rawWeight > 0) ? rawWeight : fallbackWeightKg;
 
       return UserProfile(
         id: userId,
@@ -548,8 +638,10 @@ class SupabaseSyncService {
         isPrivate: true,
         onboardingCompleted: res['onboarding_completed'] as bool? ?? true,
         exerciseLanguage: ExerciseCatalogLanguage.spanish,
+        updatedAt: DateTime.tryParse(res['updated_at']?.toString() ?? ''),
       );
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('SupabaseSyncService.fetchRemoteProfile outer error: $e\n$st');
       return null;
     }
   }
@@ -564,13 +656,22 @@ class SupabaseSyncService {
                 'calories_goal, protein_goal_g, carbs_goal_g, fat_goal_g, water_goal_ml')
             .eq('user_id', userId)
             .maybeSingle();
-      } catch (_) {
-        res = await _client
-            .from('profiles')
-            .select(
-                'calories_goal, protein_goal_g, carbs_goal_g, fat_goal_g, water_goal_ml')
-            .eq('user_id', userId)
-            .maybeSingle();
+      } catch (e, st) {
+        debugPrint(
+          'SupabaseSyncService.fetchRemoteNutritionGoal tf_profiles error: $e\n$st',
+        );
+        try {
+          res = await _client
+              .from('profiles')
+              .select(
+                  'calories_goal, protein_goal_g, carbs_goal_g, fat_goal_g, water_goal_ml')
+              .eq('user_id', userId)
+              .maybeSingle();
+        } catch (e2, st2) {
+          debugPrint(
+            'SupabaseSyncService.fetchRemoteNutritionGoal profiles fallback error: $e2\n$st2',
+          );
+        }
       }
 
       if (res == null) {
@@ -581,21 +682,38 @@ class SupabaseSyncService {
                   'calories_goal, protein_goal_g, carbs_goal_g, fat_goal_g, water_goal_ml')
               .eq('user_id', userId)
               .maybeSingle();
-        } catch (_) {}
+        } catch (e, st) {
+          debugPrint(
+            'SupabaseSyncService.fetchRemoteNutritionGoal profiles error: $e\n$st',
+          );
+        }
       }
 
       if (res == null) return null;
+      final calories = (res['calories_goal'] as num?)?.toInt();
+      final proteinG = (res['protein_goal_g'] as num?)?.toInt();
+      final carbsG = (res['carbs_goal_g'] as num?)?.toInt();
+      final fatG = (res['fat_goal_g'] as num?)?.toInt();
+      final waterMl = (res['water_goal_ml'] as num?)?.toInt();
+      if (calories == null &&
+          proteinG == null &&
+          carbsG == null &&
+          fatG == null &&
+          waterMl == null) {
+        return null;
+      }
 
       return NutritionGoal(
-        calories: (res['calories_goal'] as num?)?.toInt() ?? 2400,
-        proteinG:
-            (res['protein_goal_g'] as num?)?.toInt() ?? 150,
-        carbsG:
-            (res['carbs_goal_g'] as num?)?.toInt() ?? 290,
-        fatG: (res['fat_goal_g'] as num?)?.toInt() ?? 70,
-        waterMl: (res['water_goal_ml'] as num?)?.toInt() ?? 2600,
+        calories: calories ?? 2400,
+        proteinG: proteinG ?? 150,
+        carbsG: carbsG ?? 290,
+        fatG: fatG ?? 70,
+        waterMl: waterMl ?? 2600,
       );
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint(
+        'SupabaseSyncService.fetchRemoteNutritionGoal outer error: $e\n$st',
+      );
       return null;
     }
   }

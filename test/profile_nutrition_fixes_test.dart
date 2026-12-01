@@ -1,0 +1,262 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:trazofit/app/theme/app_theme.dart';
+import 'package:trazofit/core/localization/app_translations.dart';
+import 'package:trazofit/core/models/app_models.dart';
+import 'package:trazofit/core/supabase/supabase_sync_service.dart';
+import 'package:trazofit/features/home/presentation/controllers/app_controller.dart';
+import 'package:trazofit/features/nutrition/presentation/pages/nutrition_page.dart';
+import 'package:trazofit/features/nutrition/presentation/widgets/add_meal_sheet.dart';
+import 'package:trazofit/features/profile/presentation/pages/profile_page.dart';
+
+class _TestController extends StateNotifier<AppState>
+    implements TrazofitController {
+  _TestController(super.initialState);
+
+  NutritionGoal? lastUpdatedGoal;
+
+  @override
+  Future<void> updateNutrition(NutritionGoal goal) async {
+    lastUpdatedGoal = goal;
+    state = state.copyWith(nutritionGoal: goal);
+  }
+
+  @override
+  FoodMacroTotals foodTotalsForDay(DateTime date) => const FoodMacroTotals(
+        calories: 1450,
+        proteinG: 110,
+        carbsG: 160,
+        fatG: 45,
+      );
+
+  @override
+  List<FoodLogEntry> foodLogsForDay(DateTime date) => const [];
+
+  @override
+  int waterForDay(DateTime date) => 0;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Widget _wrapWithApp(
+  Widget child, {
+  required _TestController controller,
+  ThemeData? theme,
+}) {
+  return ProviderScope(
+    overrides: [
+      trazofitControllerProvider.overrideWith((ref) => controller),
+    ],
+    child: MaterialApp(
+      theme: theme ?? AppTheme.light(),
+      locale: const Locale('es'),
+      localizationsDelegates: const [
+        AppTranslations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [Locale('es'), Locale('en')],
+      home: child,
+    ),
+  );
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  test('formatWaterLiters formats ml cleanly with 1-2 decimals', () {
+    expect(formatWaterLiters(0), '0.0 L');
+    expect(formatWaterLiters(250), '0.25 L');
+    expect(formatWaterLiters(500), '0.5 L');
+    expect(formatWaterLiters(1250), '1.25 L');
+    expect(formatWaterLiters(3600), '3.6 L');
+    expect(formatWaterLiters(3630), '3.63 L');
+  });
+
+  test('UserProfile serialization preserves updatedAt timestamp', () {
+    final ts = DateTime.utc(2026, 5, 10, 14, 30);
+    final base = AppState.seeded().profile!.copyWith(
+          weightKg: 82.5,
+          updatedAt: ts,
+        );
+    final decoded = UserProfile.fromJson(base.toJson());
+    expect(decoded.weightKg, 82.5);
+    expect(decoded.updatedAt, ts);
+  });
+
+  test('resolveProfileSyncDecision keeps newer local weight & custom macros',
+      () {
+    final base = AppState.seeded().profile!;
+    final olderRemote = base.copyWith(
+      displayName: 'Pepe',
+      weightKg: 75.0,
+      onboardingCompleted: true,
+      updatedAt: DateTime.utc(2026, 5, 1, 10, 0),
+    );
+    final newerLocal = base.copyWith(
+      displayName: 'Pepe',
+      weightKg: 83.0,
+      onboardingCompleted: true,
+      updatedAt: DateTime.utc(2026, 5, 2, 12, 0),
+    );
+    const localCustomGoal = NutritionGoal(
+      calories: 2750,
+      proteinG: 190,
+      carbsG: 310,
+      fatG: 80,
+      waterMl: 3600,
+      isCustom: true,
+    );
+    const remoteOlderGoal = NutritionGoal(
+      calories: 2400,
+      proteinG: 150,
+      carbsG: 290,
+      fatG: 70,
+      waterMl: 2600,
+    );
+
+    final decision = SupabaseSyncService.resolveProfileSyncDecision(
+      localProfile: newerLocal,
+      localGoal: localCustomGoal,
+      remoteProfile: olderRemote,
+      remoteGoal: remoteOlderGoal,
+      userId: 'user-1',
+    );
+
+    expect(decision.shouldPush, isTrue);
+    expect(decision.profile.weightKg, 83.0);
+    expect(decision.goal.calories, 2750);
+    expect(decision.goal.waterMl, 3600);
+  });
+
+  testWidgets('ProfilePage opens quick macro editor modal and saves liters',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final seeded = AppState.seeded();
+    final state = seeded.copyWith(
+      profile: seeded.profile!.copyWith(weightKg: 80.0),
+      nutritionGoal: const NutritionGoal(
+        calories: 2500,
+        proteinG: 180,
+        carbsG: 280,
+        fatG: 75,
+        waterMl: 3600,
+      ),
+    );
+    final controller = _TestController(state);
+
+    await tester.pumpWidget(
+      _wrapWithApp(const ProfilePage(), controller: controller),
+    );
+    await tester.pumpAndSettle();
+
+    // Displays water goal in Liters on ProfilePage
+    expect(find.text('3.6 L'), findsOneWidget);
+
+    // Tap calories MetricCard to open quick nutrition goal modal
+    await tester.tap(find.text('2500 kcal'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Objetivos nutricionales'), findsOneWidget);
+    expect(find.text('Agua (L)'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Calorías (kcal)'),
+      '2650',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Agua (L)'),
+      '3.8',
+    );
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    expect(controller.lastUpdatedGoal, isNotNull);
+    expect(controller.lastUpdatedGoal!.calories, 2650);
+    expect(controller.lastUpdatedGoal!.waterMl, 3800);
+    expect(controller.lastUpdatedGoal!.isCustom, isTrue);
+  });
+
+  testWidgets('NutritionPage shows edit goals shortcut and liter readout',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final state = AppState.seeded().copyWith(
+      nutritionGoal: const NutritionGoal(
+        calories: 2300,
+        proteinG: 165,
+        carbsG: 250,
+        fatG: 70,
+        waterMl: 3600,
+      ),
+    );
+    final controller = _TestController(state);
+
+    await tester.pumpWidget(
+      _wrapWithApp(const NutritionPage(), controller: controller),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('0.0 L / 3.6 L'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Editar objetivos nutricionales'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Objetivos nutricionales'), findsOneWidget);
+  });
+
+  testWidgets('AddMealBottomSheet fixes contrast, tab sizing and Carbs label',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final controller = _TestController(AppState.seeded());
+    await tester.pumpWidget(
+      _wrapWithApp(
+        Scaffold(
+          body: AddMealBottomSheet(
+            mealType: MealType.breakfast,
+            date: DateTime(2026, 5, 10),
+          ),
+        ),
+        controller: controller,
+        theme: AppTheme.light(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final tabBar = tester.widget<TabBar>(find.byType(TabBar));
+    expect(tabBar.labelColor, AppColors.ink);
+    expect(find.text('Mis Comidas'), findsOneWidget);
+    expect(find.text('Buscador'), findsOneWidget);
+    expect(find.text('Rápido'), findsOneWidget);
+
+    // Meal dropdown closed label uses high contrast ink instead of lime
+    final dropdownText = tester
+        .widgetList<Text>(find.text('Desayuno'))
+        .first;
+    expect(dropdownText.style?.color, AppColors.ink);
+
+    // Quick log tab shows Carbs (g)
+    await tester.tap(find.text('Rápido'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Carbs (g)'), findsOneWidget);
+    expect(find.text('Carbohidratos (opc)'), findsNothing);
+  });
+}

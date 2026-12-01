@@ -162,40 +162,62 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<MealType>(
-                        value: _currentMeal,
-                        isDense: true,
-                        icon: Icon(
-                          Icons.keyboard_arrow_down,
-                          color: theme.colorScheme.primary,
-                          size: 20,
-                        ),
-                        items: MealTypeLabel.inDayOrder.map((m) {
-                          return DropdownMenuItem(
-                            value: m,
-                            child: Text(
-                              context.tr.mealTypeName(m),
-                              style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: theme.colorScheme.primary,
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: AppDecorations.limePill(context, radius: 20),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<MealType>(
+                              value: _currentMeal,
+                              isDense: true,
+                              dropdownColor: AppDecorations.isDark(context)
+                                  ? AppColors.darkSurface
+                                  : AppColors.lightSurface,
+                              icon: Icon(
+                                Icons.keyboard_arrow_down,
+                                color: AppDecorations.onLime(context),
+                                size: 20,
                               ),
+                              selectedItemBuilder: (context) {
+                                return MealTypeLabel.inDayOrder.map((m) {
+                                  return Center(
+                                    child: Text(
+                                      context.tr.mealTypeName(m),
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        color: AppDecorations.onLime(context),
+                                      ),
+                                    ),
+                                  );
+                                }).toList();
+                              },
+                              items: MealTypeLabel.inDayOrder.map((m) {
+                                return DropdownMenuItem(
+                                  value: m,
+                                  child: Text(
+                                    context.tr.mealTypeName(m),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: theme.colorScheme.onSurface,
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                              onChanged: (val) {
+                                if (val != null) setState(() => _currentMeal = val);
+                              },
                             ),
-                          );
-                        }).toList(),
-                        onChanged: (val) {
-                          if (val != null) setState(() => _currentMeal = val);
-                        },
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: AppSpacing.xs),
                   IconButton(
                     icon: const Icon(Icons.close),
                     onPressed: () => Navigator.of(context).pop(),
@@ -209,25 +231,61 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
             // Tab bar: 1. Mis Comidas, 2. Buscador / Escáner, 3. Registro rápido
             Container(
               margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(14),
-              ),
+              padding: const EdgeInsets.all(3),
+              decoration: AppDecorations.subtleBox(context, radius: 14),
               child: TabBar(
                 controller: _tabController,
                 indicator: BoxDecoration(
                   color: theme.colorScheme.primary,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(
+                    color: AppDecorations.isDark(context)
+                        ? AppColors.darkBorder
+                        : AppColors.ink,
+                    width: 1.5,
+                  ),
                 ),
                 indicatorSize: TabBarIndicatorSize.tab,
-                labelColor: Colors.white,
+                labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+                labelColor: AppDecorations.onLime(context),
                 unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
-                labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                unselectedLabelStyle: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
                 dividerColor: Colors.transparent,
-                tabs: const [
-                  Tab(text: 'Mis Comidas'),
-                  Tab(text: 'Buscador'),
-                  Tab(text: 'Rápido'),
+                tabs: [
+                  Tab(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        context.tr.quickMyMeals,
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
+                    ),
+                  ),
+                  Tab(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        context.tr.isEnglish ? 'Search' : 'Buscador',
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
+                    ),
+                  ),
+                  Tab(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        context.tr.quickAdd,
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -532,8 +590,8 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
                 child: TextField(
                   controller: _quickCarbsCtrl,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Carbohidratos (opc)',
+                  decoration: InputDecoration(
+                    labelText: context.tr.carbsShortLabel,
                     suffixText: 'g',
                   ),
                 ),

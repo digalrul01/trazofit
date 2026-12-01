@@ -99,11 +99,12 @@ void main() {
     expect(find.text('110g'), findsOneWidget);
     expect(find.text('160g'), findsOneWidget);
     expect(find.text('45g'), findsOneWidget);
-    expect(find.text('1.3L'), findsOneWidget);
+    expect(find.text('1.25 L'), findsOneWidget);
 
-    // Verify compact water quick buttons
-    expect(find.text('+250 ml'), findsOneWidget);
-    expect(find.text('+500 ml'), findsOneWidget);
+    // Verify compact water quick buttons in liters
+    expect(find.text('+0.25 L'), findsOneWidget);
+    expect(find.text('+0.5 L'), findsOneWidget);
+    expect(find.text('1.25 L / 2.5 L'), findsOneWidget);
   });
 
   testWidgets('FoodLogEditorPage renders header stepper, grams badge and 3 Bento cards',
