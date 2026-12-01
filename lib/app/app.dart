@@ -17,8 +17,7 @@ class TrazofitApp extends ConsumerWidget {
     final router = ref.watch(appRouterProvider);
     final state = ref.watch(trazofitControllerProvider);
     final themeMode = ref.watch(themeModeProvider);
-    final language =
-        state.profile?.exerciseLanguage ?? ExerciseCatalogLanguage.spanish;
+    final language = state.profile?.exerciseLanguage ?? state.deviceLanguage;
 
     return MaterialApp.router(
       title: 'Trazofit',

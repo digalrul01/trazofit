@@ -132,11 +132,14 @@ class SharedPrefsAppRepository implements AppRepository {
     final sanitizedRoutines = migratedRoutines.where((routine) {
       return routine.exercises.isNotEmpty;
     }).toList();
+    final shouldFallbackSeed = state.authMode == AuthMode.signedIn &&
+        state.routines.isNotEmpty &&
+        sanitizedRoutines.isEmpty;
 
     return state.copyWith(
       exercises: dataset.exercises,
       routines:
-          sanitizedRoutines.isEmpty ? seedRoutines(dataset.exercises) : sanitizedRoutines,
+          shouldFallbackSeed ? seedRoutines(dataset.exercises) : sanitizedRoutines,
       activeSession: state.activeSession == null
           ? null
           : migrateSession(state.activeSession!),
@@ -213,13 +216,9 @@ class IsarAppRepository implements AppRepository {
     try {
       final isar = await IsarService.open();
       final collection = isar.collection<AppCacheEntry>();
-      final entries = await collection.where().findAll();
-      final existing = _firstByKey(entries, _stateKey);
-      if (existing != null) {
-        await isar.writeTxn(() async {
-          await collection.delete(existing.id);
-        });
-      }
+      await isar.writeTxn(() async {
+        await collection.clear();
+      });
     } catch (_) {
       // No bloquea el logout si la caché local falla.
     }

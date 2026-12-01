@@ -1,11 +1,14 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/models/app_models.dart';
 import '../../features/auth/presentation/pages/auth_page.dart';
 import '../../features/auth/presentation/pages/splash_page.dart';
 import '../../features/auth/presentation/pages/welcome_page.dart';
 import '../../features/exercises/presentation/pages/exercises_pages.dart';
 import '../../features/history/presentation/pages/history_page.dart';
+import '../../features/home/presentation/controllers/app_controller.dart';
 import '../../features/home/presentation/pages/app_shell.dart';
 import '../../features/home/presentation/pages/home_page.dart';
 import '../../features/nutrition/presentation/pages/food_tracking_pages.dart';
@@ -17,7 +20,6 @@ import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/recipes/presentation/pages/recipes_pages.dart';
 import '../../features/routines/presentation/pages/routines_pages.dart';
 import '../../features/workout_session/presentation/pages/workout_pages.dart';
-import '../../core/models/app_models.dart';
 
 abstract final class AppRoutes {
   static const splash = '/splash';
@@ -43,9 +45,37 @@ abstract final class AppRoutes {
   static const editProfile = '/profile/edit';
 }
 
+class _RouterRefreshNotifier extends ChangeNotifier {
+  void notify() => notifyListeners();
+}
+
 final appRouterProvider = Provider<GoRouter>((ref) {
+  final refreshNotifier = _RouterRefreshNotifier();
+  ref.listen<AppState>(trazofitControllerProvider, (prev, next) {
+    if (prev?.authMode != next.authMode ||
+        prev?.bootstrapped != next.bootstrapped) {
+      refreshNotifier.notify();
+    }
+  });
+  ref.onDispose(refreshNotifier.dispose);
+
   return GoRouter(
     initialLocation: AppRoutes.splash,
+    refreshListenable: refreshNotifier,
+    redirect: (context, goState) {
+      final appState = ref.read(trazofitControllerProvider);
+      final loc = goState.matchedLocation;
+      final isPublicAuthRoute = loc == AppRoutes.splash ||
+          loc == AppRoutes.welcome ||
+          loc == AppRoutes.auth;
+
+      if (appState.bootstrapped &&
+          appState.authMode == AuthMode.signedOut &&
+          !isPublicAuthRoute) {
+        return AppRoutes.welcome;
+      }
+      return null;
+    },
     routes: [
       GoRoute(
         path: AppRoutes.splash,

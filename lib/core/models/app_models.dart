@@ -1817,6 +1817,7 @@ class AppState {
     this.waterLogs = const [],
     this.notificationSettings = const AppNotificationSettings(),
     this.foodScoringMode = FoodScoringMode.normal,
+    this.deviceLanguage = ExerciseCatalogLanguage.spanish,
     required this.foodLogs,
     required this.recentFoods,
     required this.favoriteFoods,
@@ -1847,6 +1848,7 @@ class AppState {
   final List<WaterLogEntry> waterLogs;
   final AppNotificationSettings notificationSettings;
   final FoodScoringMode foodScoringMode;
+  final ExerciseCatalogLanguage deviceLanguage;
   final List<FoodLogEntry> foodLogs;
   final List<FoodProduct> recentFoods;
   final List<FoodProduct> favoriteFoods;
@@ -1899,6 +1901,7 @@ class AppState {
     List<WaterLogEntry>? waterLogs,
     AppNotificationSettings? notificationSettings,
     FoodScoringMode? foodScoringMode,
+    ExerciseCatalogLanguage? deviceLanguage,
     List<FoodLogEntry>? foodLogs,
     List<FoodProduct>? recentFoods,
     List<FoodProduct>? favoriteFoods,
@@ -1935,6 +1938,7 @@ class AppState {
       waterLogs: waterLogs ?? this.waterLogs,
       notificationSettings: notificationSettings ?? this.notificationSettings,
       foodScoringMode: foodScoringMode ?? this.foodScoringMode,
+      deviceLanguage: deviceLanguage ?? this.deviceLanguage,
       foodLogs: foodLogs ?? this.foodLogs,
       recentFoods: recentFoods ?? this.recentFoods,
       favoriteFoods: favoriteFoods ?? this.favoriteFoods,
@@ -1972,6 +1976,7 @@ class AppState {
       'waterLogs': waterLogs.map((item) => item.toJson()).toList(),
       'notificationSettings': notificationSettings.toJson(),
       'foodScoringMode': foodScoringMode.name,
+      'deviceLanguage': deviceLanguage.name,
       'foodLogs': foodLogs.map((item) => item.toJson()).toList(),
       'recentFoods': recentFoods.map((item) => item.toJson()).toList(),
       'favoriteFoods': favoriteFoods.map((item) => item.toJson()).toList(),
@@ -2042,6 +2047,10 @@ class AppState {
           FoodScoringMode.values,
           json['foodScoringMode'],
           FoodScoringMode.normal),
+      deviceLanguage: enumFromName(
+          ExerciseCatalogLanguage.values,
+          json['deviceLanguage'],
+          ExerciseCatalogLanguage.spanish),
       foodLogs: (json['foodLogs'] as List? ?? const [])
           .map((item) => FoodLogEntry.fromJson(Map<String, dynamic>.from(item)))
           .toList(),
@@ -2078,6 +2087,54 @@ class AppState {
   factory AppState.loading() {
     final seeded = AppState.seeded();
     return seeded.copyWith(bootstrapped: false);
+  }
+
+  /// Clean signed-out state with all user-owned collections emptied while
+  /// optionally keeping device-level preferences and static exercise catalog.
+  factory AppState.cleanSignedOut({
+    List<Exercise>? exercises,
+    AppNotificationSettings? notificationSettings,
+    FoodScoringMode? foodScoringMode,
+    ExerciseCatalogLanguage? deviceLanguage,
+  }) {
+    return AppState(
+      bootstrapped: true,
+      authMode: AuthMode.signedOut,
+      profile: null,
+      exercises: exercises ?? const [],
+      routines: const [],
+      activeSession: null,
+      completedSessions: const [],
+      habits: seedHabits(),
+      habitLogs: const [],
+      nutritionGoal: const NutritionGoal(
+        calories: 2400,
+        proteinG: 150,
+        fatG: 70,
+        carbsG: 290,
+        waterMl: 2600,
+      ),
+      bodyMetrics: const [],
+      waterLogs: const [],
+      notificationSettings:
+          notificationSettings ?? const AppNotificationSettings(),
+      foodScoringMode: foodScoringMode ?? FoodScoringMode.normal,
+      deviceLanguage: deviceLanguage ?? ExerciseCatalogLanguage.spanish,
+      foodLogs: const [],
+      recentFoods: const [],
+      favoriteFoods: const [],
+      customFoods: const [],
+      customMeals: const [],
+      favoriteRecipeIds: const [],
+      friends: const [],
+      workoutPosts: const [],
+      pendingVerificationEmail: null,
+      noticeMessage: null,
+      errorMessage: null,
+      isSyncing: false,
+      lastSyncedAt: null,
+      syncError: null,
+    );
   }
 
   factory AppState.seeded({List<Exercise>? exercises}) {

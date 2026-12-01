@@ -595,9 +595,13 @@ class _BackupSection extends ConsumerWidget {
         const SizedBox(height: AppSpacing.md),
         Container(
           decoration: AppDecorations.primaryCard(context),
-          child: Column(
-            children: [
-              ListTile(
+          child: Material(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(16),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                ListTile(
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.md,
                   vertical: AppSpacing.xs,
@@ -654,7 +658,8 @@ class _BackupSection extends ConsumerWidget {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _importBackup(context, ref),
               ),
-            ],
+              ],
+            ),
           ),
         ),
       ],
@@ -1096,56 +1101,60 @@ class _FoodQualitySection extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  title: Text(
-                    context.tr.isEnglish
-                        ? 'What does each mode do?'
-                        : '¿Qué hace cada modo?',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AppDecorations.accentInk(context),
-                    ),
-                  ),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _ModeDescRow(
-                            icon: Icons.health_and_safety_outlined,
-                            label: context.tr.foodQualityModeNormal,
-                            desc: context.tr.foodQualityModeNormalDesc,
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          _ModeDescRow(
-                            icon: Icons.fitness_center_outlined,
-                            label: context.tr.foodQualityModeFitness,
-                            desc: context.tr.foodQualityModeFitnessDesc,
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Container(
-                            padding: const EdgeInsets.all(AppSpacing.sm),
-                            decoration: AppDecorations.subtleBox(
-                              context,
-                              color: AppDecorations.progressTrack(context),
-                              radius: 10,
-                            ),
-                            child: Text(
-                              context.tr.foodQualityInfoExample,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                fontStyle: FontStyle.italic,
-                              ),
-                            ),
-                          ),
-                        ],
+                Material(
+                  color: Theme.of(context).cardColor,
+                  borderRadius: BorderRadius.circular(12),
+                  child: ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: Text(
+                      context.tr.isEnglish
+                          ? 'What does each mode do?'
+                          : '¿Qué hace cada modo?',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppDecorations.accentInk(context),
                       ),
                     ),
-                  ],
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _ModeDescRow(
+                              icon: Icons.health_and_safety_outlined,
+                              label: context.tr.foodQualityModeNormal,
+                              desc: context.tr.foodQualityModeNormalDesc,
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            _ModeDescRow(
+                              icon: Icons.fitness_center_outlined,
+                              label: context.tr.foodQualityModeFitness,
+                              desc: context.tr.foodQualityModeFitnessDesc,
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            Container(
+                              padding: const EdgeInsets.all(AppSpacing.sm),
+                              decoration: AppDecorations.subtleBox(
+                                context,
+                                color: AppDecorations.progressTrack(context),
+                                radius: 10,
+                              ),
+                              child: Text(
+                                context.tr.foodQualityInfoExample,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                  fontStyle: FontStyle.italic,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -1201,7 +1210,9 @@ class _CloudSyncSection extends ConsumerWidget {
     final state = ref.watch(trazofitControllerProvider);
     final supabaseClient = ref.watch(supabaseClientProvider);
     final cloudUser = supabaseClient?.auth.currentUser;
-    final hasCloudSession = supabaseClient != null && cloudUser != null;
+    final hasCloudSession = supabaseClient != null &&
+        cloudUser != null &&
+        state.authMode == AuthMode.signedIn;
 
     final isSyncing = state.isSyncing;
     final lastSynced = state.lastSyncedAt;
@@ -1374,9 +1385,9 @@ class _CloudSyncSection extends ConsumerWidget {
                           if (confirm == true && context.mounted) {
                             await ref
                                 .read(trazofitControllerProvider.notifier)
-                                .logout();
+                                .signOut();
                             if (context.mounted) {
-                              context.go(AppRoutes.auth);
+                              context.go(AppRoutes.welcome);
                             }
                           }
                         },
@@ -1395,9 +1406,12 @@ class _CloudSyncSection extends ConsumerWidget {
                     width: double.infinity,
                     decoration: AppDecorations.primaryButtonShadow(context),
                     child: FilledButton.icon(
-                      onPressed: () => context.push(AppRoutes.auth),
-                      icon: const Icon(Icons.cloud_upload_outlined),
-                      label: Text(context.tr.connectAccount),
+                      onPressed: () => context.push(
+                        AppRoutes.auth,
+                        extra: {'register': false},
+                      ),
+                      icon: const Icon(Icons.login_rounded),
+                      label: Text(context.tr.logInAction),
                     ),
                   ),
               ],
@@ -1431,14 +1445,18 @@ class _NotificationsSection extends ConsumerWidget {
         const SizedBox(height: AppSpacing.md),
         Container(
           decoration: AppDecorations.primaryCard(context),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
-            ),
-            child: Column(
-              children: [
-                SwitchListTile.adaptive(
+          child: Material(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(16),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+              child: Column(
+                children: [
+                  SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
                   secondary: Icon(Icons.timer_outlined, color: iconColor),
                   title: Text(
@@ -1492,7 +1510,8 @@ class _NotificationsSection extends ConsumerWidget {
                     );
                   },
                 ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

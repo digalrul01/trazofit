@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
@@ -64,10 +65,43 @@ class TrazofitController extends StateNotifier<AppState> {
   final _uuid = const Uuid();
   Timer? _syncTimer;
 
+  static const _deviceLanguagePrefKey = 'trazofit_app_language';
+
+  Future<ExerciseCatalogLanguage?> _loadDeviceLanguage() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final code = prefs.getString(_deviceLanguagePrefKey);
+      if (code == ExerciseCatalogLanguage.english.code) {
+        return ExerciseCatalogLanguage.english;
+      }
+      if (code == ExerciseCatalogLanguage.spanish.code) {
+        return ExerciseCatalogLanguage.spanish;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> _saveDeviceLanguage(ExerciseCatalogLanguage language) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_deviceLanguagePrefKey, language.code);
+    } catch (_) {}
+  }
+
+  AppState _cleanSignedOutSnapshot() {
+    return AppState.cleanSignedOut(
+      exercises: state.exercises,
+      notificationSettings: state.notificationSettings,
+      foodScoringMode: state.foodScoringMode,
+      deviceLanguage: state.deviceLanguage,
+    );
+  }
+
   Future<void> load() async {
     final loaded = await _repository.load();
-    final profile = loaded.profile ??
-        _newProfile(email: 'user@trazofit.local', name: 'Atleta');
+    final savedLang = await _loadDeviceLanguage();
+    final effectiveLanguage =
+        savedLang ?? loaded.profile?.exerciseLanguage ?? loaded.deviceLanguage;
 
     AuthMode initialAuthMode;
     if (_supabaseClient != null) {
@@ -80,13 +114,30 @@ class TrazofitController extends StateNotifier<AppState> {
         initialAuthMode = AuthMode.signedOut;
       }
     } else {
-      initialAuthMode = AuthMode.signedIn;
+      initialAuthMode = loaded.authMode == AuthMode.signedOut
+          ? AuthMode.signedOut
+          : AuthMode.signedIn;
     }
+
+    if (initialAuthMode == AuthMode.signedOut) {
+      state = AppState.cleanSignedOut(
+        exercises: loaded.exercises,
+        notificationSettings: loaded.notificationSettings,
+        foodScoringMode: loaded.foodScoringMode,
+        deviceLanguage: effectiveLanguage,
+      );
+      return;
+    }
+
+    final profile = (loaded.profile ??
+            _newProfile(email: 'user@trazofit.local', name: 'Atleta'))
+        .copyWith(exerciseLanguage: effectiveLanguage);
 
     state = loaded.copyWith(
       bootstrapped: true,
       authMode: initialAuthMode,
       profile: profile,
+      deviceLanguage: effectiveLanguage,
       clearPendingVerificationEmail:
           initialAuthMode != AuthMode.pendingVerification,
       clearError: true,
@@ -98,13 +149,22 @@ class TrazofitController extends StateNotifier<AppState> {
   }
 
   void continueInOfflineMode() {
+    final catalog =
+        state.exercises.isNotEmpty ? state.exercises : seedExercises();
+    final starterRoutines =
+        state.routines.isNotEmpty ? state.routines : seedRoutines(catalog);
+    final profile = (state.profile ??
+            _newProfile(email: 'local@trazofit.local', name: 'Atleta'))
+        .copyWith(exerciseLanguage: state.deviceLanguage);
     state = state.copyWith(
       authMode: AuthMode.signedIn,
-      profile: state.profile ??
-          _newProfile(email: 'local@trazofit.local', name: 'Atleta'),
+      exercises: catalog,
+      routines: starterRoutines,
+      profile: profile,
       clearPendingVerificationEmail: true,
       clearError: true,
     );
+    unawaited(_persist());
   }
 
   Future<void> signInWithEmail(String email, String password) async {
@@ -122,20 +182,22 @@ class TrazofitController extends StateNotifier<AppState> {
         final user = response.user ?? _supabaseClient.auth.currentUser;
         if (user != null && !_isSupabaseEmailVerified(user)) {
           await _supabaseClient.auth.signOut();
-          state = state.copyWith(
+          await _repository.clear();
+          state = _cleanSignedOutSnapshot().copyWith(
             authMode: AuthMode.pendingVerification,
-            clearProfile: true,
             pendingVerificationEmail: normalizedEmail,
             noticeMessage:
                 'Te hemos enviado el enlace de verificación. Revisa tu correo antes de entrar.',
-            clearError: true,
           );
-          await _persist();
+          await _repository.save(state);
           return;
         }
       }
 
-      state = state.copyWith(
+      // Isolate accounts: drop any residual local state before pulling
+      // only the authenticated user's records from Supabase.
+      await _repository.clear();
+      state = _cleanSignedOutSnapshot().copyWith(
         authMode: AuthMode.signedIn,
         clearPendingVerificationEmail: true,
         clearNotice: true,
@@ -147,9 +209,16 @@ class TrazofitController extends StateNotifier<AppState> {
           profile: _newProfile(
             email: normalizedEmail,
             name: normalizedEmail.split('@').first,
+          ).copyWith(exerciseLanguage: state.deviceLanguage),
+        );
+        await _repository.save(state);
+      } else if (state.profile!.exerciseLanguage != state.deviceLanguage) {
+        state = state.copyWith(
+          profile: state.profile!.copyWith(
+            exerciseLanguage: state.deviceLanguage,
           ),
         );
-        await _persist();
+        await _repository.save(state);
       }
     });
   }
@@ -161,39 +230,39 @@ class TrazofitController extends StateNotifier<AppState> {
         throw AuthException('Email valido y password de 6 caracteres.');
       }
 
+      User? signedUpUser;
       if (_supabaseClient != null) {
         final response = await _supabaseClient.auth.signUp(
           email: normalizedEmail,
           password: password,
           emailRedirectTo: _authRedirectUrl,
         );
-        final user = response.user;
-        if (user != null && !_isSupabaseEmailVerified(user)) {
-          state = state.copyWith(
+        signedUpUser = response.user;
+        if (signedUpUser != null && !_isSupabaseEmailVerified(signedUpUser)) {
+          await _repository.clear();
+          state = _cleanSignedOutSnapshot().copyWith(
             authMode: AuthMode.pendingVerification,
-            clearProfile: true,
             pendingVerificationEmail: normalizedEmail,
             noticeMessage:
                 'Cuenta creada. Te hemos mandado un correo para verificarla antes de iniciar sesión.',
-            clearError: true,
           );
-          await _persist();
+          await _repository.save(state);
           return;
         }
       }
 
-      final existingProfile = state.profile;
-      final profile = (existingProfile != null &&
-              existingProfile.displayName != 'Atleta' &&
-              existingProfile.onboardingCompleted)
-          ? existingProfile.copyWith(email: normalizedEmail)
-          : _newProfile(
-              email: normalizedEmail,
-              name: normalizedEmail.split('@').first,
-            );
+      await _repository.clear();
+      final cleanBase = _cleanSignedOutSnapshot();
+      final profile = _newProfile(
+        email: normalizedEmail,
+        name: normalizedEmail.split('@').first,
+      ).copyWith(
+        id: signedUpUser?.id ?? _uuid.v4(),
+        exerciseLanguage: state.deviceLanguage,
+      );
       final nutritionGoal = calculateNutritionGoal(profile);
 
-      state = state.copyWith(
+      state = cleanBase.copyWith(
         authMode: AuthMode.signedIn,
         profile: profile,
         nutritionGoal: nutritionGoal,
@@ -201,8 +270,8 @@ class TrazofitController extends StateNotifier<AppState> {
         clearNotice: true,
         clearError: true,
       );
-      await _persist();
-      unawaited(syncWithSupabase());
+      await _repository.save(state);
+      await syncWithSupabase();
     });
   }
 
@@ -242,16 +311,21 @@ class TrazofitController extends StateNotifier<AppState> {
     final user = _supabaseClient.auth.currentUser;
     if (user != null && _isSupabaseEmailVerified(user)) {
       final email = user.email ?? state.pendingVerificationEmail ?? 'user@trazofit.local';
-      state = state.copyWith(
+      await _repository.clear();
+      state = _cleanSignedOutSnapshot().copyWith(
         authMode: AuthMode.signedIn,
-        profile: state.profile ??
-            _newProfile(email: email, name: email.split('@').first),
         clearPendingVerificationEmail: true,
         noticeMessage: 'Correo verificado. Ya puedes entrenar.',
         clearError: true,
       );
-      await _persist();
       await syncWithSupabase();
+      if (state.profile == null) {
+        state = state.copyWith(
+          profile: _newProfile(email: email, name: email.split('@').first)
+              .copyWith(exerciseLanguage: state.deviceLanguage),
+        );
+        await _repository.save(state);
+      }
     }
   }
 
@@ -287,24 +361,23 @@ class TrazofitController extends StateNotifier<AppState> {
     });
   }
 
-  Future<void> logout() async {
+  /// Signs out from Supabase, clears all local user data from Isar and
+  /// SharedPreferences, and resets Riverpod state while keeping device prefs.
+  Future<void> signOut() async {
     _syncTimer?.cancel();
     if (_supabaseClient != null) {
-      await _supabaseClient.auth.signOut();
+      try {
+        await _supabaseClient.auth.signOut();
+      } catch (e, st) {
+        debugPrint('TrazofitController.signOut Supabase error: $e\n$st');
+      }
     }
-    state = state.copyWith(
-      authMode: AuthMode.signedOut,
-      bodyMetrics: const [],
-      clearProfile: true,
-      clearPendingVerificationEmail: true,
-      clearNotice: true,
-      clearError: true,
-      clearLastSyncedAt: true,
-      clearSyncError: true,
-    );
     await _repository.clear();
+    state = _cleanSignedOutSnapshot();
     await _repository.save(state);
   }
+
+  Future<void> logout() => signOut();
 
   Future<void> syncWithSupabase() async {
     if (_syncService == null ||
@@ -408,10 +481,13 @@ class TrazofitController extends StateNotifier<AppState> {
   }
 
   Future<void> setAppLanguage(ExerciseCatalogLanguage language) async {
-    final current = state.profile ??
-        _newProfile(email: 'user@trazofit.local', name: 'Atleta');
-    final updatedProfile = current.copyWith(exerciseLanguage: language);
-    state = state.copyWith(profile: updatedProfile, clearError: true);
+    unawaited(_saveDeviceLanguage(language));
+    final current = state.profile;
+    state = state.copyWith(
+      deviceLanguage: language,
+      profile: current?.copyWith(exerciseLanguage: language),
+      clearError: true,
+    );
     await _persist();
   }
 

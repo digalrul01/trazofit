@@ -7,8 +7,9 @@ import '../../features/home/presentation/controllers/app_controller.dart';
 
 /// Proveedor Riverpod para acceder reactivamente a las traducciones
 final appTranslationsProvider = Provider<AppTranslations>((ref) {
-  final lang = ref.watch(trazofitControllerProvider).profile?.exerciseLanguage ??
-      ExerciseCatalogLanguage.spanish;
+  final controllerState = ref.watch(trazofitControllerProvider);
+  final lang =
+      controllerState.profile?.exerciseLanguage ?? controllerState.deviceLanguage;
   return AppTranslations(lang);
 });
 
