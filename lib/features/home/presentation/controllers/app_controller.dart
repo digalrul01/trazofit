@@ -554,7 +554,10 @@ class TrazofitController extends StateNotifier<AppState> {
     return restSeconds;
   }
 
-  Future<WorkoutSession?> finishWorkout() async {
+  Future<WorkoutSession?> finishWorkout({
+    String photoPath = '',
+    String comment = '',
+  }) async {
     final session = state.activeSession;
     if (session == null) {
       return null;
@@ -565,6 +568,8 @@ class TrazofitController extends StateNotifier<AppState> {
     }
     final completed = session.copyWith(
       completedAt: DateTime.now(),
+      photoPath: photoPath,
+      comment: comment,
       personalRecords: _buildPersonalRecords(session),
     );
     state = state.copyWith(
@@ -573,6 +578,9 @@ class TrazofitController extends StateNotifier<AppState> {
       clearError: true,
     );
     await _persist();
+    if (_syncService != null && state.isAuthenticated) {
+      unawaited(syncWithSupabase());
+    }
     return completed;
   }
 

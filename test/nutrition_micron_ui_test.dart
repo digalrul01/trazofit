@@ -44,7 +44,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('NutritionPage renders Micron style Tarjeta 1 and Tarjeta 2',
+  testWidgets('NutritionPage renders compact Foodvisor/FoodNoms header',
       (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
@@ -86,17 +86,22 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    // Verify Tarjeta 1 - Energía y Balance
+    // Verify protagonist calories & remaining label (2200 - 1450 = 750 kcal restantes)
     expect(find.text('Calorías'), findsWidgets);
-    expect(find.text('Balance calórico'), findsOneWidget);
-    expect(find.text('Déficit'), findsOneWidget);
-    expect(find.text('Superávit'), findsOneWidget);
+    expect(find.text('750 kcal restantes'), findsOneWidget);
+    expect(find.text('Déficit'), findsNothing);
 
-    // Verify Tarjeta 2 - Macronutrientes e Hidratación
+    // Verify 4 compact macro/water rings in a row
     expect(find.text('Proteína'), findsOneWidget);
-    expect(find.text('Carbohidratos'), findsOneWidget);
+    expect(find.text('Carbos'), findsOneWidget);
     expect(find.text('Grasas'), findsOneWidget);
     expect(find.text('Agua'), findsOneWidget);
+    expect(find.text('110g'), findsOneWidget);
+    expect(find.text('160g'), findsOneWidget);
+    expect(find.text('45g'), findsOneWidget);
+    expect(find.text('1.3L'), findsOneWidget);
+
+    // Verify compact water quick buttons
     expect(find.text('+250 ml'), findsOneWidget);
     expect(find.text('+500 ml'), findsOneWidget);
   });

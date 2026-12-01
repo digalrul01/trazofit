@@ -498,6 +498,79 @@ class AppTranslations {
       ? 'Create your account to back up workouts, routines, and nutrition.'
       : 'Crea tu cuenta para respaldar tus entrenos, rutinas y nutrición en la nube.';
 
+  // --- Workout Summary (Hevy style) ---
+  String get workoutCompletedBadge =>
+      isEnglish ? 'Workout completed!' : '¡Entrenamiento completado!';
+  String get workoutSummaryTitle =>
+      isEnglish ? 'Workout summary' : 'Resumen del entrenamiento';
+  String get totalVolumeLabel =>
+      isEnglish ? 'Total volume' : 'Volumen total';
+  String get completedSetsLabel =>
+      isEnglish ? 'Completed sets' : 'Series completadas';
+  String get exercisesCountLabel => isEnglish ? 'Exercises' : 'Ejercicios';
+  String get exercisesBreakdown =>
+      isEnglish ? 'Exercise breakdown' : 'Desglose rápido';
+  String get bestSetLabel => isEnglish ? 'Best set' : 'Mejor serie';
+  String get saveAndFinish =>
+      isEnglish ? 'Save & finish' : 'Guardar y finalizar';
+  String get saveChanges => isEnglish ? 'Save changes' : 'Guardar cambios';
+  String get backToHistory =>
+      isEnglish ? 'Back to history' : 'Ir al historial';
+  String get setsUnit => isEnglish ? 'sets' : 'series';
+  String get exUnit => isEnglish ? 'ex.' : 'ej.';
+  String get workoutNotFoundTitle =>
+      isEnglish ? 'Summary not found' : 'Resumen no encontrado';
+  String get workoutNotFoundMsg => isEnglish
+      ? 'This workout session does not exist.'
+      : 'No existe este entrenamiento.';
+  String get notesAndPhoto =>
+      isEnglish ? 'Photo & workout notes' : 'Foto y notas del entreno';
+  String get galleryLabel => isEnglish ? 'Gallery' : 'Galería';
+  String get cameraLabel => isEnglish ? 'Camera' : 'Cámara';
+  String get sessionNotesLabel =>
+      isEnglish ? 'Session notes' : 'Notas de la sesión';
+  String get sessionNotesHint => isEnglish
+      ? 'Feelings, weights, changes or fatigue...'
+      : 'Sensaciones, pesos, cambios o fatiga...';
+  String get emptySessionTitle =>
+      isEnglish ? 'Empty session' : 'Sesión vacía';
+  String get emptySessionMsg => isEnglish
+      ? 'You have not completed any sets. Empty workouts cannot be saved to history.'
+      : 'No has completado ninguna serie. No se pueden guardar entrenamientos vacíos en el historial.';
+  String get keepTraining =>
+      isEnglish ? 'Keep training' : 'Seguir entrenando';
+  String get discardSession =>
+      isEnglish ? 'Discard session' : 'Descartar sesión';
+  String get finishAction => isEnglish ? 'Finish' : 'Finalizar';
+  String get finishWorkoutBtn =>
+      isEnglish ? 'Finish workout' : 'Finalizar entrenamiento';
+
+  // --- Gym Consistency Heat Map ---
+  String get consistencyTitle =>
+      isEnglish ? 'Gym consistency' : 'Constancia en el gimnasio';
+  String get trainedLegend => isEnglish ? 'Trained' : 'Entrenado';
+  String get restLegend => isEnglish ? 'Rest' : 'Descanso';
+  String workoutsIn3Months(int count) => isEnglish
+      ? '$count ${count == 1 ? 'workout' : 'workouts'} in 3 months'
+      : '$count ${count == 1 ? 'entreno' : 'entrenos'} en 3 meses';
+  List<String> get shortMonthNames => isEnglish
+      ? const [
+          'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+          'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+        ]
+      : const [
+          'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
+          'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic',
+        ];
+
+  // --- Compact Nutrition Header ---
+  String get remainingLabel => isEnglish ? 'Remaining' : 'Restantes';
+  String get excessLabel => isEnglish ? 'Over' : 'Exceso';
+  String kcalRemainingText(int kcal) =>
+      isEnglish ? '$kcal kcal remaining' : '$kcal kcal restantes';
+  String kcalOverText(int kcal) =>
+      isEnglish ? '$kcal kcal over' : '$kcal kcal de más';
+
   String foodScoringModeName(FoodScoringMode mode) => switch (mode) {
         FoodScoringMode.normal => foodQualityModeNormal,
         FoodScoringMode.fitness => foodQualityModeFitness,

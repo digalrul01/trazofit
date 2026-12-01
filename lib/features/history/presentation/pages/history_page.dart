@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/ble/okok_scale_service.dart';
@@ -103,13 +104,6 @@ class _WorkoutsHistoryView extends ConsumerWidget {
     final sessions = state.completedSessions;
     final language = state.profile?.exerciseLanguage.code ?? 'es';
 
-    if (sessions.isEmpty) {
-      return EmptyState(
-        title: context.tr.noWorkoutsTitle,
-        message: context.tr.noWorkoutsMsg,
-      );
-    }
-
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
@@ -118,107 +112,409 @@ class _WorkoutsHistoryView extends ConsumerWidget {
         120,
       ),
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: MetricCard(
-                title: context.tr.weeklyWorkouts,
-                value: '${state.weeklyWorkouts}',
-                icon: Icons.calendar_month_outlined,
+        if (sessions.isNotEmpty) ...[
+          Row(
+            children: [
+              Expanded(
+                child: MetricCard(
+                  title: context.tr.weeklyWorkouts,
+                  value: '${state.weeklyWorkouts}',
+                  icon: Icons.calendar_month_outlined,
+                ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: MetricCard(
-                title: context.tr.isEnglish ? 'Weekly volume' : 'Volumen semana',
-                value: '${state.weeklyVolume.round()} kg',
-                icon: Icons.bar_chart_outlined,
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: MetricCard(
+                  title: context.tr.isEnglish ? 'Weekly volume' : 'Volumen semana',
+                  value: '${state.weeklyVolume.round()} kg',
+                  icon: Icons.bar_chart_outlined,
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        WorkoutConsistencyHeatMap(sessions: sessions),
         const SizedBox(height: AppSpacing.xl),
-        AppSectionHeader(
-          title: context.tr.isEnglish ? 'Your sessions' : 'Tus sesiones',
-          subtitle: context.tr.isEnglish
-              ? 'Every workout is saved with duration, volume and PRs.'
-              : 'Cada entreno queda guardado con duración, volumen y PRs.',
-        ),
-        const SizedBox(height: AppSpacing.md),
-        ...sessions.map(
-          (session) => Card(
-            margin: const EdgeInsets.only(bottom: AppSpacing.md),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => context.push('/workout/summary/${session.id}'),
-              child: Column(
-                children: [
-                  if (session.photoPath.isNotEmpty)
-                    Image.file(
-                      File(session.photoPath),
-                      height: 140,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                    ),
-                  ListTile(
-                    title: Text(session.routineName),
-                    subtitle: Text(
-                      '${session.startedAt.day}/${session.startedAt.month}/${session.startedAt.year} · ${formatDuration(session.elapsed)} · ${session.totalVolume.round()} kg',
-                    ),
-                    trailing: Text(
-                      '${session.personalRecords.length} PR',
-                      style: const TextStyle(
-                        color: AppColors.primaryDark,
-                        fontWeight: FontWeight.w900,
+        if (sessions.isEmpty)
+          EmptyState(
+            title: context.tr.noWorkoutsTitle,
+            message: context.tr.noWorkoutsMsg,
+          )
+        else ...[
+          AppSectionHeader(
+            title: context.tr.isEnglish ? 'Your sessions' : 'Tus sesiones',
+            subtitle: context.tr.isEnglish
+                ? 'Every workout is saved with duration, volume and PRs.'
+                : 'Cada entreno queda guardado con duración, volumen y PRs.',
+          ),
+          const SizedBox(height: AppSpacing.md),
+          ...sessions.map(
+            (session) => Card(
+              margin: const EdgeInsets.only(bottom: AppSpacing.md),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => context.push('/workout/summary/${session.id}'),
+                child: Column(
+                  children: [
+                    if (session.photoPath.isNotEmpty)
+                      Image.file(
+                        File(session.photoPath),
+                        height: 140,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
-                    ),
-                  ),
-                  if (session.comment.trim().isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.md,
-                        0,
-                        AppSpacing.md,
-                        AppSpacing.md,
+                    ListTile(
+                      title: Text(session.routineName),
+                      subtitle: Text(
+                        '${session.startedAt.day}/${session.startedAt.month}/${session.startedAt.year} · ${formatDuration(session.elapsed)} · ${session.totalVolume.round()} kg',
                       ),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          session.comment,
-                          style: Theme.of(context).textTheme.bodyMedium,
+                      trailing: Text(
+                        '${session.personalRecords.length} PR',
+                        style: const TextStyle(
+                          color: AppColors.primaryDark,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                     ),
-                ],
+                    if (session.comment.trim().isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          0,
+                          AppSpacing.md,
+                          AppSpacing.md,
+                        ),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            session.comment,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
+          const SizedBox(height: AppSpacing.xl),
+          AppSectionHeader(
+              title: context.tr.isEnglish ? 'Personal records' : 'Récords personales'),
+          const SizedBox(height: AppSpacing.md),
+          ...state.exercises.map((exercise) {
+            final pr = ref
+                .read(trazofitControllerProvider.notifier)
+                .personalRecordForExercise(exercise.id);
+            if (pr == null || pr.weightKg <= 0) {
+              return const SizedBox.shrink();
+            }
+            return ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(exercise.nameForLanguage(language)),
+              subtitle: Text(
+                '${pr.weightKg.toStringAsFixed(1)} kg x ${pr.reps}',
+              ),
+              trailing: Text(
+                '${pr.volume.round()} kg',
+                style: const TextStyle(fontWeight: FontWeight.w900),
+              ),
+            );
+          }),
+        ],
+      ],
+    );
+  }
+}
+
+/// Tarjeta Heat Map de constancia de gimnasio (últimos 3 meses)
+class WorkoutConsistencyHeatMap extends StatelessWidget {
+  const WorkoutConsistencyHeatMap({
+    super.key,
+    required this.sessions,
+    this.referenceDate,
+  });
+
+  final List<WorkoutSession> sessions;
+  final DateTime? referenceDate;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final tr = context.tr;
+    final now = referenceDate ?? DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    // Últimos 3 meses en orden cronológico (izquierda -> derecha)
+    final months = List.generate(3, (index) {
+      final offset = index - 2;
+      return DateTime(today.year, today.month + offset, 1);
+    });
+    final periodStart = months.first;
+    final periodEnd = DateTime(months.last.year, months.last.month + 1, 0);
+
+    // Agrupar sesiones por día local ('yyyy-MM-dd')
+    final sessionsByDay = <String, List<WorkoutSession>>{};
+    for (final session in sessions) {
+      final d = session.startedAt.toLocal();
+      final localDay = DateTime(d.year, d.month, d.day);
+      if (!localDay.isBefore(periodStart) && !localDay.isAfter(periodEnd)) {
+        final key = dateKey(localDay);
+        sessionsByDay.putIfAbsent(key, () => []).add(session);
+      }
+    }
+
+    final trainedDaysCount = sessionsByDay.length;
+    final cardBg = isDark ? AppColors.darkSurface : Colors.white;
+    final cardBorder = isDark ? AppColors.darkBorder : const Color(0xFFE2E8F0);
+    final restCellColor = isDark
+        ? const Color(0xFF1F2937)
+        : const Color(0xFFE2E8F0);
+    final futureCellColor = isDark
+        ? const Color(0xFF1F2937).withValues(alpha: 0.35)
+        : const Color(0xFFF1F5F9);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: cardBorder, width: 1),
+        boxShadow: isDark
+            ? []
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tr.consistencyTitle,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: isDark ? 0.14 : 0.22),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  tr.workoutsIn3Months(trainedDaysCount),
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: isDark ? AppColors.primary : AppColors.primaryDark,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var m = 0; m < months.length; m++) ...[
+                if (m > 0) const SizedBox(width: 10),
+                Expanded(
+                  child: _MonthHeatMapBlock(
+                    monthStart: months[m],
+                    monthLabel: tr.shortMonthNames[months[m].month - 1],
+                    today: today,
+                    sessionsByDay: sessionsByDay,
+                    trainedColor: AppColors.primary,
+                    restColor: restCellColor,
+                    futureColor: futureCellColor,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                tr.trainedLegend,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: restCellColor,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                tr.restLegend,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MonthHeatMapBlock extends StatelessWidget {
+  const _MonthHeatMapBlock({
+    required this.monthStart,
+    required this.monthLabel,
+    required this.today,
+    required this.sessionsByDay,
+    required this.trainedColor,
+    required this.restColor,
+    required this.futureColor,
+  });
+
+  final DateTime monthStart;
+  final String monthLabel;
+  final DateTime today;
+  final Map<String, List<WorkoutSession>> sessionsByDay;
+  final Color trainedColor;
+  final Color restColor;
+  final Color futureColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final daysInMonth =
+        DateTime(monthStart.year, monthStart.month + 1, 0).day;
+    final leadingEmpty = monthStart.weekday - 1; // Lun=0 ... Dom=6
+    final totalSlots = leadingEmpty + daysInMonth;
+    final weekRows = (totalSlots / 7).ceil();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          monthLabel,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
-        const SizedBox(height: AppSpacing.xl),
-        AppSectionHeader(
-            title: context.tr.isEnglish ? 'Personal records' : 'Récords personales'),
-        const SizedBox(height: AppSpacing.md),
-        ...state.exercises.map((exercise) {
-          final pr = ref
-              .read(trazofitControllerProvider.notifier)
-              .personalRecordForExercise(exercise.id);
-          if (pr == null || pr.weightKg <= 0) {
-            return const SizedBox.shrink();
-          }
-          return ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(exercise.nameForLanguage(language)),
-            subtitle: Text(
-              '${pr.weightKg.toStringAsFixed(1)} kg x ${pr.reps}',
-            ),
-            trailing: Text(
-              '${pr.volume.round()} kg',
-              style: const TextStyle(fontWeight: FontWeight.w900),
+        const SizedBox(height: 6),
+        for (var row = 0; row < weekRows; row++) ...[
+          if (row > 0) const SizedBox(height: 3),
+          Row(
+            children: [
+              for (var col = 0; col < 7; col++) ...[
+                if (col > 0) const SizedBox(width: 3),
+                Expanded(
+                  child: _buildCell(
+                    context,
+                    slotIndex: row * 7 + col,
+                    leadingEmpty: leadingEmpty,
+                    daysInMonth: daysInMonth,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildCell(
+    BuildContext context, {
+    required int slotIndex,
+    required int leadingEmpty,
+    required int daysInMonth,
+  }) {
+    final dayNumber = slotIndex - leadingEmpty + 1;
+    if (dayNumber < 1 || dayNumber > daysInMonth) {
+      return const AspectRatio(
+        aspectRatio: 1,
+        child: SizedBox.shrink(),
+      );
+    }
+
+    final cellDate = DateTime(monthStart.year, monthStart.month, dayNumber);
+    final key = dateKey(cellDate);
+    final daySessions = sessionsByDay[key];
+    final hasWorkout = daySessions != null && daySessions.isNotEmpty;
+    final isFuture = cellDate.isAfter(today);
+
+    final color = hasWorkout
+        ? trainedColor
+        : (isFuture ? futureColor : restColor);
+
+    final box = AspectRatio(
+      aspectRatio: 1,
+      child: Container(
+        key: ValueKey('heatmap_day_$key'),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(3),
+        ),
+      ),
+    );
+
+    if (!hasWorkout) {
+      return box;
+    }
+
+    final routineNames =
+        daySessions.map((s) => s.routineName).toSet().join(', ');
+    final dateText =
+        '${cellDate.day.toString().padLeft(2, '0')}/${cellDate.month.toString().padLeft(2, '0')}/${cellDate.year}';
+    final message = '$dateText · $routineNames';
+
+    return Tooltip(
+      message: message,
+      child: GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          final messenger = ScaffoldMessenger.maybeOf(context);
+          messenger?.hideCurrentSnackBar();
+          messenger?.showSnackBar(
+            SnackBar(
+              content: Text(message),
+              duration: const Duration(seconds: 2),
             ),
           );
-        }),
-      ],
+        },
+        child: box,
+      ),
     );
   }
 }

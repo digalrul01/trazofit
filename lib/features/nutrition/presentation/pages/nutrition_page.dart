@@ -144,18 +144,10 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
               onPickDate: _pickDate,
               onGoToday: _goToToday,
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.sm),
 
-            // 2. Tarjeta 1 — Energía y Balance (estilo Micron)
-            _EnergyAndBalanceCard(
-              goal: goal,
-              totals: totals,
-              isDark: isDark,
-            ),
-            const SizedBox(height: AppSpacing.md),
-
-            // 3. Tarjeta 2 — Macronutrientes e Hidratación (estilo Micron)
-            _MacrosAndHydrationCard(
+            // 2. Cabecera compacta estilo Foodvisor / FoodNoms
+            _CompactNutritionHeaderCard(
               goal: goal,
               totals: totals,
               waterCurrent: waterCurrent,
@@ -166,14 +158,14 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
                 setState(() {});
               },
             ),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.md),
 
-            // 4. Accesos rápidos
+            // 3. Accesos rápidos
             _QuickActionsRow(
               date: _selectedDate,
               onRefresh: () => setState(() {}),
             ),
-            const SizedBox(height: AppSpacing.xl),
+            const SizedBox(height: AppSpacing.md),
 
             // 5. Bloques del día: Desayuno, Comida, Merienda, Cena
             Row(
@@ -341,265 +333,9 @@ class _DateSelectorBar extends StatelessWidget {
   }
 }
 
-/// Tarjeta 1 — Energía y Balance (estilo Micron)
-class _EnergyAndBalanceCard extends StatelessWidget {
-  const _EnergyAndBalanceCard({
-    required this.goal,
-    required this.totals,
-    required this.isDark,
-  });
-
-  final NutritionGoal goal;
-  final FoodMacroTotals totals;
-  final bool isDark;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tr = context.tr;
-    final cardBg = isDark ? const Color(0xFF131926) : Colors.white;
-    final cardBorder = isDark ? const Color(0xFF1F2937) : const Color(0xFFE2E8F0);
-    final trackBg = isDark ? const Color(0xFF1B2335) : const Color(0xFFF1F5F9);
-
-    final goalCal = (goal.calories > 0 ? goal.calories : 2000).toDouble();
-    final calRatio = (totals.calories / goalCal).clamp(0.0, 1.0);
-    final calDelta = totals.calories - goal.calories;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: cardBorder, width: 1),
-        boxShadow: isDark
-            ? []
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-      ),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Fila Calorías
-          Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF97316).withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                alignment: Alignment.center,
-                child: const Icon(
-                  Icons.local_fire_department_rounded,
-                  color: Color(0xFFF97316),
-                  size: 18,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                tr.calories,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                '${totals.calories.round()} / ${goal.calories.round()} kcal',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: Container(
-              height: 6,
-              width: double.infinity,
-              color: trackBg,
-              child: FractionallySizedBox(
-                alignment: Alignment.centerLeft,
-                widthFactor: calRatio,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: totals.calories > goal.calories
-                        ? AppColors.error
-                        : const Color(0xFFF97316),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Divider(color: cardBorder, height: 1),
-          const SizedBox(height: 16),
-          // Fila Balance calórico
-          Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: trackBg,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                alignment: Alignment.center,
-                child: const Icon(
-                  Icons.scale_rounded,
-                  color: Color(0xFF94A3B8),
-                  size: 18,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                tr.calorieBalance,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                '${calDelta > 0 ? "+" : (calDelta < 0 ? "-" : "")}${calDelta.abs().round()} kcal',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                  color: calDelta > 0
-                      ? const Color(0xFFF97316)
-                      : (calDelta < 0 ? const Color(0xFF22C55E) : theme.colorScheme.onSurface),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          _CenterBalanceBar(
-            delta: calDelta,
-            targetCalories: goalCal,
-            isDark: isDark,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Barra de balance calórico con indicador central (- Déficit | + Superávit)
-class _CenterBalanceBar extends StatelessWidget {
-  const _CenterBalanceBar({
-    required this.delta,
-    required this.targetCalories,
-    required this.isDark,
-  });
-
-  final double delta;
-  final double targetCalories;
-  final bool isDark;
-
-  @override
-  Widget build(BuildContext context) {
-    final tr = context.tr;
-    final theme = Theme.of(context);
-    final trackBg = isDark ? const Color(0xFF1B2335) : const Color(0xFFF1F5F9);
-    final maxRange = max(400.0, targetCalories * 0.3);
-    final normalized = (delta / maxRange).clamp(-1.0, 1.0);
-
-    return Column(
-      children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final w = constraints.maxWidth;
-            final center = w / 2;
-            final fillWidth = center * normalized.abs();
-
-            return Container(
-              height: 14,
-              alignment: Alignment.center,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // Pista base
-                  Container(
-                    height: 6,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: trackBg,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                  // Barra de progreso desde el centro
-                  if (normalized != 0)
-                    Positioned(
-                      left: normalized < 0 ? center - fillWidth : center,
-                      width: fillWidth,
-                      height: 6,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: normalized < 0
-                              ? const Color(0xFF22C55E)
-                              : const Color(0xFFF97316),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                    ),
-                  // Indicador central (línea de punto 0)
-                  Container(
-                    width: 2,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1),
-                      borderRadius: BorderRadius.circular(1),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-        const SizedBox(height: 2),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              tr.deficitLabel,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            Text(
-              tr.surplusLabel,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// Tarjeta 2 — Macronutrientes e Hidratación (estilo Micron)
-class _MacrosAndHydrationCard extends StatelessWidget {
-  const _MacrosAndHydrationCard({
+/// Cabecera compacta de Nutrición estilo Foodvisor / FoodNoms
+class _CompactNutritionHeaderCard extends StatelessWidget {
+  const _CompactNutritionHeaderCard({
     required this.goal,
     required this.totals,
     required this.waterCurrent,
@@ -617,10 +353,24 @@ class _MacrosAndHydrationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final tr = context.tr;
     final cardBg = isDark ? const Color(0xFF131926) : Colors.white;
     final cardBorder = isDark ? const Color(0xFF1F2937) : const Color(0xFFE2E8F0);
     final trackBg = isDark ? const Color(0xFF1B2335) : const Color(0xFFF1F5F9);
+
+    final goalCal = (goal.calories > 0 ? goal.calories : 2000).toDouble();
+    final calRatio = (totals.calories / goalCal).clamp(0.0, 1.0);
+    final remainingCal = goalCal - totals.calories;
+    final isOver = remainingCal < 0;
+    final absDelta = remainingCal.abs().round();
+
+    final badgeBg = isOver
+        ? AppColors.error.withValues(alpha: isDark ? 0.16 : 0.12)
+        : const Color(0xFF22C55E).withValues(alpha: isDark ? 0.16 : 0.12);
+    final badgeFg = isOver
+        ? (isDark ? const Color(0xFFFDA4AF) : AppColors.error)
+        : (isDark ? const Color(0xFF4ADE80) : const Color(0xFF15803D));
 
     return Container(
       decoration: BoxDecoration(
@@ -637,104 +387,244 @@ class _MacrosAndHydrationCard extends StatelessWidget {
                 ),
               ],
       ),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Proteínas (azul #3B82F6)
-          _MacroRowItem(
-            label: tr.protein,
-            consumed: totals.proteinG,
-            target: goal.proteinG.toDouble(),
-            unit: 'g',
-            color: const Color(0xFF3B82F6),
-            icon: const Icon(
-              Icons.fitness_center_rounded,
-              color: Color(0xFF3B82F6),
-              size: 16,
-            ),
-            trackBg: trackBg,
-          ),
-          const SizedBox(height: 12),
-          // Carbohidratos (verde #22C55E)
-          _MacroRowItem(
-            label: tr.carbohydrates,
-            consumed: totals.carbsG,
-            target: goal.carbsG.toDouble(),
-            unit: 'g',
-            color: const Color(0xFF22C55E),
-            icon: const Icon(
-              Icons.grain_rounded,
-              color: Color(0xFF22C55E),
-              size: 16,
-            ),
-            trackBg: trackBg,
-          ),
-          const SizedBox(height: 12),
-          // Grasas (ámbar #F59E0B)
-          _MacroRowItem(
-            label: tr.fat,
-            consumed: totals.fatG,
-            target: goal.fatG.toDouble(),
-            unit: 'g',
-            color: const Color(0xFFF59E0B),
-            icon: const Icon(
-              Icons.water_drop_rounded,
-              color: Color(0xFFF59E0B),
-              size: 16,
-            ),
-            trackBg: trackBg,
-          ),
-          const SizedBox(height: 12),
-          // Agua (cian #06B6D4)
-          _MacroRowItem(
-            label: tr.water,
-            consumed: waterCurrent.toDouble(),
-            target: waterGoal.toDouble(),
-            unit: 'ml',
-            color: const Color(0xFF06B6D4),
-            icon: const Icon(
-              Icons.water_drop_rounded,
-              color: Color(0xFF06B6D4),
-              size: 16,
-            ),
-            trackBg: trackBg,
-          ),
-          const SizedBox(height: 10),
-          // Botones rápidos compactos +250 ml y +500 ml justo debajo
+          // 1. Calorías protagonistas arriba + badge de Restantes
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              _QuickWaterButton(
-                label: '+250 ml',
-                icon: const Icon(Icons.local_drink_rounded, size: 14),
-                isDark: isDark,
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  onAddWater(250);
-                },
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF97316).withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                alignment: Alignment.center,
+                child: const Icon(
+                  Icons.local_fire_department_rounded,
+                  color: Color(0xFFF97316),
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr.calories,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: RichText(
+                        text: TextSpan(
+                          children: [
+                            TextSpan(
+                              text: '${totals.calories.round()}',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                                fontFeatures: const [FontFeature.tabularFigures()],
+                                color: theme.colorScheme.onSurface,
+                              ),
+                            ),
+                            TextSpan(
+                              text: ' / ${goalCal.round()} kcal',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: const [FontFeature.tabularFigures()],
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(width: 8),
-              _QuickWaterButton(
-                label: '+500 ml',
-                icon: const Icon(Icons.water_drop_rounded, size: 14),
-                isDark: isDark,
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  onAddWater(500);
-                },
-              ),
-              if (waterCurrent > 0) ...[
-                const SizedBox(width: 8),
-                _QuickWaterButton(
-                  label: '-250 ml',
-                  icon: const Icon(Icons.remove_rounded, size: 14),
-                  isDark: isDark,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    onAddWater(-250);
-                  },
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: badgeBg,
+                  borderRadius: BorderRadius.circular(999),
                 ),
-              ],
+                child: Text(
+                  isOver ? tr.kcalOverText(absDelta) : tr.kcalRemainingText(absDelta),
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: badgeFg,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: Container(
+              height: 6,
+              width: double.infinity,
+              color: trackBg,
+              child: FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: calRatio,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: isOver ? AppColors.error : const Color(0xFFF97316),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // 2. Macros en una sola fila de 4 anillos circulares compactos
+          Row(
+            children: [
+              Expanded(
+                child: _CompactMacroRing(
+                  label: tr.protein,
+                  valueText: '${totals.proteinG.round()}g',
+                  targetText: '/ ${goal.proteinG}g',
+                  progress: goal.proteinG > 0
+                      ? (totals.proteinG / goal.proteinG).clamp(0.0, 1.0)
+                      : 0.0,
+                  color: const Color(0xFF3B82F6),
+                  trackBg: trackBg,
+                  icon: const Icon(
+                    Icons.fitness_center_rounded,
+                    color: Color(0xFF3B82F6),
+                    size: 11,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _CompactMacroRing(
+                  label: tr.carbs,
+                  valueText: '${totals.carbsG.round()}g',
+                  targetText: '/ ${goal.carbsG}g',
+                  progress: goal.carbsG > 0
+                      ? (totals.carbsG / goal.carbsG).clamp(0.0, 1.0)
+                      : 0.0,
+                  color: const Color(0xFF22C55E),
+                  trackBg: trackBg,
+                  icon: const Icon(
+                    Icons.grain_rounded,
+                    color: Color(0xFF22C55E),
+                    size: 11,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _CompactMacroRing(
+                  label: tr.fat,
+                  valueText: '${totals.fatG.round()}g',
+                  targetText: '/ ${goal.fatG}g',
+                  progress: goal.fatG > 0
+                      ? (totals.fatG / goal.fatG).clamp(0.0, 1.0)
+                      : 0.0,
+                  color: const Color(0xFFF59E0B),
+                  trackBg: trackBg,
+                  icon: const Icon(
+                    Icons.water_drop_rounded,
+                    color: Color(0xFFF59E0B),
+                    size: 11,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _CompactMacroRing(
+                  label: tr.water,
+                  valueText: waterCurrent >= 1000
+                      ? '${(waterCurrent / 1000).toStringAsFixed(1)}L'
+                      : '${waterCurrent}ml',
+                  targetText: '/ ${(waterGoal / 1000).toStringAsFixed(1)}L',
+                  progress: waterGoal > 0
+                      ? (waterCurrent / waterGoal).clamp(0.0, 1.0)
+                      : 0.0,
+                  color: const Color(0xFF06B6D4),
+                  trackBg: trackBg,
+                  icon: const Icon(
+                    Icons.water_drop_rounded,
+                    color: Color(0xFF06B6D4),
+                    size: 11,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Divider(color: cardBorder, height: 1),
+          const SizedBox(height: 10),
+
+          // 3. Botones rápidos de agua integrados debajo
+          Row(
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _QuickWaterButton(
+                      label: '+250 ml',
+                      icon: const Icon(Icons.local_drink_rounded, size: 14),
+                      isDark: isDark,
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        onAddWater(250);
+                      },
+                    ),
+                    _QuickWaterButton(
+                      label: '+500 ml',
+                      icon: const Icon(Icons.water_drop_rounded, size: 14),
+                      isDark: isDark,
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        onAddWater(500);
+                      },
+                    ),
+                    if (waterCurrent > 0)
+                      _QuickWaterButton(
+                        label: '-250 ml',
+                        icon: const Icon(Icons.remove_rounded, size: 14),
+                        isDark: isDark,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          onAddWater(-250);
+                        },
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '$waterCurrent / $waterGoal ml',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
             ],
           ),
         ],
@@ -743,88 +633,142 @@ class _MacrosAndHydrationCard extends StatelessWidget {
   }
 }
 
-/// Fila individual de macro / hidratación
-class _MacroRowItem extends StatelessWidget {
-  const _MacroRowItem({
+class _CompactMacroRing extends StatelessWidget {
+  const _CompactMacroRing({
     required this.label,
-    required this.consumed,
-    required this.target,
-    required this.unit,
+    required this.valueText,
+    required this.targetText,
+    required this.progress,
     required this.color,
-    required this.icon,
     required this.trackBg,
+    required this.icon,
   });
 
   final String label;
-  final double consumed;
-  final double target;
-  final String unit;
+  final String valueText;
+  final String targetText;
+  final double progress;
   final Color color;
-  final Widget icon;
   final Color trackBg;
+  final Widget icon;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final ratio = target > 0 ? (consumed / target).clamp(0.0, 1.0) : 0.0;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              alignment: Alignment.center,
-              child: icon,
+        SizedBox(
+          width: 52,
+          height: 52,
+          child: CustomPaint(
+            painter: _RingPainter(
+              progress: progress,
+              color: color,
+              trackColor: trackBg,
+              strokeWidth: 5,
             ),
-            const SizedBox(width: 10),
-            Text(
-              label,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: theme.colorScheme.onSurface,
-              ),
-            ),
-            const Spacer(),
-            Text(
-              '${consumed.round()} / ${target.round()} $unit',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                fontFeatures: const [FontFeature.tabularFigures()],
-                color: theme.colorScheme.onSurface,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(999),
-          child: Container(
-            height: 6,
-            width: double.infinity,
-            color: trackBg,
-            child: FractionallySizedBox(
-              alignment: Alignment.centerLeft,
-              widthFactor: ratio,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(999),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    valueText,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
         ),
+        const SizedBox(height: 6),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              icon,
+              const SizedBox(width: 3),
+              Text(
+                label,
+                maxLines: 1,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Text(
+          targetText,
+          maxLines: 1,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            fontFeatures: const [FontFeature.tabularFigures()],
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
       ],
     );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  const _RingPainter({
+    required this.progress,
+    required this.color,
+    required this.trackColor,
+    required this.strokeWidth,
+  });
+
+  final double progress;
+  final Color color;
+  final Color trackColor;
+  final double strokeWidth;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (min(size.width, size.height) - strokeWidth) / 2;
+
+    final trackPaint = Paint()
+      ..color = trackColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+    canvas.drawCircle(center, radius, trackPaint);
+
+    if (progress > 0) {
+      final arcPaint = Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth
+        ..strokeCap = StrokeCap.round;
+      final sweep = 2 * pi * progress.clamp(0.0, 1.0);
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        -pi / 2,
+        sweep,
+        false,
+        arcPaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RingPainter oldDelegate) {
+    return oldDelegate.progress != progress ||
+        oldDelegate.color != color ||
+        oldDelegate.trackColor != trackColor;
   }
 }
 
