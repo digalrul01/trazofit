@@ -44,7 +44,7 @@ class _RoutinesPageState extends ConsumerState<RoutinesPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(tr.routinesTitle),
+        title: Text(tr.routinesTitle.toUpperCase()),
         actions: [
           IconButton(
             tooltip: tr.newRoutine,
@@ -104,11 +104,11 @@ class _RoutineListCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      decoration: _premiumCardDecoration(),
+      decoration: _premiumCardDecoration(context),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          borderRadius: BorderRadius.circular(18),
           onTap: () => context.push('/routines/${routine.id}'),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
@@ -117,13 +117,10 @@ class _RoutineListCard extends StatelessWidget {
                 Container(
                   width: 52,
                   height: 52,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
+                  decoration: AppDecorations.limePill(context, radius: 14),
                   child: Icon(
                     routine.isTemplate ? Icons.auto_awesome : Icons.list_alt,
-                    color: AppColors.primaryDark,
+                    color: AppDecorations.accentInk(context),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.md),
@@ -145,7 +142,10 @@ class _RoutineListCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: AppColors.textSecondary),
+                Icon(
+                  Icons.chevron_right,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ],
             ),
           ),
@@ -291,11 +291,11 @@ class _RoutineExerciseCard extends StatelessWidget {
     final totalSets = item.warmupSets + item.workingSets;
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.lg),
-      decoration: _premiumCardDecoration(),
+      decoration: _premiumCardDecoration(context),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          borderRadius: BorderRadius.circular(18),
           onTap: () => context.push('/exercises/${exercise.id}'),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
@@ -322,22 +322,25 @@ class _RoutineExerciseCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const Icon(Icons.chevron_right, color: AppColors.textSecondary),
+                    Icon(
+                      Icons.chevron_right,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.timer_outlined,
-                      color: AppColors.primaryDark,
+                      color: AppDecorations.accentInk(context),
                       size: 20,
                     ),
                     const SizedBox(width: AppSpacing.xs),
                     Text(
                       'Temporizador de descanso: ${_formatRest(item.restSeconds)}',
-                      style: const TextStyle(
-                        color: AppColors.primaryDark,
+                      style: TextStyle(
+                        color: AppDecorations.accentInk(context),
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -443,24 +446,26 @@ class _TableRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final style = header
-        ? const TextStyle(
-            color: AppColors.textSecondary,
+        ? TextStyle(
+            color: theme.colorScheme.onSurfaceVariant,
             fontSize: 12,
             fontWeight: FontWeight.w900,
             letterSpacing: 0,
           )
-        : const TextStyle(
-            color: AppColors.textPrimary,
+        : TextStyle(
+            color: theme.colorScheme.onSurface,
             fontSize: 17,
             fontWeight: FontWeight.w800,
           );
     return Container(
       color: header
-          ? AppColors.background
+          ? theme.scaffoldBackgroundColor
           : shaded
-              ? AppColors.surface
-              : AppColors.background,
+              ? (isDark ? AppColors.darkSurface : AppColors.lightProgressTrack.withValues(alpha: 0.45))
+              : theme.colorScheme.surface,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
       child: Row(
         children: [
@@ -545,17 +550,13 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
             if (_items.isEmpty)
               Container(
                 padding: const EdgeInsets.all(AppSpacing.xl),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  border: Border.all(color: AppColors.border),
-                ),
+                decoration: AppDecorations.primaryCard(context),
                 child: Column(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.fitness_center_outlined,
                       size: 48,
-                      color: AppColors.textSecondary,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(height: AppSpacing.md),
                     Text(
@@ -566,7 +567,9 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
                     Text(
                       context.tr.noExercisesAddedSubtitle,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppColors.textSecondary),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     FilledButton.icon(
@@ -1607,7 +1610,7 @@ class _RoutineEditorItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      decoration: _premiumCardDecoration(),
+      decoration: _premiumCardDecoration(context),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
@@ -1809,10 +1812,10 @@ class _PremiumSearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
+      decoration: AppDecorations.subtleBox(
+        context,
+        color: Theme.of(context).colorScheme.surface,
+        radius: 14,
       ),
       child: TextField(
         controller: controller,
@@ -1861,9 +1864,10 @@ class _MiniStat extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
+      decoration: AppDecorations.subtleBox(
+        context,
+        color: AppDecorations.progressTrack(context),
+        radius: 12,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1872,8 +1876,8 @@ class _MiniStat extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             value,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurface,
               fontWeight: FontWeight.w900,
             ),
           ),
@@ -1894,9 +1898,10 @@ class _RoutineSkeletonList extends StatelessWidget {
           Container(
             height: 92,
             margin: const EdgeInsets.only(bottom: AppSpacing.md),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
+            decoration: AppDecorations.subtleBox(
+              context,
+              color: AppDecorations.progressTrack(context),
+              radius: 18,
             ),
           ),
       ],
@@ -1918,19 +1923,8 @@ class _BackArrow extends StatelessWidget {
   }
 }
 
-BoxDecoration _premiumCardDecoration() {
-  return BoxDecoration(
-    color: AppColors.background,
-    borderRadius: BorderRadius.circular(AppRadius.lg),
-    border: Border.all(color: AppColors.border),
-    boxShadow: [
-      BoxShadow(
-        color: Colors.black.withValues(alpha: 0.035),
-        blurRadius: 18,
-        offset: const Offset(0, 8),
-      ),
-    ],
-  );
+BoxDecoration _premiumCardDecoration(BuildContext context) {
+  return AppDecorations.primaryCard(context);
 }
 
 String _formatRest(int seconds) {

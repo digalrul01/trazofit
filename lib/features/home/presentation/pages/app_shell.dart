@@ -31,15 +31,15 @@ class AppShell extends ConsumerWidget {
     final tr = ref.watch(appTranslationsProvider);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final activeColor = theme.colorScheme.primary;
-    final inactiveColor =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final activeFg = isDark ? AppColors.primary : AppColors.ink;
+    final inactiveFg = isDark
+        ? const Color(0xFF94A3B8)
+        : AppColors.ink.withValues(alpha: 0.60);
     final activeBgColor = isDark
-        ? activeColor.withValues(alpha: 0.15)
-        : activeColor.withValues(alpha: 0.12);
-    final barBg = isDark ? const Color(0xFF131926) : const Color(0xFFFFFFFF);
-    final borderColor =
-        isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB);
+        ? AppColors.primary.withValues(alpha: 0.15)
+        : AppColors.primary;
+    final barBg = isDark ? AppColors.darkSurface : AppColors.lightSurface;
+    final borderColor = isDark ? AppColors.darkBorder : AppColors.ink;
 
     final navItems = [
       _NavItem(
@@ -77,63 +77,65 @@ class AppShell extends ConsumerWidget {
             ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Container(
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          decoration: BoxDecoration(
-            color: barBg,
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: borderColor, width: 1),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: barBg,
+          border: Border(
+            top: BorderSide(
+              color: borderColor,
+              width: isDark ? 1.0 : 1.5,
+            ),
           ),
+        ),
+        child: SafeArea(
+          top: false,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: List.generate(navItems.length, (index) {
                 final isSelected = index == currentIndex;
                 final item = navItems[index];
                 return Expanded(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(20),
-                    onTap: () => context.go(_routes[index]),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      curve: Curves.easeInOut,
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      decoration: BoxDecoration(
-                        color: isSelected ? activeBgColor : Colors.transparent,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isSelected ? item.selectedIcon : item.icon,
-                            color: isSelected ? activeColor : inactiveColor,
-                            size: 24,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            item.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: isSelected
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              color: isSelected ? activeColor : inactiveColor,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => context.go(_routes[index]),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeInOut,
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        decoration: BoxDecoration(
+                          color: isSelected ? activeBgColor : Colors.transparent,
+                          borderRadius: BorderRadius.circular(14),
+                          border: isSelected && !isDark
+                              ? Border.all(color: AppColors.ink, width: 1.5)
+                              : null,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isSelected ? item.selectedIcon : item.icon,
+                              color: isSelected ? activeFg : inactiveFg,
+                              size: 23,
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 2),
+                            Text(
+                              item.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: isSelected
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                                color: isSelected ? activeFg : inactiveFg,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -184,10 +186,10 @@ class _ActiveWorkoutMiniBar extends StatelessWidget {
           0,
         ),
         child: Material(
-          color: AppColors.textPrimary,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          color: AppColors.ink,
+          borderRadius: BorderRadius.circular(16),
           child: InkWell(
-            borderRadius: BorderRadius.circular(AppRadius.lg),
+            borderRadius: BorderRadius.circular(16),
             onTap: onTap,
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.md),

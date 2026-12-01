@@ -16,6 +16,7 @@ class PepeMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppDecorations.isDark(context);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.92, end: 1),
       duration: const Duration(milliseconds: 650),
@@ -27,9 +28,16 @@ class PepeMark extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: AppColors.primary.withValues(alpha: 0.12),
+          color: isDark
+              ? AppColors.primary.withValues(alpha: 0.12)
+              : AppColors.primary.withValues(alpha: 0.35),
           shape: BoxShape.circle,
-          border: Border.all(color: AppColors.primary.withValues(alpha: 0.22)),
+          border: Border.all(
+            color: isDark
+                ? AppColors.primary.withValues(alpha: 0.22)
+                : AppColors.ink,
+            width: isDark ? 1.0 : 1.5,
+          ),
         ),
         alignment: Alignment.center,
         clipBehavior: Clip.antiAlias,
@@ -42,7 +50,7 @@ class PepeMark extends StatelessWidget {
             return Text(
               label,
               style: TextStyle(
-                color: AppColors.primaryDark,
+                color: AppDecorations.accentInk(context),
                 fontSize: size * 0.46,
                 fontWeight: FontWeight.w900,
               ),
@@ -105,15 +113,35 @@ class MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    final isDark = AppDecorations.isDark(context);
+    return Container(
+      decoration: AppDecorations.primaryCard(context),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: AppColors.primaryDark),
+            Container(
+              width: 34,
+              height: 34,
+              decoration: isDark
+                  ? null
+                  : AppDecorations.limePill(context, radius: 10),
+              alignment: isDark ? Alignment.centerLeft : Alignment.center,
+              child: Icon(
+                icon,
+                color: AppDecorations.accentInk(context),
+                size: isDark ? 24 : 18,
+              ),
+            ),
             const SizedBox(height: AppSpacing.md),
-            Text(value, style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              value,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w900,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+            ),
             const SizedBox(height: AppSpacing.xs),
             Text(title, style: Theme.of(context).textTheme.bodyMedium),
             if (subtitle != null) ...[

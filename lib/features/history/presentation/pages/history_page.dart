@@ -41,26 +41,33 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.tr.historyTitle),
+        title: Text(context.tr.historyTitle.toUpperCase()),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(48),
           child: Container(
             margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 4),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-              borderRadius: BorderRadius.circular(14),
+            decoration: AppDecorations.subtleBox(
+              context,
+              color: isDark
+                  ? AppColors.darkSurfaceElevated
+                  : AppColors.lightSurface,
+              radius: 14,
             ),
             child: TabBar(
               controller: _tabController,
               indicator: BoxDecoration(
-                color: theme.colorScheme.primary,
+                color: AppColors.primary,
                 borderRadius: BorderRadius.circular(12),
+                border: isDark
+                    ? null
+                    : Border.all(color: AppColors.ink, width: 1.5),
               ),
               indicatorSize: TabBarIndicatorSize.tab,
-              labelColor: theme.colorScheme.onPrimary,
+              labelColor: AppColors.ink,
               unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
               labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
               dividerColor: Colors.transparent,
@@ -267,30 +274,15 @@ class WorkoutConsistencyHeatMap extends StatelessWidget {
     }
 
     final trainedDaysCount = sessionsByDay.length;
-    final cardBg = isDark ? AppColors.darkSurface : Colors.white;
-    final cardBorder = isDark ? AppColors.darkBorder : const Color(0xFFE2E8F0);
     final restCellColor = isDark
         ? const Color(0xFF1F2937)
-        : const Color(0xFFE2E8F0);
+        : AppColors.lightProgressTrack;
     final futureCellColor = isDark
         ? const Color(0xFF1F2937).withValues(alpha: 0.35)
-        : const Color(0xFFF1F5F9);
+        : AppColors.lightProgressTrack.withValues(alpha: 0.45);
 
     return Container(
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: cardBorder, width: 1),
-        boxShadow: isDark
-            ? []
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 14,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-      ),
+      decoration: AppDecorations.primaryCard(context),
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -310,17 +302,14 @@ class WorkoutConsistencyHeatMap extends StatelessWidget {
               const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: isDark ? 0.14 : 0.22),
-                  borderRadius: BorderRadius.circular(999),
-                ),
+                decoration: AppDecorations.limePill(context, radius: 999),
                 child: Text(
                   tr.workoutsIn3Months(trainedDaysCount),
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                     fontFeatures: const [FontFeature.tabularFigures()],
-                    color: isDark ? AppColors.primary : AppColors.primaryDark,
+                    color: AppDecorations.accentInk(context),
                   ),
                 ),
               ),
@@ -693,21 +682,7 @@ class _BodyWeightHistoryViewState
 
         // 3. Gráfica de línea suavizada (LineChart)
         Container(
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF131926) : Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB),
-              width: 1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
+          decoration: AppDecorations.primaryCard(context),
           padding: const EdgeInsets.fromLTRB(10, 24, 20, 16),
           height: 240,
           child: filteredMetrics.length < 2
@@ -1092,21 +1067,7 @@ class _WeightHeroCard extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131926) : Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: AppDecorations.primaryCard(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -1197,7 +1158,7 @@ class _WeightHeroCard extends StatelessWidget {
                     size: 18,
                     color: isBleListening
                         ? AppColors.water
-                        : theme.colorScheme.onSurfaceVariant,
+                        : theme.colorScheme.onSurface,
                   ),
                   label: Text(
                     context.tr.scaleBle,
@@ -1207,9 +1168,8 @@ class _WeightHeroCard extends StatelessWidget {
                       fontSize: 13,
                       color: isBleListening
                           ? AppColors.water
-                          : theme.colorScheme.onSurfaceVariant,
-                      fontWeight:
-                          isBleListening ? FontWeight.w700 : FontWeight.w600,
+                          : theme.colorScheme.onSurface,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),

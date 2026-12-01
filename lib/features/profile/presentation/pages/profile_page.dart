@@ -38,7 +38,7 @@ class ProfilePage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.tr.profileTitle),
+        title: Text(context.tr.profileTitle.toUpperCase()),
         actions: [
           IconButton(
             tooltip: context.tr.editProfileTooltip,
@@ -69,7 +69,7 @@ class ProfilePage extends ConsumerWidget {
                       Text(
                         '@${profile.username}',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: AppColors.textSecondary,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                       ),
                       if (profile.bio.isNotEmpty) ...[
@@ -85,10 +85,13 @@ class ProfilePage extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.lg),
-            FilledButton.tonalIcon(
-              onPressed: () => context.push(AppRoutes.editProfile),
-              icon: const Icon(Icons.tune),
-              label: Text(context.tr.editDetailsAndGoals),
+            Container(
+              decoration: AppDecorations.primaryButtonShadow(context),
+              child: FilledButton.icon(
+                onPressed: () => context.push(AppRoutes.editProfile),
+                icon: const Icon(Icons.tune),
+                label: Text(context.tr.editDetailsAndGoals),
+              ),
             ),
             const SizedBox(height: AppSpacing.xl),
             AppSectionHeader(
@@ -138,7 +141,8 @@ class ProfilePage extends ConsumerWidget {
               subtitle: context.tr.physicalStatsSubtitle,
             ),
             const SizedBox(height: AppSpacing.md),
-            Card(
+            Container(
+              decoration: AppDecorations.primaryCard(context),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.md,
@@ -192,6 +196,8 @@ class ProfilePage extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
+            const _AppearanceSection(),
+            const SizedBox(height: AppSpacing.xl),
             const _NotificationsSection(),
             const SizedBox(height: AppSpacing.xl),
             const _LanguagePreferencesSection(),
@@ -221,26 +227,27 @@ class _SettingRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: AppColors.primaryDark),
+          Icon(icon, size: 20, color: AppDecorations.accentInk(context)),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Text(
               label,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           Text(
             value,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: theme.colorScheme.onSurface,
+            ),
           ),
         ],
       ),
@@ -586,7 +593,8 @@ class _BackupSection extends ConsumerWidget {
           subtitle: context.tr.backupSectionSubtitle,
         ),
         const SizedBox(height: AppSpacing.md),
-        Card(
+        Container(
+          decoration: AppDecorations.primaryCard(context),
           child: Column(
             children: [
               ListTile(
@@ -597,13 +605,10 @@ class _BackupSection extends ConsumerWidget {
                 leading: Container(
                   width: 40,
                   height: 40,
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryDark.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
+                  decoration: AppDecorations.limePill(context, radius: 10),
+                  child: Icon(
                     Icons.download_rounded,
-                    color: AppColors.primaryDark,
+                    color: AppDecorations.accentInk(context),
                   ),
                 ),
                 title: Text(
@@ -629,13 +634,10 @@ class _BackupSection extends ConsumerWidget {
                 leading: Container(
                   width: 40,
                   height: 40,
-                  decoration: BoxDecoration(
-                    color: AppColors.accent.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
+                  decoration: AppDecorations.limePill(context, radius: 10),
+                  child: Icon(
                     Icons.upload_rounded,
-                    color: AppColors.accent,
+                    color: AppDecorations.accentInk(context),
                   ),
                 ),
                 title: Text(
@@ -814,24 +816,27 @@ class _BackupSection extends ConsumerWidget {
   }
 }
 
-class _LanguagePreferencesSection extends ConsumerWidget {
-  const _LanguagePreferencesSection();
+class _AppearanceSection extends ConsumerWidget {
+  const _AppearanceSection();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(trazofitControllerProvider);
-    final currentLanguage =
-        state.profile?.exerciseLanguage ?? ExerciseCatalogLanguage.spanish;
+    final currentMode = ref.watch(themeModeProvider);
+    final isEnglish = context.tr.isEnglish;
+    final secondaryColor = Theme.of(context).colorScheme.onSurfaceVariant;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AppSectionHeader(
-          title: context.tr.languageSectionTitle,
-          subtitle: context.tr.languageSectionSubtitle,
+          title: isEnglish ? 'Appearance' : 'Apariencia',
+          subtitle: isEnglish
+              ? 'Choose between Neobrutalist Light or Dark theme.'
+              : 'Elige entre el tema Claro Neobrutalista o el Modo Oscuro.',
         ),
         const SizedBox(height: AppSpacing.md),
-        Card(
+        Container(
+          decoration: AppDecorations.primaryCard(context),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
@@ -842,13 +847,113 @@ class _LanguagePreferencesSection extends ConsumerWidget {
                     Container(
                       width: 44,
                       height: 44,
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
+                      decoration: AppDecorations.limePill(context, radius: 12),
+                      child: Icon(
+                        currentMode == ThemeMode.dark
+                            ? Icons.dark_mode_rounded
+                            : Icons.light_mode_rounded,
+                        color: AppDecorations.accentInk(context),
                       ),
-                      child: const Icon(
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isEnglish ? 'App theme' : 'Tema de la app',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            isEnglish
+                                ? 'Changes the entire interface immediately.'
+                                : 'Actualiza los colores de toda la interfaz al instante.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: secondaryColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<ThemeMode>(
+                    segments: [
+                      ButtonSegment(
+                        value: ThemeMode.light,
+                        icon: const Icon(Icons.light_mode_outlined, size: 16),
+                        label: Text(isEnglish ? 'Light' : 'Claro'),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.dark,
+                        icon: const Icon(Icons.dark_mode_outlined, size: 16),
+                        label: Text(isEnglish ? 'Dark' : 'Oscuro'),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.system,
+                        icon: const Icon(Icons.brightness_auto_outlined, size: 16),
+                        label: Text(isEnglish ? 'Auto' : 'Sistema'),
+                      ),
+                    ],
+                    selected: {currentMode},
+                    onSelectionChanged: (newSelection) {
+                      ref
+                          .read(themeModeProvider.notifier)
+                          .setThemeMode(newSelection.first);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LanguagePreferencesSection extends ConsumerWidget {
+  const _LanguagePreferencesSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(trazofitControllerProvider);
+    final currentLanguage =
+        state.profile?.exerciseLanguage ?? ExerciseCatalogLanguage.spanish;
+    final secondaryColor = Theme.of(context).colorScheme.onSurfaceVariant;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppSectionHeader(
+          title: context.tr.languageSectionTitle,
+          subtitle: context.tr.languageSectionSubtitle,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Container(
+          decoration: AppDecorations.primaryCard(context),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: AppDecorations.limePill(context, radius: 12),
+                      child: Icon(
                         Icons.translate_rounded,
-                        color: AppColors.primary,
+                        color: AppDecorations.accentInk(context),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -866,9 +971,9 @@ class _LanguagePreferencesSection extends ConsumerWidget {
                           const SizedBox(height: 2),
                           Text(
                             context.tr.systemLanguageSubtitle,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: AppColors.textSecondary,
+                              color: secondaryColor,
                             ),
                           ),
                         ],
@@ -923,7 +1028,8 @@ class _FoodQualitySection extends ConsumerWidget {
           subtitle: context.tr.foodQualitySectionSubtitle,
         ),
         const SizedBox(height: AppSpacing.md),
-        Card(
+        Container(
+          decoration: AppDecorations.primaryCard(context),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
@@ -934,13 +1040,10 @@ class _FoodQualitySection extends ConsumerWidget {
                     Container(
                       width: 44,
                       height: 44,
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
+                      decoration: AppDecorations.limePill(context, radius: 12),
+                      child: Icon(
                         Icons.star_rate_rounded,
-                        color: AppColors.primary,
+                        color: AppDecorations.accentInk(context),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -960,9 +1063,9 @@ class _FoodQualitySection extends ConsumerWidget {
                             context.tr.isEnglish
                                 ? 'Score mode applied when scanning or searching foods.'
                                 : 'Modo de puntuación al escanear o buscar alimentos.',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: AppColors.textSecondary,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -999,10 +1102,10 @@ class _FoodQualitySection extends ConsumerWidget {
                     context.tr.isEnglish
                         ? 'What does each mode do?'
                         : '¿Qué hace cada modo?',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
+                      fontWeight: FontWeight.w700,
+                      color: AppDecorations.accentInk(context),
                     ),
                   ),
                   children: [
@@ -1025,15 +1128,16 @@ class _FoodQualitySection extends ConsumerWidget {
                           const SizedBox(height: AppSpacing.sm),
                           Container(
                             padding: const EdgeInsets.all(AppSpacing.sm),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.07),
-                              borderRadius: BorderRadius.circular(8),
+                            decoration: AppDecorations.subtleBox(
+                              context,
+                              color: AppDecorations.progressTrack(context),
+                              radius: 10,
                             ),
                             child: Text(
                               context.tr.foodQualityInfoExample,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
-                                color: AppColors.textSecondary,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                                 fontStyle: FontStyle.italic,
                               ),
                             ),
@@ -1068,7 +1172,7 @@ class _ModeDescRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 18, color: AppColors.primary),
+        Icon(icon, size: 18, color: AppDecorations.accentInk(context)),
         const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: RichText(
@@ -1130,7 +1234,8 @@ class _CloudSyncSection extends ConsumerWidget {
               : 'Tus rutinas, entrenos, nutrición y peso respaldados en tu cuenta.',
         ),
         const SizedBox(height: AppSpacing.md),
-        Card(
+        Container(
+          decoration: AppDecorations.primaryCard(context),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
@@ -1141,23 +1246,24 @@ class _CloudSyncSection extends ConsumerWidget {
                     Container(
                       width: 44,
                       height: 44,
-                      decoration: BoxDecoration(
-                        color: (hasCloudSession
-                                ? (syncError != null
-                                    ? AppColors.error
-                                    : AppColors.primary)
-                                : Colors.grey)
-                            .withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                      decoration: hasCloudSession && syncError == null
+                          ? AppDecorations.limePill(context, radius: 12)
+                          : AppDecorations.subtleBox(
+                              context,
+                              color: (syncError != null
+                                      ? AppColors.error
+                                      : Theme.of(context).colorScheme.onSurfaceVariant)
+                                  .withValues(alpha: 0.12),
+                              radius: 12,
+                            ),
                       child: isSyncing
-                          ? const Center(
+                          ? Center(
                               child: SizedBox(
                                 width: 22,
                                 height: 22,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2.2,
-                                  color: AppColors.primary,
+                                  color: AppDecorations.accentInk(context),
                                 ),
                               ),
                             )
@@ -1170,8 +1276,8 @@ class _CloudSyncSection extends ConsumerWidget {
                               color: hasCloudSession
                                   ? (syncError != null
                                       ? AppColors.error
-                                      : AppColors.primary)
-                                  : AppColors.textSecondary,
+                                      : AppDecorations.accentInk(context))
+                                  : Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -1201,7 +1307,7 @@ class _CloudSyncSection extends ConsumerWidget {
                               fontSize: 12,
                               color: syncError != null
                                   ? AppColors.error
-                                  : AppColors.textSecondary,
+                                  : Theme.of(context).colorScheme.onSurfaceVariant,
                               fontWeight: syncError != null
                                   ? FontWeight.w600
                                   : FontWeight.normal,
@@ -1219,7 +1325,7 @@ class _CloudSyncSection extends ConsumerWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: FilledButton.tonalIcon(
+                        child: FilledButton.icon(
                           onPressed: isSyncing
                               ? null
                               : () => ref
@@ -1264,8 +1370,9 @@ class _CloudSyncSection extends ConsumerWidget {
                     ],
                   )
                 else
-                  SizedBox(
+                  Container(
                     width: double.infinity,
+                    decoration: AppDecorations.primaryButtonShadow(context),
                     child: FilledButton.icon(
                       onPressed: () => context.push(AppRoutes.auth),
                       icon: const Icon(Icons.cloud_upload_outlined),
@@ -1290,6 +1397,8 @@ class _NotificationsSection extends ConsumerWidget {
     final controller = ref.read(trazofitControllerProvider.notifier);
     final settings = state.notificationSettings;
     final tr = context.tr;
+    final iconColor = AppDecorations.accentInk(context);
+    final subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1299,7 +1408,8 @@ class _NotificationsSection extends ConsumerWidget {
           subtitle: tr.notificationsSectionSubtitle,
         ),
         const SizedBox(height: AppSpacing.md),
-        Card(
+        Container(
+          decoration: AppDecorations.primaryCard(context),
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
@@ -1309,14 +1419,14 @@ class _NotificationsSection extends ConsumerWidget {
               children: [
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  secondary: const Icon(Icons.timer_outlined, color: AppColors.primary),
+                  secondary: Icon(Icons.timer_outlined, color: iconColor),
                   title: Text(
                     tr.restTimerNotificationTitle,
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                   ),
                   subtitle: Text(
                     tr.restTimerNotificationSubtitle,
-                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                    style: TextStyle(fontSize: 12, color: subtitleColor),
                   ),
                   value: settings.restTimerEnabled,
                   onChanged: (val) {
@@ -1326,14 +1436,14 @@ class _NotificationsSection extends ConsumerWidget {
                 const Divider(height: 1),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  secondary: const Icon(Icons.fitness_center_outlined, color: AppColors.primary),
+                  secondary: Icon(Icons.fitness_center_outlined, color: iconColor),
                   title: Text(
                     tr.dailyTrainingNotificationTitle,
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                   ),
                   subtitle: Text(
                     '${tr.dailyTrainingNotificationSubtitle} (${state.profile?.trainingTime ?? '18:30'})',
-                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                    style: TextStyle(fontSize: 12, color: subtitleColor),
                   ),
                   value: settings.dailyTrainingReminderEnabled,
                   onChanged: (val) {
@@ -1345,14 +1455,14 @@ class _NotificationsSection extends ConsumerWidget {
                 const Divider(height: 1),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  secondary: const Icon(Icons.monitor_weight_outlined, color: AppColors.primary),
+                  secondary: Icon(Icons.monitor_weight_outlined, color: iconColor),
                   title: Text(
                     tr.weeklyWeightNotificationTitle,
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                   ),
                   subtitle: Text(
                     tr.weeklyWeightNotificationSubtitle,
-                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                    style: TextStyle(fontSize: 12, color: subtitleColor),
                   ),
                   value: settings.weeklyWeightReminderEnabled,
                   onChanged: (val) {

@@ -237,16 +237,9 @@ class _WorkoutHero extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColors.textPrimary,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.textPrimary.withValues(alpha: 0.12),
-            blurRadius: 22,
-            offset: const Offset(0, 12),
-          ),
-        ],
+      decoration: AppDecorations.primaryCard(
+        context,
+        color: AppColors.ink,
       ),
       child: Column(
         children: [
@@ -419,14 +412,15 @@ class _ExerciseBlock extends ConsumerWidget {
               const SizedBox(height: AppSpacing.sm),
               Container(
                 padding: const EdgeInsets.all(AppSpacing.sm),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(12),
+                decoration: AppDecorations.subtleBox(
+                  context,
+                  color: AppDecorations.progressTrack(context),
+                  radius: 12,
                 ),
                 child: Text(
                   'Último rendimiento: ${last.weightKg.toStringAsFixed(1)} kg x ${last.reps}',
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -568,13 +562,15 @@ class _SetRowState extends ConsumerState<_SetRow> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final set = widget.set;
     final rowColor = set.completed
-        ? AppColors.success.withValues(alpha: 0.10)
-        : AppColors.surface;
+        ? AppColors.success.withValues(alpha: isDark ? 0.12 : 0.22)
+        : (isDark ? AppColors.darkSurface : AppColors.lightSurface);
     final borderColor = set.completed
-        ? AppColors.success.withValues(alpha: 0.26)
-        : AppColors.border;
+        ? (isDark ? AppColors.success.withValues(alpha: 0.35) : AppColors.ink)
+        : (isDark ? AppColors.darkBorder : AppColors.ink);
 
     final controller = ref.read(trazofitControllerProvider.notifier);
     final previous =
@@ -641,10 +637,10 @@ class _SetRowState extends ConsumerState<_SetRow> {
                 children: [
                   Text(
                     previousText,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.textSecondary,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                   if (progressionBadge != null) ...[
@@ -663,8 +659,8 @@ class _SetRowState extends ConsumerState<_SetRow> {
                   style: TextStyle(
                     fontWeight: FontWeight.w900,
                     color: set.completed
-                        ? AppColors.success
-                        : AppColors.textPrimary,
+                        ? AppDecorations.accentInk(context)
+                        : theme.colorScheme.onSurface,
                   ),
                 ),
               ),
@@ -710,6 +706,7 @@ class _SetRowState extends ConsumerState<_SetRow> {
                 style: IconButton.styleFrom(
                   backgroundColor:
                       set.completed ? AppColors.success : AppColors.primary,
+                  foregroundColor: AppColors.ink,
                 ),
                 onPressed: () async {
                   await HapticFeedback.selectionClick();
@@ -722,7 +719,7 @@ class _SetRowState extends ConsumerState<_SetRow> {
                 },
                 icon: Icon(
                   set.completed ? Icons.check : Icons.check_circle_outline,
-                  color: Colors.white,
+                  color: AppColors.ink,
                 ),
               ),
             ],
@@ -770,7 +767,7 @@ class _RestBar extends ConsumerWidget {
     final controller = ref.read(restTimerProvider.notifier);
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: const BoxDecoration(color: AppColors.textPrimary),
+      decoration: const BoxDecoration(color: AppColors.ink),
       child: SafeArea(
         top: false,
         child: Row(
@@ -1006,9 +1003,8 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
         ? session.completedAt!.difference(session.startedAt)
         : _frozenEndAt.difference(session.startedAt);
     final metrics = computeWorkoutSummaryMetrics(session);
-    final cardBg = isDark ? AppColors.darkSurface : Colors.white;
-    final cardBorder = isDark ? AppColors.darkBorder : const Color(0xFFE2E8F0);
-    final accentColor = isDark ? AppColors.primary : AppColors.primaryDark;
+    final cardBorder = isDark ? AppColors.darkBorder : AppColors.ink.withValues(alpha: 0.14);
+    final accentColor = AppDecorations.accentInk(context);
     final dateText =
         '${session.startedAt.day.toString().padLeft(2, '0')}/${session.startedAt.month.toString().padLeft(2, '0')}/${session.startedAt.year}';
 
@@ -1028,23 +1024,7 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
             // 1. Cabecera celebratoria limpia
             Container(
               padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: cardBg,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: AppColors.primary.withValues(alpha: isDark ? 0.3 : 0.45),
-                  width: 1,
-                ),
-                boxShadow: isDark
-                    ? []
-                    : [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.04),
-                          blurRadius: 16,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-              ),
+              decoration: AppDecorations.primaryCard(context),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1053,10 +1033,7 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                       horizontal: 10,
                       vertical: 5,
                     ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: isDark ? 0.16 : 0.22),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
+                    decoration: AppDecorations.limePill(context, radius: 999),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -1190,11 +1167,7 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
 
             // 3. Desglose rápido por ejercicio
             Container(
-              decoration: BoxDecoration(
-                color: cardBg,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: cardBorder, width: 1),
-              ),
+              decoration: AppDecorations.primaryCard(context),
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1266,12 +1239,7 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                                 horizontal: 10,
                                 vertical: 4,
                               ),
-                              decoration: BoxDecoration(
-                                color: AppColors.primary.withValues(
-                                  alpha: isDark ? 0.14 : 0.2,
-                                ),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
+                              decoration: AppDecorations.limePill(context, radius: 999),
                               child: Text(
                                 bestSetLabel,
                                 style: GoogleFonts.plusJakartaSans(
@@ -1296,11 +1264,7 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
 
             // 4. Foto y notas opcionales
             Container(
-              decoration: BoxDecoration(
-                color: cardBg,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: cardBorder, width: 1),
-              ),
+              decoration: AppDecorations.primaryCard(context),
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1465,16 +1429,10 @@ class _SummaryKeyMetricCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cardBg = isDark ? AppColors.darkSurface : Colors.white;
-    final cardBorder = isDark ? AppColors.darkBorder : const Color(0xFFE2E8F0);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: cardBorder, width: 1),
-      ),
+      decoration: AppDecorations.primaryCard(context, radius: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

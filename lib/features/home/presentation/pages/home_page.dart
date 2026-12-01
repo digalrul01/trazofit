@@ -103,8 +103,8 @@ class HomePage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          tr.appTitle,
-          style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: -0.5),
+          tr.appTitle.toUpperCase(),
+          style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: -0.4),
         ),
         actions: [
           IconButton(
@@ -184,8 +184,10 @@ class HomePage extends ConsumerWidget {
                 // Bento 1: Próxima rutina / Iniciar entreno
                 _BentoCard(
                   icon: Icons.play_arrow_rounded,
-                  iconColor: theme.colorScheme.primary,
-                  iconBgColor: theme.colorScheme.primary.withValues(alpha: 0.14),
+                  iconColor: AppDecorations.accentInk(context),
+                  iconBgColor: isDark
+                      ? AppColors.primary.withValues(alpha: 0.14)
+                      : AppColors.primary,
                   title: nextRoutine != null
                       ? nextRoutine.name
                       : (tr.isEnglish ? 'Workouts' : 'Rutinas'),
@@ -307,11 +309,14 @@ class _HomeHeader extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    width: 6,
-                    height: 6,
+                    width: 8,
+                    height: 8,
                     decoration: BoxDecoration(
                       color: AppColors.primary,
                       shape: BoxShape.circle,
+                      border: isDark
+                          ? null
+                          : Border.all(color: AppColors.ink, width: 1.2),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -350,22 +355,10 @@ class _ActiveSessionBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cardBg = isDark ? const Color(0xFF131926) : Colors.white;
-    final border = isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB);
+    final trackBg = AppDecorations.progressTrack(context);
 
     return Container(
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: border, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: AppDecorations.primaryCard(context),
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -375,11 +368,12 @@ class _ActiveSessionBanner extends StatelessWidget {
               Container(
                 width: 32,
                 height: 32,
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.15),
-                  shape: BoxShape.circle,
+                decoration: AppDecorations.limePill(context, radius: 999),
+                child: Icon(
+                  Icons.timer_outlined,
+                  color: AppDecorations.accentInk(context),
+                  size: 18,
                 ),
-                child: const Icon(Icons.timer_outlined, color: AppColors.primary, size: 18),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
@@ -388,7 +382,7 @@ class _ActiveSessionBanner extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
                 ),
               ),
-              FilledButton.tonal(
+              FilledButton(
                 onPressed: onResume,
                 style: FilledButton.styleFrom(
                   visualDensity: VisualDensity.compact,
@@ -399,15 +393,22 @@ class _ActiveSessionBanner extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: session.progress,
-              minHeight: 6,
-              color: AppColors.primary,
-              backgroundColor: isDark
-                  ? const Color(0xFF1B2335)
-                  : const Color(0xFFE5E7EB),
+          Container(
+            height: 8,
+            decoration: BoxDecoration(
+              color: trackBg,
+              borderRadius: BorderRadius.circular(999),
+              border: isDark
+                  ? null
+                  : Border.all(color: AppColors.ink, width: 1.2),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: session.progress.clamp(0.0, 1.0),
+                child: Container(color: AppColors.primary),
+              ),
             ),
           ),
         ],
@@ -447,9 +448,8 @@ class _HomeHeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cardBg = isDark ? const Color(0xFF131926) : Colors.white;
-    final border = isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB);
     final primaryColor = theme.colorScheme.primary;
+    final trackBg = AppDecorations.progressTrack(context);
 
     final progressCalories = targetCalories > 0
         ? (todayCalories / targetCalories).clamp(0.0, 1.0)
@@ -467,18 +467,7 @@ class _HomeHeroCard extends StatelessWidget {
         : 0.0;
 
     return Container(
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: border, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.05),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
+      decoration: AppDecorations.primaryCard(context),
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -496,9 +485,7 @@ class _HomeHeroCard extends StatelessWidget {
                   child: CircularProgressIndicator(
                     value: 1.0,
                     strokeWidth: 9,
-                    color: isDark
-                        ? const Color(0xFF1B2335)
-                        : const Color(0xFFF1F5F9),
+                    color: trackBg,
                   ),
                 ),
                 SizedBox(
@@ -576,6 +563,7 @@ class _HomeHeroCard extends StatelessWidget {
                 _MiniMetricRow(
                   icon: Icons.fitness_center_rounded,
                   color: primaryColor,
+                  iconColorOverride: AppDecorations.accentInk(context),
                   label: tr.isEnglish ? 'Workout' : 'Entreno',
                   valueText: activeSession != null
                       ? '${(activeSession!.progress * 100).round()}%'
@@ -602,10 +590,12 @@ class _MiniMetricRow extends StatelessWidget {
     required this.valueText,
     required this.ratio,
     required this.isDark,
+    this.iconColorOverride,
   });
 
   final IconData icon;
   final Color color;
+  final Color? iconColorOverride;
   final String label;
   final String valueText;
   final double ratio;
@@ -613,6 +603,8 @@ class _MiniMetricRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final trackBg = AppDecorations.progressTrack(context);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -621,7 +613,7 @@ class _MiniMetricRow extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(icon, size: 14, color: color),
+                Icon(icon, size: 14, color: iconColorOverride ?? color),
                 const SizedBox(width: 4),
                 Text(
                   label,
@@ -643,15 +635,23 @@ class _MiniMetricRow extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 4),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(999),
-          child: LinearProgressIndicator(
-            value: ratio,
-            minHeight: 5,
-            color: color,
-            backgroundColor: isDark
-                ? const Color(0xFF1B2335)
-                : const Color(0xFFF1F5F9),
+        Container(
+          height: 7,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: trackBg,
+            borderRadius: BorderRadius.circular(999),
+            border: isDark
+                ? null
+                : Border.all(color: AppColors.ink, width: 1.2),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: ratio.clamp(0.0, 1.0),
+              child: Container(color: color),
+            ),
           ),
         ),
       ],
@@ -659,7 +659,7 @@ class _MiniMetricRow extends StatelessWidget {
   }
 }
 
-/// Tarjeta Bento compacta con esquinas 20px y borde 1px
+/// Tarjeta Bento compacta con decoración neobrutalista en modo claro
 class _BentoCard extends StatelessWidget {
   const _BentoCard({
     required this.icon,
@@ -684,27 +684,14 @@ class _BentoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cardBg = isDark ? const Color(0xFF131926) : Colors.white;
-    final border = isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB);
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         child: Container(
-          decoration: BoxDecoration(
-            color: cardBg,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: border, width: 1),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
+          decoration: AppDecorations.primaryCard(context),
           padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -716,9 +703,10 @@ class _BentoCard extends StatelessWidget {
                   Container(
                     width: 38,
                     height: 38,
-                    decoration: BoxDecoration(
+                    decoration: AppDecorations.subtleBox(
+                      context,
                       color: iconBgColor,
-                      borderRadius: BorderRadius.circular(12),
+                      radius: 12,
                     ),
                     child: Icon(icon, color: iconColor, size: 20),
                   ),
@@ -728,18 +716,17 @@ class _BentoCard extends StatelessWidget {
                         horizontal: 8,
                         vertical: 3,
                       ),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? const Color(0xFF1B2335)
-                            : const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(8),
+                      decoration: AppDecorations.subtleBox(
+                        context,
+                        color: AppDecorations.progressTrack(context),
+                        radius: 8,
                       ),
                       child: Text(
                         badge!,
                         style: TextStyle(
                           fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: theme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w800,
+                          color: theme.colorScheme.onSurface,
                         ),
                       ),
                     ),
@@ -797,27 +784,14 @@ class _ExerciseLibraryBentoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cardBg = isDark ? const Color(0xFF131926) : Colors.white;
-    final border = isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB);
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         child: Container(
-          decoration: BoxDecoration(
-            color: cardBg,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: border, width: 1),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
+          decoration: AppDecorations.primaryCard(context),
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
             vertical: AppSpacing.md,
@@ -827,13 +801,10 @@ class _ExerciseLibraryBentoCard extends StatelessWidget {
               Container(
                 width: 42,
                 height: 42,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12),
-                ),
+                decoration: AppDecorations.limePill(context, radius: 12),
                 child: Icon(
                   Icons.menu_book_rounded,
-                  color: theme.colorScheme.primary,
+                  color: AppDecorations.accentInk(context),
                   size: 22,
                 ),
               ),
@@ -864,7 +835,7 @@ class _ExerciseLibraryBentoCard extends StatelessWidget {
               ),
               Icon(
                 Icons.chevron_right_rounded,
-                color: theme.colorScheme.onSurfaceVariant,
+                color: theme.colorScheme.onSurface,
               ),
             ],
           ),

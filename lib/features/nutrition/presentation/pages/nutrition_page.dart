@@ -107,7 +107,7 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(tr.nutritionTitle),
+        title: Text(tr.nutritionTitle.toUpperCase()),
         actions: [
           IconButton(
             tooltip: tr.weeklySummary,
@@ -245,7 +245,6 @@ class _DateSelectorBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -257,26 +256,12 @@ class _DateSelectorBar extends StatelessWidget {
         ),
         InkWell(
           onTap: onPickDate,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(14),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF131926) : Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: isToday
-                    ? theme.colorScheme.primary.withValues(alpha: 0.5)
-                    : (isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB)),
-                width: 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
+            decoration: isToday
+                ? AppDecorations.limePill(context, radius: 14)
+                : AppDecorations.subtleBox(context, radius: 14),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -284,7 +269,7 @@ class _DateSelectorBar extends StatelessWidget {
                   Icons.calendar_today_rounded,
                   size: 15,
                   color: isToday
-                      ? theme.colorScheme.primary
+                      ? AppDecorations.accentInk(context)
                       : theme.colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 8),
@@ -294,7 +279,7 @@ class _DateSelectorBar extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                     fontSize: 14,
                     color: isToday
-                        ? theme.colorScheme.primary
+                        ? AppDecorations.accentInk(context)
                         : theme.colorScheme.onSurface,
                   ),
                 ),
@@ -302,7 +287,9 @@ class _DateSelectorBar extends StatelessWidget {
                 Icon(
                   Icons.arrow_drop_down,
                   size: 18,
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: isToday
+                      ? AppDecorations.accentInk(context)
+                      : theme.colorScheme.onSurfaceVariant,
                 ),
               ],
             ),
@@ -355,9 +342,8 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tr = context.tr;
-    final cardBg = isDark ? const Color(0xFF131926) : Colors.white;
-    final cardBorder = isDark ? const Color(0xFF1F2937) : const Color(0xFFE2E8F0);
-    final trackBg = isDark ? const Color(0xFF1B2335) : const Color(0xFFF1F5F9);
+    final cardBorder = isDark ? const Color(0xFF1F2937) : AppColors.ink;
+    final trackBg = AppDecorations.progressTrack(context);
 
     final goalCal = (goal.calories > 0 ? goal.calories : 2000).toDouble();
     final calRatio = (totals.calories / goalCal).clamp(0.0, 1.0);
@@ -366,27 +352,16 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
     final absDelta = remainingCal.abs().round();
 
     final badgeBg = isOver
-        ? AppColors.error.withValues(alpha: isDark ? 0.16 : 0.12)
-        : const Color(0xFF22C55E).withValues(alpha: isDark ? 0.16 : 0.12);
+        ? AppColors.error.withValues(alpha: isDark ? 0.16 : 0.14)
+        : (isDark
+            ? const Color(0xFF22C55E).withValues(alpha: 0.16)
+            : AppColors.primary);
     final badgeFg = isOver
-        ? (isDark ? const Color(0xFFFDA4AF) : AppColors.error)
-        : (isDark ? const Color(0xFF4ADE80) : const Color(0xFF15803D));
+        ? (isDark ? const Color(0xFFFDA4AF) : AppColors.ink)
+        : (isDark ? const Color(0xFF4ADE80) : AppColors.ink);
 
     return Container(
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: cardBorder, width: 1),
-        boxShadow: isDark
-            ? []
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-      ),
+      decoration: AppDecorations.primaryCard(context),
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -398,9 +373,10 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
               Container(
                 width: 34,
                 height: 34,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF97316).withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
+                decoration: AppDecorations.subtleBox(
+                  context,
+                  color: const Color(0xFFF97316).withValues(alpha: 0.18),
+                  radius: 10,
                 ),
                 alignment: Alignment.center,
                 child: const Icon(
@@ -459,6 +435,9 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: badgeBg,
                   borderRadius: BorderRadius.circular(999),
+                  border: isDark
+                      ? null
+                      : Border.all(color: AppColors.ink, width: 1.5),
                 ),
                 child: Text(
                   isOver ? tr.kcalOverText(absDelta) : tr.kcalRemainingText(absDelta),
@@ -473,20 +452,23 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: Container(
-              height: 6,
-              width: double.infinity,
+          Container(
+            height: 8,
+            width: double.infinity,
+            decoration: BoxDecoration(
               color: trackBg,
+              borderRadius: BorderRadius.circular(999),
+              border: isDark
+                  ? null
+                  : Border.all(color: AppColors.ink, width: 1.3),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(999),
               child: FractionallySizedBox(
                 alignment: Alignment.centerLeft,
                 widthFactor: calRatio,
                 child: Container(
-                  decoration: BoxDecoration(
-                    color: isOver ? AppColors.error : const Color(0xFFF97316),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
+                  color: isOver ? AppColors.error : const Color(0xFFF97316),
                 ),
               ),
             ),
@@ -668,6 +650,7 @@ class _CompactMacroRing extends StatelessWidget {
               color: color,
               trackColor: trackBg,
               strokeWidth: 5,
+              isDark: theme.brightness == Brightness.dark,
             ),
             child: Center(
               child: Padding(
@@ -729,17 +712,27 @@ class _RingPainter extends CustomPainter {
     required this.color,
     required this.trackColor,
     required this.strokeWidth,
+    this.isDark = false,
   });
 
   final double progress;
   final Color color;
   final Color trackColor;
   final double strokeWidth;
+  final bool isDark;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = (min(size.width, size.height) - strokeWidth) / 2;
+
+    if (!isDark) {
+      final outlinePaint = Paint()
+        ..color = AppColors.ink
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth + 2.2;
+      canvas.drawCircle(center, radius, outlinePaint);
+    }
 
     final trackPaint = Paint()
       ..color = trackColor
@@ -768,7 +761,8 @@ class _RingPainter extends CustomPainter {
   bool shouldRepaint(covariant _RingPainter oldDelegate) {
     return oldDelegate.progress != progress ||
         oldDelegate.color != color ||
-        oldDelegate.trackColor != trackColor;
+        oldDelegate.trackColor != trackColor ||
+        oldDelegate.isDark != isDark;
   }
 }
 
@@ -791,9 +785,7 @@ class _QuickWaterButton extends StatelessWidget {
     final bg = isDark
         ? const Color(0xFF06B6D4).withValues(alpha: 0.15)
         : const Color(0xFFE0F2FE);
-    final fg = isDark
-        ? const Color(0xFF67E8F9)
-        : const Color(0xFF0284C7);
+    final fg = isDark ? const Color(0xFF67E8F9) : AppColors.ink;
 
     return Material(
       color: Colors.transparent,
@@ -802,10 +794,7 @@ class _QuickWaterButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(10),
-          ),
+          decoration: AppDecorations.subtleBox(context, color: bg, radius: 10),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -818,7 +807,7 @@ class _QuickWaterButton extends StatelessWidget {
                 label,
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                   color: fg,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
@@ -910,38 +899,28 @@ class _ActionPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final cardBg = isDark ? const Color(0xFF1B2335) : const Color(0xFFF1F5F9);
-    final border = isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB);
+    final isDark = AppDecorations.isDark(context);
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
-            color: cardBg,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: border, width: 1),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
+          decoration: AppDecorations.subtleBox(
+            context,
+            color: isDark ? AppColors.darkSurfaceElevated : AppColors.lightSurface,
+            radius: 14,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 16, color: theme.colorScheme.primary),
+              Icon(icon, size: 16, color: AppDecorations.accentInk(context)),
               const SizedBox(width: 6),
               Text(
                 label,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
               ),
             ],
           ),
@@ -1003,31 +982,15 @@ class _MealDayBlockState extends State<_MealDayBlock> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final cardBg = isDark ? const Color(0xFF131926) : Colors.white;
-    final border = isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB);
-    final avatarBg = isDark ? const Color(0xFF1B2335) : const Color(0xFFF1F5F9);
-    final neutralRing = isDark ? const Color(0xFF1F2937) : const Color(0xFFE2E8F0);
+    final avatarBg = isDark ? const Color(0xFF1B2335) : AppColors.lightProgressTrack;
+    final neutralRing = AppDecorations.progressTrack(context);
 
     final target = _estimatedMealTarget;
     final progress =
         target > 0 ? (_totalCalories / target).clamp(0.0, 1.0) : 0.0;
 
     return Container(
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: border,
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: AppDecorations.primaryCard(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1133,20 +1096,24 @@ class _MealDayBlockState extends State<_MealDayBlock> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Material(
-                        color: theme.colorScheme.primary,
-                        shape: const CircleBorder(),
+                        color: AppColors.primary,
+                        shape: CircleBorder(
+                          side: isDark
+                              ? BorderSide.none
+                              : const BorderSide(color: AppColors.ink, width: 1.5),
+                        ),
                         child: InkWell(
                           customBorder: const CircleBorder(),
                           onTap: () {
                             HapticFeedback.selectionClick();
                             widget.onAddTap();
                           },
-                          child: Padding(
-                            padding: const EdgeInsets.all(7.0),
+                          child: const Padding(
+                            padding: EdgeInsets.all(7.0),
                             child: Icon(
                               Icons.add,
                               size: 20,
-                              color: theme.colorScheme.onPrimary,
+                              color: AppColors.ink,
                             ),
                           ),
                         ),

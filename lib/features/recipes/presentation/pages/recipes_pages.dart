@@ -139,7 +139,9 @@ class RecipeDetailPage extends ConsumerWidget {
             onPressed: () => controller.toggleFavoriteRecipe(recipe.id),
             icon: Icon(
               isFavorite ? Icons.favorite : Icons.favorite_border,
-              color: isFavorite ? Colors.redAccent : AppColors.textPrimary,
+              color: isFavorite
+                  ? Colors.redAccent
+                  : Theme.of(context).colorScheme.onSurface,
             ),
           ),
         ],
@@ -154,7 +156,7 @@ class RecipeDetailPage extends ConsumerWidget {
                 recipe.imageUrl,
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => Container(
-                  color: AppColors.surface,
+                  color: AppDecorations.progressTrack(context),
                   alignment: Alignment.center,
                   child: const PepeMark(size: 86),
                 ),
@@ -246,15 +248,12 @@ class RecipeDetailPage extends ConsumerWidget {
                           Container(
                             width: 28,
                             height: 28,
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.1),
-                              shape: BoxShape.circle,
-                            ),
+                            decoration: AppDecorations.limePill(context, radius: 999),
                             alignment: Alignment.center,
                             child: Text(
                               '${entry.key + 1}',
-                              style: const TextStyle(
-                                color: AppColors.primaryDark,
+                              style: TextStyle(
+                                color: AppDecorations.accentInk(context),
                                 fontWeight: FontWeight.w900,
                               ),
                             ),
@@ -308,7 +307,7 @@ class _RecipeCard extends ConsumerWidget {
                 recipe.imageUrl,
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => Container(
-                  color: AppColors.surface,
+                  color: AppDecorations.progressTrack(context),
                   alignment: Alignment.center,
                   child: const PepeMark(size: 74),
                 ),
@@ -336,7 +335,7 @@ class _RecipeCard extends ConsumerWidget {
                           isFavorite ? Icons.favorite : Icons.favorite_border,
                           color: isFavorite
                               ? Colors.redAccent
-                              : AppColors.textSecondary,
+                              : Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -379,9 +378,10 @@ class _MacroCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
+      decoration: AppDecorations.subtleBox(
+        context,
+        color: Theme.of(context).colorScheme.surface,
+        radius: 12,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -390,8 +390,8 @@ class _MacroCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
           Text(
             value,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurface,
               fontWeight: FontWeight.w900,
             ),
           ),
@@ -413,14 +413,15 @@ class _InfoChip extends StatelessWidget {
         horizontal: AppSpacing.sm,
         vertical: AppSpacing.xs,
       ),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceStrong,
-        borderRadius: BorderRadius.circular(999),
+      decoration: AppDecorations.subtleBox(
+        context,
+        color: AppDecorations.progressTrack(context),
+        radius: 999,
       ),
       child: Text(
         label,
-        style: const TextStyle(
-          color: AppColors.textPrimary,
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.onSurface,
           fontWeight: FontWeight.w700,
         ),
       ),

@@ -3,11 +3,12 @@ import 'package:google_fonts/google_fonts.dart';
 
 abstract final class AppColors {
   // Brand accents
-  static const primary = Color(0xFFB4F72E); // Neon lime (Dark accent)
-  static const primaryDark = Color(0xFF4D7C0F); // Olive lime (Light accent)
-  static const onPrimary = Color(0xFF0B0F19);
+  static const primary = Color(0xFFB4F72E); // Pepe Neon Lime
+  static const primaryDark = Color(0xFF4D7C0F); // Olive lime (legacy secondary accent)
+  static const ink = Color(0xFF111111); // High-contrast black ink & border
+  static const onPrimary = Color(0xFF111111);
 
-  // Dark Theme tokens (protagonist)
+  // Dark Theme tokens
   static const darkBackground = Color(0xFF0B0F19);
   static const darkSurface = Color(0xFF131926);
   static const darkSurfaceElevated = Color(0xFF1B2335);
@@ -15,13 +16,14 @@ abstract final class AppColors {
   static const darkTextPrimary = Color(0xFFF8FAFC);
   static const darkTextSecondary = Color(0xFF94A3B8);
 
-  // Light Theme tokens
-  static const lightBackground = Color(0xFFF5F7FA);
+  // Light Theme tokens (Neobrutalist Sport)
+  static const lightBackground = Color(0xFFF7F4EB);
   static const lightSurface = Color(0xFFFFFFFF);
-  static const lightSurfaceElevated = Color(0xFFF1F5F9);
-  static const lightBorder = Color(0xFFE5E7EB);
-  static const lightTextPrimary = Color(0xFF0F172A);
-  static const lightTextSecondary = Color(0xFF64748B);
+  static const lightSurfaceElevated = Color(0xFFE5E2D7);
+  static const lightProgressTrack = Color(0xFFE5E2D7);
+  static const lightBorder = Color(0xFF111111);
+  static const lightTextPrimary = Color(0xFF111111);
+  static const lightTextSecondary = Color(0xFF4B5563);
 
   // Semantic accents
   static const water = Color(0xFF38BDF8);
@@ -41,6 +43,106 @@ abstract final class AppColors {
   static const textPrimary = darkTextPrimary;
   static const textSecondary = darkTextSecondary;
   static const accent = primary;
+}
+
+/// Shared decoration helpers supporting both Neobrutalist Light and Dark themes.
+abstract final class AppDecorations {
+  static bool isDark(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark;
+
+  /// Primary card decoration: solid #111111 1.8px border + hard offset shadow (3, 4) in light mode.
+  static BoxDecoration primaryCard(
+    BuildContext context, {
+    Color? color,
+    double radius = 18,
+  }) {
+    final dark = isDark(context);
+    return BoxDecoration(
+      color: color ?? (dark ? AppColors.darkSurface : AppColors.lightSurface),
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(
+        color: dark ? AppColors.darkBorder : AppColors.ink,
+        width: dark ? 1.0 : 1.8,
+      ),
+      boxShadow: dark
+          ? const []
+          : const [
+              BoxShadow(
+                color: AppColors.ink,
+                offset: Offset(3, 4),
+                blurRadius: 0,
+              ),
+            ],
+    );
+  }
+
+  /// Subtle card / chip / quick-action decoration: crisp 1.5px black border without offset shadow.
+  static BoxDecoration subtleBox(
+    BuildContext context, {
+    Color? color,
+    double radius = 14,
+  }) {
+    final dark = isDark(context);
+    return BoxDecoration(
+      color: color ??
+          (dark ? AppColors.darkSurfaceElevated : AppColors.lightSurface),
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(
+        color: dark ? AppColors.darkBorder : AppColors.ink,
+        width: dark ? 1.0 : 1.5,
+      ),
+    );
+  }
+
+  /// Highlighted Pepe lime pill / badge with #111111 border in light mode.
+  static BoxDecoration limePill(
+    BuildContext context, {
+    double radius = 12,
+  }) {
+    final dark = isDark(context);
+    return BoxDecoration(
+      color: dark
+          ? AppColors.primary.withValues(alpha: 0.16)
+          : AppColors.primary,
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(
+        color: dark ? AppColors.primary.withValues(alpha: 0.35) : AppColors.ink,
+        width: dark ? 1.0 : 1.5,
+      ),
+    );
+  }
+
+  /// Progress track color (#E5E2D7 warm cream in light mode, #1B2335 in dark mode).
+  static Color progressTrack(BuildContext context) {
+    return isDark(context)
+        ? AppColors.darkSurfaceElevated
+        : AppColors.lightProgressTrack;
+  }
+
+  /// High-contrast accent ink for icons/text on surface or lime badges.
+  static Color accentInk(BuildContext context) {
+    return isDark(context) ? AppColors.primary : AppColors.ink;
+  }
+
+  /// Wraps primary FilledButtons with the hard offset shadow (3, 4) in light mode.
+  static BoxDecoration primaryButtonShadow(
+    BuildContext context, {
+    double radius = 14,
+  }) {
+    if (isDark(context)) {
+      return const BoxDecoration();
+    }
+    return BoxDecoration(
+      borderRadius: BorderRadius.circular(radius),
+      boxShadow: const [
+        BoxShadow(
+          color: AppColors.ink,
+          offset: Offset(3, 4),
+          blurRadius: 0,
+        ),
+      ],
+    );
+  }
 }
 
 abstract final class AppSpacing {
@@ -89,35 +191,35 @@ abstract final class AppTheme {
       ),
       headlineLarge: jakarta.headlineLarge?.copyWith(
         color: textPrimary,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w900,
         letterSpacing: -0.3,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
       headlineMedium: jakarta.headlineMedium?.copyWith(
         color: textPrimary,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w800,
         letterSpacing: -0.3,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
       headlineSmall: jakarta.headlineSmall?.copyWith(
         color: textPrimary,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w800,
         letterSpacing: -0.3,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
       titleLarge: jakarta.titleLarge?.copyWith(
         color: textPrimary,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w800,
         letterSpacing: -0.3,
       ),
       titleMedium: jakarta.titleMedium?.copyWith(
         color: textPrimary,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w800,
         letterSpacing: -0.2,
       ),
       titleSmall: jakarta.titleSmall?.copyWith(
         color: textPrimary,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w800,
         letterSpacing: -0.2,
       ),
       bodyLarge: jakarta.bodyLarge?.copyWith(
@@ -289,47 +391,52 @@ abstract final class AppTheme {
 
   static ThemeData light() {
     final colorScheme = const ColorScheme.light(
-      primary: Color(0xFF4D7C0F),
-      onPrimary: Color(0xFFFFFFFF),
-      secondary: Color(0xFF4D7C0F),
-      onSecondary: Color(0xFFFFFFFF),
+      primary: Color(0xFFB4F72E),
+      onPrimary: Color(0xFF111111),
+      secondary: Color(0xFFB4F72E),
+      onSecondary: Color(0xFF111111),
+      primaryContainer: Color(0xFFB4F72E),
+      onPrimaryContainer: Color(0xFF111111),
+      secondaryContainer: Color(0xFFB4F72E),
+      onSecondaryContainer: Color(0xFF111111),
       surface: Color(0xFFFFFFFF),
       surfaceContainer: Color(0xFFFFFFFF),
-      surfaceContainerHigh: Color(0xFFF1F5F9),
-      onSurface: Color(0xFF0F172A),
-      onSurfaceVariant: Color(0xFF64748B),
-      outline: Color(0xFFE5E7EB),
-      outlineVariant: Color(0xFFE5E7EB),
+      surfaceContainerHigh: Color(0xFFE5E2D7),
+      surfaceContainerHighest: Color(0xFFE5E2D7),
+      onSurface: Color(0xFF111111),
+      onSurfaceVariant: Color(0xFF4B5563),
+      outline: Color(0xFF111111),
+      outlineVariant: Color(0xFF111111),
       error: Color(0xFFF43F5E),
       onError: Color(0xFFFFFFFF),
     );
 
     final textTheme = _buildTextTheme(
-      textPrimary: const Color(0xFF0F172A),
-      textSecondary: const Color(0xFF64748B),
+      textPrimary: const Color(0xFF111111),
+      textSecondary: const Color(0xFF4B5563),
     );
 
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: const Color(0xFFF5F7FA),
-      canvasColor: const Color(0xFFF5F7FA),
+      scaffoldBackgroundColor: const Color(0xFFF7F4EB),
+      canvasColor: const Color(0xFFF7F4EB),
       cardColor: const Color(0xFFFFFFFF),
-      dividerColor: const Color(0xFFE5E7EB),
+      dividerColor: const Color(0xFF111111).withValues(alpha: 0.14),
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
         centerTitle: false,
         elevation: 0,
         scrolledUnderElevation: 0,
-        backgroundColor: const Color(0xFFF5F7FA),
-        foregroundColor: const Color(0xFF0F172A),
-        iconTheme: const IconThemeData(color: Color(0xFF0F172A)),
-        actionsIconTheme: const IconThemeData(color: Color(0xFF0F172A)),
+        backgroundColor: const Color(0xFFF7F4EB),
+        foregroundColor: const Color(0xFF111111),
+        iconTheme: const IconThemeData(color: Color(0xFF111111)),
+        actionsIconTheme: const IconThemeData(color: Color(0xFF111111)),
         titleTextStyle: GoogleFonts.plusJakartaSans(
-          color: const Color(0xFF0F172A),
+          color: const Color(0xFF111111),
           fontSize: 20,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w900,
           letterSpacing: -0.3,
         ),
       ),
@@ -338,44 +445,125 @@ abstract final class AppTheme {
         color: const Color(0xFFFFFFFF),
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: Color(0xFFE5E7EB), width: 1),
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: Color(0xFF111111), width: 1.8),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFF4D7C0F),
-          foregroundColor: const Color(0xFFFFFFFF),
+          backgroundColor: const Color(0xFFB4F72E),
+          foregroundColor: const Color(0xFF111111),
+          elevation: 0,
           minimumSize: const Size(0, 48),
-          shape: const StadiumBorder(),
+          side: const BorderSide(color: Color(0xFF111111), width: 1.8),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
           textStyle: GoogleFonts.plusJakartaSans(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: const Color(0xFF111111),
+          textStyle: GoogleFonts.plusJakartaSans(
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: const Color(0xFF0F172A),
+          backgroundColor: const Color(0xFFFFFFFF),
+          foregroundColor: const Color(0xFF111111),
           minimumSize: const Size(0, 48),
-          side: const BorderSide(color: Color(0xFFE5E7EB), width: 1),
-          shape: const StadiumBorder(),
+          side: const BorderSide(color: Color(0xFF111111), width: 1.5),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
           textStyle: GoogleFonts.plusJakartaSans(
-            fontSize: 16,
+            fontSize: 15,
             fontWeight: FontWeight.w700,
           ),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFFF1F5F9),
-          foregroundColor: const Color(0xFF0F172A),
+          backgroundColor: const Color(0xFFFFFFFF),
+          foregroundColor: const Color(0xFF111111),
+          elevation: 0,
           minimumSize: const Size(0, 48),
-          shape: const StadiumBorder(),
+          side: const BorderSide(color: Color(0xFF111111), width: 1.5),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
           textStyle: GoogleFonts.plusJakartaSans(
-            fontSize: 16,
+            fontSize: 15,
             fontWeight: FontWeight.w700,
           ),
+        ),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: const Color(0xFFB4F72E),
+        foregroundColor: const Color(0xFF111111),
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Color(0xFF111111), width: 1.8),
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return const Color(0xFFB4F72E);
+            }
+            return const Color(0xFFFFFFFF);
+          }),
+          foregroundColor: const WidgetStatePropertyAll(Color(0xFF111111)),
+          side: const WidgetStatePropertyAll(
+            BorderSide(color: Color(0xFF111111), width: 1.5),
+          ),
+          textStyle: WidgetStatePropertyAll(
+            GoogleFonts.plusJakartaSans(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          return const Color(0xFF111111);
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const Color(0xFFB4F72E);
+          }
+          return const Color(0xFFE5E2D7);
+        }),
+        trackOutlineColor: const WidgetStatePropertyAll(Color(0xFF111111)),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: const Color(0xFFFFFFFF),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: Color(0xFF111111), width: 1.8),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: Color(0xFFF7F4EB),
+        surfaceTintColor: Colors.transparent,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: const Color(0xFF111111),
+        contentTextStyle: GoogleFonts.plusJakartaSans(
+          color: const Color(0xFFFFFFFF),
+          fontWeight: FontWeight.w700,
+          fontSize: 13,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -383,38 +571,40 @@ abstract final class AppTheme {
         fillColor: const Color(0xFFFFFFFF),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 1),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFF111111), width: 1.5),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 1),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFF111111), width: 1.5),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFF4D7C0F), width: 1.2),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFF111111), width: 2.0),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFFF43F5E), width: 1),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFF43F5E), width: 1.5),
         ),
-        labelStyle: const TextStyle(color: Color(0xFF64748B)),
-        hintStyle: const TextStyle(color: Color(0xFF64748B)),
+        labelStyle: const TextStyle(color: Color(0xFF4B5563)),
+        hintStyle: const TextStyle(color: Color(0xFF4B5563)),
       ),
       chipTheme: ChipThemeData(
-        shape: const StadiumBorder(),
-        backgroundColor: const Color(0xFFF1F5F9),
-        selectedColor: const Color(0xFF4D7C0F),
-        side: const BorderSide(color: Color(0xFFE5E7EB), width: 1),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        backgroundColor: const Color(0xFFFFFFFF),
+        selectedColor: const Color(0xFFB4F72E),
+        side: const BorderSide(color: Color(0xFF111111), width: 1.5),
         labelStyle: GoogleFonts.plusJakartaSans(
           fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: const Color(0xFF0F172A),
+          fontWeight: FontWeight.w700,
+          color: const Color(0xFF111111),
         ),
         secondaryLabelStyle: GoogleFonts.plusJakartaSans(
           fontSize: 13,
-          fontWeight: FontWeight.w700,
-          color: const Color(0xFFFFFFFF),
+          fontWeight: FontWeight.w800,
+          color: const Color(0xFF111111),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       ),
