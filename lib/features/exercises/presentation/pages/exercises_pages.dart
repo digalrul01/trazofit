@@ -6,6 +6,7 @@ import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
+import '../../../../core/widgets/muscle_map_widget.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/exercise_media_image.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
@@ -343,6 +344,29 @@ class _ExerciseSummaryTab extends StatelessWidget {
                   style: theme.textTheme.bodyMedium,
                 ),
               ],
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Container(
+          decoration: AppDecorations.primaryCard(context),
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr.muscleMapTitle,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              MuscleMapWidget(
+                primaryMuscles: primaryMuscles,
+                secondaryMuscles: secondaryMuscles,
+                fallbackMuscleGroup: exercise.muscleGroup,
+                height: 150,
+              ),
             ],
           ),
         ),

@@ -8,11 +8,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
+import '../../../../core/widgets/muscle_map_widget.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 import '../../domain/workout_celebration_logic.dart';
@@ -108,6 +110,11 @@ class _WorkoutCelebrationPageState
       controller: controller,
       isEnglish: tr.isEnglish,
     );
+    final secondaryMuscles = _collectSecondaryMuscles(
+      metrics: metrics,
+      controller: controller,
+      primaryMuscles: muscles,
+    );
 
     final cards = <Widget>[
       _CelebrationSummaryCard(
@@ -116,6 +123,15 @@ class _WorkoutCelebrationPageState
         volumeText: volumeText,
         exercisesCount: metrics.exercisesCount,
         prCount: prs.length,
+        usernameHandle: usernameHandle,
+      ),
+      _CelebrationMuscleMapCard(
+        session: session,
+        durationText: elapsedText,
+        volumeText: volumeText,
+        prCount: prs.length,
+        primaryMuscles: muscles,
+        secondaryMuscles: secondaryMuscles,
         usernameHandle: usernameHandle,
       ),
       _CelebrationBreakdownCard(
@@ -262,7 +278,9 @@ class _WorkoutCelebrationPageState
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: _exportingImage ? null : _shareCurrentCardImage,
+                      onPressed: _exportingImage
+                          ? null
+                          : () => _shareCurrentCardImage(session.routineName),
                       icon: _exportingImage
                           ? const SizedBox(
                               width: 16,
@@ -345,7 +363,27 @@ class _WorkoutCelebrationPageState
     return result.toList();
   }
 
-  Future<void> _shareCurrentCardImage() async {
+  List<String> _collectSecondaryMuscles({
+    required WorkoutSummaryMetrics metrics,
+    required TrazofitController controller,
+    required List<String> primaryMuscles,
+  }) {
+    final primaryLower = primaryMuscles.map((e) => e.toLowerCase()).toSet();
+    final result = <String>{};
+    for (final item in metrics.exercises) {
+      final ex = controller.exerciseById(item.exerciseId);
+      if (ex == null) continue;
+      for (final m in ex.secondaryMuscles) {
+        final clean = m.trim();
+        if (clean.isNotEmpty && !primaryLower.contains(clean.toLowerCase())) {
+          result.add(clean);
+        }
+      }
+    }
+    return result.toList();
+  }
+
+  Future<void> _shareCurrentCardImage(String sessionTitle) async {
     if (_exportingImage) return;
     setState(() => _exportingImage = true);
     final tr = context.tr;
@@ -370,10 +408,18 @@ class _WorkoutCelebrationPageState
       );
       await file.writeAsBytes(bytes);
 
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr.shareImageSaved(file.path))),
-      );
+      try {
+        await Share.shareXFiles(
+          [XFile(file.path)],
+          text: '$sessionTitle — TRAZOFIT',
+        );
+      } on MissingPluginException {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(tr.shareImageSaved(file.path))),
+          );
+        }
+      }
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -569,6 +615,83 @@ class _CelebrationSummaryCard extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CelebrationMuscleMapCard extends StatelessWidget {
+  const _CelebrationMuscleMapCard({
+    required this.session,
+    required this.durationText,
+    required this.volumeText,
+    required this.prCount,
+    required this.primaryMuscles,
+    required this.secondaryMuscles,
+    required this.usernameHandle,
+  });
+
+  final WorkoutSession session;
+  final String durationText;
+  final String volumeText;
+  final int prCount;
+  final List<String> primaryMuscles;
+  final List<String> secondaryMuscles;
+  final String usernameHandle;
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = context.tr;
+    final theme = Theme.of(context);
+
+    return _NeobrutalShareCardFrame(
+      badgeLabel: tr.celebrationTabMuscles,
+      usernameHandle: usernameHandle,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            session.routineName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
+              letterSpacing: -0.3,
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '$durationText · $volumeText · $prCount PR 🏆',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final mapHeight =
+                    (constraints.maxHeight - 36).clamp(90.0, 230.0);
+                return Center(
+                  child: MuscleMapWidget(
+                    primaryMuscles: primaryMuscles,
+                    secondaryMuscles: secondaryMuscles,
+                    height: mapHeight,
+                    showLegend: true,
+                    showViewLabels: true,
+                  ),
+                );
+              },
+            ),
           ),
         ],
       ),

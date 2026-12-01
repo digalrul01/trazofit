@@ -587,6 +587,16 @@ class AppTranslations {
   String get shareImageError => isEnglish
       ? 'Could not export card image.'
       : 'No se pudo generar la imagen de la tarjeta.';
+  String get celebrationTabMuscles =>
+      isEnglish ? 'Muscles' : 'Músculos';
+  String get muscleMapTitle =>
+      isEnglish ? 'Muscle map' : 'Mapa muscular';
+  String get muscleViewFront => isEnglish ? 'Front' : 'Frontal';
+  String get muscleViewBack => isEnglish ? 'Back' : 'Posterior';
+  String get muscleLegendPrimary =>
+      isEnglish ? 'Primary' : 'Principal';
+  String get muscleLegendSecondary =>
+      isEnglish ? 'Secondary' : 'Secundario';
   String get finishAction => isEnglish ? 'Finish' : 'Finalizar';
   String get finishWorkoutBtn =>
       isEnglish ? 'Finish workout' : 'Finalizar entrenamiento';

@@ -324,7 +324,7 @@ void main() {
     expect(controller.savedTitle, 'Torso Fuerza PR');
     expect(find.text('¡Bien hecho!'), findsOneWidget);
     expect(find.text('Este es tu entreno número 1'), findsOneWidget);
-    expect(find.text('Torso Fuerza PR'), findsOneWidget);
+    expect(find.text('Torso Fuerza PR'), findsWidgets);
     expect(find.text('TRAZOFIT'), findsWidgets);
     expect(find.text('@atleta'), findsWidgets);
   });
@@ -396,26 +396,33 @@ void main() {
     await tester.pumpAndSettle();
 
     // Slide 1: Summary
-    expect(find.text('Empuje Pesado'), findsOneWidget);
+    expect(find.text('Empuje Pesado'), findsWidgets);
     expect(find.text('3 🏆'), findsOneWidget);
 
-    // Swipe to Slide 2: Breakdown
+    // Swipe to Slide 2: Anatomical Muscle Map
+    await tester.drag(find.byType(PageView), const Offset(-450, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('MÚSCULOS'), findsOneWidget);
+    expect(find.text('Frontal'), findsOneWidget);
+    expect(find.text('Posterior'), findsOneWidget);
+
+    // Swipe to Slide 3: Breakdown
     await tester.drag(find.byType(PageView), const Offset(-450, 0));
     await tester.pumpAndSettle();
     expect(find.textContaining('1x '), findsWidgets);
 
-    // Swipe to Slide 3: Volume equivalence
+    // Swipe to Slide 4: Volume equivalence
     await tester.drag(find.byType(PageView), const Offset(-450, 0));
     await tester.pumpAndSettle();
     expect(find.text('Has levantado un total de 1.500 kg'), findsOneWidget);
     expect(find.textContaining('un coche compacto'), findsOneWidget);
 
-    // Swipe to Slide 4: Weekly Streak
+    // Swipe to Slide 5: Weekly Streak
     await tester.drag(find.byType(PageView), const Offset(-450, 0));
     await tester.pumpAndSettle();
     expect(find.text('semana consecutiva entrenando'), findsOneWidget);
 
-    // Swipe to Slide 5: PR card
+    // Swipe to Slide 6: PR card
     await tester.drag(find.byType(PageView), const Offset(-450, 0));
     await tester.pumpAndSettle();
     expect(find.text('Mayor peso'), findsOneWidget);
