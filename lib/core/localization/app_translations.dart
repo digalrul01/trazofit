@@ -639,6 +639,41 @@ class AppTranslations {
   String get commonMistakesTitle =>
       isEnglish ? 'Common mistakes' : 'Errores comunes';
 
+  // --- Routine Exercise Config & Active Workout Live Editing ---
+  String get fixedRepsLabel => isEnglish ? 'Fixed' : 'Fijo';
+  String get rangeRepsLabel => isEnglish ? 'Range' : 'Rango';
+  String get minRepsLabel => isEnglish ? 'Min' : 'Mín';
+  String get maxRepsLabel => isEnglish ? 'Max' : 'Máx';
+  String get warmupSetsLabel =>
+      isEnglish ? 'Warmup sets' : 'Series de calentamiento';
+  String get warmupSetsHint => isEnglish
+      ? 'Pre-created as W1, W2...'
+      : 'Pre-creadas como C1, C2...';
+  String get activeWorkoutTitle =>
+      isEnglish ? 'Active workout' : 'Entrenamiento activo';
+  String get setTypeSheetTitle =>
+      isEnglish ? 'Set options' : 'Opciones de la serie';
+  String get switchToNormalSet =>
+      isEnglish ? 'Switch to normal set' : 'Cambiar a serie normal';
+  String get markAsWarmupSet =>
+      isEnglish ? 'Mark as warmup (W)' : 'Marcar como calentamiento (C)';
+  String get deleteSetAction =>
+      isEnglish ? 'Delete set' : 'Eliminar serie';
+  String get reorderExercisesAction =>
+      isEnglish ? 'Reorder exercises' : 'Reordenar ejercicios';
+  String get replaceExerciseAction =>
+      isEnglish ? 'Replace exercise' : 'Reemplazar ejercicio';
+  String get removeExerciseAction =>
+      isEnglish ? 'Remove exercise' : 'Eliminar ejercicio';
+  String get removeExerciseConfirmTitle =>
+      isEnglish ? 'Remove exercise?' : '¿Eliminar ejercicio?';
+  String removeExerciseConfirmBody(String name) => isEnglish
+      ? 'Remove $name and its sets from this active workout?'
+      : '¿Quitar $name y sus series de este entrenamiento activo?';
+  String get changeRestTitle =>
+      isEnglish ? 'Exercise rest timer' : 'Descanso del ejercicio';
+  String get doneAction => isEnglish ? 'Listo' : 'Listo';
+
   String foodScoringModeName(FoodScoringMode mode) => switch (mode) {
         FoodScoringMode.normal => foodQualityModeNormal,
         FoodScoringMode.fitness => foodQualityModeFitness,

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -235,12 +236,14 @@ class _WorkoutHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppDecorations.isDark(context);
+    final theme = Theme.of(context);
+    final titleColor = isDark ? Colors.white : AppColors.ink;
+    final subtitleColor = theme.colorScheme.onSurfaceVariant;
+
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: AppDecorations.primaryCard(
-        context,
-        color: AppColors.ink,
-      ),
+      decoration: AppDecorations.primaryCard(context),
       child: Column(
         children: [
           Row(
@@ -251,10 +254,10 @@ class _WorkoutHero extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Entrenamiento activo',
+                    Text(
+                      context.tr.activeWorkoutTitle,
                       style: TextStyle(
-                        color: Colors.white,
+                        color: titleColor,
                         fontWeight: FontWeight.w900,
                         fontSize: 18,
                       ),
@@ -263,8 +266,9 @@ class _WorkoutHero extends StatelessWidget {
                     Text(
                       '${formatDuration(session.elapsed)} · ${session.totalVolume.round()} kg',
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.72),
+                        color: subtitleColor,
                         fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
@@ -303,7 +307,7 @@ class _WorkoutHero extends StatelessWidget {
             child: LinearProgressIndicator(
               minHeight: 8,
               value: session.progress,
-              backgroundColor: Colors.white.withValues(alpha: 0.12),
+              backgroundColor: AppDecorations.progressTrack(context),
               color: AppColors.primary,
             ),
           ),
@@ -324,27 +328,33 @@ class _WorkoutHeroStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppDecorations.isDark(context);
+    final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(14),
+      decoration: AppDecorations.subtleBox(
+        context,
+        color: isDark
+            ? AppColors.darkSurfaceElevated
+            : AppColors.lightBackground,
+        radius: 14,
       ),
       child: Column(
         children: [
           Text(
             value,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: isDark ? Colors.white : AppColors.ink,
               fontWeight: FontWeight.w900,
               fontSize: 16,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
           const SizedBox(height: 2),
           Text(
             label,
             style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.68),
+              color: theme.colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w700,
               fontSize: 12,
             ),
@@ -354,6 +364,8 @@ class _WorkoutHeroStat extends StatelessWidget {
     );
   }
 }
+
+enum _WorkoutExerciseAction { reorder, replace, remove }
 
 class _ExerciseBlock extends ConsumerWidget {
   const _ExerciseBlock({
@@ -368,8 +380,10 @@ class _ExerciseBlock extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final first = sets.first;
-    final language = ref.watch(trazofitControllerProvider).profile?.exerciseLanguage.code ??
-        'es';
+    final tr = context.tr;
+    final state = ref.watch(trazofitControllerProvider);
+    final language =
+        state.profile?.exerciseLanguage.code ?? state.deviceLanguage.code;
     final last = ref
         .read(trazofitControllerProvider.notifier)
         .lastCompletedSetForExercise(exercise.id);
@@ -394,9 +408,56 @@ class _ExerciseBlock extends ConsumerWidget {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        '${exercise.muscleGroup.label} · Descanso ${_formatRest(first.restSeconds)}',
-                        style: Theme.of(context).textTheme.bodyMedium,
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            exercise.muscleGroup.label,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () => _showEditRestSheet(
+                              context,
+                              ref,
+                              first.restSeconds,
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: AppDecorations.subtleBox(
+                                context,
+                                color: AppDecorations.progressTrack(context),
+                                radius: 8,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.timer_outlined,
+                                    size: 13,
+                                    color: AppDecorations.accentInk(context),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '${tr.restTime} ${_formatRest(first.restSeconds)}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -405,6 +466,78 @@ class _ExerciseBlock extends ConsumerWidget {
                   tooltip: 'Ver técnica',
                   onPressed: () => _showExerciseDetails(context, language),
                   icon: const Icon(Icons.info_outline),
+                ),
+                PopupMenuButton<_WorkoutExerciseAction>(
+                  icon: const Icon(Icons.more_vert),
+                  onSelected: (action) async {
+                    switch (action) {
+                      case _WorkoutExerciseAction.reorder:
+                        await _showReorderExercisesSheet(context, ref);
+                      case _WorkoutExerciseAction.replace:
+                        await _showReplaceExerciseSheet(
+                          context,
+                          ref,
+                          language: language,
+                        );
+                      case _WorkoutExerciseAction.remove:
+                        await _confirmRemoveExercise(context, ref, language);
+                    }
+                  },
+                  itemBuilder: (ctx) => [
+                    PopupMenuItem(
+                      value: _WorkoutExerciseAction.reorder,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.swap_vert_rounded, size: 18),
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              tr.reorderExercisesAction,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: _WorkoutExerciseAction.replace,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.swap_horiz_rounded, size: 18),
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              tr.replaceExerciseAction,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: _WorkoutExerciseAction.remove,
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.delete_outline_rounded,
+                            size: 18,
+                            color: AppColors.error,
+                          ),
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              tr.removeExerciseAction,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppColors.error,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -431,7 +564,7 @@ class _ExerciseBlock extends ConsumerWidget {
               padding: EdgeInsets.symmetric(horizontal: 4),
               child: Row(
                 children: [
-                  SizedBox(width: 34, child: Text('SET')),
+                  SizedBox(width: 38, child: Text('SET')),
                   Expanded(child: Text('KG')),
                   SizedBox(width: AppSpacing.sm),
                   Expanded(child: Text('REPS')),
@@ -445,6 +578,327 @@ class _ExerciseBlock extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _showEditRestSheet(
+    BuildContext context,
+    WidgetRef ref,
+    int initialSeconds,
+  ) async {
+    var selected = initialSeconds;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final tr = ctx.tr;
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                AppSpacing.xl,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        tr.changeRestTitle,
+                        style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w900,
+                            ),
+                      ),
+                      Text(
+                        _formatRest(selected),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          color: AppDecorations.accentInk(ctx),
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final preset in const [
+                        (60, '60s'),
+                        (90, '90s'),
+                        (120, '2m'),
+                        (150, '2m 30s'),
+                        (180, '3m'),
+                      ])
+                        ChoiceChip(
+                          showCheckmark: false,
+                          label: Text(preset.$2),
+                          selected: selected == preset.$1,
+                          onSelected: (_) =>
+                              setSheetState(() => selected = preset.$1),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      OutlinedButton(
+                        onPressed: selected >= 15
+                            ? () => setSheetState(
+                                () => selected = max(0, selected - 15))
+                            : null,
+                        child: const Text('-15s'),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      OutlinedButton(
+                        onPressed: selected <= 585
+                            ? () => setSheetState(
+                                () => selected = min(600, selected + 15))
+                            : null,
+                        child: const Text('+15s'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  FilledButton(
+                    onPressed: () async {
+                      await ref
+                          .read(trazofitControllerProvider.notifier)
+                          .updateWorkoutExerciseRest(exercise.id, selected);
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                    },
+                    child: Text(tr.doneAction),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _showReorderExercisesSheet(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final session = ref.read(trazofitControllerProvider).activeSession;
+    if (session == null) return;
+    final controller = ref.read(trazofitControllerProvider.notifier);
+    final language = ref.read(trazofitControllerProvider).profile?.exerciseLanguage.code ??
+        ref.read(trazofitControllerProvider).deviceLanguage.code;
+
+    final orderedIds = <String>[];
+    for (final s in session.sets) {
+      if (!orderedIds.contains(s.exerciseId)) {
+        orderedIds.add(s.exerciseId);
+      }
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final tr = ctx.tr;
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                AppSpacing.lg,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    tr.reorderExercisesAction,
+                    style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w900,
+                        ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 360),
+                    child: ReorderableListView.builder(
+                      shrinkWrap: true,
+                      itemCount: orderedIds.length,
+                      onReorder: (oldIndex, newIndex) {
+                        setSheetState(() {
+                          if (newIndex > oldIndex) newIndex--;
+                          final moved = orderedIds.removeAt(oldIndex);
+                          orderedIds.insert(newIndex, moved);
+                        });
+                      },
+                      itemBuilder: (itemCtx, idx) {
+                        final id = orderedIds[idx];
+                        final ex = controller.exerciseById(id);
+                        final title = ex?.nameForLanguage(language) ??
+                            session.sets
+                                .firstWhere((s) => s.exerciseId == id)
+                                .exerciseName;
+                        return ListTile(
+                          key: ValueKey('reorder_$id'),
+                          leading: const Icon(Icons.drag_handle_rounded),
+                          title: Text(
+                            title,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  FilledButton(
+                    onPressed: () async {
+                      await controller.reorderWorkoutExercises(orderedIds);
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                    },
+                    child: Text(tr.doneAction),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _showReplaceExerciseSheet(
+    BuildContext context,
+    WidgetRef ref, {
+    required String language,
+  }) async {
+    final allExercises = ref.read(trazofitControllerProvider).exercises;
+    var query = '';
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final terms = query
+              .toLowerCase()
+              .split(RegExp(r'\s+'))
+              .where((t) => t.isNotEmpty)
+              .toList();
+          final matches = allExercises.where((e) {
+            if (e.id == exercise.id) return false;
+            if (terms.isEmpty) return true;
+            final hay = [
+              ...e.searchTermsForLanguage(language),
+              e.muscleGroup.label,
+              e.equipment,
+            ].join(' ').toLowerCase();
+            return terms.every(hay.contains);
+          }).take(40).toList();
+
+          return SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                MediaQuery.of(ctx).viewInsets.bottom + AppSpacing.lg,
+              ),
+              child: SizedBox(
+                height: 460,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      ctx.tr.replaceExerciseAction,
+                      style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w900,
+                          ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    TextField(
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.search),
+                        labelText: 'Buscar ejercicio',
+                      ),
+                      onChanged: (val) => setSheetState(() => query = val),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Expanded(
+                      child: ListView.builder(
+                        itemCount: matches.length,
+                        itemBuilder: (_, index) {
+                          final candidate = matches[index];
+                          return ListTile(
+                            leading: _ExerciseThumb(exercise: candidate),
+                            title: Text(candidate.nameForLanguage(language)),
+                            subtitle: Text(
+                              '${candidate.muscleGroup.label} · ${candidate.equipment}',
+                            ),
+                            onTap: () async {
+                              await ref
+                                  .read(trazofitControllerProvider.notifier)
+                                  .replaceWorkoutExercise(
+                                    oldExerciseId: exercise.id,
+                                    newExercise: candidate,
+                                  );
+                              if (ctx.mounted) Navigator.of(ctx).pop();
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _confirmRemoveExercise(
+    BuildContext context,
+    WidgetRef ref,
+    String language,
+  ) async {
+    final tr = context.tr;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr.removeExerciseConfirmTitle),
+        content: Text(
+          tr.removeExerciseConfirmBody(exercise.nameForLanguage(language)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(tr.cancel),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(tr.removeExerciseAction),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref
+          .read(trazofitControllerProvider.notifier)
+          .removeWorkoutExercise(exercise.id);
+    }
   }
 
   Future<void> _showExerciseDetails(
@@ -653,17 +1107,41 @@ class _SetRowState extends ConsumerState<_SetRow> {
           Row(
             children: [
               SizedBox(
-                width: 34,
-                child: Text(
-                  set.isWarmup ? 'C${set.setNumber}' : '${set.setNumber}',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    color: set.completed
-                        ? AppDecorations.accentInk(context)
-                        : theme.colorScheme.onSurface,
+                width: 38,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => _showSetOptionsSheet(context, ref, set),
+                  child: Container(
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: set.isWarmup
+                        ? AppDecorations.subtleBox(
+                            context,
+                            color: AppColors.warning.withValues(alpha: 0.18),
+                            radius: 8,
+                          )
+                        : AppDecorations.subtleBox(
+                            context,
+                            color: AppDecorations.progressTrack(context),
+                            radius: 8,
+                          ),
+                    child: Text(
+                      set.isWarmup
+                          ? '${context.tr.warmupBadge}${set.setNumber}'
+                          : '${set.setNumber}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                        color: set.isWarmup
+                            ? AppDecorations.accentInk(context)
+                            : theme.colorScheme.onSurface,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
                   ),
                 ),
               ),
+              const SizedBox(width: 4),
               Expanded(
                 child: TextField(
                   controller: _weightController,
@@ -728,6 +1206,58 @@ class _SetRowState extends ConsumerState<_SetRow> {
       ),
     );
   }
+
+  Future<void> _showSetOptionsSheet(
+    BuildContext context,
+    WidgetRef ref,
+    WorkoutSetEntry set,
+  ) async {
+    final tr = context.tr;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.whatshot_outlined),
+              title: Text(
+                set.isWarmup ? tr.switchToNormalSet : tr.markAsWarmupSet,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              onTap: () async {
+                Navigator.of(ctx).pop();
+                await ref
+                    .read(trazofitControllerProvider.notifier)
+                    .toggleSetWarmup(set.id);
+              },
+            ),
+            ListTile(
+              leading: const Icon(
+                Icons.delete_outline_rounded,
+                color: AppColors.error,
+              ),
+              title: Text(
+                tr.deleteSetAction,
+                style: const TextStyle(
+                  color: AppColors.error,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              onTap: () async {
+                Navigator.of(ctx).pop();
+                await ref
+                    .read(trazofitControllerProvider.notifier)
+                    .removeWorkoutSet(set.id);
+              },
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _ProgressionBadge extends StatelessWidget {
@@ -765,51 +1295,124 @@ class _RestBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final controller = ref.read(restTimerProvider.notifier);
+    final isDark = AppDecorations.isDark(context);
+    final theme = Theme.of(context);
+    final fgColor = isDark ? Colors.white : AppColors.ink;
+
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: const BoxDecoration(color: AppColors.ink),
+      margin: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.xs,
+        AppSpacing.md,
+        AppSpacing.xs,
+      ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: AppDecorations.primaryCard(
+        context,
+        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+        radius: 16,
+      ),
       child: SafeArea(
         top: false,
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const PepeMark(size: 42),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    rest.label,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
+            Row(
+              children: [
+                const PepeMark(size: 38),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        rest.label,
+                        style: TextStyle(
+                          color: fgColor,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          minHeight: 6,
+                          value: rest.progress,
+                          backgroundColor: AppDecorations.progressTrack(context),
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: rest.running ? controller.pause : controller.resume,
+                  color: fgColor,
+                  icon: Icon(rest.running ? Icons.pause : Icons.play_arrow),
+                ),
+                IconButton(
+                  onPressed: controller.reset,
+                  color: fgColor,
+                  icon: const Icon(Icons.replay),
+                ),
+                IconButton(
+                  onPressed: controller.skip,
+                  color: fgColor,
+                  icon: const Icon(Icons.skip_next),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 34),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      backgroundColor: isDark
+                          ? AppColors.darkSurfaceElevated
+                          : AppColors.lightBackground,
+                      foregroundColor: fgColor,
+                    ),
+                    onPressed: () => controller.addSeconds(-10),
+                    child: Text(
+                      '-10s',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: fgColor,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.xs),
-                  LinearProgressIndicator(
-                    value: rest.progress,
-                    backgroundColor: Colors.white.withValues(alpha: 0.12),
-                    color: AppColors.primary,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 34),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      backgroundColor: isDark
+                          ? AppColors.darkSurfaceElevated
+                          : AppColors.lightBackground,
+                      foregroundColor: fgColor,
+                    ),
+                    onPressed: () => controller.addSeconds(10),
+                    child: Text(
+                      '+10s',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: fgColor,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
-                ],
-              ),
-            ),
-            IconButton(
-              onPressed: rest.running ? controller.pause : controller.resume,
-              color: Colors.white,
-              icon: Icon(rest.running ? Icons.pause : Icons.play_arrow),
-            ),
-            IconButton(
-              onPressed: controller.reset,
-              color: Colors.white,
-              icon: const Icon(Icons.replay),
-            ),
-            IconButton(
-              onPressed: controller.skip,
-              color: Colors.white,
-              icon: const Icon(Icons.skip_next),
+                ),
+              ],
             ),
           ],
         ),

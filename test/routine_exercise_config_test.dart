@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:trazofit/app/theme/app_theme.dart';
 import 'package:trazofit/core/localization/app_translations.dart';
 import 'package:trazofit/core/models/app_models.dart';
 import 'package:trazofit/features/home/presentation/controllers/app_controller.dart';
@@ -32,19 +33,20 @@ void main() {
           return FakeTrazofitController(state);
         }),
       ],
-      child: const MaterialApp(
-        locale: Locale('es'),
-        localizationsDelegates: [
+      child: MaterialApp(
+        theme: AppTheme.light(),
+        locale: const Locale('es'),
+        localizationsDelegates: const [
           AppTranslations.delegate,
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        supportedLocales: [
+        supportedLocales: const [
           Locale('es'),
           Locale('en'),
         ],
-        home: RoutineEditorPage(),
+        home: const RoutineEditorPage(),
       ),
     );
   }
@@ -115,5 +117,64 @@ void main() {
 
     // Back on RoutineEditorPage: exercise is in the routine!
     expect(find.text('Ejercicios de la rutina'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Config sheet supports high-contrast rest label in light theme, rep ranges, warmup sets, 2m 30s and ±15s',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(buildTestWidget());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Añadir primer ejercicio'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(ListTile).first);
+    await tester.pumpAndSettle();
+
+    // High contrast in light mode: '1 min 30s' uses #111111 ink, NOT lime green.
+    final restText = tester.widget<Text>(find.text('1 min 30s'));
+    expect(restText.style?.color, equals(AppColors.ink));
+
+    // Warmup counter: 0 -> 1 -> 2
+    expect(find.text('Series de calentamiento'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.add_rounded).at(1));
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.add_rounded).at(1));
+    await tester.pump();
+
+    // Switch to Range mode and choose 8-12
+    await tester.tap(find.text('Rango'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('8-12'));
+    await tester.pump();
+
+    // Rest chips: 60s, 90s, 2m, 2m 30s, 3m and -15s / +15s
+    expect(find.text('2m'), findsOneWidget);
+    expect(find.text('2m 30s'), findsOneWidget);
+    expect(find.text('3m'), findsOneWidget);
+    expect(find.text('-15s'), findsOneWidget);
+    expect(find.text('+15s'), findsOneWidget);
+
+    await tester.tap(find.text('2m 30s'));
+    await tester.pump();
+    expect(find.text('2 min 30s'), findsOneWidget);
+
+    await tester.tap(find.text('+15s'));
+    await tester.pump();
+    expect(find.text('2 min 45s'), findsOneWidget);
+
+    final addButton = find.text('Añadir a la rutina');
+    await tester.ensureVisible(addButton);
+    await tester.tap(addButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('3×8-12'), findsOneWidget);
   });
 }

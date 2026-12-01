@@ -647,9 +647,7 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
         exercises: exercises,
         language: language,
         routineExercises: _items,
-        onSaveExercise: (exercise, sets, reps, restSeconds) {
-          _saveConfiguredExercise(exercise, sets, reps, restSeconds);
-        },
+        onSaveExercise: _saveConfiguredExercise,
         onRemoveExercise: (exerciseId) {
           _removeExerciseById(exerciseId);
         },
@@ -659,18 +657,21 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
 
   void _saveConfiguredExercise(
     Exercise exercise,
-    int sets,
-    int reps,
+    int workingSets,
+    int warmupSets,
+    int repsMin,
+    int repsMax,
     int restSeconds,
   ) {
     setState(() {
       final index = _items.indexWhere((it) => it.exerciseId == exercise.id);
       if (index >= 0) {
         _items[index] = _items[index].copyWith(
-          workingSets: sets,
-          targetReps: reps,
-          targetRepsMin: reps,
-          targetRepsMax: reps,
+          warmupSets: warmupSets,
+          workingSets: workingSets,
+          targetReps: repsMax,
+          targetRepsMin: repsMin,
+          targetRepsMax: repsMax,
           restSeconds: restSeconds,
         );
       } else {
@@ -679,9 +680,11 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
             id: _uuid.v4(),
             exerciseId: exercise.id,
             order: _items.length,
-            warmupSets: 1,
-            workingSets: sets,
-            targetReps: reps,
+            warmupSets: warmupSets,
+            workingSets: workingSets,
+            targetReps: repsMax,
+            targetRepsMin: repsMin,
+            targetRepsMax: repsMax,
             restSeconds: restSeconds,
             notes: '',
           ),
@@ -735,8 +738,14 @@ class _ExerciseSearchModal extends StatefulWidget {
   final List<Exercise> exercises;
   final String language;
   final List<RoutineExercise> routineExercises;
-  final void Function(Exercise exercise, int sets, int reps, int restSeconds)
-      onSaveExercise;
+  final void Function(
+    Exercise exercise,
+    int workingSets,
+    int warmupSets,
+    int repsMin,
+    int repsMax,
+    int restSeconds,
+  ) onSaveExercise;
   final void Function(String exerciseId) onRemoveExercise;
 
   @override
@@ -797,7 +806,9 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
       widget.onSaveExercise(
         exercise,
         result.workingSets,
-        result.targetReps,
+        result.warmupSets,
+        result.repsMin,
+        result.repsMax,
         result.restSeconds,
       );
       setState(() {
@@ -806,9 +817,11 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
           id: existing?.id ?? 'temp_${exercise.id}',
           exerciseId: exercise.id,
           order: existing?.order ?? _addedExercises.length,
-          warmupSets: existing?.warmupSets ?? 1,
+          warmupSets: result.warmupSets,
           workingSets: result.workingSets,
-          targetReps: result.targetReps,
+          targetReps: result.repsMax,
+          targetRepsMin: result.repsMin,
+          targetRepsMax: result.repsMax,
           restSeconds: result.restSeconds,
           notes: existing?.notes ?? '',
         );
@@ -1122,7 +1135,7 @@ class _ExercisePickerTile extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            '${addedItem!.workingSets}×${addedItem!.targetReps}',
+                            '${addedItem!.workingSets}×${addedItem!.targetRepsLabel}',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
@@ -1153,13 +1166,17 @@ class _ExerciseConfigResult {
   const _ExerciseConfigResult({
     required this.action,
     this.workingSets = 3,
-    this.targetReps = 10,
+    this.warmupSets = 0,
+    this.repsMin = 10,
+    this.repsMax = 10,
     this.restSeconds = 90,
   });
 
   final _ExerciseConfigAction action;
   final int workingSets;
-  final int targetReps;
+  final int warmupSets;
+  final int repsMin;
+  final int repsMax;
   final int restSeconds;
 }
 
@@ -1180,15 +1197,25 @@ class _ExerciseConfigSheet extends StatefulWidget {
 
 class _ExerciseConfigSheetState extends State<_ExerciseConfigSheet> {
   late int _sets;
-  late int _reps;
+  late int _warmupSets;
+  late bool _isRange;
+  late int _repsMin;
+  late int _repsMax;
   late int _rest;
 
   @override
   void initState() {
     super.initState();
-    _sets = (widget.initialConfig?.workingSets ?? 3).clamp(1, 12);
-    _reps = (widget.initialConfig?.targetReps ?? 10).clamp(1, 50);
-    _rest = widget.initialConfig?.restSeconds ?? 90;
+    final initial = widget.initialConfig;
+    _sets = (initial?.workingSets ?? 3).clamp(1, 12);
+    _warmupSets = (initial?.warmupSets ?? 0).clamp(0, 6);
+    _isRange = initial?.hasRepRange ?? false;
+    _repsMin = (initial?.targetRepsMin ?? initial?.targetReps ?? 10).clamp(1, 50);
+    _repsMax = (initial?.targetRepsMax ?? initial?.targetReps ?? 10).clamp(1, 50);
+    if (_repsMin > _repsMax) {
+      _repsMin = _repsMax;
+    }
+    _rest = (initial?.restSeconds ?? 90).clamp(0, 600);
   }
 
   @override
@@ -1336,7 +1363,73 @@ class _ExerciseConfigSheetState extends State<_ExerciseConfigSheet> {
               ),
               const SizedBox(height: AppSpacing.md),
 
-              // ── Selector de Repeticiones ──
+              // ── Selector de Series de calentamiento ──
+              Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: surfaceElevated,
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            context.tr.warmupSetsLabel,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            context.tr.warmupSetsHint,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton.filledTonal(
+                      onPressed: _warmupSets > 0
+                          ? () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _warmupSets--);
+                            }
+                          : null,
+                      icon: const Icon(Icons.remove_rounded),
+                    ),
+                    SizedBox(
+                      width: 56,
+                      child: Center(
+                        child: Text(
+                          '$_warmupSets',
+                          style: theme.textTheme.headlineMedium?.copyWith(
+                            fontWeight: FontWeight.w900,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ),
+                    IconButton.filledTonal(
+                      onPressed: _warmupSets < 6
+                          ? () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _warmupSets++);
+                            }
+                          : null,
+                      icon: const Icon(Icons.add_rounded),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // ── Selector de Repeticiones (Fijo o Rango Mín–Máx) ──
               Container(
                 padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.md, vertical: AppSpacing.sm),
@@ -1350,95 +1443,219 @@ class _ExerciseConfigSheetState extends State<_ExerciseConfigSheet> {
                     Row(
                       children: [
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                context.tr.reps,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              Text(
-                                'Repeticiones por serie',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton.filledTonal(
-                          onPressed: _reps > 1
-                              ? () {
-                                  HapticFeedback.selectionClick();
-                                  setState(() => _reps--);
-                                }
-                              : null,
-                          icon: const Icon(Icons.remove_rounded),
-                        ),
-                        SizedBox(
-                          width: 56,
-                          child: Center(
-                            child: Text(
-                              '$_reps',
-                              style: theme.textTheme.headlineMedium?.copyWith(
-                                fontWeight: FontWeight.w900,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures()
-                                ],
-                              ),
+                          child: Text(
+                            context.tr.reps,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
-                        IconButton.filledTonal(
-                          onPressed: _reps < 50
-                              ? () {
-                                  HapticFeedback.selectionClick();
-                                  setState(() => _reps++);
-                                }
-                              : null,
-                          icon: const Icon(Icons.add_rounded),
+                        SegmentedButton<bool>(
+                          showSelectedIcon: false,
+                          style: const ButtonStyle(
+                            visualDensity: VisualDensity.compact,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          segments: [
+                            ButtonSegment(
+                              value: false,
+                              label: Text(context.tr.fixedRepsLabel),
+                            ),
+                            ButtonSegment(
+                              value: true,
+                              label: Text(context.tr.rangeRepsLabel),
+                            ),
+                          ],
+                          selected: {_isRange},
+                          onSelectionChanged: (selection) {
+                            final nextRange = selection.first;
+                            HapticFeedback.selectionClick();
+                            setState(() {
+                              _isRange = nextRange;
+                              if (nextRange) {
+                                _repsMin = max(1, _repsMax - 2);
+                              } else {
+                                _repsMin = _repsMax;
+                              }
+                            });
+                          },
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.xs),
-                    // Chips rápidos de repeticiones (8, 10, 12, 15)
-                    Row(
-                      children: [
-                        for (final chipVal in [8, 10, 12, 15]) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    if (!_isRange) ...[
+                      Row(
+                        children: [
                           Expanded(
-                            child: Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 3),
-                              child: ChoiceChip(
-                                showCheckmark: false,
-                                label: Center(
-                                  child: Text(
-                                    '$chipVal',
-                                    style: TextStyle(
-                                      fontWeight: _reps == chipVal
-                                          ? FontWeight.w800
-                                          : FontWeight.w600,
-                                      fontSize: 13,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures()
-                                      ],
+                            child: Text(
+                              'Repeticiones por serie',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          IconButton.filledTonal(
+                            onPressed: _repsMax > 1
+                                ? () {
+                                    HapticFeedback.selectionClick();
+                                    setState(() {
+                                      _repsMax--;
+                                      _repsMin = _repsMax;
+                                    });
+                                  }
+                                : null,
+                            icon: const Icon(Icons.remove_rounded),
+                          ),
+                          SizedBox(
+                            width: 56,
+                            child: Center(
+                              child: Text(
+                                '$_repsMax',
+                                style: theme.textTheme.headlineMedium?.copyWith(
+                                  fontWeight: FontWeight.w900,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures()
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          IconButton.filledTonal(
+                            onPressed: _repsMax < 50
+                                ? () {
+                                    HapticFeedback.selectionClick();
+                                    setState(() {
+                                      _repsMax++;
+                                      _repsMin = _repsMax;
+                                    });
+                                  }
+                                : null,
+                            icon: const Icon(Icons.add_rounded),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Row(
+                        children: [
+                          for (final chipVal in [8, 10, 12, 15]) ...[
+                            Expanded(
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 3),
+                                child: ChoiceChip(
+                                  showCheckmark: false,
+                                  label: Center(
+                                    child: Text(
+                                      '$chipVal',
+                                      style: TextStyle(
+                                        fontWeight: _repsMax == chipVal
+                                            ? FontWeight.w800
+                                            : FontWeight.w600,
+                                        fontSize: 13,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures()
+                                        ],
+                                      ),
                                     ),
                                   ),
+                                  selected: _repsMax == chipVal,
+                                  onSelected: (_) {
+                                    HapticFeedback.selectionClick();
+                                    setState(() {
+                                      _repsMin = chipVal;
+                                      _repsMax = chipVal;
+                                    });
+                                  },
                                 ),
-                                selected: _reps == chipVal,
-                                onSelected: (_) {
-                                  HapticFeedback.selectionClick();
-                                  setState(() => _reps = chipVal);
-                                },
                               ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ] else ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _CompactStepper(
+                              label: context.tr.minRepsLabel,
+                              value: _repsMin,
+                              onDecrease: _repsMin > 1
+                                  ? () {
+                                      HapticFeedback.selectionClick();
+                                      setState(() => _repsMin--);
+                                    }
+                                  : null,
+                              onIncrease: _repsMin < _repsMax
+                                  ? () {
+                                      HapticFeedback.selectionClick();
+                                      setState(() => _repsMin++);
+                                    }
+                                  : null,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: _CompactStepper(
+                              label: context.tr.maxRepsLabel,
+                              value: _repsMax,
+                              onDecrease: _repsMax > _repsMin
+                                  ? () {
+                                      HapticFeedback.selectionClick();
+                                      setState(() => _repsMax--);
+                                    }
+                                  : null,
+                              onIncrease: _repsMax < 50
+                                  ? () {
+                                      HapticFeedback.selectionClick();
+                                      setState(() => _repsMax++);
+                                    }
+                                  : null,
                             ),
                           ),
                         ],
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Row(
+                        children: [
+                          for (final pair in const [(6, 8), (8, 12), (10, 15)]) ...[
+                            Expanded(
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 3),
+                                child: ChoiceChip(
+                                  showCheckmark: false,
+                                  label: Center(
+                                    child: Text(
+                                      '${pair.$1}-${pair.$2}',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: _repsMin == pair.$1 &&
+                                                _repsMax == pair.$2
+                                            ? FontWeight.w800
+                                            : FontWeight.w600,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures()
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  selected: _repsMin == pair.$1 &&
+                                      _repsMax == pair.$2,
+                                  onSelected: (_) {
+                                    HapticFeedback.selectionClick();
+                                    setState(() {
+                                      _repsMin = pair.$1;
+                                      _repsMax = pair.$2;
+                                    });
+                                  },
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -1456,56 +1673,106 @@ class _ExerciseConfigSheetState extends State<_ExerciseConfigSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          context.tr.restTime,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
+                        Expanded(
+                          child: Text(
+                            context.tr.restTime,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
-                        Text(
-                          _formatRest(_rest),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: theme.colorScheme.primary,
-                            fontFeatures: const [
-                              FontFeature.tabularFigures()
-                            ],
-                          ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 32),
+                                padding: const EdgeInsets.symmetric(horizontal: 10),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              onPressed: _rest >= 15
+                                  ? () {
+                                      HapticFeedback.selectionClick();
+                                      setState(() => _rest = max(0, _rest - 15));
+                                    }
+                                  : null,
+                              child: const Text(
+                                '-15s',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              child: Text(
+                                _formatRest(_rest),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  color: AppDecorations.accentInk(context),
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures()
+                                  ],
+                                ),
+                              ),
+                            ),
+                            OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 32),
+                                padding: const EdgeInsets.symmetric(horizontal: 10),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              onPressed: _rest <= 585
+                                  ? () {
+                                      HapticFeedback.selectionClick();
+                                      setState(() => _rest = min(600, _rest + 15));
+                                    }
+                                  : null,
+                              child: const Text(
+                                '+15s',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    Row(
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
                       children: [
-                        for (final seconds in [60, 90, 120, 180]) ...[
-                          Expanded(
-                            child: Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 3),
-                              child: ChoiceChip(
-                                showCheckmark: false,
-                                label: Center(
-                                  child: Text(
-                                    '${seconds}s',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: _rest == seconds
-                                          ? FontWeight.w800
-                                          : FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                selected: _rest == seconds,
-                                onSelected: (_) {
-                                  HapticFeedback.selectionClick();
-                                  setState(() => _rest = seconds);
-                                },
+                        for (final preset in const [
+                          (60, '60s'),
+                          (90, '90s'),
+                          (120, '2m'),
+                          (150, '2m 30s'),
+                          (180, '3m'),
+                        ])
+                          ChoiceChip(
+                            showCheckmark: false,
+                            label: Text(
+                              preset.$2,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: _rest == preset.$1
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
                               ),
                             ),
+                            selected: _rest == preset.$1,
+                            onSelected: (_) {
+                              HapticFeedback.selectionClick();
+                              setState(() => _rest = preset.$1);
+                            },
                           ),
-                        ],
                       ],
                     ),
                   ],
@@ -1520,7 +1787,9 @@ class _ExerciseConfigSheetState extends State<_ExerciseConfigSheet> {
                     _ExerciseConfigResult(
                       action: _ExerciseConfigAction.save,
                       workingSets: _sets,
-                      targetReps: _reps,
+                      warmupSets: _warmupSets,
+                      repsMin: _isRange ? _repsMin : _repsMax,
+                      repsMax: _repsMax,
                       restSeconds: _rest,
                     ),
                   );
@@ -1569,6 +1838,73 @@ class _ExerciseConfigSheetState extends State<_ExerciseConfigSheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _CompactStepper extends StatelessWidget {
+  const _CompactStepper({
+    required this.label,
+    required this.value,
+    required this.onDecrease,
+    required this.onIncrease,
+  });
+
+  final String label;
+  final int value;
+  final VoidCallback? onDecrease;
+  final VoidCallback? onIncrease;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: AppDecorations.subtleBox(
+        context,
+        color: theme.colorScheme.surface,
+        radius: 12,
+      ),
+      child: Column(
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                onPressed: onDecrease,
+                icon: const Icon(Icons.remove_rounded, size: 18),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Text(
+                  '$value',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w900,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                onPressed: onIncrease,
+                icon: const Icon(Icons.add_rounded, size: 18),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

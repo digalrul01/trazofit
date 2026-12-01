@@ -569,7 +569,7 @@ class TrazofitController extends StateNotifier<AppState> {
             id: _uuid.v4(),
             exerciseId: exercise.id,
             exerciseName: exercise.nameForLanguage(exerciseLanguage),
-            setNumber: index + 1,
+            setNumber: warmup ? (index + 1) : (index - item.warmupSets + 1),
             isWarmup: warmup,
             weightKg: warmup
                 ? max<double>(0, (last?.weightKg ?? 0) * 0.55)
@@ -639,6 +639,151 @@ class TrazofitController extends StateNotifier<AppState> {
     state = state.copyWith(activeSession: session.copyWith(sets: sets));
     await _persist();
     return restSeconds;
+  }
+
+  List<WorkoutSetEntry> _renumberExerciseSets(
+    List<WorkoutSetEntry> sets,
+    String exerciseId,
+  ) {
+    final matching = sets.where((s) => s.exerciseId == exerciseId).toList();
+    final warmups = matching.where((s) => s.isWarmup).toList();
+    final working = matching.where((s) => !s.isWarmup).toList();
+    final orderedForExercise = <WorkoutSetEntry>[
+      for (var i = 0; i < warmups.length; i++)
+        warmups[i].copyWith(setNumber: i + 1),
+      for (var i = 0; i < working.length; i++)
+        working[i].copyWith(setNumber: i + 1),
+    ];
+
+    var inserted = false;
+    final rebuilt = <WorkoutSetEntry>[];
+    for (final s in sets) {
+      if (s.exerciseId == exerciseId) {
+        if (!inserted) {
+          rebuilt.addAll(orderedForExercise);
+          inserted = true;
+        }
+      } else {
+        rebuilt.add(s);
+      }
+    }
+    return rebuilt;
+  }
+
+  Future<void> toggleSetWarmup(String setId) async {
+    final session = state.activeSession;
+    if (session == null) return;
+    String? targetExerciseId;
+    final updated = session.sets.map((set) {
+      if (set.id != setId) return set;
+      targetExerciseId = set.exerciseId;
+      return set.copyWith(isWarmup: !set.isWarmup);
+    }).toList();
+    if (targetExerciseId == null) return;
+    final renumbered = _renumberExerciseSets(updated, targetExerciseId!);
+    state = state.copyWith(activeSession: session.copyWith(sets: renumbered));
+    await _persist();
+  }
+
+  Future<void> removeWorkoutSet(String setId) async {
+    final session = state.activeSession;
+    if (session == null) return;
+    final target = session.sets.where((s) => s.id == setId).firstOrNull;
+    if (target == null) return;
+    final remaining = session.sets.where((s) => s.id != setId).toList();
+    final renumbered = _renumberExerciseSets(remaining, target.exerciseId);
+    state = state.copyWith(activeSession: session.copyWith(sets: renumbered));
+    await _persist();
+  }
+
+  Future<void> updateWorkoutExerciseRest(
+    String exerciseId,
+    int restSeconds,
+  ) async {
+    final session = state.activeSession;
+    if (session == null) return;
+    final clamped = restSeconds.clamp(0, 600);
+    final updated = session.sets
+        .map((set) => set.exerciseId == exerciseId
+            ? set.copyWith(restSeconds: clamped)
+            : set)
+        .toList();
+    state = state.copyWith(activeSession: session.copyWith(sets: updated));
+    await _persist();
+  }
+
+  Future<void> reorderWorkoutExercises(List<String> orderedExerciseIds) async {
+    final session = state.activeSession;
+    if (session == null) return;
+    final reordered = <WorkoutSetEntry>[];
+    for (final exId in orderedExerciseIds) {
+      reordered.addAll(session.sets.where((s) => s.exerciseId == exId));
+    }
+    for (final s in session.sets) {
+      if (!orderedExerciseIds.contains(s.exerciseId)) {
+        reordered.add(s);
+      }
+    }
+    state = state.copyWith(activeSession: session.copyWith(sets: reordered));
+    await _persist();
+  }
+
+  Future<void> replaceWorkoutExercise({
+    required String oldExerciseId,
+    required Exercise newExercise,
+  }) async {
+    final session = state.activeSession;
+    if (session == null || oldExerciseId == newExercise.id) return;
+    final oldSets =
+        session.sets.where((s) => s.exerciseId == oldExerciseId).toList();
+    if (oldSets.isEmpty) return;
+
+    final exerciseLanguage =
+        state.profile?.exerciseLanguage.code ?? state.deviceLanguage.code;
+    final newName = newExercise.nameForLanguage(exerciseLanguage);
+    final last = lastCompletedSetForExercise(newExercise.id);
+
+    final replacementSets = oldSets.map((old) {
+      return WorkoutSetEntry(
+        id: _uuid.v4(),
+        exerciseId: newExercise.id,
+        exerciseName: newName,
+        setNumber: old.setNumber,
+        isWarmup: old.isWarmup,
+        weightKg: old.isWarmup
+            ? max<double>(0, (last?.weightKg ?? 0) * 0.55)
+            : (last?.weightKg ?? 0),
+        reps: last?.reps ?? old.reps,
+        restSeconds: old.restSeconds,
+        completed: false,
+        completedAt: null,
+      );
+    }).toList();
+
+    var inserted = false;
+    final rebuilt = <WorkoutSetEntry>[];
+    for (final s in session.sets) {
+      if (s.exerciseId == oldExerciseId) {
+        if (!inserted) {
+          rebuilt.addAll(replacementSets);
+          inserted = true;
+        }
+      } else {
+        rebuilt.add(s);
+      }
+    }
+
+    state = state.copyWith(activeSession: session.copyWith(sets: rebuilt));
+    await _persist();
+  }
+
+  Future<void> removeWorkoutExercise(String exerciseId) async {
+    final session = state.activeSession;
+    if (session == null) return;
+    final remaining =
+        session.sets.where((s) => s.exerciseId != exerciseId).toList();
+    state = state.copyWith(activeSession: session.copyWith(sets: remaining));
+    await _persist();
   }
 
   Future<WorkoutSession?> finishWorkout({
@@ -1688,6 +1833,22 @@ class RestTimerController extends StateNotifier<RestTimerState> {
   void skip() {
     _timer?.cancel();
     state = RestTimerState.idle;
+  }
+
+  void addSeconds(int delta) {
+    if (!state.active) {
+      return;
+    }
+    final nextRemaining = state.remainingSeconds + delta;
+    if (nextRemaining <= 0) {
+      skip();
+      return;
+    }
+    final nextTotal = max(state.totalSeconds, nextRemaining);
+    state = state.copyWith(
+      totalSeconds: nextTotal,
+      remainingSeconds: nextRemaining,
+    );
   }
 
   @override
