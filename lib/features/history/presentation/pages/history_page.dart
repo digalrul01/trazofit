@@ -52,9 +52,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
             margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 4),
             decoration: AppDecorations.subtleBox(
               context,
-              color: isDark
-                  ? AppColors.darkSurfaceElevated
-                  : AppColors.lightSurface,
+              color: isDark ? const Color(0xFF141414) : AppColors.lightSurface,
               radius: 14,
             ),
             child: TabBar(
@@ -62,9 +60,10 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
               indicator: BoxDecoration(
                 color: AppColors.primary,
                 borderRadius: BorderRadius.circular(12),
-                border: isDark
-                    ? null
-                    : Border.all(color: AppColors.ink, width: 1.5),
+                border: Border.all(
+                  color: isDark ? const Color(0xFF000000) : AppColors.ink,
+                  width: 1.5,
+                ),
               ),
               indicatorSize: TabBarIndicatorSize.tab,
               labelColor: AppColors.ink,
@@ -275,10 +274,10 @@ class WorkoutConsistencyHeatMap extends StatelessWidget {
 
     final trainedDaysCount = sessionsByDay.length;
     final restCellColor = isDark
-        ? const Color(0xFF1F2937)
+        ? AppColors.darkSurfaceElevated
         : AppColors.lightProgressTrack;
     final futureCellColor = isDark
-        ? const Color(0xFF1F2937).withValues(alpha: 0.35)
+        ? const Color(0xFF1E1E1E)
         : AppColors.lightProgressTrack.withValues(alpha: 0.45);
 
     return Container(
@@ -309,7 +308,7 @@ class WorkoutConsistencyHeatMap extends StatelessWidget {
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                     fontFeatures: const [FontFeature.tabularFigures()],
-                    color: AppDecorations.accentInk(context),
+                    color: AppDecorations.onLime(context),
                   ),
                 ),
               ),
@@ -1474,7 +1473,7 @@ class _WeightLineChart extends StatelessWidget {
               getDotPainter: (spot, percent, barData, index) {
                 return FlDotCirclePainter(
                   radius: 3.5,
-                  color: isDark ? const Color(0xFF0B0F19) : Colors.white,
+                  color: isDark ? AppColors.darkBackground : Colors.white,
                   strokeWidth: 2,
                   strokeColor: lineColor,
                 );
@@ -1527,27 +1526,21 @@ class _WeightRecordTile extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.xs),
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 10),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131926) : Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB),
-          width: 1,
-        ),
+      decoration: AppDecorations.subtleBox(
+        context,
+        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+        radius: 12,
       ),
       child: Row(
         children: [
           Container(
             width: 34,
             height: 34,
-            decoration: BoxDecoration(
-              color: theme.colorScheme.primary.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8),
-            ),
+            decoration: AppDecorations.limePill(context, radius: 8),
             child: Icon(
               Icons.monitor_weight_outlined,
               size: 18,
-              color: theme.colorScheme.primary,
+              color: AppDecorations.onLime(context),
             ),
           ),
           const SizedBox(width: AppSpacing.sm),

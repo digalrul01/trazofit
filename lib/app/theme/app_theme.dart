@@ -8,13 +8,13 @@ abstract final class AppColors {
   static const ink = Color(0xFF111111); // High-contrast black ink & border
   static const onPrimary = Color(0xFF111111);
 
-  // Dark Theme tokens
-  static const darkBackground = Color(0xFF0B0F19);
-  static const darkSurface = Color(0xFF131926);
-  static const darkSurfaceElevated = Color(0xFF1B2335);
-  static const darkBorder = Color(0xFF1F2937);
-  static const darkTextPrimary = Color(0xFFF8FAFC);
-  static const darkTextSecondary = Color(0xFF94A3B8);
+  // Dark Theme tokens (Neobrutalist Pure Black)
+  static const darkBackground = Color(0xFF0D0D0D);
+  static const darkSurface = Color(0xFF1A1A1A);
+  static const darkSurfaceElevated = Color(0xFF242424);
+  static const darkBorder = Color(0xFF2E2E2E);
+  static const darkTextPrimary = Color(0xFFFFFFFF);
+  static const darkTextSecondary = Color(0xFFA1A1AA);
 
   // Light Theme tokens (Neobrutalist Sport)
   static const lightBackground = Color(0xFFF7F4EB);
@@ -50,7 +50,7 @@ abstract final class AppDecorations {
   static bool isDark(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark;
 
-  /// Primary card decoration: solid #111111 1.8px border + hard offset shadow (3, 4) in light mode.
+  /// Primary card decoration: crisp border + hard offset shadow (3, 4) in both Light and Dark modes.
   static BoxDecoration primaryCard(
     BuildContext context, {
     Color? color,
@@ -62,21 +62,19 @@ abstract final class AppDecorations {
       borderRadius: BorderRadius.circular(radius),
       border: Border.all(
         color: dark ? AppColors.darkBorder : AppColors.ink,
-        width: dark ? 1.0 : 1.8,
+        width: 1.8,
       ),
-      boxShadow: dark
-          ? const []
-          : const [
-              BoxShadow(
-                color: AppColors.ink,
-                offset: Offset(3, 4),
-                blurRadius: 0,
-              ),
-            ],
+      boxShadow: [
+        BoxShadow(
+          color: dark ? const Color(0xFF000000) : AppColors.ink,
+          offset: const Offset(3, 4),
+          blurRadius: 0,
+        ),
+      ],
     );
   }
 
-  /// Subtle card / chip / quick-action decoration: crisp 1.5px black border without offset shadow.
+  /// Subtle card / chip / quick-action decoration: crisp 1.5px border without offset shadow.
   static BoxDecoration subtleBox(
     BuildContext context, {
     Color? color,
@@ -89,55 +87,54 @@ abstract final class AppDecorations {
       borderRadius: BorderRadius.circular(radius),
       border: Border.all(
         color: dark ? AppColors.darkBorder : AppColors.ink,
-        width: dark ? 1.0 : 1.5,
+        width: 1.5,
       ),
     );
   }
 
-  /// Highlighted Pepe lime pill / badge with #111111 border in light mode.
+  /// Highlighted Pepe lime pill / badge with black border and #111111 contrast in both modes.
   static BoxDecoration limePill(
     BuildContext context, {
     double radius = 12,
   }) {
     final dark = isDark(context);
     return BoxDecoration(
-      color: dark
-          ? AppColors.primary.withValues(alpha: 0.16)
-          : AppColors.primary,
+      color: AppColors.primary,
       borderRadius: BorderRadius.circular(radius),
       border: Border.all(
-        color: dark ? AppColors.primary.withValues(alpha: 0.35) : AppColors.ink,
-        width: dark ? 1.0 : 1.5,
+        color: dark ? const Color(0xFF000000) : AppColors.ink,
+        width: 1.5,
       ),
     );
   }
 
-  /// Progress track color (#E5E2D7 warm cream in light mode, #1B2335 in dark mode).
+  /// Progress track color (#E5E2D7 warm cream in light mode, #242424 neutral charcoal in dark mode).
   static Color progressTrack(BuildContext context) {
     return isDark(context)
         ? AppColors.darkSurfaceElevated
         : AppColors.lightProgressTrack;
   }
 
-  /// High-contrast accent ink for icons/text on surface or lime badges.
+  /// High-contrast accent ink for icons/text on card surface (#FFFFFF / #1A1A1A).
   static Color accentInk(BuildContext context) {
     return isDark(context) ? AppColors.primary : AppColors.ink;
   }
 
-  /// Wraps primary FilledButtons with the hard offset shadow (3, 4) in light mode.
+  /// High-contrast ink for icons/text placed directly on Pepe lime (#B4F72E).
+  static Color onLime(BuildContext context) => AppColors.ink;
+
+  /// Wraps primary FilledButtons with the hard offset shadow (3, 4) in both Light and Dark modes.
   static BoxDecoration primaryButtonShadow(
     BuildContext context, {
     double radius = 14,
   }) {
-    if (isDark(context)) {
-      return const BoxDecoration();
-    }
+    final dark = isDark(context);
     return BoxDecoration(
       borderRadius: BorderRadius.circular(radius),
-      boxShadow: const [
+      boxShadow: [
         BoxShadow(
-          color: AppColors.ink,
-          offset: Offset(3, 4),
+          color: dark ? const Color(0xFF000000) : AppColors.ink,
+          offset: const Offset(3, 4),
           blurRadius: 0,
         ),
       ],
@@ -258,131 +255,227 @@ abstract final class AppTheme {
   static ThemeData dark() {
     final colorScheme = const ColorScheme.dark(
       primary: Color(0xFFB4F72E),
-      onPrimary: Color(0xFF0B0F19),
+      onPrimary: Color(0xFF111111),
       secondary: Color(0xFFB4F72E),
-      onSecondary: Color(0xFF0B0F19),
-      surface: Color(0xFF131926),
-      surfaceContainer: Color(0xFF131926),
-      surfaceContainerHigh: Color(0xFF1B2335),
-      onSurface: Color(0xFFF8FAFC),
-      onSurfaceVariant: Color(0xFF94A3B8),
-      outline: Color(0xFF1F2937),
-      outlineVariant: Color(0xFF1F2937),
+      onSecondary: Color(0xFF111111),
+      primaryContainer: Color(0xFFB4F72E),
+      onPrimaryContainer: Color(0xFF111111),
+      secondaryContainer: Color(0xFFB4F72E),
+      onSecondaryContainer: Color(0xFF111111),
+      surface: Color(0xFF1A1A1A),
+      surfaceContainer: Color(0xFF1A1A1A),
+      surfaceContainerHigh: Color(0xFF242424),
+      surfaceContainerHighest: Color(0xFF242424),
+      onSurface: Color(0xFFFFFFFF),
+      onSurfaceVariant: Color(0xFFA1A1AA),
+      outline: Color(0xFF2E2E2E),
+      outlineVariant: Color(0xFF2E2E2E),
       error: Color(0xFFF43F5E),
       onError: Color(0xFFFFFFFF),
     );
 
     final textTheme = _buildTextTheme(
-      textPrimary: const Color(0xFFF8FAFC),
-      textSecondary: const Color(0xFF94A3B8),
+      textPrimary: const Color(0xFFFFFFFF),
+      textSecondary: const Color(0xFFA1A1AA),
     );
 
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: const Color(0xFF0B0F19),
-      canvasColor: const Color(0xFF0B0F19),
-      cardColor: const Color(0xFF131926),
-      dividerColor: const Color(0xFF1F2937),
+      scaffoldBackgroundColor: const Color(0xFF0D0D0D),
+      canvasColor: const Color(0xFF0D0D0D),
+      cardColor: const Color(0xFF1A1A1A),
+      dividerColor: const Color(0xFF2E2E2E),
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
         centerTitle: false,
         elevation: 0,
         scrolledUnderElevation: 0,
-        backgroundColor: const Color(0xFF0B0F19),
-        foregroundColor: const Color(0xFFF8FAFC),
-        iconTheme: const IconThemeData(color: Color(0xFFF8FAFC)),
-        actionsIconTheme: const IconThemeData(color: Color(0xFFF8FAFC)),
+        backgroundColor: const Color(0xFF0D0D0D),
+        foregroundColor: const Color(0xFFFFFFFF),
+        iconTheme: const IconThemeData(color: Color(0xFFFFFFFF)),
+        actionsIconTheme: const IconThemeData(color: Color(0xFFFFFFFF)),
         titleTextStyle: GoogleFonts.plusJakartaSans(
-          color: const Color(0xFFF8FAFC),
+          color: const Color(0xFFFFFFFF),
           fontSize: 20,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w900,
           letterSpacing: -0.3,
         ),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
-        color: const Color(0xFF131926),
+        color: const Color(0xFF1A1A1A),
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: Color(0xFF1F2937), width: 1),
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: Color(0xFF2E2E2E), width: 1.8),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: const Color(0xFFB4F72E),
-          foregroundColor: const Color(0xFF0B0F19),
+          foregroundColor: const Color(0xFF111111),
+          elevation: 0,
           minimumSize: const Size(0, 48),
-          shape: const StadiumBorder(),
+          side: const BorderSide(color: Color(0xFF000000), width: 1.8),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
           textStyle: GoogleFonts.plusJakartaSans(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: const Color(0xFFFFFFFF),
+          textStyle: GoogleFonts.plusJakartaSans(
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: const Color(0xFFF8FAFC),
+          backgroundColor: const Color(0xFF1A1A1A),
+          foregroundColor: const Color(0xFFFFFFFF),
           minimumSize: const Size(0, 48),
-          side: const BorderSide(color: Color(0xFF1F2937), width: 1),
-          shape: const StadiumBorder(),
+          side: const BorderSide(color: Color(0xFF2E2E2E), width: 1.5),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
           textStyle: GoogleFonts.plusJakartaSans(
-            fontSize: 16,
+            fontSize: 15,
             fontWeight: FontWeight.w700,
           ),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF1B2335),
-          foregroundColor: const Color(0xFFF8FAFC),
+          backgroundColor: const Color(0xFF242424),
+          foregroundColor: const Color(0xFFFFFFFF),
+          elevation: 0,
           minimumSize: const Size(0, 48),
-          shape: const StadiumBorder(),
+          side: const BorderSide(color: Color(0xFF2E2E2E), width: 1.5),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
           textStyle: GoogleFonts.plusJakartaSans(
-            fontSize: 16,
+            fontSize: 15,
             fontWeight: FontWeight.w700,
           ),
         ),
       ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: const Color(0xFFB4F72E),
+        foregroundColor: const Color(0xFF111111),
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Color(0xFF000000), width: 1.8),
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return const Color(0xFFB4F72E);
+            }
+            return const Color(0xFF1A1A1A);
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return const Color(0xFF111111);
+            }
+            return const Color(0xFFFFFFFF);
+          }),
+          side: const WidgetStatePropertyAll(
+            BorderSide(color: Color(0xFF2E2E2E), width: 1.5),
+          ),
+          textStyle: WidgetStatePropertyAll(
+            GoogleFonts.plusJakartaSans(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const Color(0xFF111111);
+          }
+          return const Color(0xFFFFFFFF);
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const Color(0xFFB4F72E);
+          }
+          return const Color(0xFF242424);
+        }),
+        trackOutlineColor: const WidgetStatePropertyAll(Color(0xFF2E2E2E)),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: const Color(0xFF1A1A1A),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: Color(0xFF2E2E2E), width: 1.8),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: Color(0xFF0D0D0D),
+        surfaceTintColor: Colors.transparent,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: const Color(0xFF1A1A1A),
+        contentTextStyle: GoogleFonts.plusJakartaSans(
+          color: const Color(0xFFFFFFFF),
+          fontWeight: FontWeight.w700,
+          fontSize: 13,
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFF1B2335),
+        fillColor: const Color(0xFF1A1A1A),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFF1F2937), width: 1),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFF2E2E2E), width: 1.5),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFF1F2937), width: 1),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFF2E2E2E), width: 1.5),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFFB4F72E), width: 1.2),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFB4F72E), width: 1.8),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFFF43F5E), width: 1),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFF43F5E), width: 1.5),
         ),
-        labelStyle: const TextStyle(color: Color(0xFF94A3B8)),
-        hintStyle: const TextStyle(color: Color(0xFF94A3B8)),
+        labelStyle: const TextStyle(color: Color(0xFFA1A1AA)),
+        hintStyle: const TextStyle(color: Color(0xFFA1A1AA)),
       ),
       chipTheme: ChipThemeData(
-        shape: const StadiumBorder(),
-        backgroundColor: const Color(0xFF1B2335),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        backgroundColor: const Color(0xFF1A1A1A),
         selectedColor: const Color(0xFFB4F72E),
-        side: const BorderSide(color: Color(0xFF1F2937), width: 1),
+        side: const BorderSide(color: Color(0xFF2E2E2E), width: 1.5),
         labelStyle: GoogleFonts.plusJakartaSans(
           fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: const Color(0xFFF8FAFC),
+          fontWeight: FontWeight.w700,
+          color: const Color(0xFFFFFFFF),
         ),
         secondaryLabelStyle: GoogleFonts.plusJakartaSans(
           fontSize: 13,
-          fontWeight: FontWeight.w700,
-          color: const Color(0xFF0B0F19),
+          fontWeight: FontWeight.w800,
+          color: const Color(0xFF111111),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       ),

@@ -253,7 +253,7 @@ class RecipeDetailPage extends ConsumerWidget {
                             child: Text(
                               '${entry.key + 1}',
                               style: TextStyle(
-                                color: AppDecorations.accentInk(context),
+                                color: AppDecorations.onLime(context),
                                 fontWeight: FontWeight.w900,
                               ),
                             ),

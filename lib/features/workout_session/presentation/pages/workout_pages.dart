@@ -1003,8 +1003,10 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
         ? session.completedAt!.difference(session.startedAt)
         : _frozenEndAt.difference(session.startedAt);
     final metrics = computeWorkoutSummaryMetrics(session);
-    final cardBorder = isDark ? AppColors.darkBorder : AppColors.ink.withValues(alpha: 0.14);
-    final accentColor = AppDecorations.accentInk(context);
+    final cardBorder = isDark
+        ? AppColors.darkBorder
+        : AppColors.ink.withValues(alpha: 0.14);
+    final onLimeColor = AppDecorations.onLime(context);
     final dateText =
         '${session.startedAt.day.toString().padLeft(2, '0')}/${session.startedAt.month.toString().padLeft(2, '0')}/${session.startedAt.year}';
 
@@ -1040,7 +1042,7 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                         Icon(
                           Icons.emoji_events_rounded,
                           size: 15,
-                          color: accentColor,
+                          color: onLimeColor,
                         ),
                         const SizedBox(width: 6),
                         Text(
@@ -1048,7 +1050,7 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
-                            color: accentColor,
+                            color: onLimeColor,
                           ),
                         ),
                       ],
@@ -1248,7 +1250,7 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                                   fontFeatures: const [
                                     FontFeature.tabularFigures(),
                                   ],
-                                  color: accentColor,
+                                  color: onLimeColor,
                                 ),
                               ),
                             ),

@@ -269,7 +269,7 @@ class _DateSelectorBar extends StatelessWidget {
                   Icons.calendar_today_rounded,
                   size: 15,
                   color: isToday
-                      ? AppDecorations.accentInk(context)
+                      ? AppDecorations.onLime(context)
                       : theme.colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 8),
@@ -279,7 +279,7 @@ class _DateSelectorBar extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                     fontSize: 14,
                     color: isToday
-                        ? AppDecorations.accentInk(context)
+                        ? AppDecorations.onLime(context)
                         : theme.colorScheme.onSurface,
                   ),
                 ),
@@ -288,7 +288,7 @@ class _DateSelectorBar extends StatelessWidget {
                   Icons.arrow_drop_down,
                   size: 18,
                   color: isToday
-                      ? AppDecorations.accentInk(context)
+                      ? AppDecorations.onLime(context)
                       : theme.colorScheme.onSurfaceVariant,
                 ),
               ],
@@ -342,7 +342,7 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tr = context.tr;
-    final cardBorder = isDark ? const Color(0xFF1F2937) : AppColors.ink;
+    final cardBorder = isDark ? AppColors.darkBorder : AppColors.ink;
     final trackBg = AppDecorations.progressTrack(context);
 
     final goalCal = (goal.calories > 0 ? goal.calories : 2000).toDouble();
@@ -352,13 +352,11 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
     final absDelta = remainingCal.abs().round();
 
     final badgeBg = isOver
-        ? AppColors.error.withValues(alpha: isDark ? 0.16 : 0.14)
-        : (isDark
-            ? const Color(0xFF22C55E).withValues(alpha: 0.16)
-            : AppColors.primary);
+        ? AppColors.error.withValues(alpha: isDark ? 0.22 : 0.14)
+        : AppColors.primary;
     final badgeFg = isOver
         ? (isDark ? const Color(0xFFFDA4AF) : AppColors.ink)
-        : (isDark ? const Color(0xFF4ADE80) : AppColors.ink);
+        : AppColors.ink;
 
     return Container(
       decoration: AppDecorations.primaryCard(context),
@@ -435,9 +433,10 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: badgeBg,
                   borderRadius: BorderRadius.circular(999),
-                  border: isDark
-                      ? null
-                      : Border.all(color: AppColors.ink, width: 1.5),
+                  border: Border.all(
+                    color: isDark ? const Color(0xFF000000) : AppColors.ink,
+                    width: 1.5,
+                  ),
                 ),
                 child: Text(
                   isOver ? tr.kcalOverText(absDelta) : tr.kcalRemainingText(absDelta),
@@ -458,9 +457,10 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: trackBg,
               borderRadius: BorderRadius.circular(999),
-              border: isDark
-                  ? null
-                  : Border.all(color: AppColors.ink, width: 1.3),
+              border: Border.all(
+                color: isDark ? AppColors.darkBorder : AppColors.ink,
+                width: 1.5,
+              ),
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(999),
@@ -726,13 +726,11 @@ class _RingPainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = (min(size.width, size.height) - strokeWidth) / 2;
 
-    if (!isDark) {
-      final outlinePaint = Paint()
-        ..color = AppColors.ink
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth + 2.2;
-      canvas.drawCircle(center, radius, outlinePaint);
-    }
+    final outlinePaint = Paint()
+      ..color = isDark ? AppColors.darkBorder : AppColors.ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth + 2.2;
+    canvas.drawCircle(center, radius, outlinePaint);
 
     final trackPaint = Paint()
       ..color = trackColor
@@ -783,9 +781,9 @@ class _QuickWaterButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bg = isDark
-        ? const Color(0xFF06B6D4).withValues(alpha: 0.15)
+        ? AppColors.darkSurfaceElevated
         : const Color(0xFFE0F2FE);
-    final fg = isDark ? const Color(0xFF67E8F9) : AppColors.ink;
+    final fg = isDark ? AppColors.darkTextPrimary : AppColors.ink;
 
     return Material(
       color: Colors.transparent,
@@ -982,7 +980,7 @@ class _MealDayBlockState extends State<_MealDayBlock> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final avatarBg = isDark ? const Color(0xFF1B2335) : AppColors.lightProgressTrack;
+    final avatarBg = isDark ? AppColors.darkSurfaceElevated : AppColors.lightProgressTrack;
     final neutralRing = AppDecorations.progressTrack(context);
 
     final target = _estimatedMealTarget;
@@ -1082,8 +1080,8 @@ class _MealDayBlockState extends State<_MealDayBlock> {
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
                               color: isDark
-                                  ? const Color(0xFF94A3B8)
-                                  : const Color(0xFF64748B),
+                                  ? AppColors.darkTextSecondary
+                                  : AppColors.lightTextSecondary,
                             ),
                           ),
                         ],
@@ -1098,9 +1096,10 @@ class _MealDayBlockState extends State<_MealDayBlock> {
                       Material(
                         color: AppColors.primary,
                         shape: CircleBorder(
-                          side: isDark
-                              ? BorderSide.none
-                              : const BorderSide(color: AppColors.ink, width: 1.5),
+                          side: BorderSide(
+                            color: isDark ? const Color(0xFF000000) : AppColors.ink,
+                            width: 1.5,
+                          ),
                         ),
                         child: InkWell(
                           customBorder: const CircleBorder(),

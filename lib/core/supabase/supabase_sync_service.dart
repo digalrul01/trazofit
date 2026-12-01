@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/app_models.dart';
@@ -59,19 +60,20 @@ class SupabaseSyncService {
 
     // 2. BODY WEIGHTS: Push pending user logs if any, then pull remote
     await _pushBodyWeights(localState.bodyMetrics, userId);
-    final updatedBodyMetrics = await _pullBodyWeights(userId);
+    final updatedBodyMetrics = await pullBodyWeights(userId);
 
     if (updatedBodyMetrics.isNotEmpty) {
       final latestWeight = updatedBodyMetrics.last.weightKg;
       finalProfile = finalProfile.copyWith(weightKg: latestWeight);
+      finalGoal = calculateNutritionGoal(finalProfile);
     }
 
     // 3. Routines, Workout Sessions, Custom Meals, Food Logs, Water Logs
-    await _pushRoutines(localState.routines, userId);
-    await _pushWorkoutSessions(localState.completedSessions, userId);
-    await _pushCustomMeals(localState.customMeals, userId);
-    await _pushFoodLogs(localState.foodLogs, userId);
-    await _pushWaterLogs(localState.waterLogs, userId);
+    await _safeSyncStep('pushRoutines', () => _pushRoutines(localState.routines, userId));
+    await _safeSyncStep('pushWorkoutSessions', () => _pushWorkoutSessions(localState.completedSessions, userId));
+    await _safeSyncStep('pushCustomMeals', () => _pushCustomMeals(localState.customMeals, userId));
+    await _safeSyncStep('pushFoodLogs', () => _pushFoodLogs(localState.foodLogs, userId));
+    await _safeSyncStep('pushWaterLogs', () => _pushWaterLogs(localState.waterLogs, userId));
 
     final updatedRoutines = await _pullRoutines(localState.routines, userId);
     final updatedSessions =
@@ -132,11 +134,72 @@ class SupabaseSyncService {
       };
 
       try {
-        await _client.from('tf_profiles').upsert(payload);
-      } catch (_) {
+        await _client.from('tf_profiles').upsert(payload, onConflict: 'user_id');
+      } catch (e, st) {
+        debugPrint('SupabaseSyncService.pushProfile tf_profiles error: $e\n$st');
         await _client.from('profiles').upsert(payload);
       }
-    } catch (_) {}
+    } catch (e, st) {
+      debugPrint('SupabaseSyncService.pushProfile outer error: $e\n$st');
+    }
+  }
+
+  /// Normalizes a date string to `YYYY-MM-DD`.
+  static String normalizeDateKey(String day) {
+    final trimmed = day.trim();
+    if (trimmed.length >= 10) {
+      return trimmed.substring(0, 10);
+    }
+    return trimmed;
+  }
+
+  /// Builds a normalized `tf_body_weights` upsert payload matching `unique_tf_user_weight_date`.
+  static Map<String, dynamic> buildBodyWeightPayload({
+    required String userId,
+    required String day,
+    required double weightKg,
+    String notes = '',
+    DateTime? updatedAt,
+  }) {
+    final normalizedDay = normalizeDateKey(day);
+    return {
+      'id': '${userId}_$normalizedDay',
+      'user_id': userId,
+      'date': normalizedDay,
+      'weight_kg': weightKg,
+      'notes': notes,
+      'updated_at': (updatedAt ?? DateTime.now()).toUtc().toIso8601String(),
+      'deleted_at': null,
+    };
+  }
+
+  /// Parses rows from `tf_body_weights` (or fallback tables) into sorted [BodyMetric] entries.
+  static List<BodyMetric> parseBodyWeightRows(List<dynamic> rows) {
+    final byDay = <String, BodyMetric>{};
+    for (final raw in rows) {
+      if (raw is! Map) continue;
+      final row = Map<String, dynamic>.from(raw);
+      final rawDate = (row['date'] ?? row['day'] ?? '').toString();
+      final day = normalizeDateKey(rawDate);
+      final weight = (row['weight_kg'] as num?)?.toDouble() ?? 0.0;
+      if (day.isEmpty || weight <= 0) continue;
+      byDay[day] = BodyMetric(
+        day: day,
+        weightKg: weight,
+        notes: row['notes']?.toString() ?? '',
+      );
+    }
+    final list = byDay.values.toList()
+      ..sort((a, b) => a.day.compareTo(b.day));
+    return list;
+  }
+
+  Future<void> _safeSyncStep(String label, Future<void> Function() step) async {
+    try {
+      await step();
+    } catch (e, st) {
+      debugPrint('SupabaseSyncService.$label error: $e\n$st');
+    }
   }
 
   /// Pushes a single body weight reading to `tf_body_weights` (with fallback to `body_weight_entries` / `weight_logs`).
@@ -145,30 +208,49 @@ class SupabaseSyncService {
     required String day,
     String notes = '',
   }) async {
+    if (weightKg <= 0 || weightKg > 400) return;
     try {
       final user = _client.auth.currentUser;
       if (user == null) return;
       final userId = user.id;
 
-      final payload = {
-        'id': '${userId}_$day',
-        'user_id': userId,
-        'date': day,
-        'weight_kg': weightKg,
-        'notes': notes,
-        'updated_at': DateTime.now().toIso8601String(),
-      };
+      final payload = buildBodyWeightPayload(
+        userId: userId,
+        day: day,
+        weightKg: weightKg,
+        notes: notes,
+      );
 
       try {
-        await _client.from('tf_body_weights').upsert(payload);
-      } catch (_) {
+        await _client
+            .from('tf_body_weights')
+            .upsert(payload, onConflict: 'user_id,date');
+      } catch (e, st) {
+        debugPrint(
+          'SupabaseSyncService.pushSingleBodyWeight tf_body_weights error: $e\n$st',
+        );
         try {
-          await _client.from('body_weight_entries').upsert(payload);
-        } catch (_) {
-          await _client.from('weight_logs').upsert(payload);
+          await _client
+              .from('body_weight_entries')
+              .upsert(payload, onConflict: 'user_id,date');
+        } catch (e2) {
+          debugPrint(
+            'SupabaseSyncService.pushSingleBodyWeight body_weight_entries error: $e2',
+          );
+          try {
+            await _client
+                .from('weight_logs')
+                .upsert(payload, onConflict: 'user_id,date');
+          } catch (e3) {
+            debugPrint(
+              'SupabaseSyncService.pushSingleBodyWeight weight_logs error: $e3',
+            );
+          }
         }
       }
-    } catch (_) {}
+    } catch (e, st) {
+      debugPrint('SupabaseSyncService.pushSingleBodyWeight outer error: $e\n$st');
+    }
   }
 
   UserProfile _defaultProfile(String userId, String? email) {
@@ -325,34 +407,54 @@ class SupabaseSyncService {
   Future<void> _pushBodyWeights(
       List<BodyMetric> metrics, String userId) async {
     if (metrics.isEmpty) return;
-    // Don't push mock seed samples to remote Supabase database
-    final userMetrics = metrics.where((m) {
+    // Deduplicate by normalized date (YYYY-MM-DD) and skip invalid/seed samples
+    final byDay = <String, BodyMetric>{};
+    for (final m in metrics) {
       final isSeedNote = m.notes == 'Inicio de seguimiento' ||
           m.notes == 'Buen progreso' ||
           m.notes == 'Ajuste calórico';
-      return !isSeedNote;
-    }).toList();
+      if (isSeedNote || m.weightKg <= 0 || m.weightKg > 400) continue;
+      final day = normalizeDateKey(m.day);
+      if (day.isEmpty) continue;
+      byDay[day] = m;
+    }
 
-    if (userMetrics.isEmpty) return;
+    if (byDay.isEmpty) return;
 
-    final payloads = userMetrics.map((m) {
-      return {
-        'id': '${userId}_${m.day}',
-        'user_id': userId,
-        'date': m.day,
-        'weight_kg': m.weightKg,
-        'notes': m.notes,
-        'updated_at': DateTime.now().toIso8601String(),
-      };
+    final payloads = byDay.values.map((m) {
+      return buildBodyWeightPayload(
+        userId: userId,
+        day: m.day,
+        weightKg: m.weightKg,
+        notes: m.notes,
+      );
     }).toList();
 
     try {
-      await _client.from('tf_body_weights').upsert(payloads);
-    } catch (_) {
+      await _client
+          .from('tf_body_weights')
+          .upsert(payloads, onConflict: 'user_id,date');
+    } catch (e, st) {
+      debugPrint(
+        'SupabaseSyncService._pushBodyWeights tf_body_weights error: $e\n$st',
+      );
       try {
-        await _client.from('body_weight_entries').upsert(payloads);
-      } catch (_) {
-        await _client.from('weight_logs').upsert(payloads);
+        await _client
+            .from('body_weight_entries')
+            .upsert(payloads, onConflict: 'user_id,date');
+      } catch (e2) {
+        debugPrint(
+          'SupabaseSyncService._pushBodyWeights body_weight_entries error: $e2',
+        );
+        try {
+          await _client
+              .from('weight_logs')
+              .upsert(payloads, onConflict: 'user_id,date');
+        } catch (e3) {
+          debugPrint(
+            'SupabaseSyncService._pushBodyWeights weight_logs error: $e3',
+          );
+        }
       }
     }
   }
@@ -711,9 +813,9 @@ class SupabaseSyncService {
     }
   }
 
-  Future<List<BodyMetric>> _pullBodyWeights(String userId) async {
+  Future<List<BodyMetric>> pullBodyWeights(String userId) async {
     try {
-      List<dynamic>? res;
+      List<dynamic> res;
       try {
         res = await _client
             .from('tf_body_weights')
@@ -721,7 +823,10 @@ class SupabaseSyncService {
             .eq('user_id', userId)
             .isFilter('deleted_at', null)
             .order('date', ascending: true);
-      } catch (_) {
+      } catch (e, st) {
+        debugPrint(
+          'SupabaseSyncService.pullBodyWeights tf_body_weights error: $e\n$st',
+        );
         try {
           res = await _client
               .from('body_weight_entries')
@@ -729,7 +834,10 @@ class SupabaseSyncService {
               .eq('user_id', userId)
               .isFilter('deleted_at', null)
               .order('date', ascending: true);
-        } catch (_) {
+        } catch (e2) {
+          debugPrint(
+            'SupabaseSyncService.pullBodyWeights body_weight_entries error: $e2',
+          );
           try {
             res = await _client
                 .from('weight_logs')
@@ -737,23 +845,18 @@ class SupabaseSyncService {
                 .eq('user_id', userId)
                 .isFilter('deleted_at', null)
                 .order('date', ascending: true);
-          } catch (_) {
+          } catch (e3) {
+            debugPrint(
+              'SupabaseSyncService.pullBodyWeights weight_logs error: $e3',
+            );
             return const [];
           }
         }
       }
 
-      final remoteList = res.map((row) {
-        return BodyMetric(
-          day: row['date'] as String,
-          weightKg: (row['weight_kg'] as num?)?.toDouble() ?? 70,
-          notes: row['notes'] as String? ?? '',
-        );
-      }).toList();
-
-      remoteList.sort((a, b) => a.day.compareTo(b.day));
-      return remoteList;
-    } catch (_) {
+      return parseBodyWeightRows(res);
+    } catch (e, st) {
+      debugPrint('SupabaseSyncService.pullBodyWeights outer error: $e\n$st');
       return const [];
     }
   }

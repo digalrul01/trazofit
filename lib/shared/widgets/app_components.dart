@@ -113,7 +113,6 @@ class MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = AppDecorations.isDark(context);
     return Container(
       decoration: AppDecorations.primaryCard(context),
       child: Padding(
@@ -124,14 +123,12 @@ class MetricCard extends StatelessWidget {
             Container(
               width: 34,
               height: 34,
-              decoration: isDark
-                  ? null
-                  : AppDecorations.limePill(context, radius: 10),
-              alignment: isDark ? Alignment.centerLeft : Alignment.center,
+              decoration: AppDecorations.limePill(context, radius: 10),
+              alignment: Alignment.center,
               child: Icon(
                 icon,
-                color: AppDecorations.accentInk(context),
-                size: isDark ? 24 : 18,
+                color: AppDecorations.onLime(context),
+                size: 18,
               ),
             ),
             const SizedBox(height: AppSpacing.md),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
@@ -44,12 +45,14 @@ class TrazofitController extends StateNotifier<AppState> {
     required NotificationService notifications,
     required SupabaseClient? supabaseClient,
     required String authRedirectUrl,
+    SupabaseSyncService? syncService,
   })  : _repository = repository,
         _notifications = notifications,
         _supabaseClient = supabaseClient,
-        _syncService = supabaseClient != null
-            ? SupabaseSyncService(supabaseClient)
-            : null,
+        _syncService = syncService ??
+            (supabaseClient != null
+                ? SupabaseSyncService(supabaseClient)
+                : null),
         _authRedirectUrl = authRedirectUrl,
         super(AppState.loading());
 
@@ -90,7 +93,7 @@ class TrazofitController extends StateNotifier<AppState> {
     );
 
     if (initialAuthMode == AuthMode.signedIn && _syncService != null) {
-      unawaited(syncWithSupabase());
+      await syncWithSupabase();
     }
   }
 
@@ -304,7 +307,8 @@ class TrazofitController extends StateNotifier<AppState> {
   }
 
   Future<void> syncWithSupabase() async {
-    if (_syncService == null || !state.isAuthenticated) {
+    if (_syncService == null ||
+        (!state.isAuthenticated && !_syncService.hasActiveUser)) {
       return;
     }
     state = state.copyWith(isSyncing: true, clearSyncError: true);
@@ -312,7 +316,8 @@ class TrazofitController extends StateNotifier<AppState> {
       final syncedState = await _syncService.sync(state);
       state = syncedState.copyWith(isSyncing: false, clearSyncError: true);
       await _repository.save(state);
-    } catch (e) {
+    } catch (e, st) {
+      debugPrint('TrazofitController.syncWithSupabase error: $e\n$st');
       state = state.copyWith(
         isSyncing: false,
         syncError: 'Error al sincronizar con la nube.',
@@ -912,12 +917,12 @@ class TrazofitController extends StateNotifier<AppState> {
     final syncService = _syncService;
     final hasUser = syncService != null && (state.isAuthenticated || syncService.hasActiveUser);
     if (hasUser) {
-      unawaited(syncService.pushSingleBodyWeight(
+      await syncService.pushSingleBodyWeight(
         weightKg: weightKg,
         day: targetDay,
         notes: notes.trim(),
-      ));
-      unawaited(syncService.pushProfile(profile, nutritionGoal));
+      );
+      await syncService.pushProfile(profile, nutritionGoal);
     }
   }
 

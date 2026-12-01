@@ -120,7 +120,7 @@ class _RoutineListCard extends StatelessWidget {
                   decoration: AppDecorations.limePill(context, radius: 14),
                   child: Icon(
                     routine.isTemplate ? Icons.auto_awesome : Icons.list_alt,
-                    color: AppDecorations.accentInk(context),
+                    color: AppDecorations.onLime(context),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.md),
@@ -860,14 +860,13 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
       builder: (context, scrollController) {
         return Container(
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF131926) : Colors.white,
+            color: isDark ? AppColors.darkSurface : Colors.white,
             borderRadius:
                 const BorderRadius.vertical(top: Radius.circular(24)),
             border: Border(
               top: BorderSide(
-                color:
-                    isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB),
-                width: 1,
+                color: isDark ? AppColors.darkBorder : AppColors.ink,
+                width: 1.5,
               ),
             ),
           ),
@@ -878,8 +877,9 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color:
-                      isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB),
+                  color: isDark
+                      ? AppColors.darkBorder
+                      : AppColors.lightProgressTrack,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -995,12 +995,11 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
                             AppSpacing.sm),
                   ),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF131926) : Colors.white,
+                    color: isDark ? AppColors.darkSurface : Colors.white,
                     border: Border(
                       top: BorderSide(
-                        color: isDark
-                            ? const Color(0xFF1F2937)
-                            : const Color(0xFFE5E7EB),
+                        color: isDark ? AppColors.darkBorder : AppColors.ink,
+                        width: 1.5,
                       ),
                     ),
                   ),
@@ -1009,15 +1008,11 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
                       Container(
                         width: 36,
                         height: 36,
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primary
-                              .withValues(alpha: isDark ? 0.16 : 0.12),
-                          shape: BoxShape.circle,
-                        ),
+                        decoration: AppDecorations.limePill(context, radius: 999),
                         child: Icon(
                           Icons.fitness_center_rounded,
                           size: 18,
-                          color: theme.colorScheme.primary,
+                          color: AppDecorations.onLime(context),
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
@@ -1080,7 +1075,7 @@ class _ExercisePickerTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Material(
-        color: isDark ? const Color(0xFF131926) : Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         clipBehavior: Clip.antiAlias,
         child: Container(
@@ -1088,12 +1083,9 @@ class _ExercisePickerTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.lg),
             border: Border.all(
               color: isAdded
-                  ? theme.colorScheme.primary
-                      .withValues(alpha: isDark ? 0.5 : 0.7)
-                  : (isDark
-                      ? const Color(0xFF1F2937)
-                      : const Color(0xFFE5E7EB)),
-              width: isAdded ? 1.5 : 1.0,
+                  ? (isDark ? AppColors.primary : AppColors.ink)
+                  : (isDark ? AppColors.darkBorder : AppColors.ink),
+              width: isAdded ? 1.8 : 1.5,
             ),
           ),
           child: ListTile(
@@ -1119,22 +1111,14 @@ class _ExercisePickerTile extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary
-                            .withValues(alpha: isDark ? 0.16 : 0.12),
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                        border: Border.all(
-                          color: theme.colorScheme.primary,
-                          width: 1.2,
-                        ),
-                      ),
+                      decoration: AppDecorations.limePill(context, radius: 999),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
                             Icons.check_rounded,
                             size: 15,
-                            color: theme.colorScheme.primary,
+                            color: AppDecorations.onLime(context),
                           ),
                           const SizedBox(width: 4),
                           Text(
@@ -1142,7 +1126,7 @@ class _ExercisePickerTile extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
-                              color: theme.colorScheme.primary,
+                              color: AppDecorations.onLime(context),
                               fontFeatures: const [
                                 FontFeature.tabularFigures()
                               ],
@@ -1213,16 +1197,16 @@ class _ExerciseConfigSheetState extends State<_ExerciseConfigSheet> {
     final isDark = theme.brightness == Brightness.dark;
     final isEditing = widget.initialConfig != null;
     final surfaceElevated =
-        isDark ? const Color(0xFF1B2335) : const Color(0xFFF1F5F9);
+        isDark ? AppColors.darkSurfaceElevated : AppColors.lightProgressTrack;
     final borderColor =
-        isDark ? const Color(0xFF1F2937) : const Color(0xFFE5E7EB);
+        isDark ? AppColors.darkBorder : AppColors.ink;
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131926) : Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         border: Border(
-          top: BorderSide(color: borderColor, width: 1),
+          top: BorderSide(color: borderColor, width: 1.5),
         ),
       ),
       child: SafeArea(

@@ -608,7 +608,7 @@ class _BackupSection extends ConsumerWidget {
                   decoration: AppDecorations.limePill(context, radius: 10),
                   child: Icon(
                     Icons.download_rounded,
-                    color: AppDecorations.accentInk(context),
+                    color: AppDecorations.onLime(context),
                   ),
                 ),
                 title: Text(
@@ -637,7 +637,7 @@ class _BackupSection extends ConsumerWidget {
                   decoration: AppDecorations.limePill(context, radius: 10),
                   child: Icon(
                     Icons.upload_rounded,
-                    color: AppDecorations.accentInk(context),
+                    color: AppDecorations.onLime(context),
                   ),
                 ),
                 title: Text(
@@ -852,7 +852,7 @@ class _AppearanceSection extends ConsumerWidget {
                         currentMode == ThemeMode.dark
                             ? Icons.dark_mode_rounded
                             : Icons.light_mode_rounded,
-                        color: AppDecorations.accentInk(context),
+                        color: AppDecorations.onLime(context),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -953,7 +953,7 @@ class _LanguagePreferencesSection extends ConsumerWidget {
                       decoration: AppDecorations.limePill(context, radius: 12),
                       child: Icon(
                         Icons.translate_rounded,
-                        color: AppDecorations.accentInk(context),
+                        color: AppDecorations.onLime(context),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -1043,7 +1043,7 @@ class _FoodQualitySection extends ConsumerWidget {
                       decoration: AppDecorations.limePill(context, radius: 12),
                       child: Icon(
                         Icons.star_rate_rounded,
-                        color: AppDecorations.accentInk(context),
+                        color: AppDecorations.onLime(context),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -1263,7 +1263,9 @@ class _CloudSyncSection extends ConsumerWidget {
                                 height: 22,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2.2,
-                                  color: AppDecorations.accentInk(context),
+                                  color: hasCloudSession && syncError == null
+                                      ? AppDecorations.onLime(context)
+                                      : AppDecorations.accentInk(context),
                                 ),
                               ),
                             )
@@ -1276,7 +1278,7 @@ class _CloudSyncSection extends ConsumerWidget {
                               color: hasCloudSession
                                   ? (syncError != null
                                       ? AppColors.error
-                                      : AppDecorations.accentInk(context))
+                                      : AppDecorations.onLime(context))
                                   : Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                     ),

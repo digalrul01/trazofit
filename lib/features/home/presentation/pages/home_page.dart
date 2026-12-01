@@ -184,10 +184,8 @@ class HomePage extends ConsumerWidget {
                 // Bento 1: Próxima rutina / Iniciar entreno
                 _BentoCard(
                   icon: Icons.play_arrow_rounded,
-                  iconColor: AppDecorations.accentInk(context),
-                  iconBgColor: isDark
-                      ? AppColors.primary.withValues(alpha: 0.14)
-                      : AppColors.primary,
+                  iconColor: AppDecorations.onLime(context),
+                  iconBgColor: AppColors.primary,
                   title: nextRoutine != null
                       ? nextRoutine.name
                       : (tr.isEnglish ? 'Workouts' : 'Rutinas'),
@@ -371,7 +369,7 @@ class _ActiveSessionBanner extends StatelessWidget {
                 decoration: AppDecorations.limePill(context, radius: 999),
                 child: Icon(
                   Icons.timer_outlined,
-                  color: AppDecorations.accentInk(context),
+                  color: AppDecorations.onLime(context),
                   size: 18,
                 ),
               ),
@@ -398,9 +396,10 @@ class _ActiveSessionBanner extends StatelessWidget {
             decoration: BoxDecoration(
               color: trackBg,
               borderRadius: BorderRadius.circular(999),
-              border: isDark
-                  ? null
-                  : Border.all(color: AppColors.ink, width: 1.2),
+              border: Border.all(
+                color: isDark ? AppColors.darkBorder : AppColors.ink,
+                width: 1.5,
+              ),
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(999),
@@ -641,9 +640,10 @@ class _MiniMetricRow extends StatelessWidget {
           decoration: BoxDecoration(
             color: trackBg,
             borderRadius: BorderRadius.circular(999),
-            border: isDark
-                ? null
-                : Border.all(color: AppColors.ink, width: 1.2),
+            border: Border.all(
+              color: isDark ? AppColors.darkBorder : AppColors.ink,
+              width: 1.3,
+            ),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(999),
@@ -804,7 +804,7 @@ class _ExerciseLibraryBentoCard extends StatelessWidget {
                 decoration: AppDecorations.limePill(context, radius: 12),
                 child: Icon(
                   Icons.menu_book_rounded,
-                  color: AppDecorations.accentInk(context),
+                  color: AppDecorations.onLime(context),
                   size: 22,
                 ),
               ),

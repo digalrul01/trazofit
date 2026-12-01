@@ -1042,9 +1042,9 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
 
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final cardBg = isDark ? const Color(0xFF131926) : Colors.white;
-    final cardBorder = isDark ? const Color(0xFF1F2937) : const Color(0xFFE2E8F0);
-    final trackBg = isDark ? const Color(0xFF1B2335) : const Color(0xFFF1F5F9);
+    final cardBg = isDark ? AppColors.darkSurface : Colors.white;
+    final cardBorder = isDark ? AppColors.darkBorder : AppColors.ink;
+    final trackBg = AppDecorations.progressTrack(context);
 
     final dailyGoal = ref.watch(trazofitControllerProvider).nutritionGoal;
     final goalCal = dailyGoal.calories > 0 ? dailyGoal.calories : 2000.0;
@@ -1610,28 +1610,14 @@ class _BentoMacroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cardBg = isDark ? const Color(0xFF131926) : Colors.white;
-    final cardBorder = isDark ? const Color(0xFF1F2937) : const Color(0xFFE2E8F0);
-    final trackBg = isDark ? const Color(0xFF1B2335) : const Color(0xFFF1F5F9);
+    final cardBg = isDark ? AppColors.darkSurface : Colors.white;
+    final trackBg = AppDecorations.progressTrack(context);
 
     final percent = (ratio * 100).round();
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: cardBorder, width: 1),
-        boxShadow: isDark
-            ? []
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 12,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-      ),
+      decoration: AppDecorations.primaryCard(context, color: cardBg, radius: 18),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

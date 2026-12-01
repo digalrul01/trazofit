@@ -38,7 +38,7 @@ class WelcomePage extends ConsumerWidget {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        Color(0xFF0B0F19),
+                        Color(0xFF0D0D0D),
                         Color(0xFF000000),
                       ],
                     ),
@@ -122,11 +122,11 @@ class WelcomePage extends ConsumerWidget {
                           }
                         },
                         style: OutlinedButton.styleFrom(
-                          backgroundColor: const Color(0xFF131926).withValues(alpha: 0.85),
+                          backgroundColor: const Color(0xFF1A1A1A).withValues(alpha: 0.85),
                           foregroundColor: Colors.white,
                           side: const BorderSide(
-                            color: Color(0xFF1F2937),
-                            width: 1.2,
+                            color: Color(0xFF2E2E2E),
+                            width: 1.5,
                           ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -148,7 +148,7 @@ class WelcomePage extends ConsumerWidget {
                         Text(
                           tr.alreadyHaveAccount,
                           style: GoogleFonts.plusJakartaSans(
-                            color: const Color(0xFF94A3B8),
+                            color: Color(0xFFA1A1AA),
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
                           ),

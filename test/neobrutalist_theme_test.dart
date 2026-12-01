@@ -111,4 +111,82 @@ void main() {
     expect(find.text('TRAZOFIT'), findsOneWidget);
     expect(find.text('Inicio'), findsOneWidget);
   });
+
+  testWidgets('AppTheme.dark uses Pure-Black Neobrutalist tokens (#0D0D0D, #1A1A1A, #B4F72E)',
+      (tester) async {
+    expect(AppColors.darkBackground, equals(const Color(0xFF0D0D0D)));
+    expect(AppColors.darkSurface, equals(const Color(0xFF1A1A1A)));
+    expect(AppColors.darkBorder, equals(const Color(0xFF2E2E2E)));
+    expect(AppColors.darkTextPrimary, equals(const Color(0xFFFFFFFF)));
+    expect(AppColors.darkTextSecondary, equals(const Color(0xFFA1A1AA)));
+
+    late ThemeData capturedTheme;
+    late BoxDecoration cardDecoration;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        themeMode: ThemeMode.dark,
+        home: Builder(
+          builder: (context) {
+            capturedTheme = Theme.of(context);
+            cardDecoration = AppDecorations.primaryCard(context);
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    expect(capturedTheme.brightness, equals(Brightness.dark));
+    expect(capturedTheme.scaffoldBackgroundColor, equals(const Color(0xFF0D0D0D)));
+    expect(capturedTheme.cardColor, equals(const Color(0xFF1A1A1A)));
+    expect(capturedTheme.colorScheme.primary, equals(const Color(0xFFB4F72E)));
+    expect(capturedTheme.colorScheme.onPrimary, equals(const Color(0xFF111111)));
+    expect(capturedTheme.colorScheme.onSurface, equals(const Color(0xFFFFFFFF)));
+    expect(capturedTheme.colorScheme.onSurfaceVariant, equals(const Color(0xFFA1A1AA)));
+    expect(cardDecoration.boxShadow?.first.color, equals(const Color(0xFF000000)));
+    expect(cardDecoration.boxShadow?.first.offset, equals(const Offset(3, 4)));
+    expect(cardDecoration.boxShadow?.first.blurRadius, equals(0));
+  });
+
+  testWidgets('HomePage and AppShell render cleanly in Pure-Black Neobrutalist dark theme',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          trazofitControllerProvider.overrideWith(
+            (ref) => FakeThemeTestController(AppState.seeded()),
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
+          themeMode: ThemeMode.dark,
+          locale: const Locale('es'),
+          localizationsDelegates: const [
+            AppTranslations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: const [
+            Locale('es'),
+            Locale('en'),
+          ],
+          home: const AppShell(
+            currentIndex: 0,
+            child: HomePage(),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('TRAZOFIT'), findsOneWidget);
+    expect(find.text('Inicio'), findsOneWidget);
+  });
 }

@@ -31,15 +31,13 @@ class AppShell extends ConsumerWidget {
     final tr = ref.watch(appTranslationsProvider);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final activeFg = isDark ? AppColors.primary : AppColors.ink;
+    final activeFg = AppColors.ink;
     final inactiveFg = isDark
-        ? const Color(0xFF94A3B8)
+        ? AppColors.darkTextSecondary
         : AppColors.ink.withValues(alpha: 0.60);
-    final activeBgColor = isDark
-        ? AppColors.primary.withValues(alpha: 0.15)
-        : AppColors.primary;
-    final barBg = isDark ? AppColors.darkSurface : AppColors.lightSurface;
-    final borderColor = isDark ? AppColors.darkBorder : AppColors.ink;
+    final activeBgColor = AppColors.primary;
+    final barBg = isDark ? const Color(0xFF141414) : AppColors.lightSurface;
+    final borderColor = isDark ? const Color(0xFF2A2A2A) : AppColors.ink;
 
     final navItems = [
       _NavItem(
@@ -83,7 +81,7 @@ class AppShell extends ConsumerWidget {
           border: Border(
             top: BorderSide(
               color: borderColor,
-              width: isDark ? 1.0 : 1.5,
+              width: 1.5,
             ),
           ),
         ),
@@ -109,8 +107,13 @@ class AppShell extends ConsumerWidget {
                         decoration: BoxDecoration(
                           color: isSelected ? activeBgColor : Colors.transparent,
                           borderRadius: BorderRadius.circular(14),
-                          border: isSelected && !isDark
-                              ? Border.all(color: AppColors.ink, width: 1.5)
+                          border: isSelected
+                              ? Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF000000)
+                                      : AppColors.ink,
+                                  width: 1.5,
+                                )
                               : null,
                         ),
                         child: Column(
