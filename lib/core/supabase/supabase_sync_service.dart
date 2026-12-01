@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../features/workout_session/domain/workout_celebration_logic.dart';
 import '../models/app_models.dart';
 
 class SupabaseSyncService {
@@ -880,8 +881,7 @@ class SupabaseSyncService {
         map[s.id] = s;
       }
       final merged = map.values.toList();
-      merged.sort((a, b) => b.startedAt.compareTo(a.startedAt));
-      return merged;
+      return recomputeAllSessionPersonalRecords(merged);
     } catch (_) {
       return local;
     }

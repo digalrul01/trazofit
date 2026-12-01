@@ -17,6 +17,7 @@ import '../../../../core/models/app_models.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/exercise_media_image.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
+import '../../domain/workout_celebration_logic.dart';
 
 class StartWorkoutPage extends ConsumerStatefulWidget {
   const StartWorkoutPage({super.key, required this.routineId});
@@ -1550,6 +1551,7 @@ class WorkoutSummaryPage extends ConsumerStatefulWidget {
 
 class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
   final _picker = ImagePicker();
+  late final TextEditingController _titleController;
   late final TextEditingController _commentController;
   late final DateTime _frozenEndAt;
   String _photoPath = '';
@@ -1567,12 +1569,14 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
         : state.completedSessions
             .where((item) => item.id == widget.sessionId)
             .firstOrNull;
+    _titleController = TextEditingController(text: session?.routineName ?? '');
     _commentController = TextEditingController(text: session?.comment ?? '');
     _photoPath = session?.photoPath ?? '';
   }
 
   @override
   void dispose() {
+    _titleController.dispose();
     _commentController.dispose();
     super.dispose();
   }
@@ -1606,6 +1610,9 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
         ? session.completedAt!.difference(session.startedAt)
         : _frozenEndAt.difference(session.startedAt);
     final metrics = computeWorkoutSummaryMetrics(session);
+    final sessionPrs = _isPendingSave
+        ? calculateSessionPersonalRecords(session, state.completedSessions)
+        : sessionPersonalRecordsFor(session, state.completedSessions);
     final cardBorder = isDark
         ? AppColors.darkBorder
         : AppColors.ink.withValues(alpha: 0.14);
@@ -1633,42 +1640,78 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: AppDecorations.limePill(context, radius: 999),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.emoji_events_rounded,
-                          size: 15,
-                          color: onLimeColor,
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          tr.workoutCompletedBadge,
+                        decoration: AppDecorations.limePill(context, radius: 999),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.emoji_events_rounded,
+                              size: 15,
+                              color: onLimeColor,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              tr.workoutCompletedBadge,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: onLimeColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: AppDecorations.subtleBox(context, radius: 999),
+                        child: Text(
+                          '${sessionPrs.length} PR',
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: onLimeColor,
+                            fontWeight: FontWeight.w900,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: theme.colorScheme.onSurface,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
-                  Text(
-                    session.routineName,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                      color: theme.colorScheme.onSurface,
+                  if (_isPendingSave)
+                    TextField(
+                      controller: _titleController,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: tr.workoutTitleFieldLabel,
+                        suffixIcon: const Icon(Icons.edit_outlined, size: 18),
+                      ),
+                    )
+                  else
+                    Text(
+                      session.routineName,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                        color: theme.colorScheme.onSurface,
+                      ),
                     ),
-                  ),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 14,
@@ -1939,27 +1982,79 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
             AppSpacing.lg,
             AppSpacing.md,
           ),
-          child: SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: _isSaving
-                  ? null
-                  : () => _saveSummary(session),
-              icon: _isSaving
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.check_rounded),
-              label: Text(
-                _isPendingSave ? tr.saveAndFinish : tr.saveChanges,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _isSaving
+                      ? null
+                      : () => _saveSummary(session),
+                  icon: _isSaving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.check_rounded),
+                  label: Text(
+                    _isPendingSave ? tr.saveAndFinish : tr.saveChanges,
+                  ),
+                ),
               ),
-            ),
+              if (_isPendingSave) ...[
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _isSaving ? null : () => _confirmDiscardWorkout(context),
+                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                    label: Text(tr.discardWorkoutBtn),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.error,
+                      side: const BorderSide(color: AppColors.error, width: 1.5),
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ),
     );
+  }
+
+  Future<void> _confirmDiscardWorkout(BuildContext context) async {
+    final tr = context.tr;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr.discardWorkoutConfirmTitle),
+        content: Text(tr.discardWorkoutConfirmMsg),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(tr.keepTraining),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(tr.discardWorkoutBtn),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(trazofitControllerProvider.notifier).discardWorkout();
+      ref.read(restTimerProvider.notifier).skip();
+      if (context.mounted) {
+        context.go(AppRoutes.routines);
+      }
+    }
   }
 
   Future<void> _pickPhoto(ImageSource source) async {
@@ -1988,13 +2083,22 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
     try {
       final controller = ref.read(trazofitControllerProvider.notifier);
       if (_isPendingSave) {
-        await controller.finishWorkout(
+        final editedTitle = _titleController.text.trim();
+        final savedSession = await controller.finishWorkout(
+          routineName: editedTitle.isEmpty ? session.routineName : editedTitle,
           photoPath: _photoPath,
           comment: _commentController.text.trim(),
         );
         ref.read(restTimerProvider.notifier).skip();
         if (mounted) {
-          context.go(AppRoutes.history);
+          if (savedSession != null) {
+            context.go(
+              '${AppRoutes.workoutCelebration}/${savedSession.id}',
+              extra: savedSession,
+            );
+          } else {
+            context.go(AppRoutes.history);
+          }
         }
       } else {
         await controller.updateCompletedWorkoutDetails(

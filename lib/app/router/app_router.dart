@@ -19,6 +19,7 @@ import '../../features/onboarding/presentation/pages/onboarding_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/recipes/presentation/pages/recipes_pages.dart';
 import '../../features/routines/presentation/pages/routines_pages.dart';
+import '../../features/workout_session/presentation/pages/workout_celebration_page.dart';
 import '../../features/workout_session/presentation/pages/workout_pages.dart';
 
 abstract final class AppRoutes {
@@ -35,6 +36,7 @@ abstract final class AppRoutes {
   static const exercises = '/exercises';
   static const newRoutine = '/routines/new';
   static const activeWorkout = '/workout/active';
+  static const workoutCelebration = '/workout/celebration';
   static const foodScanner = '/nutrition/scan';
   static const foodSearch = '/nutrition/search';
   static const foodLog = '/nutrition/log';
@@ -183,6 +185,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/workout/summary/:sessionId',
         builder: (context, state) => WorkoutSummaryPage(
           sessionId: state.pathParameters['sessionId'] ?? '',
+        ),
+      ),
+      GoRoute(
+        path: '${AppRoutes.workoutCelebration}/:sessionId',
+        builder: (context, state) => WorkoutCelebrationPage(
+          sessionId: state.pathParameters['sessionId'] ?? '',
+          fallbackSession: state.extra as WorkoutSession?,
         ),
       ),
       GoRoute(

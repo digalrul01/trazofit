@@ -15,6 +15,7 @@ import '../../../../core/nutrition/nutrition_engine.dart';
 import '../../../../core/notifications/notification_service.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../core/supabase/supabase_sync_service.dart';
+import '../../../workout_session/domain/workout_celebration_logic.dart';
 
 final appRepositoryProvider = Provider<AppRepository>((ref) {
   return IsarAppRepository();
@@ -819,6 +820,7 @@ class TrazofitController extends StateNotifier<AppState> {
   }
 
   Future<WorkoutSession?> finishWorkout({
+    String? routineName,
     String photoPath = '',
     String comment = '',
   }) async {
@@ -830,11 +832,16 @@ class TrazofitController extends StateNotifier<AppState> {
     if (completedSets.isEmpty) {
       return null;
     }
-    final completed = session.copyWith(
+    final normalizedTitle =
+        (routineName != null && routineName.trim().isNotEmpty)
+            ? routineName.trim()
+            : session.routineName;
+    final titledSession = session.copyWith(routineName: normalizedTitle);
+    final completed = titledSession.copyWith(
       completedAt: DateTime.now(),
       photoPath: photoPath,
       comment: comment,
-      personalRecords: _buildPersonalRecords(session),
+      personalRecords: _buildPersonalRecords(titledSession),
     );
     state = state.copyWith(
       clearActiveSession: true,
@@ -850,6 +857,7 @@ class TrazofitController extends StateNotifier<AppState> {
 
   Future<void> updateCompletedWorkoutDetails({
     required String sessionId,
+    String? routineName,
     String? photoPath,
     String? comment,
     WorkoutPrivacy? privacy,
@@ -860,7 +868,11 @@ class TrazofitController extends StateNotifier<AppState> {
       if (session.id != sessionId) {
         return session;
       }
+      final nextTitle = (routineName != null && routineName.trim().isNotEmpty)
+          ? routineName.trim()
+          : session.routineName;
       updatedSession = session.copyWith(
+        routineName: nextTitle,
         photoPath: photoPath,
         comment: comment,
         privacy: privacy,
@@ -1648,102 +1660,7 @@ class TrazofitController extends StateNotifier<AppState> {
   }
 
   List<PersonalRecord> _buildPersonalRecords(WorkoutSession session) {
-    final previousSessions = state.completedSessions;
-    final records = <PersonalRecord>[];
-    final completedSets = session.sets.where((set) => set.completed).toList();
-
-    final previousSessionBestVolume = previousSessions.fold<double>(
-      0,
-      (best, item) => max(best, item.totalVolume),
-    );
-    if (session.totalVolume > 0 && session.totalVolume > previousSessionBestVolume) {
-      records.add(
-        PersonalRecord(
-          exerciseId: session.routineId,
-          exerciseName: session.routineName,
-          type: 'session_volume',
-          value: '${session.totalVolume.round()} kg',
-          highlight: 'Mayor volumen total de sesión',
-        ),
-      );
-    }
-
-    final previousSessionBestDuration = previousSessions.fold<Duration>(
-      Duration.zero,
-      (best, item) => item.elapsed > best ? item.elapsed : best,
-    );
-    if (session.elapsed.inSeconds > 0 && session.elapsed > previousSessionBestDuration) {
-      records.add(
-        PersonalRecord(
-          exerciseId: session.routineId,
-          exerciseName: session.routineName,
-          type: 'session_duration',
-          value: _formatDuration(session.elapsed),
-          highlight: 'Sesión más larga hasta ahora',
-        ),
-      );
-    }
-
-    for (final set in completedSets) {
-      final previousSets = previousSessions
-          .expand((item) => item.sets)
-          .where((item) => item.completed && item.exerciseId == set.exerciseId)
-          .toList();
-
-      final previousBestWeight = previousSets.fold<double>(
-        0,
-        (best, item) => max(best, item.weightKg),
-      );
-      if (set.weightKg > 0 && set.weightKg > previousBestWeight) {
-        records.add(
-          PersonalRecord(
-            exerciseId: set.exerciseId,
-            exerciseName: set.exerciseName,
-            type: 'weight',
-            value: '${set.weightKg.toStringAsFixed(1)} kg x ${set.reps}',
-            highlight: 'Nuevo PR de peso',
-          ),
-        );
-      }
-
-      final previousBestReps = previousSets.fold<int>(
-        0,
-        (best, item) => max(best, item.reps),
-      );
-      if (set.reps > 0 && set.reps > previousBestReps) {
-        records.add(
-          PersonalRecord(
-            exerciseId: set.exerciseId,
-            exerciseName: set.exerciseName,
-            type: 'reps',
-            value: '${set.reps} reps con ${set.weightKg.toStringAsFixed(1)} kg',
-            highlight: 'Nuevo PR de repeticiones',
-          ),
-        );
-      }
-
-      final previousBestVolume = previousSets.fold<double>(
-        0,
-        (best, item) => max(best, item.volume),
-      );
-      if (set.weightKg > 0 && set.volume > 0 && set.volume > previousBestVolume) {
-        records.add(
-          PersonalRecord(
-            exerciseId: set.exerciseId,
-            exerciseName: set.exerciseName,
-            type: 'volume',
-            value: '${set.volume.round()} kg',
-            highlight: 'Nuevo PR de volumen',
-          ),
-        );
-      }
-    }
-
-    final unique = <String, PersonalRecord>{};
-    for (final record in records) {
-      unique['${record.exerciseId}_${record.type}'] = record;
-    }
-    return unique.values.toList();
+    return calculateSessionPersonalRecords(session, state.completedSessions);
   }
 
   List<WorkoutSharePost> _syncWorkoutPost(
@@ -1782,16 +1699,6 @@ class TrazofitController extends StateNotifier<AppState> {
       post,
       ...existing.where((item) => item.workoutSessionId != session.id),
     ];
-  }
-
-  String _formatDuration(Duration duration) {
-    final hours = duration.inHours;
-    final minutes = duration.inMinutes.remainder(60).toString().padLeft(2, '0');
-    final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
-    if (hours > 0) {
-      return '$hours:$minutes:$seconds';
-    }
-    return '$minutes:$seconds';
   }
 
   @override

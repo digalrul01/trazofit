@@ -506,8 +506,7 @@ class AppTranslations {
       isEnglish ? 'Workout summary' : 'Resumen del entrenamiento';
   String get totalVolumeLabel =>
       isEnglish ? 'Total volume' : 'Volumen total';
-  String get completedSetsLabel =>
-      isEnglish ? 'Completed sets' : 'Series completadas';
+  String get completedSetsLabel => isEnglish ? 'Sets' : 'Series';
   String get exercisesCountLabel => isEnglish ? 'Exercises' : 'Ejercicios';
   String get exercisesBreakdown =>
       isEnglish ? 'Exercise breakdown' : 'Desglose rápido';
@@ -542,6 +541,52 @@ class AppTranslations {
       isEnglish ? 'Keep training' : 'Seguir entrenando';
   String get discardSession =>
       isEnglish ? 'Discard session' : 'Descartar sesión';
+  String get discardWorkoutBtn =>
+      isEnglish ? 'Discard workout' : 'Descartar entreno';
+  String get discardWorkoutConfirmTitle => isEnglish
+      ? 'Discard this workout?'
+      : '¿Descartar este entrenamiento?';
+  String get discardWorkoutConfirmMsg => isEnglish
+      ? 'Completed sets from this session will not be saved to your history.'
+      : 'Las series de esta sesión no se guardarán en tu historial.';
+  String get workoutTitleFieldLabel =>
+      isEnglish ? 'Workout title' : 'Título del entreno';
+  String get celebrationWellDone =>
+      isEnglish ? 'Well done!' : '¡Bien hecho!';
+  String workoutNumberSubtitle(int count) => isEnglish
+      ? 'This is workout #$count'
+      : 'Este es tu entreno número $count';
+  String get celebrationTabSummary => isEnglish ? 'Summary' : 'Resumen';
+  String get celebrationTabBreakdown => isEnglish ? 'Breakdown' : 'Desglose';
+  String get celebrationTabVolume => isEnglish ? 'Volume' : 'Volumen';
+  String get celebrationTabStreak => isEnglish ? 'Streak' : 'Racha';
+  String get celebrationTabRecord => isEnglish ? 'Record' : 'Récord';
+  String get musclesWorkedLabel =>
+      isEnglish ? 'Muscles worked' : 'Músculos trabajados';
+  String youLiftedTotal(String formattedVolume) => isEnglish
+      ? 'You lifted a total of $formattedVolume'
+      : 'Has levantado un total de $formattedVolume';
+  String equivalentToLabel(String equivalence) => isEnglish
+      ? 'Equivalent to lifting $equivalence'
+      : 'Equivale a levantar $equivalence';
+  String get weeklyStreakTitle =>
+      isEnglish ? 'Weekly streak' : 'Racha semanal';
+  String consecutiveWeeksLabel(int weeks) => isEnglish
+      ? '${weeks == 1 ? 'consecutive week' : 'consecutive weeks'} training'
+      : '${weeks == 1 ? 'semana consecutiva' : 'semanas consecutivas'} entrenando';
+  String get shareImageBtn =>
+      isEnglish ? 'Share image' : 'Compartir imagen';
+  String get copyTextBtn => isEnglish ? 'Copy text' : 'Copiar texto';
+  String get doneBtn => isEnglish ? 'Done' : 'Listo';
+  String get workoutSummaryCopied => isEnglish
+      ? 'Workout summary copied to clipboard.'
+      : 'Resumen copiado al portapapeles.';
+  String shareImageSaved(String path) => isEnglish
+      ? 'Card image saved to $path'
+      : 'Imagen de la tarjeta guardada en $path';
+  String get shareImageError => isEnglish
+      ? 'Could not export card image.'
+      : 'No se pudo generar la imagen de la tarjeta.';
   String get finishAction => isEnglish ? 'Finish' : 'Finalizar';
   String get finishWorkoutBtn =>
       isEnglish ? 'Finish workout' : 'Finalizar entrenamiento';

@@ -14,6 +14,7 @@ import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
+import '../../../workout_session/domain/workout_celebration_logic.dart';
 
 class HistoryPage extends ConsumerStatefulWidget {
   const HistoryPage({super.key});
@@ -156,7 +157,9 @@ class _WorkoutsHistoryView extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           ...sessions.map(
-            (session) => Card(
+            (session) {
+              final sessionPrs = sessionPersonalRecordsFor(session, sessions);
+              return Card(
               margin: const EdgeInsets.only(bottom: AppSpacing.md),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
@@ -177,7 +180,7 @@ class _WorkoutsHistoryView extends ConsumerWidget {
                         '${session.startedAt.day}/${session.startedAt.month}/${session.startedAt.year} · ${formatDuration(session.elapsed)} · ${session.totalVolume.round()} kg',
                       ),
                       trailing: Text(
-                        '${session.personalRecords.length} PR',
+                        '${sessionPrs.length} PR',
                         style: const TextStyle(
                           color: AppColors.primaryDark,
                           fontWeight: FontWeight.w900,
@@ -203,7 +206,8 @@ class _WorkoutsHistoryView extends ConsumerWidget {
                   ],
                 ),
               ),
-            ),
+            );
+            },
           ),
           const SizedBox(height: AppSpacing.xl),
           AppSectionHeader(
