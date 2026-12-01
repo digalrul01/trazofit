@@ -599,6 +599,46 @@ class AppTranslations {
   String get carbsShortLabel => 'Carbs (g)';
   String get fatShortLabel => isEnglish ? 'Fat (g)' : 'Grasas (g)';
 
+  // --- Exercise Detail (Hevy-style Tabs & PRs) ---
+  String get exercisesTitle => isEnglish ? 'Exercises' : 'Ejercicios';
+  String get exerciseNotFoundTitle =>
+      isEnglish ? 'Exercise not found' : 'Ejercicio no encontrado';
+  String get exerciseNotFoundMsg => isEnglish
+      ? 'This exercise is no longer available.'
+      : 'Este ejercicio ya no está disponible.';
+  String get exerciseTabSummary => isEnglish ? 'Summary' : 'Resumen';
+  String get exerciseTabHistory => isEnglish ? 'History' : 'Historial';
+  String get exerciseTabInstructions =>
+      isEnglish ? 'Instructions' : 'Indicaciones';
+  String get primaryMusclesLabel =>
+      isEnglish ? 'Primary muscles' : 'Músculos principales';
+  String get secondaryMusclesLabel =>
+      isEnglish ? 'Secondary muscles' : 'Músculos secundarios';
+  String get equipmentLabel => isEnglish ? 'Equipment' : 'Material';
+  String get bodyPartLabel => isEnglish ? 'Target area' : 'Zona';
+  String get personalRecordsTitle =>
+      isEnglish ? 'Personal records' : 'Récords personales';
+  String get prMaxWeight => isEnglish ? 'Heaviest weight' : 'Mayor peso';
+  String get prEstimated1Rm => isEnglish ? 'Best est. 1RM' : 'Mejor 1RM est.';
+  String get prBestSetVolume =>
+      isEnglish ? 'Best set volume' : 'Mejor vol. serie';
+  String get prBestSessionVolume =>
+      isEnglish ? 'Best session volume' : 'Mejor vol. sesión';
+  String get noExerciseHistoryTitle =>
+      isEnglish ? 'No history yet' : 'Sin historial aún';
+  String get noExerciseHistoryMsg => isEnglish
+      ? 'Complete sets of this exercise in a workout to see your progress here.'
+      : 'Completa series de este ejercicio en un entrenamiento para ver tu progreso aquí.';
+  String get setColHeader => isEnglish ? 'SET' : 'SERIE';
+  String get weightAndRepsColHeader =>
+      isEnglish ? 'WEIGHT & REPS' : 'PESO Y REPS';
+  String get volumeColHeader => isEnglish ? 'VOLUME' : 'VOLUMEN';
+  String get warmupBadge => isEnglish ? 'W' : 'C';
+  String get stepByStepTitle =>
+      isEnglish ? 'Step-by-step technique' : 'Técnica paso a paso';
+  String get commonMistakesTitle =>
+      isEnglish ? 'Common mistakes' : 'Errores comunes';
+
   String foodScoringModeName(FoodScoringMode mode) => switch (mode) {
         FoodScoringMode.normal => foodQualityModeNormal,
         FoodScoringMode.fitness => foodQualityModeFitness,

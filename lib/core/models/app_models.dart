@@ -474,6 +474,20 @@ class Exercise {
 
   bool get hasRemoteAnimation => animationUrl.trim().isNotEmpty;
 
+  static const String mediaBaseUrl =
+      'https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/';
+
+  static String resolveMediaUrl(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+    if (trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://') ||
+        trimmed.startsWith('assets/')) {
+      return trimmed;
+    }
+    return '$mediaBaseUrl$trimmed';
+  }
+
   Map<String, dynamic> toJson() {
     return {
       'id': id,
@@ -545,9 +559,12 @@ class Exercise {
       mediaLabel: json['mediaLabel']?.toString() ?? 'Pepe técnica',
       imageAsset:
           json['imageAsset']?.toString() ?? 'assets/images/Pepe_flex.png',
-      imageUrl: json['imageUrl']?.toString() ?? json['image']?.toString() ?? '',
-      animationUrl:
-          json['animationUrl']?.toString() ?? json['gif_url']?.toString() ?? '',
+      imageUrl: resolveMediaUrl(
+        json['imageUrl']?.toString() ?? json['image']?.toString() ?? '',
+      ),
+      animationUrl: resolveMediaUrl(
+        json['animationUrl']?.toString() ?? json['gif_url']?.toString() ?? '',
+      ),
       attribution: json['attribution']?.toString() ?? '',
       animationFrames: (json['animationFrames'] as List? ?? const [])
           .map((item) => item.toString())

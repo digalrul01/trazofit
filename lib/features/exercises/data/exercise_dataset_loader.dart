@@ -16,8 +16,6 @@ class ExerciseDatasetBundle {
 
 class AssetExerciseDatasetLoader {
   static const _assetPath = 'assets/exercises/exercises_dataset.json';
-  static const _mediaBaseUrl =
-      'https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/';
 
   Future<ExerciseDatasetBundle> load() async {
     final raw = await rootBundle.loadString(_assetPath);
@@ -103,8 +101,8 @@ class AssetExerciseDatasetLoader {
       instructionStepsByLanguage: translatedInstructions,
       commonMistakes: _defaultCommonMistakes(type),
       mediaLabel: '',
-      imageUrl: imagePath.isEmpty ? '' : '$_mediaBaseUrl$imagePath',
-      animationUrl: gifPath.isEmpty ? '' : '$_mediaBaseUrl$gifPath',
+      imageUrl: Exercise.resolveMediaUrl(imagePath),
+      animationUrl: Exercise.resolveMediaUrl(gifPath),
       attribution: json['attribution']?.toString() ?? '',
     );
   }

@@ -4,10 +4,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/exercise_media_image.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
+import '../../domain/exercise_records.dart';
 
 class ExercisesPage extends ConsumerStatefulWidget {
   const ExercisesPage({super.key});
@@ -118,105 +120,623 @@ class ExerciseDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final controller = ref.watch(trazofitControllerProvider.notifier);
+    final state = ref.watch(trazofitControllerProvider);
+    final controller = ref.read(trazofitControllerProvider.notifier);
+    final tr = context.tr;
+    final language =
+        state.profile?.exerciseLanguage.code ?? state.deviceLanguage.code;
     final exercise = controller.exerciseById(exerciseId);
     if (exercise == null) {
-      return const Scaffold(
+      return Scaffold(
+        appBar: AppBar(title: Text(tr.exercisesTitle)),
         body: EmptyState(
-          title: 'Ejercicio no encontrado',
-          message: 'Este ejercicio ya no está disponible.',
+          title: tr.exerciseNotFoundTitle,
+          message: tr.exerciseNotFoundMsg,
         ),
       );
     }
-    final last = controller.lastCompletedSetForExercise(exercise.id);
-    final pr = controller.personalRecordForExercise(exercise.id);
-    final instructions = exercise.instructionsForLanguage('es');
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.canPop()
-              ? context.pop()
-              : context.go(AppRoutes.exercises),
-        ),
-        title: Text(exercise.nameForLanguage('es')),
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          children: [
-            _ExerciseMedia(exercise: exercise),
-            const SizedBox(height: AppSpacing.lg),
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              children: [
-                Chip(label: Text(exercise.muscleGroup.label)),
-                Chip(label: Text(exercise.type.label)),
-                Chip(label: Text(exercise.difficulty)),
-                if (exercise.target.trim().isNotEmpty)
-                  Chip(label: Text('Objetivo: ${exercise.target}')),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              exercise.description,
-              style: Theme.of(context).textTheme.bodyLarge,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            _InfoLine(label: 'Material', value: exercise.equipment),
-            _InfoLine(label: 'Zona', value: _bodyPartLabel(exercise.bodyPart)),
-            _InfoLine(
-              label: 'Músculos principales',
-              value: exercise.primaryMuscles.join(', '),
-            ),
-            if (exercise.secondaryMuscles.isNotEmpty)
-              _InfoLine(
-                label: 'Músculos secundarios',
-                value: exercise.secondaryMuscles.join(', '),
+    final records = calculateExercisePersonalRecords(
+      state.completedSessions,
+      exercise.id,
+    );
+    final historySessions = buildExerciseHistorySessions(
+      state.completedSessions,
+      exercise.id,
+    );
+    final instructions = exercise.instructionsForLanguage(language);
+    final isDark = AppDecorations.isDark(context);
+    final theme = Theme.of(context);
+
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => context.canPop()
+                ? context.pop()
+                : context.go(AppRoutes.exercises),
+          ),
+          title: Text(
+            exercise.nameForLanguage(language),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(60),
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                10,
+                AppSpacing.lg,
+                6,
               ),
-            const SizedBox(height: AppSpacing.lg),
-            const AppSectionHeader(title: 'Instrucciones'),
-            const SizedBox(height: AppSpacing.sm),
-            ...instructions.map((item) => _Bullet(text: item)),
-            const SizedBox(height: AppSpacing.lg),
-            const AppSectionHeader(title: 'Errores comunes'),
-            const SizedBox(height: AppSpacing.sm),
-            ...exercise.commonMistakes.map((item) => _Bullet(text: item)),
-            const SizedBox(height: AppSpacing.lg),
-            Row(
-              children: [
-                Expanded(
-                  child: MetricCard(
-                    title: 'Último uso',
-                    value:
-                        last == null ? '-' : '${last.weightKg} kg x ${last.reps}',
-                    icon: Icons.history,
+              decoration: AppDecorations.subtleBox(
+                context,
+                color: isDark ? const Color(0xFF141414) : AppColors.lightSurface,
+                radius: 14,
+              ),
+              child: TabBar(
+                indicator: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isDark ? const Color(0xFF000000) : AppColors.ink,
+                    width: 1.5,
                   ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: MetricCard(
-                    title: 'Récord',
-                    value: pr == null ? '-' : '${pr.volume.round()} kg',
-                    icon: Icons.emoji_events,
-                  ),
+                indicatorSize: TabBarIndicatorSize.tab,
+                labelColor: AppColors.ink,
+                unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
+                labelStyle: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
                 ),
-              ],
+                dividerColor: Colors.transparent,
+                tabs: [
+                  Tab(text: tr.exerciseTabSummary),
+                  Tab(text: tr.exerciseTabHistory),
+                  Tab(text: tr.exerciseTabInstructions),
+                ],
+              ),
             ),
-            if (exercise.attribution.trim().isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.lg),
-              Text(
-                exercise.attribution,
-                style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+        body: SafeArea(
+          child: TabBarView(
+            children: [
+              _ExerciseSummaryTab(
+                exercise: exercise,
+                records: records,
+                tr: tr,
+              ),
+              _ExerciseHistoryTab(
+                sessions: historySessions,
+                tr: tr,
+              ),
+              _ExerciseInstructionsTab(
+                instructions: instructions,
+                commonMistakes: exercise.commonMistakes,
+                tr: tr,
               ),
             ],
-          ],
+          ),
         ),
       ),
     );
   }
+}
+
+class _ExerciseSummaryTab extends StatelessWidget {
+  const _ExerciseSummaryTab({
+    required this.exercise,
+    required this.records,
+    required this.tr,
+  });
+
+  final Exercise exercise;
+  final ExercisePersonalRecords records;
+  final AppTranslations tr;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final primaryMuscles = exercise.primaryMuscles
+        .where((m) => m.trim().isNotEmpty)
+        .toList();
+    final secondaryMuscles = exercise.secondaryMuscles
+        .where((m) => m.trim().isNotEmpty && !primaryMuscles.contains(m))
+        .toList();
+
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      children: [
+        _ExerciseMedia(exercise: exercise),
+        const SizedBox(height: AppSpacing.md),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: [
+            Chip(label: Text(exercise.muscleGroup.label)),
+            Chip(label: Text(exercise.type.label)),
+            if (exercise.equipment.trim().isNotEmpty)
+              Chip(label: Text(exercise.equipment)),
+            if (exercise.bodyPart.trim().isNotEmpty)
+              Chip(label: Text(_bodyPartLabel(exercise.bodyPart))),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Container(
+          decoration: AppDecorations.primaryCard(context),
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (primaryMuscles.isNotEmpty) ...[
+                Text(
+                  tr.primaryMusclesLabel,
+                  style: theme.textTheme.labelLarge,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  children: primaryMuscles
+                      .map(
+                        (muscle) => Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration:
+                              AppDecorations.limePill(context, radius: 10),
+                          child: Text(
+                            muscle,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: AppDecorations.onLime(context),
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ],
+              if (secondaryMuscles.isNotEmpty) ...[
+                if (primaryMuscles.isNotEmpty)
+                  const SizedBox(height: AppSpacing.md),
+                Text(
+                  tr.secondaryMusclesLabel,
+                  style: theme.textTheme.labelLarge,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  children: secondaryMuscles
+                      .map(
+                        (muscle) => Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration:
+                              AppDecorations.subtleBox(context, radius: 10),
+                          child: Text(
+                            muscle,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ],
+              if (exercise.description.trim().isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  exercise.description,
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Container(
+          decoration: AppDecorations.primaryCard(context),
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: AppDecorations.limePill(context, radius: 10),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      Icons.emoji_events_rounded,
+                      size: 18,
+                      color: AppDecorations.onLime(context),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Text(
+                    tr.personalRecordsTitle,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: _PrMetricTile(
+                      label: tr.prMaxWeight,
+                      value: records.maxWeightKg > 0
+                          ? '${_formatKg(records.maxWeightKg)} kg'
+                          : '—',
+                      subtitle: records.maxWeightReps > 0
+                          ? '× ${records.maxWeightReps} reps'
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: _PrMetricTile(
+                      label: tr.prEstimated1Rm,
+                      value: records.bestEstimated1RmKg > 0
+                          ? '${_formatKg(records.bestEstimated1RmKg)} kg'
+                          : '—',
+                      subtitle: records.bestEstimated1RmKg > 0 ? 'Epley' : null,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                children: [
+                  Expanded(
+                    child: _PrMetricTile(
+                      label: tr.prBestSetVolume,
+                      value: records.bestSetVolumeKg > 0
+                          ? '${records.bestSetVolumeKg.round()} kg'
+                          : '—',
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: _PrMetricTile(
+                      label: tr.prBestSessionVolume,
+                      value: records.bestSessionVolumeKg > 0
+                          ? '${records.bestSessionVolumeKg.round()} kg'
+                          : '—',
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (exercise.attribution.trim().isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            exercise.attribution,
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _PrMetricTile extends StatelessWidget {
+  const _PrMetricTile({
+    required this.label,
+    required this.value,
+    this.subtitle,
+  });
+
+  final String label;
+  final String value;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.sm + 4),
+      decoration: AppDecorations.subtleBox(
+        context,
+        color: AppDecorations.progressTrack(context),
+        radius: 12,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w900,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              subtitle!,
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ExerciseHistoryTab extends StatelessWidget {
+  const _ExerciseHistoryTab({
+    required this.sessions,
+    required this.tr,
+  });
+
+  final List<ExerciseHistorySession> sessions;
+  final AppTranslations tr;
+
+  @override
+  Widget build(BuildContext context) {
+    if (sessions.isEmpty) {
+      return EmptyState(
+        title: tr.noExerciseHistoryTitle,
+        message: tr.noExerciseHistoryMsg,
+      );
+    }
+
+    final theme = Theme.of(context);
+    return ListView.separated(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      itemCount: sessions.length,
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+      itemBuilder: (context, index) {
+        final entry = sessions[index];
+        final date = entry.date;
+        final month = tr.shortMonthNames[date.month - 1];
+        final hour = date.hour.toString().padLeft(2, '0');
+        final minute = date.minute.toString().padLeft(2, '0');
+        final dateLabel = '${date.day} $month ${date.year} · $hour:$minute';
+
+        return Container(
+          decoration: AppDecorations.primaryCard(context),
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                entry.session.routineName,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                dateLabel,
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  SizedBox(
+                    width: 54,
+                    child: Text(
+                      tr.setColHeader,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      tr.weightAndRepsColHeader,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    tr.volumeColHeader,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              const Divider(height: 1),
+              ...entry.sets.asMap().entries.map((setEntry) {
+                final set = setEntry.value;
+                final setLabel =
+                    set.isWarmup ? tr.warmupBadge : '${set.setNumber}';
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 54,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            width: 28,
+                            height: 26,
+                            alignment: Alignment.center,
+                            decoration: set.isWarmup
+                                ? AppDecorations.subtleBox(context, radius: 8)
+                                : AppDecorations.limePill(context, radius: 8),
+                            child: Text(
+                              setLabel,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w900,
+                                color: set.isWarmup
+                                    ? theme.colorScheme.onSurface
+                                    : AppDecorations.onLime(context),
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          '${_formatKg(set.weightKg)} kg × ${set.reps}',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurface,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${set.volume.round()} kg',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ExerciseInstructionsTab extends StatelessWidget {
+  const _ExerciseInstructionsTab({
+    required this.instructions,
+    required this.commonMistakes,
+    required this.tr,
+  });
+
+  final List<String> instructions;
+  final List<String> commonMistakes;
+  final AppTranslations tr;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      children: [
+        Container(
+          decoration: AppDecorations.primaryCard(context),
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr.stepByStepTitle,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              ...instructions.asMap().entries.map(
+                    (entry) => Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 26,
+                            height: 26,
+                            alignment: Alignment.center,
+                            decoration:
+                                AppDecorations.limePill(context, radius: 8),
+                            child: Text(
+                              '${entry.key + 1}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w900,
+                                color: AppDecorations.onLime(context),
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Text(
+                              entry.value,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurface,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+            ],
+          ),
+        ),
+        if (commonMistakes.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.lg),
+          Container(
+            decoration: AppDecorations.primaryCard(context),
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr.commonMistakesTitle,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                ...commonMistakes.map((item) => _Bullet(text: item)),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+String _formatKg(double weight) {
+  return weight % 1 == 0
+      ? weight.toStringAsFixed(0)
+      : weight.toStringAsFixed(1);
 }
 
 class _ExerciseThumb extends StatelessWidget {
@@ -245,62 +765,38 @@ class _ExerciseMedia extends StatelessWidget {
     final showLabel = exercise.mediaLabel.trim().isNotEmpty &&
         !exercise.mediaLabel.contains('Miniatura y GIF');
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          children: [
-            Container(
-              height: 220,
+    return Container(
+      decoration: AppDecorations.primaryCard(context, color: Colors.white),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        children: [
+          Container(
+            height: 240,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: ExerciseMediaImage(
+              exercise: exercise,
               width: double.infinity,
-              color: AppColors.primary.withValues(alpha: 0.08),
-              child: ExerciseMediaImage(
-                exercise: exercise,
-                width: double.infinity,
-                height: 220,
-                fit: BoxFit.contain,
-                showAnimation: true,
-              ),
+              height: 240,
+              fit: BoxFit.contain,
+              showAnimation: true,
+              borderRadius: 12,
             ),
-            if (showLabel) ...[
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                exercise.mediaLabel,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _InfoLine extends StatelessWidget {
-  const _InfoLine({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    if (value.trim().isEmpty) {
-      return const SizedBox.shrink();
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-      child: RichText(
-        text: TextSpan(
-          style: Theme.of(context).textTheme.bodyMedium,
-          children: [
-            TextSpan(
-              text: '$label: ',
-              style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+          if (showLabel) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              exercise.mediaLabel,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: AppColors.ink,
+                  ),
             ),
-            TextSpan(text: value),
           ],
-        ),
+        ],
       ),
     );
   }
