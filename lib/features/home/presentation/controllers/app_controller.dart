@@ -15,6 +15,7 @@ import '../../../../core/nutrition/nutrition_engine.dart';
 import '../../../../core/notifications/notification_service.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../core/supabase/supabase_sync_service.dart';
+import '../../../routines/domain/routine_templates.dart';
 import '../../../workout_session/domain/workout_celebration_logic.dart';
 
 final appRepositoryProvider = Provider<AppRepository>((ref) {
@@ -577,6 +578,41 @@ class TrazofitController extends StateNotifier<AppState> {
           .toList(),
     );
     await saveRoutine(copy);
+  }
+
+  Future<Routine> createRoutineFromTemplate(
+    RoutineTemplatePreset template,
+  ) async {
+    final isEnglish =
+        (state.profile?.exerciseLanguage ?? state.deviceLanguage) ==
+            ExerciseCatalogLanguage.english;
+    final routine = buildRoutineFromTemplate(
+      template: template,
+      exercises: state.exercises,
+      routineId: _uuid.v4(),
+      generateEntryId: _uuid.v4,
+      isEnglish: isEnglish,
+    );
+    await saveRoutine(routine);
+    return routine;
+  }
+
+  Future<Routine?> importStructuredRoutine(String rawText) async {
+    final isEnglish =
+        (state.profile?.exerciseLanguage ?? state.deviceLanguage) ==
+            ExerciseCatalogLanguage.english;
+    final routine = parseStructuredRoutineImport(
+      rawText: rawText,
+      exercises: state.exercises,
+      routineId: _uuid.v4(),
+      generateEntryId: _uuid.v4,
+      isEnglish: isEnglish,
+    );
+    if (routine == null) {
+      return null;
+    }
+    await saveRoutine(routine);
+    return routine;
   }
 
   Future<WorkoutSession?> startWorkout(String routineId) async {

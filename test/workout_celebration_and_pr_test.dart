@@ -437,9 +437,11 @@ void main() {
     // Share image captures non-empty PNG via RepaintBoundary
     await tester.tap(find.text('Compartir imagen'));
     await tester.pump();
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 100)),
-    );
+    await tester.runAsync(() async {
+      for (var i = 0; i < 30 && exportedBytes == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    });
     await tester.pump();
     expect(exportedBytes, isNotNull);
     expect(exportedBytes!.length, greaterThan(100));

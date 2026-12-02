@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,8 @@ import '../../../../core/models/app_models.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/exercise_media_image.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
+import '../../../workout_session/presentation/pages/workout_pages.dart';
+import '../../domain/routine_templates.dart';
 
 class RoutinesPage extends ConsumerStatefulWidget {
   const RoutinesPage({super.key});
@@ -47,8 +50,13 @@ class _RoutinesPageState extends ConsumerState<RoutinesPage> {
         title: Text(tr.routinesTitle.toUpperCase()),
         actions: [
           IconButton(
+            tooltip: tr.loadTemplateAction,
+            onPressed: () => _showRoutineTemplatesSheet(context, ref),
+            icon: const Icon(Icons.library_add_outlined),
+          ),
+          IconButton(
             tooltip: tr.newRoutine,
-            onPressed: () => context.push(AppRoutes.newRoutine),
+            onPressed: () => _openRoutineEditor(context),
             icon: const Icon(Icons.add),
           ),
         ],
@@ -67,6 +75,36 @@ class _RoutinesPageState extends ConsumerState<RoutinesPage> {
               hintText: tr.searchRoutineHint,
               onChanged: (value) => setState(() => _query = value),
             ),
+            if (state.bootstrapped && routines.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _showRoutineTemplatesSheet(context, ref),
+                      icon: const Icon(Icons.library_add_outlined, size: 18),
+                      label: Text(
+                        tr.loadTemplateAction,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () => _openRoutineEditor(context),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: Text(
+                        tr.newRoutine,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: AppSpacing.lg),
             if (!state.bootstrapped)
               const _RoutineSkeletonList()
@@ -74,9 +112,21 @@ class _RoutinesPageState extends ConsumerState<RoutinesPage> {
               EmptyState(
                 title: tr.noRoutinesTitle,
                 message: tr.noRoutinesMsg,
-                action: FilledButton(
-                  onPressed: () => context.push(AppRoutes.newRoutine),
-                  child: Text(tr.createRoutine),
+                action: Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () => _showRoutineTemplatesSheet(context, ref),
+                      icon: const Icon(Icons.library_add_outlined, size: 18),
+                      label: Text(tr.loadTemplateAction),
+                    ),
+                    FilledButton(
+                      onPressed: () => _openRoutineEditor(context),
+                      child: Text(tr.createRoutine),
+                    ),
+                  ],
                 ),
               )
             else if (filtered.isEmpty)
@@ -95,13 +145,14 @@ class _RoutinesPageState extends ConsumerState<RoutinesPage> {
   }
 }
 
-class _RoutineListCard extends StatelessWidget {
+class _RoutineListCard extends ConsumerWidget {
   const _RoutineListCard({required this.routine});
 
   final Routine routine;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tr = context.tr;
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
       decoration: _premiumCardDecoration(context),
@@ -109,42 +160,83 @@ class _RoutineListCard extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
-          onTap: () => context.push('/routines/${routine.id}'),
+          onTap: () => _openRoutineDetail(context, routine.id),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: AppDecorations.limePill(context, radius: 14),
-                  child: Icon(
-                    routine.isTemplate ? Icons.auto_awesome : Icons.list_alt,
-                    color: AppDecorations.onLime(context),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        routine.name,
-                        style: Theme.of(context).textTheme.titleMedium,
+                Row(
+                  children: [
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: AppDecorations.limePill(context, radius: 14),
+                      child: Icon(
+                        routine.isTemplate
+                            ? Icons.auto_awesome
+                            : Icons.list_alt,
+                        color: AppDecorations.onLime(context),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        context.tr.isEnglish
-                            ? '${routine.exercises.length} exercises · ${routine.totalSets} sets'
-                            : '${routine.exercises.length} ejercicios · ${routine.totalSets} series',
-                        style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            routine.name,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            tr.isEnglish
+                                ? '${routine.exercises.length} exercises · ${routine.totalSets} sets'
+                                : '${routine.exercises.length} ejercicios · ${routine.totalSets} series',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                    Icon(
+                      Icons.chevron_right,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ],
                 ),
-                Icon(
-                  Icons.chevron_right,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                const SizedBox(height: AppSpacing.md),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 38),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      ),
+                      onPressed: () =>
+                          _openRoutineEditor(context, routineId: routine.id),
+                      icon: const Icon(Icons.edit_outlined, size: 16),
+                      label: Text(tr.editRoutineAction),
+                    ),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 38),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                      ),
+                      onPressed: () async {
+                        unawaited(HapticFeedback.mediumImpact());
+                        final session = await ref
+                            .read(trazofitControllerProvider.notifier)
+                            .startWorkout(routine.id);
+                        if (context.mounted && session != null) {
+                          _openActiveWorkout(context);
+                        }
+                      },
+                      icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                      label: Text(tr.startWorkoutAction),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -152,6 +244,310 @@ class _RoutineListCard extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+void _openRoutineDetail(BuildContext context, String routineId) {
+  if (GoRouter.maybeOf(context) != null) {
+    context.push('/routines/$routineId');
+  } else {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RoutineDetailPage(routineId: routineId),
+      ),
+    );
+  }
+}
+
+void _openRoutineEditor(BuildContext context, {String? routineId}) {
+  if (GoRouter.maybeOf(context) != null) {
+    if (routineId == null) {
+      context.push(AppRoutes.newRoutine);
+    } else {
+      context.push('/routines/$routineId/edit');
+    }
+  } else {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RoutineEditorPage(routineId: routineId),
+      ),
+    );
+  }
+}
+
+void _openActiveWorkout(BuildContext context) {
+  if (GoRouter.maybeOf(context) != null) {
+    context.push(AppRoutes.activeWorkout);
+  } else {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const ActiveWorkoutPage(),
+      ),
+    );
+  }
+}
+
+Future<void> _showRoutineTemplatesSheet(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  final result =
+      await showModalBottomSheet<({Routine routine, bool openEditor})>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (ctx) => const _RoutineTemplatesSheet(),
+  );
+  if (result == null || !context.mounted) return;
+  if (result.openEditor) {
+    _openRoutineEditor(context, routineId: result.routine.id);
+  } else {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(context.tr.templateCreatedBanner(result.routine.name)),
+      ),
+    );
+  }
+}
+
+class _RoutineTemplatesSheet extends ConsumerStatefulWidget {
+  const _RoutineTemplatesSheet();
+
+  @override
+  ConsumerState<_RoutineTemplatesSheet> createState() =>
+      _RoutineTemplatesSheetState();
+}
+
+class _RoutineTemplatesSheetState
+    extends ConsumerState<_RoutineTemplatesSheet> {
+  int _selectedTab = 0;
+  final _importController = TextEditingController();
+  String? _importError;
+
+  @override
+  void dispose() {
+    _importController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = context.tr;
+    final state = ref.watch(trazofitControllerProvider);
+    final language = state.profile?.exerciseLanguage.code ??
+        state.deviceLanguage.code;
+    final theme = Theme.of(context);
+
+    return FractionallySizedBox(
+      heightFactor: 0.86,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          0,
+          AppSpacing.lg,
+          MediaQuery.of(context).viewInsets.bottom + AppSpacing.lg,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              tr.templatesSheetTitle,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              tr.templatesSubtitle,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              children: [
+                Expanded(
+                  child: ChoiceChip(
+                    label: Center(child: Text(tr.templatesTabLabel)),
+                    selected: _selectedTab == 0,
+                    onSelected: (_) => setState(() => _selectedTab = 0),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: ChoiceChip(
+                    label: Center(child: Text(tr.importBlockTabLabel)),
+                    selected: _selectedTab == 1,
+                    onSelected: (_) => setState(() => _selectedTab = 1),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Expanded(
+              child: _selectedTab == 0
+                  ? ListView.separated(
+                      itemCount: starterRoutineTemplates.length,
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: AppSpacing.md),
+                      itemBuilder: (ctx, index) {
+                        final template = starterRoutineTemplates[index];
+                        final previewNames = template.slots
+                            .map((slot) {
+                              final id = resolveExerciseIdForTemplate(
+                                state.exercises,
+                                slot.preferredNames,
+                                fallbackGroup: slot.fallbackGroup,
+                              );
+                              final match = state.exercises
+                                  .where((ex) => ex.id == id)
+                                  .firstOrNull;
+                              return match?.nameForLanguage(language) ?? '';
+                            })
+                            .where((name) => name.isNotEmpty)
+                            .toList();
+
+                        return Container(
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          decoration: _premiumCardDecoration(ctx),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: AppDecorations.limePill(
+                                  ctx,
+                                  radius: 8,
+                                ),
+                                child: Text(
+                                  template.tag(isEnglish: tr.isEnglish),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppDecorations.onLime(ctx),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              Text(
+                                template.name(isEnglish: tr.isEnglish),
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                template.notes(isEnglish: tr.isEnglish),
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              if (previewNames.isNotEmpty) ...[
+                                const SizedBox(height: AppSpacing.sm),
+                                Text(
+                                  previewNames.join(' · '),
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: AppSpacing.md),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      onPressed: () => _createTemplate(
+                                        template,
+                                        openEditor: false,
+                                      ),
+                                      child: Text(tr.addTemplateNow),
+                                    ),
+                                  ),
+                                  const SizedBox(width: AppSpacing.sm),
+                                  Expanded(
+                                    flex: 2,
+                                    child: FilledButton.icon(
+                                      onPressed: () => _createTemplate(
+                                        template,
+                                        openEditor: true,
+                                      ),
+                                      icon: const Icon(
+                                        Icons.edit_outlined,
+                                        size: 16,
+                                      ),
+                                      label: Text(tr.useAndEditTemplate),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    )
+                  : ListView(
+                      children: [
+                        Text(
+                          tr.importBlockHelper,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        TextField(
+                          controller: _importController,
+                          minLines: 6,
+                          maxLines: 10,
+                          decoration: InputDecoration(
+                            hintText: tr.importBlockHint,
+                            errorText: _importError,
+                            alignLabelWithHint: true,
+                          ),
+                          onChanged: (_) {
+                            if (_importError != null) {
+                              setState(() => _importError = null);
+                            }
+                          },
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        FilledButton.icon(
+                          onPressed: _importStructured,
+                          icon: const Icon(Icons.download_done_rounded),
+                          label: Text(tr.importRoutineAction),
+                        ),
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _createTemplate(
+    RoutineTemplatePreset template, {
+    required bool openEditor,
+  }) async {
+    unawaited(HapticFeedback.selectionClick());
+    final created = await ref
+        .read(trazofitControllerProvider.notifier)
+        .createRoutineFromTemplate(template);
+    if (!mounted) return;
+    Navigator.of(context).pop((routine: created, openEditor: openEditor));
+  }
+
+  Future<void> _importStructured() async {
+    final created = await ref
+        .read(trazofitControllerProvider.notifier)
+        .importStructuredRoutine(_importController.text);
+    if (!mounted) return;
+    if (created == null) {
+      setState(() => _importError = context.tr.importRoutineError);
+      return;
+    }
+    Navigator.of(context).pop((routine: created, openEditor: true));
   }
 }
 
@@ -190,12 +586,12 @@ class RoutineDetailPage extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: tr.edit,
-            onPressed: () => context.push('/routines/${routine.id}/edit'),
+            onPressed: () => _openRoutineEditor(context, routineId: routine.id),
             icon: const Icon(Icons.edit_outlined),
           ),
           PopupMenuButton<String>(
             onSelected: (value) async {
-              await HapticFeedback.selectionClick();
+              unawaited(HapticFeedback.selectionClick());
               if (value == 'duplicate') {
                 await controller.duplicateRoutine(routine.id);
                 if (context.mounted) context.pop();
@@ -232,10 +628,10 @@ class RoutineDetailPage extends ConsumerWidget {
             const SizedBox(height: AppSpacing.lg),
             FilledButton.icon(
               onPressed: () async {
-                await HapticFeedback.mediumImpact();
+                unawaited(HapticFeedback.mediumImpact());
                 final session = await controller.startWorkout(routine.id);
                 if (context.mounted && session != null) {
-                  context.push(AppRoutes.activeWorkout);
+                  _openActiveWorkout(context);
                 }
               },
               icon: const Icon(Icons.play_arrow),
@@ -707,7 +1103,7 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
   }
 
   Future<void> _save() async {
-    await HapticFeedback.mediumImpact();
+    unawaited(HapticFeedback.mediumImpact());
     final existing = widget.routineId == null
         ? null
         : ref
@@ -722,7 +1118,12 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
       updatedAt: DateTime.now(),
     );
     await ref.read(trazofitControllerProvider.notifier).saveRoutine(routine);
-    if (mounted) context.go('/routines/${routine.id}');
+    if (!mounted) return;
+    if (GoRouter.maybeOf(context) != null) {
+      context.go('/routines/${routine.id}');
+    } else {
+      Navigator.of(context).pop();
+    }
   }
 }
 
@@ -2238,7 +2639,18 @@ class _BackArrow extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton(
       icon: const Icon(Icons.arrow_back),
-      onPressed: () => context.canPop() ? context.pop() : context.go(fallback),
+      onPressed: () {
+        final router = GoRouter.maybeOf(context);
+        if (router != null) {
+          if (router.canPop()) {
+            router.pop();
+          } else {
+            router.go(fallback);
+          }
+          return;
+        }
+        Navigator.of(context).maybePop();
+      },
     );
   }
 }

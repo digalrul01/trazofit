@@ -796,6 +796,39 @@ class AppTranslations {
       ? 'Suggestion: +$incrementReps rep'
       : 'Sugerencia: +$incrementReps rep';
 
+  // --- Starter Routine Templates & Quick Card Actions ---
+  String get loadTemplateAction =>
+      isEnglish ? 'Load template' : 'Cargar plantilla';
+  String get templatesSheetTitle =>
+      isEnglish ? 'Routine templates & import' : 'Plantillas e importación';
+  String get templatesTabLabel => isEnglish ? 'Templates' : 'Plantillas';
+  String get importBlockTabLabel =>
+      isEnglish ? 'Import block' : 'Importar bloque';
+  String get templatesSubtitle => isEnglish
+      ? 'Choose a starter strength template or paste a structured block. Every created routine is fully editable.'
+      : 'Elige una plantilla base de fuerza o pega un bloque estructurado. Podrás editar la rutina por completo.';
+  String get useAndEditTemplate =>
+      isEnglish ? 'Load & edit' : 'Cargar y editar';
+  String get addTemplateNow => isEnglish ? 'Add' : 'Añadir';
+  String get importBlockHelper => isEnglish
+      ? 'Optional title on line 1, then one exercise per line: Exercise | SetsxReps | Rest'
+      : 'Título opcional en la 1.ª línea y un ejercicio por línea: Ejercicio | SeriesxReps | Descanso';
+  String get importBlockHint => isEnglish
+      ? 'Upper Strength\nBarbell bench press | 4x6-8 | 150s\nBarbell bent over row | 4x8 | 120s'
+      : 'Torso Fuerza\nPress de banca con barra | 4x6-8 | 150s\nRemo con barra | 4x8 | 120s';
+  String get importRoutineAction =>
+      isEnglish ? 'Import routine' : 'Importar rutina';
+  String get importRoutineError => isEnglish
+      ? 'No matching exercises found. Check the exercise names and try again.'
+      : 'No se reconocieron ejercicios del catálogo. Revisa los nombres e inténtalo de nuevo.';
+  String get editRoutineAction =>
+      isEnglish ? 'Edit routine' : 'Editar rutina';
+  String get startWorkoutAction =>
+      isEnglish ? 'Start workout' : 'Empezar entrenamiento';
+  String templateCreatedBanner(String name) => isEnglish
+      ? 'Routine "$name" created and ready to edit.'
+      : 'Rutina "$name" creada y lista para editar.';
+
   String foodScoringModeName(FoodScoringMode mode) => switch (mode) {
         FoodScoringMode.normal => foodQualityModeNormal,
         FoodScoringMode.fitness => foodQualityModeFitness,
