@@ -829,6 +829,38 @@ class AppTranslations {
       ? 'Routine "$name" created and ready to edit.'
       : 'Rutina "$name" creada y lista para editar.';
 
+  // --- Weekly Muscle Heatmap ---
+  String get muscleHeatLow => isEnglish ? 'Low' : 'Baja';
+  String get muscleHeatMedium => isEnglish ? 'Medium' : 'Media';
+  String get muscleHeatHigh => isEnglish ? 'High' : 'Alta';
+  String get weeklyMuscleHeatmapTitle => isEnglish
+      ? 'Weekly muscle heatmap (7 days)'
+      : 'Mapa muscular semanal (7 días)';
+  String get weeklyMuscleHeatmapEmpty => isEnglish
+      ? 'Complete a workout in the last 7 days to see your weekly muscle load.'
+      : 'Completa un entrenamiento en los últimos 7 días para ver tu carga muscular semanal.';
+  String get topMusclesThisWeek =>
+      isEnglish ? 'Most worked' : 'Más trabajados';
+  String get unstimulatedMusclesThisWeek =>
+      isEnglish ? 'No stimulus (7d)' : 'Sin estímulo (7d)';
+  String effectiveSetsCountLabel(int count) => isEnglish
+      ? '$count ${count == 1 ? 'set' : 'sets'}'
+      : '$count ${count == 1 ? 'serie' : 'series'}';
+  String muscleGroupLocalized(MuscleGroup group) {
+    return switch (group) {
+      MuscleGroup.chest => isEnglish ? 'Chest' : 'Pectorales',
+      MuscleGroup.back => isEnglish ? 'Back' : 'Espalda',
+      MuscleGroup.shoulders => isEnglish ? 'Shoulders' : 'Hombros',
+      MuscleGroup.legs => isEnglish ? 'Legs' : 'Piernas',
+      MuscleGroup.biceps => isEnglish ? 'Biceps' : 'Bíceps',
+      MuscleGroup.triceps => isEnglish ? 'Triceps' : 'Tríceps',
+      MuscleGroup.core => isEnglish ? 'Core' : 'Abdomen',
+      MuscleGroup.calves => isEnglish ? 'Calves' : 'Gemelos',
+      MuscleGroup.arms => isEnglish ? 'Arms' : 'Brazos',
+      MuscleGroup.fullBody => 'Full body',
+    };
+  }
+
   String foodScoringModeName(FoodScoringMode mode) => switch (mode) {
         FoodScoringMode.normal => foodQualityModeNormal,
         FoodScoringMode.fitness => foodQualityModeFitness,

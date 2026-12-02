@@ -7,6 +7,9 @@ import '../../app/theme/app_theme.dart';
 import '../localization/app_translations.dart';
 import '../models/app_models.dart';
 
+/// Weekly workload intensity bucket for anatomical muscle heatmap rendering.
+enum MuscleHeatLevel { none, low, medium, high }
+
 /// Deep-projection and joint overlay region IDs rendered with dashed strokes
 /// and hidden (`fill="none" stroke="none"`) when inactive so surface anatomy
 /// stays crisp.
@@ -654,13 +657,60 @@ String applyMuscleMapColors({
   return svg;
 }
 
+/// Replaces SVG fill/stroke placeholders using a 3-tier lime heatmap intensity
+/// scale ([MuscleHeatLevel.low], [MuscleHeatLevel.medium],
+/// [MuscleHeatLevel.high]) for light and dark themes.
+String applyMuscleHeatmapColors({
+  required String svgTemplate,
+  required Map<String, MuscleHeatLevel> heatmapLevels,
+  required bool isDark,
+}) {
+  final lowHex = isDark ? '#3B5212' : '#E4FCAD';
+  final mediumHex = isDark ? '#6FA31D' : '#CEFA6E';
+  const highHex = '#B4F72E';
+  final inactiveHex = isDark ? '#242424' : '#E5E2D9';
+  final silhouetteFill = isDark ? '#141414' : '#F7F4EB';
+  final silhouetteStroke = isDark ? '#424242' : '#111111';
+  final muscleStroke = isDark ? '#424242' : '#111111';
+
+  var svg = svgTemplate
+      .replaceAll('#SILHOUETTE_FILL', silhouetteFill)
+      .replaceAll('#SILHOUETTE_STROKE', silhouetteStroke)
+      .replaceAll('#MUSCLE_STROKE', muscleStroke);
+
+  for (final id in allMuscleSvgIds) {
+    final tokenSuffix = _svgTokenSuffix(id);
+    final fillToken = '#M_$tokenSuffix';
+    final level = heatmapLevels[id] ?? MuscleHeatLevel.none;
+    final isDeep = deepMuscleSvgIds.contains(id);
+
+    final String colorHex = switch (level) {
+      MuscleHeatLevel.low => lowHex,
+      MuscleHeatLevel.medium => mediumHex,
+      MuscleHeatLevel.high => highHex,
+      MuscleHeatLevel.none => isDeep ? 'none' : inactiveHex,
+    };
+    svg = svg.replaceAll(fillToken, colorHex);
+
+    if (isDeep) {
+      final strokeToken = '#S_$tokenSuffix';
+      svg = svg.replaceAll(
+        strokeToken,
+        level == MuscleHeatLevel.none ? 'none' : muscleStroke,
+      );
+    }
+  }
+  return svg;
+}
+
 /// Reusable neobrutalist side-by-side anatomical front & back SVG muscle map.
 class MuscleMapWidget extends StatefulWidget {
   const MuscleMapWidget({
     super.key,
-    required this.primaryMuscles,
+    this.primaryMuscles = const [],
     this.secondaryMuscles = const [],
     this.fallbackMuscleGroup,
+    this.heatmapLevels,
     this.height = 175,
     this.showLegend = true,
     this.showViewLabels = true,
@@ -669,6 +719,7 @@ class MuscleMapWidget extends StatefulWidget {
   final List<String> primaryMuscles;
   final List<String> secondaryMuscles;
   final MuscleGroup? fallbackMuscleGroup;
+  final Map<String, MuscleHeatLevel>? heatmapLevels;
   final double height;
   final bool showLegend;
   final bool showViewLabels;
@@ -718,13 +769,6 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
     final isDark = AppDecorations.isDark(context);
     final tr = context.tr;
 
-    final primaryIds = mapMuscleNamesToSvgIds(
-      widget.primaryMuscles,
-      fallbackGroup: widget.fallbackMuscleGroup,
-    );
-    final rawSecondaryIds = mapMuscleNamesToSvgIds(widget.secondaryMuscles);
-    final secondaryIds = rawSecondaryIds.difference(primaryIds);
-
     final templates = _templates;
     if (templates == null) {
       return SizedBox(
@@ -732,21 +776,49 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
       );
     }
 
-    final frontSvg = applyMuscleMapColors(
-      svgTemplate: templates.front,
-      primaryIds: primaryIds,
-      secondaryIds: secondaryIds,
-      isDark: isDark,
-    );
-    final backSvg = applyMuscleMapColors(
-      svgTemplate: templates.back,
-      primaryIds: primaryIds,
-      secondaryIds: secondaryIds,
-      isDark: isDark,
-    );
+    final heatmap = widget.heatmapLevels;
+    final isHeatmap = heatmap != null;
+
+    final String frontSvg;
+    final String backSvg;
+    if (isHeatmap) {
+      frontSvg = applyMuscleHeatmapColors(
+        svgTemplate: templates.front,
+        heatmapLevels: heatmap,
+        isDark: isDark,
+      );
+      backSvg = applyMuscleHeatmapColors(
+        svgTemplate: templates.back,
+        heatmapLevels: heatmap,
+        isDark: isDark,
+      );
+    } else {
+      final primaryIds = mapMuscleNamesToSvgIds(
+        widget.primaryMuscles,
+        fallbackGroup: widget.fallbackMuscleGroup,
+      );
+      final rawSecondaryIds = mapMuscleNamesToSvgIds(widget.secondaryMuscles);
+      final secondaryIds = rawSecondaryIds.difference(primaryIds);
+      frontSvg = applyMuscleMapColors(
+        svgTemplate: templates.front,
+        primaryIds: primaryIds,
+        secondaryIds: secondaryIds,
+        isDark: isDark,
+      );
+      backSvg = applyMuscleMapColors(
+        svgTemplate: templates.back,
+        primaryIds: primaryIds,
+        secondaryIds: secondaryIds,
+        isDark: isDark,
+      );
+    }
 
     final secondaryColor =
         isDark ? const Color(0xFF4D6B14) : const Color(0xFFD9F99D);
+    final heatLowColor =
+        isDark ? const Color(0xFF3B5212) : const Color(0xFFE4FCAD);
+    final heatMediumColor =
+        isDark ? const Color(0xFF6FA31D) : const Color(0xFFCEFA6E);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -812,18 +884,36 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
             spacing: 14,
             runSpacing: 4,
             alignment: WrapAlignment.center,
-            children: [
-              _LegendDot(
-                color: AppColors.primary,
-                label: tr.muscleLegendPrimary,
-                isDark: isDark,
-              ),
-              _LegendDot(
-                color: secondaryColor,
-                label: tr.muscleLegendSecondary,
-                isDark: isDark,
-              ),
-            ],
+            children: isHeatmap
+                ? [
+                    _LegendDot(
+                      color: heatLowColor,
+                      label: tr.muscleHeatLow,
+                      isDark: isDark,
+                    ),
+                    _LegendDot(
+                      color: heatMediumColor,
+                      label: tr.muscleHeatMedium,
+                      isDark: isDark,
+                    ),
+                    _LegendDot(
+                      color: AppColors.primary,
+                      label: tr.muscleHeatHigh,
+                      isDark: isDark,
+                    ),
+                  ]
+                : [
+                    _LegendDot(
+                      color: AppColors.primary,
+                      label: tr.muscleLegendPrimary,
+                      isDark: isDark,
+                    ),
+                    _LegendDot(
+                      color: secondaryColor,
+                      label: tr.muscleLegendSecondary,
+                      isDark: isDark,
+                    ),
+                  ],
           ),
         ],
       ],

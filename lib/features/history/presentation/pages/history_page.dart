@@ -12,6 +12,8 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../core/ble/okok_scale_service.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
+import '../../../../core/widgets/muscle_map_widget.dart';
+import '../../../../core/workout/muscle_heatmap_logic.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 import '../../../workout_session/domain/workout_celebration_logic.dart';
@@ -142,6 +144,11 @@ class _WorkoutsHistoryView extends ConsumerWidget {
           const SizedBox(height: AppSpacing.md),
         ],
         WorkoutConsistencyHeatMap(sessions: sessions),
+        const SizedBox(height: AppSpacing.md),
+        WeeklyMuscleHeatmapCard(
+          sessions: sessions,
+          exercises: state.exercises,
+        ),
         const SizedBox(height: AppSpacing.xl),
         if (sessions.isEmpty)
           EmptyState(
@@ -506,6 +513,156 @@ class _MonthHeatMapBlock extends StatelessWidget {
           );
         },
         child: box,
+      ),
+    );
+  }
+}
+
+/// Tarjeta neobrutalista de mapa de calor muscular semanal (últimos 7 días)
+class WeeklyMuscleHeatmapCard extends StatelessWidget {
+  const WeeklyMuscleHeatmapCard({
+    super.key,
+    required this.sessions,
+    required this.exercises,
+    this.referenceDate,
+  });
+
+  final List<WorkoutSession> sessions;
+  final List<Exercise> exercises;
+  final DateTime? referenceDate;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tr = context.tr;
+    final result = calculateWeeklyMuscleHeatmap(
+      sessions,
+      exercises: exercises,
+      now: referenceDate,
+    );
+
+    return Container(
+      decoration: AppDecorations.primaryCard(context),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tr.weeklyMuscleHeatmapTitle,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: result.hasData
+                    ? AppDecorations.limePill(context, radius: 999)
+                    : AppDecorations.subtleBox(
+                        context,
+                        color: AppDecorations.progressTrack(context),
+                        radius: 999,
+                      ),
+                child: Text(
+                  tr.effectiveSetsCountLabel(result.effectiveSetsCount),
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: result.hasData
+                        ? AppDecorations.onLime(context)
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          MuscleMapWidget(
+            heatmapLevels: result.regionLevels,
+            height: 165,
+            showLegend: true,
+            showViewLabels: true,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          if (!result.hasData)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpacing.sm + 2),
+              decoration: AppDecorations.subtleBox(
+                context,
+                color: AppDecorations.progressTrack(context),
+                radius: 12,
+              ),
+              child: Text(
+                tr.weeklyMuscleHeatmapEmpty,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            )
+          else ...[
+            if (result.topGroups.isNotEmpty) ...[
+              Text(
+                tr.topMusclesThisWeek,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: 6,
+                children: result.topGroups.map((summary) {
+                  final eqLabel = summary.equivalentSets.truncateToDouble() ==
+                          summary.equivalentSets
+                      ? summary.equivalentSets.toStringAsFixed(0)
+                      : summary.equivalentSets.toStringAsFixed(1);
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: AppDecorations.subtleBox(
+                      context,
+                      color: AppDecorations.progressTrack(context),
+                      radius: 10,
+                    ),
+                    child: Text(
+                      '${tr.muscleGroupLocalized(summary.group)} · $eqLabel',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+            if (result.underworkedGroups.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                '${tr.unstimulatedMusclesThisWeek}: ${result.underworkedGroups.take(4).map(tr.muscleGroupLocalized).join(', ')}${result.underworkedGroups.length > 4 ? '…' : ''}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ],
+        ],
       ),
     );
   }
