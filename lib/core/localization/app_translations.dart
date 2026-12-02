@@ -1115,6 +1115,25 @@ class AppTranslations {
   String get barcodeCacheSavedLocalOnlySnack => isEnglish
       ? 'Saved locally. It will sync once cloud cache is available.'
       : 'Guardado en caché local para este dispositivo.';
+  String lookingUpBarcode(String code) =>
+      isEnglish ? 'Looking up $code...' : 'Buscando $code...';
+  String barcodeNotFoundNotice(String code) => isEnglish
+      ? 'Barcode $code not found in cache or Open Food Facts. Try manual entry.'
+      : 'No hemos encontrado $code en caché ni en Open Food Facts. Prueba con entrada manual.';
+  String get barcodeLookupErrorNotice => isEnglish
+      ? 'Could not look up that barcode. Try again.'
+      : 'No se pudo consultar la base de datos. Inténtalo otra vez.';
+  String get pointAtBarcodeTitle =>
+      isEnglish ? 'Point at a barcode' : 'Apunta al código de barras';
+  String get createManualFoodAction =>
+      isEnglish ? 'Create product manually' : 'Crear producto manual';
+
+  // --- Bodyweight Workout UI ---
+  String get bodyweightBadge => isEnglish ? 'BW' : 'PC';
+  String get addBallastAction =>
+      isEnglish ? 'Add added weight (kg)' : 'Añadir lastre (kg)';
+  String get useBodyweightOnlyAction =>
+      isEnglish ? 'Use bodyweight only' : 'Usar solo peso corporal';
 
   // --- Monthly Report & Home Popup ---
   String get monthlyReportTitle =>

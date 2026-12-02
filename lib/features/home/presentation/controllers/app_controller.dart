@@ -881,6 +881,35 @@ class TrazofitController extends StateNotifier<AppState> {
     await _persist();
   }
 
+  Future<void> setWorkoutExerciseWeighted({
+    required String exerciseId,
+    required bool weighted,
+  }) async {
+    final session = state.activeSession;
+    if (session == null) return;
+    final nextWeighted = {...session.weightedExerciseIds};
+    var nextSets = session.sets;
+    if (weighted) {
+      nextWeighted.add(exerciseId);
+    } else {
+      nextWeighted.remove(exerciseId);
+      nextSets = session.sets
+          .map(
+            (set) => set.exerciseId == exerciseId
+                ? set.copyWith(weightKg: 0)
+                : set,
+          )
+          .toList();
+    }
+    state = state.copyWith(
+      activeSession: session.copyWith(
+        weightedExerciseIds: nextWeighted.toList(),
+        sets: nextSets,
+      ),
+    );
+    await _persist();
+  }
+
   Future<void> reorderWorkoutExercises(List<String> orderedExerciseIds) async {
     final session = state.activeSession;
     if (session == null) return;

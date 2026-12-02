@@ -23,35 +23,101 @@ import '../../data/open_food_facts_service.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 import '../widgets/food_quality_card.dart';
 
+/// Creates the default [MobileScannerController] configured for food barcodes.
+MobileScannerController createFoodScannerController() {
+  return MobileScannerController(
+    detectionSpeed: DetectionSpeed.noDuplicates,
+    formats: const [
+      BarcodeFormat.ean13,
+      BarcodeFormat.ean8,
+      BarcodeFormat.upcA,
+      BarcodeFormat.upcE,
+      BarcodeFormat.code128,
+    ],
+  );
+}
+
 class FoodScannerPage extends ConsumerStatefulWidget {
   const FoodScannerPage({
     super.key,
     this.rateOnly = false,
     this.returnProduct = false,
+    this.scannerController,
+    this.scannerBuilder,
   });
 
   final bool rateOnly;
   final bool returnProduct;
+  final MobileScannerController? scannerController;
+  final Widget Function(
+    BuildContext context,
+    MobileScannerController controller,
+    Future<void> Function(BarcodeCapture) onDetect,
+  )? scannerBuilder;
 
   @override
   ConsumerState<FoodScannerPage> createState() => _FoodScannerPageState();
 }
 
 class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
-  final _scanner = MobileScannerController(
-    formats: const [BarcodeFormat.ean13, BarcodeFormat.ean8, BarcodeFormat.upcA],
-  );
-  bool _busy = false;
+  late final MobileScannerController _scanner;
+  late final bool _ownsScannerController;
+  bool _isHandlingBarcode = false;
+  bool _lastLookupFailed = false;
+  bool _didPauseScanner = false;
   String? _message;
 
   @override
+  void initState() {
+    super.initState();
+    _ownsScannerController = widget.scannerController == null;
+    _scanner = widget.scannerController ?? createFoodScannerController();
+  }
+
+  @override
   void dispose() {
-    _scanner.dispose();
+    if (_ownsScannerController) {
+      _scanner.dispose();
+    }
     super.dispose();
+  }
+
+  Future<void> _safePauseScanner() async {
+    if (!_scanner.value.isRunning) {
+      _didPauseScanner = false;
+      return;
+    }
+    try {
+      await _scanner.pause();
+      _didPauseScanner = true;
+    } catch (_) {
+      _didPauseScanner = false;
+    }
+  }
+
+  Future<void> _safeResumeScanner() async {
+    if (!mounted || !_didPauseScanner || _scanner.value.isRunning) {
+      _didPauseScanner = false;
+      return;
+    }
+    _didPauseScanner = false;
+    try {
+      await _scanner.start();
+    } catch (_) {
+      // Ignore camera lifecycle errors when headless or unavailable.
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final tr = ref.watch(appTranslationsProvider);
+    final scannerWidget = widget.scannerBuilder != null
+        ? widget.scannerBuilder!(context, _scanner, _onDetect)
+        : MobileScanner(
+            controller: _scanner,
+            onDetect: _onDetect,
+          );
+
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -67,15 +133,12 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
           },
         ),
         title: Text(widget.rateOnly
-            ? context.tr.rateProduct
-            : (context.tr.isEnglish ? 'Scan food' : 'Escanear alimento')),
+            ? tr.rateProduct
+            : (tr.isEnglish ? 'Scan food' : 'Escanear alimento')),
       ),
       body: Stack(
         children: [
-          MobileScanner(
-            controller: _scanner,
-            onDetect: _onDetect,
-          ),
+          scannerWidget,
           Positioned.fill(
             child: IgnorePointer(
               child: Container(
@@ -99,7 +162,10 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
               height: 180,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Colors.white, width: 3),
+                border: Border.all(
+                  color: _isHandlingBarcode ? AppColors.primary : Colors.white,
+                  width: 3,
+                ),
               ),
             ),
           ),
@@ -112,34 +178,57 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(AppRadius.lg),
+                border: Border.all(color: AppColors.ink, width: 2),
+                boxShadow: const [
+                  BoxShadow(color: AppColors.ink, offset: Offset(4, 4)),
+                ],
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    widget.rateOnly
-                        ? context.tr.rateProduct
-                        : 'Apunta al código de barras',
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                    widget.rateOnly ? tr.rateProduct : tr.pointAtBarcodeTitle,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.ink,
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Text(
                     _message ??
                         (widget.rateOnly
-                            ? context.tr.rateScannerHint
-                            : context.tr.scannerLookupHint),
+                            ? tr.rateScannerHint
+                            : tr.scannerLookupHint),
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: _lastLookupFailed
+                              ? AppColors.error
+                              : AppColors.ink,
+                          fontWeight: _lastLookupFailed || _isHandlingBarcode
+                              ? FontWeight.w700
+                              : null,
+                        ),
                   ),
-                  if (_busy) ...[
+                  if (_isHandlingBarcode) ...[
                     const SizedBox(height: AppSpacing.md),
                     const LinearProgressIndicator(),
                   ],
                   const SizedBox(height: AppSpacing.sm),
                   TextButton.icon(
-                    onPressed: () => context.push(AppRoutes.newFoodProduct),
+                    onPressed: () async {
+                      await context.push(AppRoutes.newFoodProduct);
+                      if (mounted) {
+                        setState(() {
+                          _isHandlingBarcode = false;
+                          _lastLookupFailed = false;
+                          _message = null;
+                        });
+                        await _safeResumeScanner();
+                      }
+                    },
                     icon: const Icon(Icons.add_a_photo_outlined),
-                    label: const Text('Crear producto manual'),
+                    label: Text(tr.createManualFoodAction),
                   ),
                 ],
               ),
@@ -151,52 +240,70 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
   }
 
   Future<void> _onDetect(BarcodeCapture capture) async {
-    if (_busy) {
+    if (_isHandlingBarcode) {
       return;
     }
     final barcode = capture.barcodes
-        .map((item) => item.rawValue)
-        .whereType<String>()
+        .map((item) => item.rawValue?.trim() ?? '')
+        .where((value) => value.isNotEmpty)
         .firstOrNull;
-    if (barcode == null || barcode.trim().isEmpty) {
+    if (barcode == null) {
       return;
     }
+    final tr = ref.read(appTranslationsProvider);
     setState(() {
-      _busy = true;
-      _message = 'Buscando $barcode...';
+      _isHandlingBarcode = true;
+      _lastLookupFailed = false;
+      _message = tr.lookingUpBarcode(barcode);
     });
-    await HapticFeedback.selectionClick();
-    await _scanner.stop();
+    unawaited(HapticFeedback.selectionClick());
+    await _safePauseScanner();
     try {
       final lookup =
           await ref.read(barcodeCacheServiceProvider).lookupByBarcode(barcode);
-      final product = lookup?.product;
       if (!mounted) return;
+      final product = lookup?.product;
       if (lookup == null || product == null) {
+        final notFoundMessage = tr.barcodeNotFoundNotice(barcode);
         setState(() {
-          _busy = false;
-          _message = 'No hemos encontrado ese alimento. Prueba con búsqueda manual.';
+          _isHandlingBarcode = false;
+          _lastLookupFailed = true;
+          _message = notFoundMessage;
         });
-        await _scanner.start();
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(notFoundMessage)));
+        await _safeResumeScanner();
         return;
       }
-      await HapticFeedback.mediumImpact();
-      if (mounted) {
-        if (widget.returnProduct) {
-          Navigator.of(context).pop<FoodProduct>(product);
-        } else if (widget.rateOnly) {
-          await _showRateProductSheet(lookup);
-        } else {
-          context.push(AppRoutes.foodLog, extra: lookup);
-        }
+
+      unawaited(HapticFeedback.mediumImpact());
+      if (widget.returnProduct) {
+        Navigator.of(context).pop<FoodProduct>(product);
+        return;
       }
+
+      if (widget.rateOnly) {
+        await _showRateProductSheet(lookup);
+      } else {
+        await context.push(AppRoutes.foodLog, extra: lookup);
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _isHandlingBarcode = false;
+        _lastLookupFailed = false;
+        _message = null;
+      });
+      await _safeResumeScanner();
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _busy = false;
-        _message = 'No se pudo consultar la base de datos. Inténtalo otra vez.';
+        _isHandlingBarcode = false;
+        _lastLookupFailed = true;
+        _message = tr.barcodeLookupErrorNotice;
       });
-      await _scanner.start();
+      await _safeResumeScanner();
     }
   }
 
@@ -336,10 +443,11 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
 
     if (mounted) {
       setState(() {
-        _busy = false;
+        _isHandlingBarcode = false;
+        _lastLookupFailed = false;
         _message = null;
       });
-      await _scanner.start();
+      await _safeResumeScanner();
     }
   }
 }

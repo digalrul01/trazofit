@@ -502,6 +502,19 @@ class Exercise {
 
   bool get hasRemoteAnimation => animationUrl.trim().isNotEmpty;
 
+  /// True for bodyweight exercises where external load (`kg`) is hidden by
+  /// default unless optional ballast is enabled during the workout.
+  bool get isBodyweight {
+    if (type == ExerciseType.bodyweight) return true;
+    final eq = equipment.trim().toLowerCase();
+    return eq.contains('peso corporal') ||
+        eq.contains('bodyweight') ||
+        eq.contains('body weight') ||
+        eq.contains('sin equipo') ||
+        eq == 'none' ||
+        eq == 'ninguno';
+  }
+
   static const String mediaBaseUrl =
       'https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/';
 
@@ -895,6 +908,7 @@ class WorkoutSession {
     this.privacy = WorkoutPrivacy.privateOnly,
     this.personalRecords = const [],
     this.exerciseRepRanges = const {},
+    this.weightedExerciseIds = const [],
   });
 
   final String id;
@@ -909,6 +923,7 @@ class WorkoutSession {
   final WorkoutPrivacy privacy;
   final List<PersonalRecord> personalRecords;
   final Map<String, WorkoutRepRange> exerciseRepRanges;
+  final List<String> weightedExerciseIds;
 
   bool get isCompleted => completedAt != null;
 
@@ -940,6 +955,7 @@ class WorkoutSession {
     WorkoutPrivacy? privacy,
     List<PersonalRecord>? personalRecords,
     Map<String, WorkoutRepRange>? exerciseRepRanges,
+    List<String>? weightedExerciseIds,
   }) {
     return WorkoutSession(
       id: id ?? this.id,
@@ -954,6 +970,7 @@ class WorkoutSession {
       privacy: privacy ?? this.privacy,
       personalRecords: personalRecords ?? this.personalRecords,
       exerciseRepRanges: exerciseRepRanges ?? this.exerciseRepRanges,
+      weightedExerciseIds: weightedExerciseIds ?? this.weightedExerciseIds,
     );
   }
 
@@ -973,6 +990,7 @@ class WorkoutSession {
       'exerciseRepRanges': exerciseRepRanges.map(
         (key, value) => MapEntry(key, value.toJson()),
       ),
+      'weightedExerciseIds': weightedExerciseIds,
     };
   }
 
@@ -1009,6 +1027,9 @@ class WorkoutSession {
           .map((item) => PersonalRecord.fromJson(Map<String, dynamic>.from(item)))
           .toList(),
       exerciseRepRanges: parsedRanges,
+      weightedExerciseIds: (json['weightedExerciseIds'] as List? ?? const [])
+          .map((item) => item.toString())
+          .toList(),
     );
   }
 }

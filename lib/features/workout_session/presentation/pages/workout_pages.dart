@@ -58,34 +58,11 @@ class _StartWorkoutPageState extends ConsumerState<StartWorkoutPage> {
   }
 }
 
-class ActiveWorkoutPage extends ConsumerStatefulWidget {
+class ActiveWorkoutPage extends ConsumerWidget {
   const ActiveWorkoutPage({super.key});
 
   @override
-  ConsumerState<ActiveWorkoutPage> createState() => _ActiveWorkoutPageState();
-}
-
-class _ActiveWorkoutPageState extends ConsumerState<ActiveWorkoutPage> {
-  Timer? _ticker;
-
-  @override
-  void initState() {
-    super.initState();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) {
-        setState(() {});
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _ticker?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(trazofitControllerProvider);
     final controller = ref.read(trazofitControllerProvider.notifier);
     final session = state.activeSession;
@@ -121,7 +98,7 @@ class _ActiveWorkoutPageState extends ConsumerState<ActiveWorkoutPage> {
         title: Text(session.routineName),
         actions: [
           TextButton(
-            onPressed: () => _finishWorkout(context),
+            onPressed: () => _finishWorkout(context, ref),
             child: Text(context.tr.finishAction),
           ),
         ],
@@ -180,7 +157,7 @@ class _ActiveWorkoutPageState extends ConsumerState<ActiveWorkoutPage> {
           child: SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: () => _finishWorkout(context),
+              onPressed: () => _finishWorkout(context, ref),
               icon: const Icon(Icons.check_circle_outline),
               label: Text(context.tr.finishWorkoutBtn),
             ),
@@ -190,7 +167,7 @@ class _ActiveWorkoutPageState extends ConsumerState<ActiveWorkoutPage> {
     );
   }
 
-  Future<void> _finishWorkout(BuildContext context) async {
+  Future<void> _finishWorkout(BuildContext context, WidgetRef ref) async {
     final session = ref.read(trazofitControllerProvider).activeSession;
     if (session == null) {
       return;
@@ -232,13 +209,37 @@ class _ActiveWorkoutPageState extends ConsumerState<ActiveWorkoutPage> {
   }
 }
 
-class _WorkoutHero extends StatelessWidget {
+class _WorkoutHero extends StatefulWidget {
   const _WorkoutHero({required this.session});
 
   final WorkoutSession session;
 
   @override
+  State<_WorkoutHero> createState() => _WorkoutHeroState();
+}
+
+class _WorkoutHeroState extends State<_WorkoutHero> {
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) {
+        setState(() {});
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final session = widget.session;
     final isDark = AppDecorations.isDark(context);
     final theme = Theme.of(context);
     final titleColor = isDark ? Colors.white : AppColors.ink;
@@ -368,7 +369,13 @@ class _WorkoutHeroStat extends StatelessWidget {
   }
 }
 
-enum _WorkoutExerciseAction { repRange, reorder, replace, remove }
+enum _WorkoutExerciseAction {
+  repRange,
+  weightedBallast,
+  reorder,
+  replace,
+  remove,
+}
 
 class _ExerciseBlock extends ConsumerWidget {
   const _ExerciseBlock({
@@ -410,6 +417,11 @@ class _ExerciseBlock extends ConsumerWidget {
         ? tr.repRangeChipLabel(targetRepRange.label)
         : tr.setRepRangeHint;
     final canRemoveSet = sets.length > 1;
+    final weightedIds = state.activeSession?.weightedExerciseIds ?? const [];
+    final hasBallastEnabled = !exercise.isBodyweight ||
+        weightedIds.contains(exercise.id) ||
+        sets.any((s) => s.weightKg > 0);
+    final isBodyweightOnly = exercise.isBodyweight && !hasBallastEnabled;
 
     return Card(
       margin: const EdgeInsets.only(bottom: AppSpacing.lg),
@@ -461,6 +473,11 @@ class _ExerciseBlock extends ConsumerWidget {
                           initialMin: effectiveMinReps ?? 8,
                           initialMax: effectiveMaxReps ?? 12,
                         );
+                      case _WorkoutExerciseAction.weightedBallast:
+                        await controller.setWorkoutExerciseWeighted(
+                          exerciseId: exercise.id,
+                          weighted: isBodyweightOnly,
+                        );
                       case _WorkoutExerciseAction.reorder:
                         await _showReorderExercisesSheet(context, ref);
                       case _WorkoutExerciseAction.replace:
@@ -489,6 +506,24 @@ class _ExerciseBlock extends ConsumerWidget {
                         ],
                       ),
                     ),
+                    if (exercise.isBodyweight)
+                      PopupMenuItem(
+                        value: _WorkoutExerciseAction.weightedBallast,
+                        child: Row(
+                          children: [
+                            const Icon(Icons.fitness_center_rounded, size: 18),
+                            const SizedBox(width: 10),
+                            Flexible(
+                              child: Text(
+                                isBodyweightOnly
+                                    ? tr.addBallastAction
+                                    : tr.useBodyweightOnlyAction,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     PopupMenuItem(
                       value: _WorkoutExerciseAction.reorder,
                       child: Row(
@@ -679,16 +714,22 @@ class _ExerciseBlock extends ConsumerWidget {
               ),
             ],
             const SizedBox(height: AppSpacing.md),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Row(
                 children: [
-                  SizedBox(width: 30, child: Text('SET')),
-                  SizedBox(width: 4),
-                  Expanded(flex: 5, child: Text('KG')),
-                  SizedBox(width: 4),
-                  Expanded(flex: 6, child: Text('REPS')),
-                  SizedBox(width: 74),
+                  const SizedBox(width: 30, child: Text('SET')),
+                  const SizedBox(width: 4),
+                  if (isBodyweightOnly)
+                    SizedBox(width: 48, child: Text(tr.bodyweightBadge))
+                  else
+                    const Expanded(flex: 5, child: Text('KG')),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    flex: isBodyweightOnly ? 1 : 6,
+                    child: const Text('REPS'),
+                  ),
+                  const SizedBox(width: 74),
                 ],
               ),
             ),
@@ -699,6 +740,7 @@ class _ExerciseBlock extends ConsumerWidget {
                 set: set,
                 canRemove: canRemoveSet,
                 targetRepRange: targetRepRange,
+                isBodyweightOnly: isBodyweightOnly,
               ),
             ),
             const SizedBox(height: AppSpacing.xs),
@@ -1281,11 +1323,13 @@ class _SetRow extends ConsumerStatefulWidget {
     required this.set,
     required this.canRemove,
     this.targetRepRange,
+    this.isBodyweightOnly = false,
   });
 
   final WorkoutSetEntry set;
   final bool canRemove;
   final WorkoutRepRange? targetRepRange;
+  final bool isBodyweightOnly;
 
   @override
   ConsumerState<_SetRow> createState() => _SetRowState();
@@ -1294,6 +1338,8 @@ class _SetRow extends ConsumerStatefulWidget {
 class _SetRowState extends ConsumerState<_SetRow> {
   late final TextEditingController _weightController;
   late final TextEditingController _repsController;
+  final FocusNode _weightFocusNode = FocusNode();
+  final FocusNode _repsFocusNode = FocusNode();
 
   @override
   void initState() {
@@ -1309,18 +1355,27 @@ class _SetRowState extends ConsumerState<_SetRow> {
   @override
   void didUpdateWidget(covariant _SetRow oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.set.weightKg != widget.set.weightKg &&
-        !_weightController.selection.isValid) {
-      _weightController.text =
-          widget.set.weightKg == 0 ? '' : widget.set.weightKg.toStringAsFixed(1);
+    if (!_weightFocusNode.hasFocus && oldWidget.set.weightKg != widget.set.weightKg) {
+      final parsed =
+          double.tryParse(_weightController.text.replaceAll(',', '.')) ?? 0;
+      if ((parsed - widget.set.weightKg).abs() > 0.001) {
+        _weightController.text = widget.set.weightKg == 0
+            ? ''
+            : widget.set.weightKg.toStringAsFixed(1);
+      }
     }
-    if (oldWidget.set.reps != widget.set.reps && !_repsController.selection.isValid) {
-      _repsController.text = widget.set.reps == 0 ? '' : '${widget.set.reps}';
+    if (!_repsFocusNode.hasFocus && oldWidget.set.reps != widget.set.reps) {
+      final parsed = int.tryParse(_repsController.text) ?? 0;
+      if (parsed != widget.set.reps) {
+        _repsController.text = widget.set.reps == 0 ? '' : '${widget.set.reps}';
+      }
     }
   }
 
   @override
   void dispose() {
+    _weightFocusNode.dispose();
+    _repsFocusNode.dispose();
     _weightController.dispose();
     _repsController.dispose();
     super.dispose();
@@ -1346,18 +1401,22 @@ class _SetRowState extends ConsumerState<_SetRow> {
     Widget? progressionBadge;
 
     if (previous != null) {
-      final prevWeightStr =
-          previous.weightKg.truncateToDouble() == previous.weightKg
-              ? previous.weightKg.toStringAsFixed(0)
-              : previous.weightKg.toStringAsFixed(1);
-      previousText = 'Anterior: $prevWeightStr kg × ${previous.reps}';
+      if (widget.isBodyweightOnly && previous.weightKg <= 0) {
+        previousText = 'Anterior: ${context.tr.bodyweightBadge} × ${previous.reps}';
+      } else {
+        final prevWeightStr =
+            previous.weightKg.truncateToDouble() == previous.weightKg
+                ? previous.weightKg.toStringAsFixed(0)
+                : previous.weightKg.toStringAsFixed(1);
+        previousText = 'Anterior: $prevWeightStr kg × ${previous.reps}';
+      }
 
       final currentWeight = set.weightKg;
       final currentReps = set.reps;
       final currentVolume = currentWeight * currentReps;
       final prevVolume = previous.volume;
 
-      if (currentWeight > 0 && currentReps > 0) {
+      if ((currentWeight > 0 || widget.isBodyweightOnly) && currentReps > 0) {
         if (currentWeight > previous.weightKg) {
           final diff = currentWeight - previous.weightKg;
           final diffStr = diff.truncateToDouble() == diff
@@ -1459,31 +1518,55 @@ class _SetRowState extends ConsumerState<_SetRow> {
                 ),
               ),
               const SizedBox(width: 4),
-              Expanded(
-                flex: 5,
-                child: TextField(
-                  controller: _weightController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'kg',
-                    contentPadding:
-                        EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+              if (widget.isBodyweightOnly)
+                Container(
+                  key: ValueKey('bodyweight_badge_${set.id}'),
+                  width: 48,
+                  height: 38,
+                  alignment: Alignment.center,
+                  decoration: AppDecorations.subtleBox(
+                    context,
+                    color: AppDecorations.progressTrack(context),
+                    radius: 10,
                   ),
-                  onChanged: (value) => ref
-                      .read(trazofitControllerProvider.notifier)
-                      .updateWorkoutSet(
-                        setId: set.id,
-                        weightKg:
-                            double.tryParse(value.replaceAll(',', '.')) ?? 0,
-                      ),
+                  child: Text(
+                    context.tr.bodyweightBadge,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 13,
+                      color: theme.colorScheme.onSurface,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                )
+              else
+                Expanded(
+                  flex: 5,
+                  child: TextField(
+                    controller: _weightController,
+                    focusNode: _weightFocusNode,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                      labelText: 'kg',
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                    ),
+                    onChanged: (value) => ref
+                        .read(trazofitControllerProvider.notifier)
+                        .updateWorkoutSet(
+                          setId: set.id,
+                          weightKg:
+                              double.tryParse(value.replaceAll(',', '.')) ?? 0,
+                        ),
+                  ),
                 ),
-              ),
               const SizedBox(width: 4),
               Expanded(
-                flex: 6,
+                flex: widget.isBodyweightOnly ? 1 : 6,
                 child: TextField(
                   controller: _repsController,
+                  focusNode: _repsFocusNode,
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
                     labelText: 'reps',
@@ -1511,6 +1594,7 @@ class _SetRowState extends ConsumerState<_SetRow> {
               ),
               const SizedBox(width: 4),
               IconButton.filled(
+                key: ValueKey('toggle_set_${set.id}'),
                 style: IconButton.styleFrom(
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   minimumSize: const Size(36, 36),
@@ -1521,11 +1605,12 @@ class _SetRowState extends ConsumerState<_SetRow> {
                   foregroundColor: AppColors.ink,
                 ),
                 onPressed: () async {
+                  FocusManager.instance.primaryFocus?.unfocus();
                   unawaited(HapticFeedback.selectionClick());
                   final rest = await ref
                       .read(trazofitControllerProvider.notifier)
                       .toggleSetCompleted(set.id);
-                  if (rest != null) {
+                  if (rest != null && mounted) {
                     ref.read(restTimerProvider.notifier).start(rest);
                   }
                 },
@@ -1537,24 +1622,33 @@ class _SetRowState extends ConsumerState<_SetRow> {
               ),
               const SizedBox(width: 2),
               IconButton(
+                key: ValueKey('delete_set_${set.id}'),
                 tooltip: widget.canRemove
                     ? context.tr.deleteSetAction
                     : context.tr.cannotDeleteLastSetHint,
-                visualDensity: VisualDensity.compact,
                 style: IconButton.styleFrom(
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  minimumSize: const Size(36, 36),
+                  maximumSize: const Size(36, 36),
+                  padding: EdgeInsets.zero,
                 ),
                 constraints:
-                    const BoxConstraints(minWidth: 30, minHeight: 36),
+                    const BoxConstraints(minWidth: 36, minHeight: 36),
                 padding: EdgeInsets.zero,
                 iconSize: 18,
                 color: widget.canRemove
                     ? theme.colorScheme.onSurfaceVariant
                     : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
                 onPressed: widget.canRemove
-                    ? () => ref
-                        .read(trazofitControllerProvider.notifier)
-                        .removeWorkoutSet(set.id)
+                    ? () {
+                        FocusManager.instance.primaryFocus?.unfocus();
+                        unawaited(HapticFeedback.selectionClick());
+                        unawaited(
+                          ref
+                              .read(trazofitControllerProvider.notifier)
+                              .removeWorkoutSet(set.id),
+                        );
+                      }
                     : null,
                 icon: const Icon(Icons.delete_outline_rounded),
               ),
