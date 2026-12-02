@@ -176,8 +176,17 @@ DateTime defaultMonthlyReportMonth({DateTime? now}) {
   return DateTime(ref.year, ref.month - 1, 1);
 }
 
-/// Lists all selectable calendar months sorted newest first, always including
-/// the current month, default previous closed month, and any months with user logs.
+/// Compares two calendar months strictly by `(year, month)` descending so newer
+/// years and later months within each year always appear first.
+int compareReportMonthsDesc(DateTime a, DateTime b) {
+  final yearCmp = b.year.compareTo(a.year);
+  if (yearCmp != 0) return yearCmp;
+  return b.month.compareTo(a.month);
+}
+
+/// Lists all selectable calendar months sorted strictly by `(year, month)`
+/// descending, always including the current month, default previous closed
+/// month, and any months with user logs.
 List<DateTime> availableMonthlyReportMonths({
   required List<WorkoutSession> completedSessions,
   List<FoodLogEntry> foodLogs = const [],
@@ -205,11 +214,11 @@ List<DateTime> availableMonthlyReportMonths({
   for (final metric in bodyMetrics) {
     final parsed = DateTime.tryParse(metric.day);
     if (parsed != null) {
-      addMonth(parsed);
+      addMonth(parsed.toLocal());
     }
   }
 
-  final sorted = months.values.toList()..sort((a, b) => b.compareTo(a));
+  final sorted = months.values.toList()..sort(compareReportMonthsDesc);
   return sorted;
 }
 

@@ -1062,5 +1062,127 @@ Empuje A,1 Dec 2026 18:00,1 Dec 2026 18:45,Barbell Bench Press,1,normal,85,6
       await tester.pumpAndSettle();
       expect(controller.state.routines.any((r) => r.id == 'restored_r1'), isTrue);
     });
+
+    test(
+        'importHevyWorkoutSessions creates reusable routines grouped by name without duplicating on reimport',
+        () async {
+      final repo = _InMemoryRepo(
+        AppState.seeded(exercises: const [benchExercise]).copyWith(
+          routines: const [],
+          completedSessions: const [],
+        ),
+      );
+      final controller = TrazofitController(
+        repository: repo,
+        notifications: _FakeNotificationService(),
+        supabaseClient: null,
+        authRedirectUrl: 'trazofit://auth',
+      );
+      await controller.load();
+
+      const hevyCsv = '''
+title,start_time,end_time,exercise_title,set_index,set_type,weight_kg,reps
+Empuje Pro,15 Nov 2026 18:00,15 Nov 2026 18:45,Barbell Bench Press,0,normal,75,8
+Empuje Pro,1 Dec 2026 18:00,1 Dec 2026 18:50,Barbell Bench Press,0,warmup,40,12
+Empuje Pro,1 Dec 2026 18:00,1 Dec 2026 18:50,Barbell Bench Press,1,normal,80,8
+Empuje Pro,1 Dec 2026 18:00,1 Dec 2026 18:50,Barbell Bench Press,2,normal,80,10
+Tirón A,2 Dec 2026 17:00,2 Dec 2026 17:45,Barbell Row,0,normal,70,10
+''';
+
+      var seq = 0;
+      final preview = parseHevyWorkoutsCsv(
+        rawCsv: hevyCsv,
+        exercises: const [benchExercise],
+        existingSessions: const [],
+        generateId: () => 'imp_${++seq}',
+      );
+
+      final count =
+          await controller.importHevyWorkoutSessions(preview.newSessions);
+      expect(count, equals(3));
+      expect(controller.state.completedSessions.length, equals(3));
+
+      // Two distinct routines created ("Empuje Pro" from newest Dec 1 session + "Tirón A")
+      expect(controller.state.routines.length, equals(2));
+      final pushRoutine = controller.state.routines
+          .firstWhere((r) => r.name == 'Empuje Pro');
+      expect(pushRoutine.exercises.length, equals(1));
+      expect(pushRoutine.exercises.single.exerciseId, equals('ex_bench'));
+      expect(pushRoutine.exercises.single.warmupSets, equals(1));
+      expect(pushRoutine.exercises.single.workingSets, equals(2));
+      expect(pushRoutine.exercises.single.targetRepsMin, equals(8));
+      expect(pushRoutine.exercises.single.targetRepsMax, equals(10));
+
+      // Imported sessions are linked cleanly to their created Routine ID
+      for (final s in controller.state.completedSessions
+          .where((s) => s.routineName == 'Empuje Pro')) {
+        expect(s.routineId, equals(pushRoutine.id));
+      }
+
+      // Importing another newer Empuje Pro session + duplicate check must NOT duplicate routine
+      final followUpSession = WorkoutSession(
+        id: 'imp_new_1',
+        routineId: 'hevy_import',
+        routineName: 'Empuje Pro',
+        startedAt: DateTime(2026, 12, 3, 18),
+        completedAt: DateTime(2026, 12, 3, 18, 45),
+        notes: '',
+        sets: [
+          WorkoutSetEntry(
+            id: 'imp_set_1',
+            exerciseId: 'ex_bench',
+            exerciseName: 'Barbell Bench Press',
+            setNumber: 1,
+            isWarmup: false,
+            weightKg: 82.5,
+            reps: 8,
+            restSeconds: 90,
+            completed: true,
+            completedAt: DateTime(2026, 12, 3, 18, 20),
+          ),
+          WorkoutSetEntry(
+            id: 'imp_set_2',
+            exerciseId: 'ex_bench',
+            exerciseName: 'Barbell Bench Press',
+            setNumber: 2,
+            isWarmup: false,
+            weightKg: 82.5,
+            reps: 8,
+            restSeconds: 90,
+            completed: true,
+            completedAt: DateTime(2026, 12, 3, 18, 25),
+          ),
+          WorkoutSetEntry(
+            id: 'imp_set_3',
+            exerciseId: 'ex_bench',
+            exerciseName: 'Barbell Bench Press',
+            setNumber: 3,
+            isWarmup: false,
+            weightKg: 82.5,
+            reps: 8,
+            restSeconds: 90,
+            completed: true,
+            completedAt: DateTime(2026, 12, 3, 18, 30),
+          ),
+        ],
+      );
+
+      final secondCount =
+          await controller.importHevyWorkoutSessions([followUpSession]);
+      expect(secondCount, equals(1));
+      expect(
+        controller.state.routines.where((r) => r.name == 'Empuje Pro').length,
+        equals(1),
+      );
+      expect(
+        controller.state.routines
+            .firstWhere((r) => r.name == 'Empuje Pro')
+            .exercises
+            .single
+            .workingSets,
+        equals(3),
+      );
+      expect(repo.stored.routines.length, equals(2));
+    });
   });
 }

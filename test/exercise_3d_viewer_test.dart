@@ -45,6 +45,20 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
+  const flatBench = Exercise(
+    id: 'bench_press',
+    name: 'Press de banca con barra',
+    nameTranslations: {'en': 'Barbell Bench Press'},
+    muscleGroup: MuscleGroup.chest,
+    type: ExerciseType.strength,
+    description: 'Básico de pectoral en banco plano.',
+    equipment: 'Barra y banco plano',
+    instructions: ['Retrae escápulas'],
+    commonMistakes: [],
+    mediaLabel: '',
+    imageAsset: 'assets/images/Pepe_press_banca.png',
+  );
+
   const inclineBench = Exercise(
     id: 'incline_barbell_press',
     name: 'Press inclinado con barra',
@@ -103,8 +117,12 @@ void main() {
 
   group('Exercise 3D prototype domain model', () {
     test(
-        'resolveExercise3dPrototype enables only incline barbell press & barbell squat',
+        'resolveExercise3dPrototype enables bench press, incline barbell press & barbell squat',
         () {
+      expect(
+        resolveExercise3dPrototype(flatBench),
+        equals(Exercise3dType.flatBenchPress),
+      );
       expect(
         resolveExercise3dPrototype(inclineBench),
         equals(Exercise3dType.inclineBenchPress),
@@ -313,6 +331,63 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('3D model not available yet'), findsOneWidget);
       expect(find.text('Back to exercise'), findsOneWidget);
+    });
+
+    testWidgets(
+        'Press de banca con barra shows active 3D button without ellipsis on narrow screen and opens flat bench 3D viewer',
+        (tester) async {
+      tester.view.physicalSize = const Size(640, 1600);
+      tester.view.devicePixelRatio = 2.0; // 320 logical px wide
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final repo = _InMemoryRepo(
+        AppState.seeded(exercises: const [flatBench, latPulldown]),
+      );
+      final controller = TrazofitController(
+        repository: repo,
+        notifications: _FakeNotificationService(),
+        supabaseClient: null,
+        authRedirectUrl: 'trazofit://auth',
+      );
+      await controller.load();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            trazofitControllerProvider.overrideWith((ref) => controller),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            locale: const Locale('es'),
+            localizationsDelegates: const [
+              AppTranslations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('es'), Locale('en')],
+            home: const ExerciseDetailPage(exerciseId: 'bench_press'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final openBtn = find.byKey(const ValueKey('open_3d_viewer_btn'));
+      expect(openBtn, findsOneWidget);
+      expect(find.byKey(const ValueKey('unavailable_3d_banner')), findsNothing);
+      final labelWidget = tester.widget<Text>(
+        find.text('Ver en 3D (Pepe 360º)'),
+      );
+      expect(labelWidget.maxLines, equals(1));
+      expect(labelWidget.softWrap, isFalse);
+      expect(labelWidget.overflow, isNot(equals(TextOverflow.ellipsis)));
+
+      await tester.tap(openBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.byType(Exercise3dViewerPage), findsOneWidget);
+      expect(find.byType(Pepe3dViewport), findsOneWidget);
+      expect(find.textContaining('Banco plano (0º)'), findsOneWidget);
     });
   });
 }

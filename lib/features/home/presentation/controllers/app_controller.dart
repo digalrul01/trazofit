@@ -628,7 +628,21 @@ class TrazofitController extends StateNotifier<AppState> {
     final orderedExercises = [...routine.exercises]
       ..sort((a, b) => a.order.compareTo(b.order));
     for (final item in orderedExercises) {
-      final exercise = exerciseById(item.exerciseId);
+      final exercise = exerciseById(item.exerciseId) ??
+          (item.exerciseId.startsWith('hevy_')
+              ? Exercise(
+                  id: item.exerciseId,
+                  name: item.exerciseId.substring(5).replaceAll('_', ' '),
+                  muscleGroup: MuscleGroup.fullBody,
+                  type: ExerciseType.strength,
+                  description: '',
+                  equipment: 'Hevy',
+                  instructions: const [],
+                  commonMistakes: const [],
+                  mediaLabel: '',
+                  imageAsset: 'assets/images/Pepe_flex.png',
+                )
+              : null);
       if (exercise == null) {
         continue;
       }
@@ -1704,7 +1718,7 @@ class TrazofitController extends StateNotifier<AppState> {
   }
 
   /// Imports parsed Hevy-style completed workout sessions avoiding duplicates,
-  /// persisting to Isar and syncing with Supabase.
+  /// deriving reusable routines, persisting to Isar and syncing with Supabase.
   Future<int> importHevyWorkoutSessions(List<WorkoutSession> sessions) async {
     final toAdd = sessions
         .where(
@@ -1716,13 +1730,55 @@ class TrazofitController extends StateNotifier<AppState> {
     if (toAdd.isEmpty) {
       return 0;
     }
-    final merged = [...toAdd, ...state.completedSessions]..sort(
+
+    final isEnglish =
+        (state.profile?.exerciseLanguage ?? state.deviceLanguage) ==
+            ExerciseCatalogLanguage.english;
+    final routineMerge = buildRoutinesFromImportedSessions(
+      importedSessions: toAdd,
+      existingRoutines: state.routines,
+      generateId: _uuid.v4,
+      isEnglish: isEnglish,
+    );
+
+    final existingExerciseIds = state.exercises.map((e) => e.id).toSet();
+    final addedExercises = <Exercise>[];
+    for (final session in routineMerge.updatedSessions) {
+      for (final set in session.sets) {
+        if (existingExerciseIds.add(set.exerciseId)) {
+          addedExercises.add(
+            Exercise(
+              id: set.exerciseId,
+              name: set.exerciseName,
+              muscleGroup: MuscleGroup.fullBody,
+              type: ExerciseType.strength,
+              description: '',
+              equipment: 'Barra',
+              instructions: const [],
+              commonMistakes: const [],
+              mediaLabel: '',
+              imageAsset: 'assets/images/Pepe_flex.png',
+            ),
+          );
+        }
+      }
+    }
+
+    final merged = [...routineMerge.updatedSessions, ...state.completedSessions]
+      ..sort(
         (a, b) => (b.completedAt ?? b.startedAt)
             .compareTo(a.completedAt ?? a.startedAt),
       );
-    state = state.copyWith(completedSessions: merged, clearError: true);
+    state = state.copyWith(
+      completedSessions: merged,
+      routines: routineMerge.routines,
+      exercises: addedExercises.isEmpty
+          ? state.exercises
+          : [...state.exercises, ...addedExercises],
+      clearError: true,
+    );
     await _persist();
-    return toAdd.length;
+    return routineMerge.updatedSessions.length;
   }
 
   Future<void> updateFoodLogEntry({

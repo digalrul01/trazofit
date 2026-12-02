@@ -5,6 +5,7 @@ import '../../../core/models/app_models.dart';
 
 /// Exercises enabled for the interactive 3D Pepe prototype viewer.
 enum Exercise3dType {
+  flatBenchPress,
   inclineBenchPress,
   barbellSquat,
 }
@@ -86,6 +87,30 @@ class Exercise3dCameraState {
     Exercise3dCameraPreset preset,
   ) {
     return switch ((type, preset)) {
+      (Exercise3dType.flatBenchPress, Exercise3dCameraPreset.overview) =>
+        const Exercise3dCameraState(
+          yaw: 0.68,
+          pitch: 0.34,
+          zoom: 1.05,
+          target: Vec3(0, 0.62, 0),
+          preset: Exercise3dCameraPreset.overview,
+        ),
+      (Exercise3dType.flatBenchPress, Exercise3dCameraPreset.gripFocus) =>
+        const Exercise3dCameraState(
+          yaw: 0.34,
+          pitch: 0.58,
+          zoom: 1.95,
+          target: Vec3(0.0, 0.88, -0.18),
+          preset: Exercise3dCameraPreset.gripFocus,
+        ),
+      (Exercise3dType.flatBenchPress, Exercise3dCameraPreset.sideProfile) =>
+        const Exercise3dCameraState(
+          yaw: 1.57,
+          pitch: 0.14,
+          zoom: 1.15,
+          target: Vec3(0, 0.62, 0),
+          preset: Exercise3dCameraPreset.sideProfile,
+        ),
       (Exercise3dType.inclineBenchPress, Exercise3dCameraPreset.overview) =>
         const Exercise3dCameraState(
           yaw: 0.68,
@@ -140,9 +165,12 @@ class Exercise3dCameraState {
 
 /// Resolves whether [exercise] has a 3D prototype model available.
 ///
-/// Scoped intentionally to Incline Barbell Bench Press and Barbell Squat.
+/// Scoped to Barbell Bench Press, Incline Barbell Bench Press, and Barbell Squat.
 Exercise3dType? resolveExercise3dPrototype(Exercise exercise) {
   final id = exercise.id.trim().toLowerCase();
+  if (id == 'bench_press' || id == 'barbell_bench_press') {
+    return Exercise3dType.flatBenchPress;
+  }
   if (id == 'incline_barbell_press') {
     return Exercise3dType.inclineBenchPress;
   }
@@ -164,6 +192,26 @@ Exercise3dType? resolveExercise3dPrototype(Exercise exercise) {
       !hay.contains('dumbbell');
   if (isInclineBench) {
     return Exercise3dType.inclineBenchPress;
+  }
+
+  final isFlatBenchExcluded = hay.contains('mancuerna') ||
+      hay.contains('dumbbell') ||
+      hay.contains('inclinad') ||
+      hay.contains('incline') ||
+      hay.contains('declin') ||
+      hay.contains('agarre cerrado') ||
+      hay.contains('close grip') ||
+      hay.contains('close-grip') ||
+      hay.contains('smith') ||
+      hay.contains('maquina') ||
+      hay.contains('máquina');
+  final isFlatBench = !isFlatBenchExcluded &&
+      (hay.contains('press de banca con barra') ||
+          hay.contains('press de banca') ||
+          hay.contains('barbell bench press') ||
+          hay.contains('flat bench press'));
+  if (isFlatBench) {
+    return Exercise3dType.flatBenchPress;
   }
 
   final isSquatVariantExcluded = hay.contains('frontal') ||
@@ -268,14 +316,29 @@ Pepe3dSceneSnapshot buildPepe3dSceneSnapshot({
   // Smooth continuous repetition curve: top -> bottom -> top.
   final repFactor = 0.5 - 0.5 * math.cos(clampedPhase * 2 * math.pi);
   return switch (type) {
-    Exercise3dType.inclineBenchPress =>
-      _buildInclineBenchSnapshot(clampedPhase, repFactor),
+    Exercise3dType.flatBenchPress => _buildBenchPressSnapshot(
+        clampedPhase,
+        repFactor,
+        type: Exercise3dType.flatBenchPress,
+        inclineDegrees: 0,
+      ),
+    Exercise3dType.inclineBenchPress => _buildBenchPressSnapshot(
+        clampedPhase,
+        repFactor,
+        type: Exercise3dType.inclineBenchPress,
+        inclineDegrees: 36,
+      ),
     Exercise3dType.barbellSquat =>
       _buildBarbellSquatSnapshot(clampedPhase, repFactor),
   };
 }
 
-Pepe3dSceneSnapshot _buildInclineBenchSnapshot(double phase, double rep) {
+Pepe3dSceneSnapshot _buildBenchPressSnapshot(
+  double phase,
+  double rep, {
+  required Exercise3dType type,
+  required double inclineDegrees,
+}) {
   const lime = Color(0xFFB4F72E);
   const pepeSkin = Color(0xFFF6D5B0);
   const teeColor = Color(0xFF1F242B);
@@ -303,8 +366,8 @@ Pepe3dSceneSnapshot _buildInclineBenchSnapshot(double phase, double rep) {
     ),
   );
 
-  // Incline bench geometry (backrest at ~36 degrees incline).
-  const inclineAngle = 36 * math.pi / 180;
+  // Bench geometry (0° flat bench or 36° incline bench).
+  final inclineAngle = inclineDegrees * math.pi / 180;
   final cosI = math.cos(inclineAngle);
   final sinI = math.sin(inclineAngle);
 
@@ -508,7 +571,7 @@ Pepe3dSceneSnapshot _buildInclineBenchSnapshot(double phase, double rep) {
   ]);
 
   return Pepe3dSceneSnapshot(
-    type: Exercise3dType.inclineBenchPress,
+    type: type,
     phase: phase,
     repFactor: rep,
     cylinders: cylinders,

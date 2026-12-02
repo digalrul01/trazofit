@@ -646,7 +646,23 @@ class RoutineDetailPage extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.md),
             ...items.map((item) {
-              final exercise = controller.exerciseById(item.exerciseId);
+              final exercise = controller.exerciseById(item.exerciseId) ??
+                  (item.exerciseId.startsWith('hevy_')
+                      ? Exercise(
+                          id: item.exerciseId,
+                          name: item.exerciseId
+                              .substring(5)
+                              .replaceAll('_', ' '),
+                          muscleGroup: MuscleGroup.fullBody,
+                          type: ExerciseType.strength,
+                          description: '',
+                          equipment: 'Hevy',
+                          instructions: const [],
+                          commonMistakes: const [],
+                          mediaLabel: '',
+                          imageAsset: 'assets/images/Pepe_flex.png',
+                        )
+                      : null);
               if (exercise == null) {
                 return const SizedBox.shrink();
               }

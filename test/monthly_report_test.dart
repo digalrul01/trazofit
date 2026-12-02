@@ -419,5 +419,110 @@ void main() {
         isTrue,
       );
     });
+
+    testWidgets(
+        'availableMonthlyReportMonths and MonthlyReportPage dropdown sort strictly by (year, month) descending across years',
+        (tester) async {
+      final sessions = [
+        buildCompletedSession(
+          id: 'y25_jul',
+          start: DateTime(2025, 7, 10, 18),
+          durationMinutes: 40,
+          benchKg: 70,
+        ),
+        buildCompletedSession(
+          id: 'y26_sep',
+          start: DateTime(2026, 9, 14, 18),
+          durationMinutes: 45,
+          benchKg: 80,
+        ),
+        buildCompletedSession(
+          id: 'y25_sep',
+          start: DateTime(2025, 9, 5, 18),
+          durationMinutes: 40,
+          benchKg: 72.5,
+        ),
+        buildCompletedSession(
+          id: 'y26_oct',
+          start: DateTime(2026, 10, 12, 18),
+          durationMinutes: 50,
+          benchKg: 82.5,
+        ),
+      ];
+
+      final months = availableMonthlyReportMonths(
+        completedSessions: sessions,
+        now: DateTime(2026, 12, 2),
+      );
+
+      expect(
+        months.map(monthReportKey).toList(),
+        equals([
+          '2026-12',
+          '2026-11',
+          '2026-10',
+          '2026-09',
+          '2025-09',
+          '2025-07',
+        ]),
+      );
+
+      final repo = _InMemoryRepo(
+        AppState.seeded(exercises: const [bench, row]).copyWith(
+          completedSessions: sessions,
+        ),
+      );
+      final controller = TrazofitController(
+        repository: repo,
+        notifications: _FakeNotificationService(),
+        supabaseClient: null,
+        authRedirectUrl: 'trazofit://auth',
+      );
+      await controller.load();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            trazofitControllerProvider.overrideWith((ref) => controller),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            locale: const Locale('es'),
+            localizationsDelegates: const [
+              AppTranslations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('es'), Locale('en')],
+            home: MonthlyReportPage(initialMonth: DateTime(2026, 11, 1)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Open month selector dropdown
+      await tester.tap(find.byIcon(Icons.arrow_drop_down_rounded));
+      await tester.pumpAndSettle();
+
+      final menuItems = tester
+          .widgetList<PopupMenuItem<DateTime>>(
+            find.byType(PopupMenuItem<DateTime>),
+          )
+          .map((item) => monthReportKey(item.value!))
+          .toList();
+
+      expect(
+        menuItems.take(6).toList(),
+        equals([
+          '2026-12',
+          '2026-11',
+          '2026-10',
+          '2026-09',
+          '2025-09',
+          '2025-07',
+        ]),
+      );
+    });
   });
 }

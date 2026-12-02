@@ -327,6 +327,190 @@ bool isDuplicateWorkoutSession(
   return sameSetCount && closeVolume;
 }
 
+/// Result returned when deriving reusable [Routine] definitions from imported
+/// workout sessions.
+class ImportedRoutinesResult {
+  const ImportedRoutinesResult({
+    required this.routines,
+    required this.createdCount,
+    required this.updatedSessions,
+  });
+
+  final List<Routine> routines;
+  final int createdCount;
+  final List<WorkoutSession> updatedSessions;
+}
+
+/// Creates or updates reusable [Routine] entries from [importedSessions] while
+/// deduplicating by normalized routine name or ordered exercise structure.
+ImportedRoutinesResult buildRoutinesFromImportedSessions({
+  required List<WorkoutSession> importedSessions,
+  required List<Routine> existingRoutines,
+  required String Function() generateId,
+  bool isEnglish = false,
+}) {
+  if (importedSessions.isEmpty) {
+    return ImportedRoutinesResult(
+      routines: existingRoutines,
+      createdCount: 0,
+      updatedSessions: const [],
+    );
+  }
+
+  final sortedDesc = [...importedSessions]..sort(
+      (a, b) => (b.completedAt ?? b.startedAt)
+          .compareTo(a.completedAt ?? a.startedAt),
+    );
+
+  // Pick the newest session as the representative template per routine name.
+  final repByNormName = <String, WorkoutSession>{};
+  for (final session in sortedDesc) {
+    final norm = _normalizeToken(session.routineName);
+    final key = norm.isEmpty ? 'hevy_workout' : norm;
+    repByNormName.putIfAbsent(key, () => session);
+  }
+
+  final nextRoutines = [...existingRoutines];
+  final resolvedRoutineIdByNormName = <String, String>{};
+  var createdCount = 0;
+
+  for (final entry in repByNormName.entries) {
+    final normName = entry.key;
+    final templateSession = entry.value;
+    final candidateExercises = _routineExercisesFromSession(
+      templateSession,
+      generateId,
+    );
+    if (candidateExercises.isEmpty) continue;
+
+    final sessionDate =
+        (templateSession.completedAt ?? templateSession.startedAt).toLocal();
+    final rawName = templateSession.routineName.trim();
+    final displayName = rawName.isNotEmpty
+        ? rawName
+        : (isEnglish ? 'Hevy Workout' : 'Rutina Hevy');
+
+    final nameMatchIdx = nextRoutines.indexWhere(
+      (r) => _normalizeToken(r.name) == normName,
+    );
+    if (nameMatchIdx >= 0) {
+      final existing = nextRoutines[nameMatchIdx];
+      resolvedRoutineIdByNormName[normName] = existing.id;
+      if (existing.exercises.isEmpty ||
+          sessionDate.isAfter(existing.updatedAt)) {
+        nextRoutines[nameMatchIdx] = existing.copyWith(
+          exercises: candidateExercises,
+          updatedAt: sessionDate,
+        );
+      }
+      continue;
+    }
+
+    final structureMatchIdx = nextRoutines.indexWhere(
+      (r) => _hasSameExerciseStructure(r.exercises, candidateExercises),
+    );
+    if (structureMatchIdx >= 0) {
+      resolvedRoutineIdByNormName[normName] =
+          nextRoutines[structureMatchIdx].id;
+      continue;
+    }
+
+    final newRoutineId = generateId();
+    nextRoutines.add(
+      Routine(
+        id: newRoutineId,
+        name: displayName,
+        notes: isEnglish ? 'Imported from Hevy' : 'Importada desde Hevy',
+        isTemplate: false,
+        exercises: candidateExercises,
+        updatedAt: sessionDate,
+      ),
+    );
+    resolvedRoutineIdByNormName[normName] = newRoutineId;
+    createdCount++;
+  }
+
+  final updatedSessions = importedSessions.map((session) {
+    final norm = _normalizeToken(session.routineName);
+    final key = norm.isEmpty ? 'hevy_workout' : norm;
+    final resolvedId = resolvedRoutineIdByNormName[key];
+    final shouldReplaceId = session.routineId.trim().isEmpty ||
+        session.routineId == 'hevy_import' ||
+        session.routineId == 'json_import';
+    if (resolvedId != null && shouldReplaceId) {
+      return session.copyWith(routineId: resolvedId);
+    }
+    return session;
+  }).toList();
+
+  return ImportedRoutinesResult(
+    routines: nextRoutines,
+    createdCount: createdCount,
+    updatedSessions: updatedSessions,
+  );
+}
+
+List<RoutineExercise> _routineExercisesFromSession(
+  WorkoutSession session,
+  String Function() generateId,
+) {
+  final orderedExerciseIds = <String>[];
+  final setsByExercise = <String, List<WorkoutSetEntry>>{};
+  for (final set in session.sets) {
+    if (set.exerciseId.trim().isEmpty) continue;
+    if (!setsByExercise.containsKey(set.exerciseId)) {
+      orderedExerciseIds.add(set.exerciseId);
+      setsByExercise[set.exerciseId] = <WorkoutSetEntry>[];
+    }
+    setsByExercise[set.exerciseId]!.add(set);
+  }
+
+  final result = <RoutineExercise>[];
+  for (var i = 0; i < orderedExerciseIds.length; i++) {
+    final exerciseId = orderedExerciseIds[i];
+    final exSets = setsByExercise[exerciseId]!;
+    final working = exSets.where((s) => !s.isWarmup).toList();
+    final warmupCount = working.isEmpty ? 0 : exSets.length - working.length;
+    final effectiveSets = working.isEmpty ? exSets : working;
+    final workingCount = max(1, effectiveSets.length);
+
+    final validReps =
+        effectiveSets.map((s) => s.reps).where((r) => r > 0).toList();
+    final minReps = validReps.isEmpty ? 10 : validReps.reduce(min).clamp(1, 50);
+    final maxReps =
+        validReps.isEmpty ? 10 : validReps.reduce(max).clamp(minReps, 50);
+    final restSeconds =
+        exSets.first.restSeconds > 0 ? exSets.first.restSeconds : 90;
+
+    result.add(
+      RoutineExercise(
+        id: generateId(),
+        exerciseId: exerciseId,
+        order: i,
+        warmupSets: warmupCount,
+        workingSets: workingCount,
+        targetReps: maxReps,
+        targetRepsMin: minReps,
+        targetRepsMax: maxReps,
+        restSeconds: restSeconds,
+        notes: '',
+      ),
+    );
+  }
+  return result;
+}
+
+bool _hasSameExerciseStructure(
+  List<RoutineExercise> a,
+  List<RoutineExercise> b,
+) {
+  if (a.isEmpty || a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i].exerciseId != b[i].exerciseId) return false;
+  }
+  return true;
+}
+
 /// Parses Hevy export timestamps such as:
 /// - ISO-8601: `2026-12-01T18:00:00Z`, `2026-12-01 18:00:00`
 /// - Hevy human format: `1 Dec 2026, 18:00`, `28 Nov 2026, 09:15`

@@ -832,7 +832,7 @@ class _ExerciseMedia extends StatelessWidget {
           if (prototype3d != null)
             SizedBox(
               width: double.infinity,
-              child: FilledButton.icon(
+              child: FilledButton(
                 key: const ValueKey('open_3d_viewer_btn'),
                 onPressed: () {
                   Navigator.of(context).push(
@@ -846,12 +846,22 @@ class _ExerciseMedia extends StatelessWidget {
                   foregroundColor: const Color(0xFF0D0D0D),
                   side: const BorderSide(color: Color(0xFF424242), width: 1.5),
                   minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
                 ),
-                icon: const Icon(Icons.view_in_ar_rounded, size: 19),
-                label: Text(
-                  tr.open3dViewerAction,
-                  maxLines: 1,
-                  softWrap: false,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.view_in_ar_rounded, size: 19),
+                      const SizedBox(width: 8),
+                      Text(
+                        tr.open3dViewerAction,
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             )
@@ -874,14 +884,18 @@ class _ExerciseMedia extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      '${tr.viewer3dBadge} · ${tr.viewer3dUnavailableTitle}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF0D0D0D),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        tr.viewer3dUnavailableTitle,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0D0D0D),
+                        ),
                       ),
                     ),
                   ),

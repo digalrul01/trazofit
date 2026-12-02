@@ -366,6 +366,13 @@ class _MonthSwitcherBar extends StatelessWidget {
     final now = DateTime.now();
     final maxAllowed = DateTime(now.year, now.month, 1);
     final canGoNext = !nextMonth.isAfter(maxAllowed);
+    final orderedMonths = [...availableMonths]..sort(compareReportMonthsDesc);
+    final activeDropdownMonth = orderedMonths
+        .where(
+          (m) =>
+              m.year == selectedMonth.year && m.month == selectedMonth.month,
+        )
+        .firstOrNull;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -383,8 +390,9 @@ class _MonthSwitcherBar extends StatelessWidget {
           ),
           Expanded(
             child: PopupMenuButton<DateTime>(
+              initialValue: activeDropdownMonth,
               onSelected: onChanged,
-              itemBuilder: (_) => availableMonths
+              itemBuilder: (_) => orderedMonths
                   .map(
                     (m) => PopupMenuItem<DateTime>(
                       value: m,

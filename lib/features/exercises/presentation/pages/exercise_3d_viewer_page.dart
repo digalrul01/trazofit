@@ -184,18 +184,24 @@ class _Exercise3dViewerPageState extends ConsumerState<Exercise3dViewerPage>
                                   backgroundColor: const Color(0xFFB4F72E),
                                   foregroundColor: const Color(0xFF0D0D0D),
                                   minimumSize: const Size(0, 44),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
                                 ),
                                 icon: Icon(
                                   _isPlaying
                                       ? Icons.pause_rounded
                                       : Icons.play_arrow_rounded,
                                 ),
-                                label: Text(
-                                  _isPlaying
-                                      ? tr.pause3dAction
-                                      : tr.play3dAction,
-                                  maxLines: 1,
-                                  softWrap: false,
+                                label: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    _isPlaying
+                                        ? tr.pause3dAction
+                                        : tr.play3dAction,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                  ),
                                 ),
                               ),
                             ),
@@ -286,19 +292,25 @@ class _Exercise3dViewerPageState extends ConsumerState<Exercise3dViewerPage>
                               ),
                             ),
                             const SizedBox(width: AppSpacing.sm),
-                            Text(
-                              tr.viewer3dGripCueTitle,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w900,
+                            Expanded(
+                              child: Text(
+                                tr.viewer3dGripCueTitle,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w900,
+                                ),
                               ),
                             ),
                           ],
                         ),
                         const SizedBox(height: AppSpacing.sm),
                         Text(
-                          modelType == Exercise3dType.inclineBenchPress
-                              ? tr.viewer3dInclineCue
-                              : tr.viewer3dSquatCue,
+                          switch (modelType) {
+                            Exercise3dType.flatBenchPress =>
+                              tr.viewer3dFlatBenchCue,
+                            Exercise3dType.inclineBenchPress =>
+                              tr.viewer3dInclineCue,
+                            Exercise3dType.barbellSquat => tr.viewer3dSquatCue,
+                          },
                           style: theme.textTheme.bodyMedium,
                         ),
                       ],

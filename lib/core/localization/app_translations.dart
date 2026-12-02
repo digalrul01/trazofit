@@ -1242,8 +1242,8 @@ class AppTranslations {
       ? '3D model not available yet'
       : 'Modelo 3D aún no disponible';
   String get viewer3dUnavailableBody => isEnglish
-      ? 'This interactive 3D prototype is currently available for Incline Barbell Bench Press and Barbell Squat.'
-      : 'Esta prueba interactiva en 3D está disponible por ahora en Press inclinado con barra y Sentadilla con barra.';
+      ? 'This interactive 3D prototype is currently available for Barbell Bench Press, Incline Barbell Bench Press and Barbell Squat.'
+      : 'Esta prueba interactiva en 3D está disponible por ahora en Press de banca con barra, Press inclinado con barra y Sentadilla con barra.';
   String get viewer3dHint => isEnglish
       ? 'Drag to rotate 360° · Pinch to zoom'
       : 'Arrastra para rotar 360º · Pellizca para zoom';
@@ -1259,6 +1259,9 @@ class AppTranslations {
       isEnglish ? 'Reset' : 'Centrar';
   String get viewer3dGripCueTitle =>
       isEnglish ? 'Posture & Grip Focus' : 'Postura y agarre';
+  String get viewer3dFlatBenchCue => isEnglish
+      ? 'Flat bench (0°), retracted scapulae, pronated grip just outside shoulder width (lime rings) and forearms vertical under the bar.'
+      : 'Banco plano (0º), escápulas retraídas, agarre prono algo más ancho que los hombros (aros lima) y antebrazos verticales bajo la barra.';
   String get viewer3dInclineCue => isEnglish
       ? 'Bench set to ~36°, pronated grip just outside shoulder width (lime rings), elbows tucked ~45° and bar path to upper chest.'
       : 'Banco a ~36º, agarre prono algo más ancho que los hombros (aros lima), codos recogidos a ~45º y barra hacia la parte alta del pecho.';
