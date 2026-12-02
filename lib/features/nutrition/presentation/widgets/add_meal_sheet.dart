@@ -73,6 +73,8 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
   final _quickProtCtrl = TextEditingController();
   final _quickCarbsCtrl = TextEditingController();
   final _quickFatCtrl = TextEditingController();
+  bool _saveQuickAsTemplate = false;
+  double _repeatPortion = 1.0;
 
   @override
   void initState() {
@@ -320,8 +322,14 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
     AppState state,
     TrazofitController controller,
   ) {
+    final tr = context.tr;
+    final previousEntries = findPreviousMealEntriesForType(
+      state.foodLogs,
+      mealType: _currentMeal,
+      targetDate: widget.date,
+    );
     final meals = state.customMeals;
-    if (meals.isEmpty) {
+    if (meals.isEmpty && previousEntries.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xl),
@@ -360,12 +368,44 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
       );
     }
 
+    final itemOffset = previousEntries.isNotEmpty ? 1 : 0;
     return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
-      itemCount: meals.length + 1,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.sm,
+      ),
+      itemCount: meals.length + 1 + itemOffset,
       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
       itemBuilder: (context, index) {
-        if (index == meals.length) {
+        if (previousEntries.isNotEmpty && index == 0) {
+          return _RepeatPreviousMealCard(
+            mealType: _currentMeal,
+            entries: previousEntries,
+            portion: _repeatPortion,
+            onPortionChanged: (val) => setState(() => _repeatPortion = val),
+            onRepeatTap: () async {
+              unawaited(HapticFeedback.mediumImpact());
+              final addedCount = await controller.repeatPreviousMeal(
+                mealType: _currentMeal,
+                targetDate: widget.date,
+                portionMultiplier: _repeatPortion,
+              );
+              widget.onAdded?.call();
+              if (context.mounted) {
+                Navigator.of(context).pop();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(tr.repeatedMealSnack(addedCount, _currentMeal)),
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
+              }
+            },
+          );
+        }
+
+        final mealIndex = index - itemOffset;
+        if (mealIndex == meals.length) {
           return Center(
             child: TextButton.icon(
               onPressed: () {
@@ -379,7 +419,7 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
           );
         }
 
-        final meal = meals[index];
+        final meal = meals[mealIndex];
         return _QuickAddMealTile(
           meal: meal,
           onAddPortion: (portion) async {
@@ -610,14 +650,28 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
             ],
           ),
 
-          const SizedBox(height: AppSpacing.xl),
+          const SizedBox(height: AppSpacing.md),
+
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _saveQuickAsTemplate,
+            onChanged: (val) =>
+                setState(() => _saveQuickAsTemplate = val ?? false),
+            title: Text(
+              context.tr.saveAlsoToMyMealsLabel,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+            ),
+          ),
+
+          const SizedBox(height: AppSpacing.md),
 
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
               onPressed: () => _submitQuickLog(controller),
               icon: const Icon(Icons.flash_on),
-              label: Text('Añadir a ${_currentMeal.label}'),
+              label: Text('Añadir a ${context.tr.mealTypeName(_currentMeal)}'),
             ),
           ),
         ],
@@ -639,9 +693,11 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
       return;
     }
 
+    final mealLabel = context.tr.mealTypeName(_currentMeal);
     await HapticFeedback.mediumImpact();
+    final safeName = name.isEmpty ? 'Alimento rápido' : name;
     await controller.logQuickFood(
-      name: name.isEmpty ? 'Alimento rápido' : name,
+      name: safeName,
       calories: calories,
       proteinG: protein,
       carbsG: carbs,
@@ -649,6 +705,21 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
       mealType: _currentMeal,
       date: widget.date,
     );
+    if (_saveQuickAsTemplate) {
+      await controller.saveCustomMeal(
+        CustomMeal(
+          id: '${DateTime.now().microsecondsSinceEpoch}',
+          name: safeName,
+          notes: mealLabel,
+          calories: calories,
+          proteinG: protein,
+          carbsG: carbs,
+          fatG: fat,
+          createdAt: DateTime.now(),
+          isManual: true,
+        ),
+      );
+    }
 
     widget.onAdded?.call();
     if (mounted) {
@@ -662,6 +733,102 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
         ),
       );
     }
+  }
+}
+
+class _RepeatPreviousMealCard extends StatelessWidget {
+  const _RepeatPreviousMealCard({
+    required this.mealType,
+    required this.entries,
+    required this.portion,
+    required this.onPortionChanged,
+    required this.onRepeatTap,
+  });
+
+  final MealType mealType;
+  final List<FoodLogEntry> entries;
+  final double portion;
+  final ValueChanged<double> onPortionChanged;
+  final VoidCallback onRepeatTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = context.tr;
+    final theme = Theme.of(context);
+    final totalCalories =
+        entries.fold<double>(0, (sum, item) => sum + item.calories) * portion;
+    final summary = entries.map((e) => e.product.name).join(', ');
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: AppDecorations.primaryCard(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: AppDecorations.limePill(context, radius: 10),
+                child: Icon(
+                  Icons.replay_rounded,
+                  size: 18,
+                  color: AppDecorations.onLime(context),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr.repeatPreviousMealTitle,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 14,
+                      ),
+                    ),
+                    Text(
+                      '$summary · ${totalCalories.round()} kcal',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              for (final p in const [0.5, 1.0, 1.5])
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    showCheckmark: false,
+                    label: Text('${p == 1.0 ? '1' : p}x'),
+                    selected: portion == p,
+                    onSelected: (_) => onPortionChanged(p),
+                  ),
+                ),
+              const Spacer(),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                ),
+                onPressed: onRepeatTap,
+                child: Text(tr.repeatMealAction),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 }
 

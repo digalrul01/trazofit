@@ -1011,6 +1011,54 @@ class AppTranslations {
       ? 'Could not export data right now.'
       : 'No se pudo exportar los datos ahora mismo.';
 
+  // --- Saved Meals, Repeat Previous Meal & Hevy CSV Import ---
+  String get saveToMyMealsAction =>
+      isEnglish ? 'Save to My Meals' : 'Guardar en Mis Comidas';
+  String get saveAlsoToMyMealsLabel =>
+      isEnglish ? 'Also save to My Meals' : 'Guardar también en Mis Comidas';
+  String savedToMyMealsSnack(String name) => isEnglish
+      ? '"$name" saved to My Meals.'
+      : '"$name" guardado en Mis Comidas.';
+  String get repeatPreviousMealTitle =>
+      isEnglish ? 'Repeat from yesterday' : 'Repetir de ayer';
+  String get repeatMealAction => isEnglish ? 'Repeat' : 'Repetir';
+  String repeatedMealSnack(int count, MealType mealType) => isEnglish
+      ? 'Added $count ${count == 1 ? 'item' : 'items'} to ${mealTypeName(mealType)}.'
+      : 'Repetido ($count) en ${mealTypeName(mealType)}.';
+
+  String get hevyImportTitle =>
+      isEnglish ? 'Coming from Hevy?' : '¿Vienes de Hevy?';
+  String get hevyImportSubtitle => isEnglish
+      ? 'Optionally import your past workout history from a Hevy CSV export so your PRs and charts start ready.'
+      : 'Importa opcionalmente tu historial desde un CSV de Hevy para empezar con tus récords y gráficas listos.';
+  String get hevySkipAction => isEnglish ? 'Skip' : 'Omitir';
+  String get hevyLoadCsvFileAction =>
+      isEnglish ? 'Load CSV file' : 'Cargar archivo CSV';
+  String get hevyPasteCsvLabel =>
+      isEnglish ? 'Or paste your Hevy CSV content here' : 'O pega aquí el contenido CSV de Hevy';
+  String get hevyPasteCsvHint => isEnglish
+      ? 'title,start_time,exercise_title,set_index,set_type,weight_kg,reps\nPush,1 Dec 2026 18:00,Barbell Bench Press,0,normal,80,8'
+      : 'title,start_time,exercise_title,set_index,set_type,weight_kg,reps\nEmpuje,1 Dec 2026 18:00,Press de banca con barra,0,normal,80,8';
+  String get hevyAnalyzeCsvAction =>
+      isEnglish ? 'Preview import' : 'Analizar CSV';
+  String get hevyConfirmImportAction =>
+      isEnglish ? 'Confirm import' : 'Confirmar importación';
+  String hevyPreviewSummary(int workouts, int sets, int duplicates) => isEnglish
+      ? '$workouts workouts · $sets sets ready ($duplicates duplicates skipped)'
+      : '$workouts entrenos · $sets series listas ($duplicates duplicados omitidos)';
+  String get hevyNothingToImport => isEnglish
+      ? 'No new workouts found in this CSV.'
+      : 'No se encontraron entrenos nuevos en este CSV.';
+  String get hevyFilePathPromptTitle => isEnglish
+      ? 'CSV file path'
+      : 'Ruta del archivo CSV';
+  String get hevyFileReadError => isEnglish
+      ? 'Could not read that CSV file.'
+      : 'No se pudo leer ese archivo CSV.';
+  String hevyImportedSuccess(int count) => isEnglish
+      ? 'Imported $count ${count == 1 ? 'workout' : 'workouts'}.'
+      : 'Se importaron $count ${count == 1 ? 'entreno' : 'entrenos'}.';
+
   String foodScoringModeName(FoodScoringMode mode) => switch (mode) {
         FoodScoringMode.normal => foodQualityModeNormal,
         FoodScoringMode.fitness => foodQualityModeFitness,

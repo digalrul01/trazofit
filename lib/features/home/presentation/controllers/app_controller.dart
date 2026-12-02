@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../core/data/app_repository.dart';
 import '../../../../core/export/data_export_service.dart';
+import '../../../../core/import/hevy_csv_importer.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../core/nutrition/nutrition_engine.dart';
@@ -1566,6 +1567,131 @@ class TrazofitController extends StateNotifier<AppState> {
     await _persist();
   }
 
+  /// Saves an existing [FoodLogEntry] as a reusable [CustomMeal] template.
+  Future<CustomMeal> saveFoodLogAsCustomMeal(FoodLogEntry entry) async {
+    final existing = state.customMeals
+        .where(
+          (m) =>
+              m.name.trim().toLowerCase() ==
+                  entry.product.name.trim().toLowerCase() &&
+              (m.calories - entry.calories).abs() < 1.0,
+        )
+        .firstOrNull;
+    if (existing != null) {
+      return existing;
+    }
+
+    final meal = CustomMeal(
+      id: _uuid.v4(),
+      name: entry.product.name,
+      photoUrl: entry.product.imageUrl,
+      localPhotoPath: entry.product.localFrontImagePath,
+      notes: '${entry.mealType.label} · ${entry.quantityGrams.round()} g',
+      ingredients: [
+        CustomMealIngredient(
+          id: _uuid.v4(),
+          name: entry.product.name,
+          quantityGrams: entry.quantityGrams,
+          calories: entry.calories,
+          proteinG: entry.proteinG,
+          carbsG: entry.carbsG,
+          fatG: entry.fatG,
+        ),
+      ],
+      calories: entry.calories,
+      proteinG: entry.proteinG,
+      carbsG: entry.carbsG,
+      fatG: entry.fatG,
+      createdAt: DateTime.now(),
+      isManual: entry.product.isUserCreated,
+    );
+    await saveCustomMeal(meal);
+    return meal;
+  }
+
+  /// Returns entries from the most recent prior calendar day before
+  /// [targetDate] for the given [mealType] (e.g. yesterday's breakfast).
+  List<FoodLogEntry> previousMealEntriesForType({
+    required MealType mealType,
+    required DateTime targetDate,
+  }) {
+    return findPreviousMealEntriesForType(
+      state.foodLogs,
+      mealType: mealType,
+      targetDate: targetDate,
+    );
+  }
+
+  /// Duplicates the most recent prior meal entries of [mealType] onto
+  /// [targetDate], scaled by [portionMultiplier]. Returns count of added logs.
+  Future<int> repeatPreviousMeal({
+    required MealType mealType,
+    required DateTime targetDate,
+    double portionMultiplier = 1.0,
+  }) async {
+    final source = previousMealEntriesForType(
+      mealType: mealType,
+      targetDate: targetDate,
+    );
+    if (source.isEmpty) {
+      return 0;
+    }
+    final factor = portionMultiplier.clamp(0.25, 5.0);
+    final now = DateTime.now();
+    final stampedAt = DateTime(
+      targetDate.year,
+      targetDate.month,
+      targetDate.day,
+      now.hour,
+      now.minute,
+    );
+
+    final duplicates = source.map((entry) {
+      return FoodLogEntry(
+        id: _uuid.v4(),
+        product: entry.product,
+        loggedAt: stampedAt,
+        mealType: mealType,
+        quantityGrams: entry.quantityGrams * factor,
+        servings: entry.servings * factor,
+        calories: entry.calories * factor,
+        proteinG: entry.proteinG * factor,
+        carbsG: entry.carbsG * factor,
+        fatG: entry.fatG * factor,
+        customMealId: entry.customMealId,
+      );
+    }).toList();
+
+    state = state.copyWith(
+      foodLogs: [...duplicates, ...state.foodLogs],
+      clearError: true,
+    );
+    await _persist();
+    return duplicates.length;
+  }
+
+  /// Imports parsed Hevy-style completed workout sessions avoiding duplicates,
+  /// persisting to Isar and syncing with Supabase.
+  Future<int> importHevyWorkoutSessions(List<WorkoutSession> sessions) async {
+    final toAdd = sessions
+        .where(
+          (candidate) => !state.completedSessions.any(
+            (existing) => isDuplicateWorkoutSession(candidate, existing),
+          ),
+        )
+        .toList();
+    if (toAdd.isEmpty) {
+      return 0;
+    }
+    final merged = [...toAdd, ...state.completedSessions]..sort(
+        (a, b) => (b.completedAt ?? b.startedAt)
+            .compareTo(a.completedAt ?? a.startedAt),
+      );
+    state = state.copyWith(completedSessions: merged, clearError: true);
+    await _persist();
+    return toAdd.length;
+  }
+
   Future<void> updateFoodLogEntry({
     required String id,
     required double quantityGrams,
@@ -1968,4 +2094,26 @@ class RestTimerController extends StateNotifier<RestTimerState> {
     _timer?.cancel();
     super.dispose();
   }
+}
+
+/// Pure lookup returning entries from the most recent prior calendar day
+/// before [targetDate] matching [mealType].
+List<FoodLogEntry> findPreviousMealEntriesForType(
+  List<FoodLogEntry> foodLogs, {
+  required MealType mealType,
+  required DateTime targetDate,
+}) {
+  final targetKey = dateKey(targetDate);
+  final priorMatching = foodLogs
+      .where(
+        (entry) =>
+            entry.mealType == mealType && entry.day.compareTo(targetKey) < 0,
+      )
+      .toList();
+  if (priorMatching.isEmpty) {
+    return const [];
+  }
+  priorMatching.sort((a, b) => b.loggedAt.compareTo(a.loggedAt));
+  final latestDay = priorMatching.first.day;
+  return priorMatching.where((e) => e.day == latestDay).toList();
 }

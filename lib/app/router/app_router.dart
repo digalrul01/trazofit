@@ -15,6 +15,7 @@ import '../../features/nutrition/presentation/pages/food_tracking_pages.dart';
 import '../../features/nutrition/presentation/pages/custom_meals_pages.dart';
 import '../../features/nutrition/presentation/pages/weekly_nutrition_page.dart';
 import '../../features/nutrition/presentation/pages/nutrition_page.dart';
+import '../../features/onboarding/presentation/pages/hevy_import_page.dart';
 import '../../features/onboarding/presentation/pages/onboarding_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/recipes/presentation/pages/recipes_pages.dart';
@@ -27,6 +28,7 @@ abstract final class AppRoutes {
   static const welcome = '/welcome';
   static const auth = '/auth';
   static const onboarding = '/onboarding';
+  static const hevyImport = '/import-hevy';
   static const home = '/app/home';
   static const routines = '/app/routines';
   static const nutrition = '/app/nutrition';
@@ -98,6 +100,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.onboarding,
         builder: (context, state) => const OnboardingPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.hevyImport,
+        builder: (context, state) {
+          final extra = state.extra as Map<String, dynamic>?;
+          final fromOnboarding = extra?['fromOnboarding'] as bool? ?? false;
+          return HevyImportPage(fromOnboarding: fromOnboarding);
+        },
       ),
       GoRoute(
         path: AppRoutes.home,

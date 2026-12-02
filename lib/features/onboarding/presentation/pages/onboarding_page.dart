@@ -245,7 +245,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
               : _trainingTime.text.trim(),
         );
     if (mounted) {
-      context.go(AppRoutes.home);
+      context.go(AppRoutes.hevyImport, extra: const {'fromOnboarding': true});
     }
   }
 

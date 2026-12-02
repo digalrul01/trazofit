@@ -223,6 +223,13 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
               final mealEntries = allDayLogs
                   .where((entry) => entry.mealType == mealType)
                   .toList();
+              final previousEntries = mealEntries.isEmpty
+                  ? findPreviousMealEntriesForType(
+                      state.foodLogs,
+                      mealType: mealType,
+                      targetDate: _selectedDate,
+                    )
+                  : const <FoodLogEntry>[];
               return Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.md),
                 child: _MealDayBlock(
@@ -236,6 +243,36 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
                       mealType: mealType,
                       date: _selectedDate,
                       onAdded: () => setState(() {}),
+                    );
+                  },
+                  onRepeatPrevious: previousEntries.isEmpty
+                      ? null
+                      : () async {
+                          final added = await controller.repeatPreviousMeal(
+                            mealType: mealType,
+                            targetDate: _selectedDate,
+                          );
+                          if (!context.mounted) return;
+                          setState(() {});
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                context.tr.repeatedMealSnack(added, mealType),
+                              ),
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                        },
+                  onSaveEntryAsTemplate: (entry) async {
+                    final saved =
+                        await controller.saveFoodLogAsCustomMeal(entry);
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content:
+                            Text(context.tr.savedToMyMealsSnack(saved.name)),
+                        duration: const Duration(seconds: 2),
+                      ),
                     );
                   },
                   onDeleteEntry: (entry) async {
@@ -991,6 +1028,8 @@ class _MealDayBlock extends StatefulWidget {
     required this.dailyGoalCalories,
     required this.onAddTap,
     required this.onDeleteEntry,
+    required this.onSaveEntryAsTemplate,
+    this.onRepeatPrevious,
   });
 
   final MealType mealType;
@@ -999,6 +1038,8 @@ class _MealDayBlock extends StatefulWidget {
   final double dailyGoalCalories;
   final VoidCallback onAddTap;
   final ValueChanged<FoodLogEntry> onDeleteEntry;
+  final ValueChanged<FoodLogEntry> onSaveEntryAsTemplate;
+  final VoidCallback? onRepeatPrevious;
 
   @override
   State<_MealDayBlock> createState() => _MealDayBlockState();
@@ -1188,6 +1229,31 @@ class _MealDayBlockState extends State<_MealDayBlock> {
             ),
           ),
 
+          if (widget.entries.isEmpty && widget.onRepeatPrevious != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                0,
+                AppSpacing.md,
+                AppSpacing.sm,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 34),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                  onPressed: widget.onRepeatPrevious,
+                  icon: const Icon(Icons.replay_rounded, size: 16),
+                  label: Text(
+                    context.tr.repeatPreviousMealTitle,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              ),
+            ),
+
           // Desglose expandible con los alimentos registrados
           if (_isExpanded && widget.entries.isNotEmpty) ...[
             Divider(
@@ -1230,6 +1296,7 @@ class _MealDayBlockState extends State<_MealDayBlock> {
                 final entry = widget.entries[index];
                 return _MealItemTile(
                   entry: entry,
+                  onSaveAsTemplate: () => widget.onSaveEntryAsTemplate(entry),
                   onDelete: () => widget.onDeleteEntry(entry),
                 );
               },
@@ -1246,10 +1313,12 @@ class _MealDayBlockState extends State<_MealDayBlock> {
 class _MealItemTile extends StatelessWidget {
   const _MealItemTile({
     required this.entry,
+    required this.onSaveAsTemplate,
     required this.onDelete,
   });
 
   final FoodLogEntry entry;
+  final VoidCallback onSaveAsTemplate;
   final VoidCallback onDelete;
 
   @override
@@ -1294,6 +1363,15 @@ class _MealItemTile extends StatelessWidget {
             ),
           ),
 
+          IconButton(
+            icon: Icon(
+              Icons.bookmark_add_outlined,
+              size: 18,
+              color: AppDecorations.accentInk(context),
+            ),
+            tooltip: context.tr.saveToMyMealsAction,
+            onPressed: onSaveAsTemplate,
+          ),
           // Botón borrar
           IconButton(
             icon: Icon(

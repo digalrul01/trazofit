@@ -18,6 +18,7 @@ import '../../../../core/providers/app_providers.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 import '../../../nutrition/presentation/widgets/quick_nutrition_goal_sheet.dart';
+import '../../../onboarding/presentation/pages/hevy_import_page.dart';
 
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
@@ -836,6 +837,35 @@ class _BackupSection extends ConsumerWidget {
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _importBackup(context, ref),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.xs,
+                ),
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: AppDecorations.limePill(context, radius: 10),
+                  child: Icon(
+                    Icons.upload_file_rounded,
+                    color: AppDecorations.onLime(context),
+                  ),
+                ),
+                title: Text(
+                  context.tr.hevyImportTitle,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  context.tr.hevyLoadCsvFileAction,
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const HevyImportPage(),
+                  ),
+                ),
               ),
               ],
             ),

@@ -1,0 +1,456 @@
+import 'dart:math';
+
+import '../models/app_models.dart';
+
+/// Preview result produced before confirming a Hevy-style CSV import.
+class HevyImportPreview {
+  const HevyImportPreview({
+    required this.newSessions,
+    required this.duplicateSessionsCount,
+    required this.totalRowsParsed,
+    required this.skippedRowsCount,
+  });
+
+  final List<WorkoutSession> newSessions;
+  final int duplicateSessionsCount;
+  final int totalRowsParsed;
+  final int skippedRowsCount;
+
+  int get totalSetsToImport =>
+      newSessions.fold<int>(0, (sum, session) => sum + session.sets.length);
+
+  bool get hasSessionsToImport => newSessions.isNotEmpty;
+}
+
+/// Parses RFC 4180 CSV text into rows of cell strings, handling quoted fields,
+/// doubled quotes (`""`), embedded newlines and UTF-8 BOM.
+List<List<String>> parseCsvRows(String rawCsv) {
+  final cleaned = rawCsv.startsWith('\uFEFF') ? rawCsv.substring(1) : rawCsv;
+  if (cleaned.trim().isEmpty) {
+    return const [];
+  }
+
+  final rows = <List<String>>[];
+  var currentRow = <String>[];
+  final cell = StringBuffer();
+  var inQuotes = false;
+
+  for (var i = 0; i < cleaned.length; i++) {
+    final ch = cleaned[i];
+    if (inQuotes) {
+      if (ch == '"') {
+        if (i + 1 < cleaned.length && cleaned[i + 1] == '"') {
+          cell.write('"');
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cell.write(ch);
+      }
+    } else {
+      if (ch == '"') {
+        inQuotes = true;
+      } else if (ch == ',') {
+        currentRow.add(cell.toString());
+        cell.clear();
+      } else if (ch == '\r') {
+        if (i + 1 < cleaned.length && cleaned[i + 1] == '\n') {
+          i++;
+        }
+        currentRow.add(cell.toString());
+        cell.clear();
+        if (currentRow.any((v) => v.trim().isNotEmpty)) {
+          rows.add(currentRow);
+        }
+        currentRow = <String>[];
+      } else if (ch == '\n') {
+        currentRow.add(cell.toString());
+        cell.clear();
+        if (currentRow.any((v) => v.trim().isNotEmpty)) {
+          rows.add(currentRow);
+        }
+        currentRow = <String>[];
+      } else {
+        cell.write(ch);
+      }
+    }
+  }
+
+  if (cell.isNotEmpty || currentRow.isNotEmpty) {
+    currentRow.add(cell.toString());
+    if (currentRow.any((v) => v.trim().isNotEmpty)) {
+      rows.add(currentRow);
+    }
+  }
+  return rows;
+}
+
+/// Parses a Hevy-style workout CSV export (English/Spanish column variants)
+/// into [WorkoutSession] records grouped by workout date & title, filtering out
+/// sessions already present in [existingSessions] to avoid duplicates.
+HevyImportPreview parseHevyWorkoutsCsv({
+  required String rawCsv,
+  required List<Exercise> exercises,
+  required List<WorkoutSession> existingSessions,
+  required String Function() generateId,
+}) {
+  final rows = parseCsvRows(rawCsv);
+  if (rows.length < 2) {
+    return const HevyImportPreview(
+      newSessions: [],
+      duplicateSessionsCount: 0,
+      totalRowsParsed: 0,
+      skippedRowsCount: 0,
+    );
+  }
+
+  final headers = rows.first.map(_normalizeHeader).toList();
+  final colIndex = <String, int>{
+    for (var i = 0; i < headers.length; i++) headers[i]: i,
+  };
+
+  int? findCol(List<String> candidates) {
+    for (final c in candidates) {
+      final idx = colIndex[c];
+      if (idx != null) return idx;
+    }
+    return null;
+  }
+
+  final titleCol = findCol(['title', 'routine_name', 'workout_title', 'rutina']);
+  final startCol = findCol(['start_time', 'date', 'started_at', 'fecha']);
+  final endCol = findCol(['end_time', 'completed_at']);
+  final exerciseCol =
+      findCol(['exercise_title', 'exercise_name', 'exercise', 'ejercicio']);
+  final setIndexCol = findCol(['set_index', 'set_number', 'serie']);
+  final setTypeCol = findCol(['set_type', 'is_warmup', 'tipo_serie']);
+  final weightKgCol = findCol(['weight_kg', 'weight', 'peso_kg', 'peso']);
+  final weightLbsCol = findCol(['weight_lbs', 'lbs']);
+  final repsCol = findCol(['reps', 'repeticiones']);
+  final notesCol = findCol(['description', 'comment', 'workout_notes', 'notas']);
+
+  if (exerciseCol == null) {
+    return HevyImportPreview(
+      newSessions: const [],
+      duplicateSessionsCount: 0,
+      totalRowsParsed: rows.length - 1,
+      skippedRowsCount: rows.length - 1,
+    );
+  }
+
+  String cellAt(List<String> row, int? idx) {
+    if (idx == null || idx < 0 || idx >= row.length) return '';
+    return row[idx].trim();
+  }
+
+  final groups = <String, _HevySessionAccumulator>{};
+  var skipped = 0;
+  var parsedCount = 0;
+
+  for (final row in rows.skip(1)) {
+    final exerciseName = cellAt(row, exerciseCol);
+    if (exerciseName.isEmpty) {
+      skipped++;
+      continue;
+    }
+
+    final rawStart = cellAt(row, startCol);
+    final rawEnd = cellAt(row, endCol);
+    final parsedStart = parseHevyDateTime(rawStart) ?? DateTime.now();
+    final parsedEnd = parseHevyDateTime(rawEnd) ??
+        parsedStart.add(const Duration(minutes: 45));
+    final rawTitle = cellAt(row, titleCol);
+    final title = rawTitle.isEmpty ? 'Hevy Workout' : rawTitle;
+    final notes = cellAt(row, notesCol);
+
+    final rawWeightKg = double.tryParse(
+      cellAt(row, weightKgCol).replaceAll(',', '.'),
+    );
+    final rawWeightLbs = double.tryParse(
+      cellAt(row, weightLbsCol).replaceAll(',', '.'),
+    );
+    final weightKg = rawWeightKg ??
+        (rawWeightLbs != null ? (rawWeightLbs * 0.45359237) : 0.0);
+
+    final reps = int.tryParse(cellAt(row, repsCol)) ?? 0;
+    final rawSetType = cellAt(row, setTypeCol).toLowerCase();
+    final isWarmup = rawSetType == 'true' ||
+        rawSetType == '1' ||
+        rawSetType.contains('warmup') ||
+        rawSetType.contains('warm_up') ||
+        rawSetType.contains('calentamiento') ||
+        rawSetType == 'w' ||
+        rawSetType == 'c';
+
+    final rawSetIndex = int.tryParse(cellAt(row, setIndexCol));
+    final exerciseId = _resolveHevyExerciseId(exercises, exerciseName);
+
+    final groupKey =
+        '${parsedStart.year}-${parsedStart.month}-${parsedStart.day}_${parsedStart.hour}:${parsedStart.minute}_${title.toLowerCase()}';
+    final acc = groups.putIfAbsent(
+      groupKey,
+      () => _HevySessionAccumulator(
+        title: title,
+        startedAt: parsedStart,
+        completedAt: parsedEnd.isBefore(parsedStart)
+            ? parsedStart.add(const Duration(minutes: 45))
+            : parsedEnd,
+        comment: notes,
+      ),
+    );
+
+    acc.rawEntries.add(
+      _ParsedSetSeed(
+        exerciseId: exerciseId,
+        exerciseName: exerciseName,
+        rawSetNumber: rawSetIndex ?? (acc.rawEntries.length + 1),
+        isWarmup: isWarmup,
+        weightKg: max<double>(0, double.parse(weightKg.toStringAsFixed(1))),
+        reps: max(0, reps),
+        completedAt: acc.completedAt,
+      ),
+    );
+    parsedCount++;
+  }
+
+  final parsedSessions = <WorkoutSession>[];
+  for (final acc in groups.values) {
+    if (acc.rawEntries.isEmpty) continue;
+    final sets = _buildNormalizedSets(acc.rawEntries, generateId);
+    parsedSessions.add(
+      WorkoutSession(
+        id: generateId(),
+        routineId: 'hevy_import',
+        routineName: acc.title,
+        startedAt: acc.startedAt,
+        completedAt: acc.completedAt,
+        sets: sets,
+        notes: acc.comment,
+        comment: acc.comment,
+      ),
+    );
+  }
+
+  final nonDuplicates = <WorkoutSession>[];
+  var duplicateCount = 0;
+
+  for (final candidate in parsedSessions) {
+    final isDuplicate = existingSessions.any(
+      (existing) => isDuplicateWorkoutSession(candidate, existing),
+    );
+    if (isDuplicate) {
+      duplicateCount++;
+    } else {
+      nonDuplicates.add(candidate);
+    }
+  }
+
+  nonDuplicates.sort(
+    (a, b) => (b.completedAt ?? b.startedAt)
+        .compareTo(a.completedAt ?? a.startedAt),
+  );
+
+  return HevyImportPreview(
+    newSessions: nonDuplicates,
+    duplicateSessionsCount: duplicateCount,
+    totalRowsParsed: parsedCount,
+    skippedRowsCount: skipped,
+  );
+}
+
+/// Checks whether [candidate] duplicates [existing] by calendar day, normalized
+/// title, total sets and total volume (`±1.0 kg`).
+bool isDuplicateWorkoutSession(
+  WorkoutSession candidate,
+  WorkoutSession existing,
+) {
+  final candDate = (candidate.completedAt ?? candidate.startedAt).toLocal();
+  final existDate = (existing.completedAt ?? existing.startedAt).toLocal();
+  final sameDay = candDate.year == existDate.year &&
+      candDate.month == existDate.month &&
+      candDate.day == existDate.day;
+  if (!sameDay) return false;
+
+  final sameTitle = candidate.routineName.trim().toLowerCase() ==
+      existing.routineName.trim().toLowerCase();
+  if (!sameTitle) return false;
+
+  final sameSetCount = candidate.totalSets == existing.totalSets;
+  final closeVolume =
+      (candidate.totalVolume - existing.totalVolume).abs() <= 1.0;
+  return sameSetCount && closeVolume;
+}
+
+/// Parses Hevy export timestamps such as:
+/// - ISO-8601: `2026-12-01T18:00:00Z`, `2026-12-01 18:00:00`
+/// - Hevy human format: `1 Dec 2026, 18:00`, `28 Nov 2026, 09:15`
+/// - Slash format: `01/12/2026 18:00`
+DateTime? parseHevyDateTime(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return null;
+
+  final iso = DateTime.tryParse(trimmed.replaceFirst(' ', 'T'));
+  if (iso != null) return iso.toLocal();
+
+  const months = {
+    'jan': 1,
+    'ene': 1,
+    'feb': 2,
+    'mar': 3,
+    'apr': 4,
+    'abr': 4,
+    'may': 5,
+    'jun': 6,
+    'jul': 7,
+    'aug': 8,
+    'ago': 8,
+    'sep': 9,
+    'oct': 10,
+    'nov': 11,
+    'dec': 12,
+    'dic': 12,
+  };
+
+  final hevyMatch = RegExp(
+    r'^(\d{1,2})\s+([A-Za-z]{3,})\s+(\d{4})(?:[,\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$',
+  ).firstMatch(trimmed);
+  if (hevyMatch != null) {
+    final day = int.parse(hevyMatch.group(1)!);
+    final monthKey = hevyMatch.group(2)!.toLowerCase().substring(0, 3);
+    final month = months[monthKey];
+    final year = int.parse(hevyMatch.group(3)!);
+    final hour = int.tryParse(hevyMatch.group(4) ?? '12') ?? 12;
+    final minute = int.tryParse(hevyMatch.group(5) ?? '0') ?? 0;
+    final second = int.tryParse(hevyMatch.group(6) ?? '0') ?? 0;
+    if (month != null) {
+      return DateTime(year, month, day, hour, minute, second);
+    }
+  }
+
+  final slashMatch = RegExp(
+    r'^(\d{1,2})/(\d{1,2})/(\d{4})(?:[\s,]+(\d{1,2}):(\d{2}))?$',
+  ).firstMatch(trimmed);
+  if (slashMatch != null) {
+    final day = int.parse(slashMatch.group(1)!);
+    final month = int.parse(slashMatch.group(2)!);
+    final year = int.parse(slashMatch.group(3)!);
+    final hour = int.tryParse(slashMatch.group(4) ?? '12') ?? 12;
+    final minute = int.tryParse(slashMatch.group(5) ?? '0') ?? 0;
+    return DateTime(year, month, day, hour, minute);
+  }
+
+  return null;
+}
+
+List<WorkoutSetEntry> _buildNormalizedSets(
+  List<_ParsedSetSeed> rawEntries,
+  String Function() generateId,
+) {
+  final warmupsByExercise = <String, int>{};
+  final workingByExercise = <String, int>{};
+  final result = <WorkoutSetEntry>[];
+
+  for (final seed in rawEntries) {
+    final int setNum;
+    if (seed.isWarmup) {
+      setNum = (warmupsByExercise[seed.exerciseId] ?? 0) + 1;
+      warmupsByExercise[seed.exerciseId] = setNum;
+    } else {
+      setNum = (workingByExercise[seed.exerciseId] ?? 0) + 1;
+      workingByExercise[seed.exerciseId] = setNum;
+    }
+    result.add(
+      WorkoutSetEntry(
+        id: generateId(),
+        exerciseId: seed.exerciseId,
+        exerciseName: seed.exerciseName,
+        setNumber: setNum,
+        isWarmup: seed.isWarmup,
+        weightKg: seed.weightKg,
+        reps: seed.reps,
+        restSeconds: 90,
+        completed: true,
+        completedAt: seed.completedAt,
+      ),
+    );
+  }
+  return result;
+}
+
+String _resolveHevyExerciseId(List<Exercise> exercises, String exerciseName) {
+  final norm = _normalizeToken(exerciseName);
+  for (final ex in exercises) {
+    if (_normalizeToken(ex.name) == norm ||
+        _normalizeToken(ex.nameForLanguage('es')) == norm) {
+      return ex.id;
+    }
+  }
+  for (final ex in exercises) {
+    final en = _normalizeToken(ex.name);
+    final es = _normalizeToken(ex.nameForLanguage('es'));
+    if ((en.isNotEmpty && (en.contains(norm) || norm.contains(en))) ||
+        (es.isNotEmpty && (es.contains(norm) || norm.contains(es)))) {
+      return ex.id;
+    }
+  }
+  return 'hevy_${norm.replaceAll(' ', '_')}';
+}
+
+String _normalizeHeader(String raw) {
+  return raw
+      .trim()
+      .toLowerCase()
+      .replaceAll(' ', '_')
+      .replaceAll('(', '')
+      .replaceAll(')', '');
+}
+
+String _normalizeToken(String raw) {
+  var lower = raw.toLowerCase().trim();
+  const accents = {
+    'á': 'a',
+    'é': 'e',
+    'í': 'i',
+    'ó': 'o',
+    'ú': 'u',
+    'ñ': 'n',
+  };
+  accents.forEach((k, v) => lower = lower.replaceAll(k, v));
+  return lower.replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+}
+
+class _HevySessionAccumulator {
+  _HevySessionAccumulator({
+    required this.title,
+    required this.startedAt,
+    required this.completedAt,
+    required this.comment,
+  });
+
+  final String title;
+  final DateTime startedAt;
+  final DateTime completedAt;
+  final String comment;
+  final List<_ParsedSetSeed> rawEntries = [];
+}
+
+class _ParsedSetSeed {
+  _ParsedSetSeed({
+    required this.exerciseId,
+    required this.exerciseName,
+    required this.rawSetNumber,
+    required this.isWarmup,
+    required this.weightKg,
+    required this.reps,
+    required this.completedAt,
+  });
+
+  final String exerciseId;
+  final String exerciseName;
+  final int rawSetNumber;
+  final bool isWarmup;
+  final double weightKg;
+  final int reps;
+  final DateTime completedAt;
+}
