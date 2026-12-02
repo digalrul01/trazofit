@@ -861,6 +861,122 @@ class AppTranslations {
     };
   }
 
+  // --- Live Rep Range Editing ---
+  String get editRepRangeAction =>
+      isEnglish ? 'Edit rep range' : 'Editar rango de reps';
+  String get repRangeSheetTitle =>
+      isEnglish ? 'Target rep range' : 'Rango objetivo de reps';
+  String repRangeChipLabel(String rangeLabel) =>
+      isEnglish ? '$rangeLabel reps' : '$rangeLabel reps';
+  String get setRepRangeHint => isEnglish ? 'Rep range' : 'Rango reps';
+
+  // --- Support & User-Profile FAQ Guide ---
+  String get supportSectionTitle =>
+      isEnglish ? 'Help & guide' : 'Ayuda y guía';
+  String get supportSectionSubtitle => isEnglish
+      ? 'Practical answers adapted to your training style and goal.'
+      : 'Respuestas prácticas adaptadas a tu nivel y objetivo.';
+  String get faqGuideTitle =>
+      isEnglish ? 'Guide & FAQ' : 'Guía y dudas frecuentes';
+  String get faqGuideEntrySubtitle => isEnglish
+      ? 'By profile: beginner, weight control, advanced & quick mode'
+      : 'Por perfil: principiante, control de peso, avanzado y poco tiempo';
+
+  String get faqProfileBeginnerTitle =>
+      isEnglish ? 'Beginner' : 'Principiante';
+  String get faqProfileBeginnerSubtitle => isEnglish
+      ? 'Clear basics to start training and tracking without overwhelm.'
+      : 'Lo esencial para empezar a entrenar y registrar sin complicarte.';
+  String get faqQ1Beginner => isEnglish
+      ? 'What are calories and macros (protein, carbs, fats)?'
+      : '¿Qué significan calorías y macros (proteína, carbohidratos, grasas)?';
+  String get faqA1Beginner => isEnglish
+      ? 'Calories measure total daily energy. Protein (4 kcal/g) builds and protects muscle, carbohydrates (4 kcal/g) fuel workouts, and fats (9 kcal/g) support hormones and recovery.'
+      : 'Las calorías miden tu energía diaria total. La proteína (4 kcal/g) repara y construye músculo, los carbohidratos (4 kcal/g) dan energía al entreno y las grasas (9 kcal/g) sostienen la recuperación hormonal.';
+  String get faqQ2Beginner => isEnglish
+      ? 'What are warmup sets (W) vs working sets?'
+      : '¿Qué son las series de calentamiento (C) frente a las efectivas?';
+  String get faqA2Beginner => isEnglish
+      ? 'Warmup sets (C/W) prepare joints and technique with light weight and do NOT count toward your records or weekly muscle heatmap. Numbered sets (1, 2, 3...) are your effective sets.'
+      : 'Las series de calentamiento (C) preparan articulaciones y técnica con poco peso y no cuentan en récords ni en el mapa muscular. Las series numeradas (1, 2, 3...) son tus series efectivas.';
+  String get faqQ3Beginner => isEnglish
+      ? 'How should I start without overcomplicating things?'
+      : '¿Cómo empezar sin complicarme?';
+  String get faqA3Beginner => isEnglish
+      ? 'Go to Routines, tap "Load template" and pick a base split (Upper, Legs or Push/Pull). Log your weights honestly and focus on steady technique week after week.'
+      : 'Entra en Rutinas, pulsa "Cargar plantilla" y elige una base (Torso, Pierna o Empuje/Tirón). Anota tus pesos reales y prioriza técnica constante semana a semana.';
+
+  String get faqProfileWeightTitle =>
+      isEnglish ? 'Weight control & fat loss' : 'Control y pérdida de peso';
+  String get faqProfileWeightSubtitle => isEnglish
+      ? 'Tools to track intake accurately and adjust your deficit smoothly.'
+      : 'Herramientas para controlar tus calorías y evolución corporal.';
+  String get faqQ1Weight => isEnglish
+      ? 'How do I use the barcode scanner in Nutrition?'
+      : '¿Cómo uso el escáner de códigos de barras?';
+  String get faqA1Weight => isEnglish
+      ? 'When adding a meal or ingredient, tap the barcode icon inside "Search Open Food Facts..." to scan the package label and auto-fill calories and macros per 100 g.'
+      : 'Al añadir comida o ingrediente, pulsa el icono de código de barras dentro de "Buscar en Open Food Facts..." para escanear el envase y rellenar calorías y macros por 100 g al instante.';
+  String get faqQ2Weight => isEnglish
+      ? 'How does the weekly calorie adjustment work?'
+      : '¿Cómo funciona el ajuste semanal de calorías?';
+  String get faqA2Weight => isEnglish
+      ? 'Log your weight regularly in Profile or History. Every 7 days, TrazoFit compares your real trend against your target pace (gentle, moderate or ambitious) and suggests small calorie tweaks when needed.'
+      : 'Registra tu peso con regularidad en Perfil o Historial. Cada 7 días, TrazoFit compara tu tendencia real con el ritmo elegido (suave, moderado o exigente) y sugiere ajustes moderados de kcal si hace falta.';
+  String get faqQ3Weight => isEnglish
+      ? 'How often should I weigh in and log water?'
+      : '¿Cómo llevar mejor el seguimiento de peso e hidratación?';
+  String get faqA3Weight => isEnglish
+      ? 'Weigh yourself in the morning under similar conditions 3–7 times a week so daily water fluctuations smooth out, and track water in liters from Nutrition or Home.'
+      : 'Pésate por la mañana en condiciones similares varias veces por semana para suavizar oscilaciones diarias, y registra tu agua en litros desde Nutrición o Inicio.';
+
+  String get faqProfileAdvancedTitle => isEnglish ? 'Advanced' : 'Avanzado';
+  String get faqProfileAdvancedSubtitle => isEnglish
+      ? 'Deep metrics behind PRs, double progression and 7-day volume maps.'
+      : 'Métricas detalladas: récords Epley, progresión y carga semanal.';
+  String get faqQ1Advanced => isEnglish
+      ? 'How are PRs (weight, estimated 1RM and volume) calculated?'
+      : '¿Cómo se calculan los PRs (peso, 1RM estimado y volumen)?';
+  String get faqA1Advanced => isEnglish
+      ? 'Only completed working sets count. Heaviest weight tracks top load, estimated 1RM uses the Epley formula w * (1 + reps/30), set volume measures kg * reps, and session volume sums the whole exercise.'
+      : 'Solo cuentan series efectivas completadas. Mayor peso registra la carga máxima, 1RM estimado usa Epley w × (1 + reps/30), mejor volumen de serie mide kg × reps y el de sesión suma todo el ejercicio.';
+  String get faqQ2Advanced => isEnglish
+      ? 'When do load/rep progression suggestions appear?'
+      : '¿Cómo funciona la progresión de cargas y rangos de reps?';
+  String get faqA2Advanced => isEnglish
+      ? 'If every working set in your previous completed session reached the upper limit of your rep range, TrazoFit suggests +2.5 kg on barbells/machines or +1 rep on bodyweight and light dumbbells. You can adjust the target rep range live mid-workout.'
+      : 'Si en la sesión anterior completaste el límite superior del rango en todas las series efectivas, TrazoFit sugiere +2.5 kg en barra/máquina o +1 rep en peso corporal o mancuerna ligera. Puedes ajustar el rango en directo.';
+  String get faqQ3Advanced => isEnglish
+      ? 'How does the 7-day muscle heatmap score volume?'
+      : '¿Cómo interpreta el mapa de calor muscular los últimos 7 días?';
+  String get faqA3Advanced => isEnglish
+      ? 'Each completed effective set adds 1.0 point to primary target muscles and 0.5 points to secondary muscles over the trailing 7 days: < 4 eq. sets (Low), 4–9 (Medium), ≥ 10 (High).'
+      : 'Cada serie efectiva completada en los últimos 7 días suma 1.0 punto al músculo principal y 0.5 a los secundarios: < 4 series eq. (Baja), 4–9 (Media) y ≥ 10 (Alta).';
+
+  String get faqProfileBusyTitle =>
+      isEnglish ? 'Short on time' : 'Poco tiempo';
+  String get faqProfileBusySubtitle => isEnglish
+      ? 'Shortcuts to log food and launch workouts in seconds.'
+      : 'Atajos para registrar comidas y empezar entrenos en segundos.';
+  String get faqQ1Busy => isEnglish
+      ? 'How can I log meals faster without searching every ingredient?'
+      : '¿Cómo uso el registro rápido de comidas?';
+  String get faqA1Busy => isEnglish
+      ? 'Use Quick Log in Nutrition to type total kcal/macros directly, scan a barcode, or pick from your recent foods and saved recipes in one tap.'
+      : 'Usa el registro rápido en Nutrición para introducir kcal/macros directos, escanear un código de barras o elegir entre alimentos recientes y recetas guardadas.';
+  String get faqQ2Busy => isEnglish
+      ? 'Can I repeat yesterday’s meals or favorite combos?'
+      : '¿Puedo repetir comidas rápidamente?';
+  String get faqA2Busy => isEnglish
+      ? 'Yes: recent foods and your custom recipes stay saved so you can duplicate common breakfasts, shakes or dinners in a couple of taps.'
+      : 'Sí: tus alimentos recientes y recetas guardadas permanecen accesibles para repetir desayunos, batidos o cenas habituales en un par de toques.';
+  String get faqQ3Busy => isEnglish
+      ? 'What is the fastest way to start a training session?'
+      : '¿Cómo arranco una rutina en segundos?';
+  String get faqA3Busy => isEnglish
+      ? 'Load any starter template once, then tap "Start workout" directly on the routine card in Routines or on the Home screen. Your previous weights pre-fill automatically.'
+      : 'Carga una plantilla una vez y luego pulsa "Empezar entrenamiento" directo en su tarjeta de Rutinas o desde Inicio: tus pesos anteriores se autorrellenan solos.';
+
   String foodScoringModeName(FoodScoringMode mode) => switch (mode) {
         FoodScoringMode.normal => foodQualityModeNormal,
         FoodScoringMode.fitness => foodQualityModeFitness,

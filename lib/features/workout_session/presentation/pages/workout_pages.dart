@@ -368,7 +368,7 @@ class _WorkoutHeroStat extends StatelessWidget {
   }
 }
 
-enum _WorkoutExerciseAction { reorder, replace, remove }
+enum _WorkoutExerciseAction { repRange, reorder, replace, remove }
 
 class _ExerciseBlock extends ConsumerWidget {
   const _ExerciseBlock({
@@ -392,12 +392,24 @@ class _ExerciseBlock extends ConsumerWidget {
     final routineExercise = routine?.exercises
         .where((item) => item.exerciseId == exercise.id)
         .firstOrNull;
+    final sessionRange = state.activeSession?.exerciseRepRanges[exercise.id];
+    final effectiveMinReps =
+        sessionRange?.min ?? routineExercise?.targetRepsMin;
+    final effectiveMaxReps =
+        sessionRange?.max ?? routineExercise?.targetRepsMax;
     final lastHint = buildExerciseLastSessionHint(
       exercise: exercise,
       completedSessions: state.completedSessions,
       excludeSessionId: state.activeSession?.id,
-      targetRepsMax: routineExercise?.targetRepsMax,
+      targetRepsMax: effectiveMaxReps,
     );
+    final repRangeLabel = effectiveMinReps != null && effectiveMaxReps != null
+        ? tr.repRangeChipLabel(
+            effectiveMinReps == effectiveMaxReps
+                ? '$effectiveMaxReps'
+                : '$effectiveMinReps–$effectiveMaxReps',
+          )
+        : tr.setRepRangeHint;
     final canRemoveSet = sets.length > 1;
 
     return Card(
@@ -455,14 +467,58 @@ class _ExerciseBlock extends ConsumerWidget {
                                     color: AppDecorations.accentInk(context),
                                   ),
                                   const SizedBox(width: 4),
+                                    Text(
+                                      '${tr.restTime} ${_formatRest(first.restSeconds)}',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () => _showEditRepRangeSheet(
+                              context,
+                              ref,
+                              initialMin: effectiveMinReps ?? 8,
+                              initialMax: effectiveMaxReps ?? 12,
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: AppDecorations.subtleBox(
+                                context,
+                                color: AppDecorations.progressTrack(context),
+                                radius: 8,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.repeat_rounded,
+                                    size: 13,
+                                    color: AppDecorations.accentInk(context),
+                                  ),
+                                  const SizedBox(width: 4),
                                   Text(
-                                    '${tr.restTime} ${_formatRest(first.restSeconds)}',
+                                    repRangeLabel,
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w800,
                                       color: Theme.of(context)
                                           .colorScheme
                                           .onSurface,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
                                     ),
                                   ),
                                 ],
@@ -490,6 +546,13 @@ class _ExerciseBlock extends ConsumerWidget {
                   icon: const Icon(Icons.more_vert),
                   onSelected: (action) async {
                     switch (action) {
+                      case _WorkoutExerciseAction.repRange:
+                        await _showEditRepRangeSheet(
+                          context,
+                          ref,
+                          initialMin: effectiveMinReps ?? 8,
+                          initialMax: effectiveMaxReps ?? 12,
+                        );
                       case _WorkoutExerciseAction.reorder:
                         await _showReorderExercisesSheet(context, ref);
                       case _WorkoutExerciseAction.replace:
@@ -503,6 +566,21 @@ class _ExerciseBlock extends ConsumerWidget {
                     }
                   },
                   itemBuilder: (ctx) => [
+                    PopupMenuItem(
+                      value: _WorkoutExerciseAction.repRange,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.repeat_rounded, size: 18),
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              tr.editRepRangeAction,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     PopupMenuItem(
                       value: _WorkoutExerciseAction.reorder,
                       child: Row(
@@ -760,6 +838,184 @@ class _ExerciseBlock extends ConsumerWidget {
                       await ref
                           .read(trazofitControllerProvider.notifier)
                           .updateWorkoutExerciseRest(exercise.id, selected);
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                    },
+                    child: Text(tr.doneAction),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _showEditRepRangeSheet(
+    BuildContext context,
+    WidgetRef ref, {
+    required int initialMin,
+    required int initialMax,
+  }) async {
+    var minReps = initialMin.clamp(1, 50);
+    var maxReps = max(minReps, initialMax.clamp(1, 50));
+    var isRange = minReps != maxReps;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final tr = ctx.tr;
+          final displayLabel =
+              isRange && minReps != maxReps ? '$minReps–$maxReps' : '$maxReps';
+
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                AppSpacing.xl,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        tr.repRangeSheetTitle,
+                        style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w900,
+                            ),
+                      ),
+                      Text(
+                        '$displayLabel reps',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          color: AppDecorations.accentInk(ctx),
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ChoiceChip(
+                          showCheckmark: false,
+                          label: Center(child: Text(tr.rangeRepsLabel)),
+                          selected: isRange,
+                          onSelected: (_) => setSheetState(() {
+                            isRange = true;
+                            if (minReps == maxReps) {
+                              minReps = max(1, maxReps - 2);
+                            }
+                          }),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: ChoiceChip(
+                          showCheckmark: false,
+                          label: Center(child: Text(tr.fixedRepsLabel)),
+                          selected: !isRange,
+                          onSelected: (_) => setSheetState(() {
+                            isRange = false;
+                            minReps = maxReps;
+                          }),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final preset in const [
+                        (5, 8, '5–8'),
+                        (8, 12, '8–12'),
+                        (10, 15, '10–15'),
+                      ])
+                        ChoiceChip(
+                          showCheckmark: false,
+                          label: Text(preset.$3),
+                          selected: isRange &&
+                              minReps == preset.$1 &&
+                              maxReps == preset.$2,
+                          onSelected: (_) => setSheetState(() {
+                            isRange = true;
+                            minReps = preset.$1;
+                            maxReps = preset.$2;
+                          }),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  if (isRange)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _RepStepperBox(
+                            label: tr.minRepsLabel,
+                            value: minReps,
+                            onDecrement: minReps > 1
+                                ? () => setSheetState(() => minReps--)
+                                : null,
+                            onIncrement: minReps < 50
+                                ? () => setSheetState(() {
+                                      minReps++;
+                                      if (maxReps < minReps) maxReps = minReps;
+                                    })
+                                : null,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: _RepStepperBox(
+                            label: tr.maxRepsLabel,
+                            value: maxReps,
+                            onDecrement: maxReps > minReps
+                                ? () => setSheetState(() => maxReps--)
+                                : null,
+                            onIncrement: maxReps < 50
+                                ? () => setSheetState(() => maxReps++)
+                                : null,
+                          ),
+                        ),
+                      ],
+                    )
+                  else
+                    _RepStepperBox(
+                      label: tr.fixedRepsLabel,
+                      value: maxReps,
+                      onDecrement: maxReps > 1
+                          ? () => setSheetState(() {
+                                maxReps--;
+                                minReps = maxReps;
+                              })
+                          : null,
+                      onIncrement: maxReps < 50
+                          ? () => setSheetState(() {
+                                maxReps++;
+                                minReps = maxReps;
+                              })
+                          : null,
+                    ),
+                  const SizedBox(height: AppSpacing.lg),
+                  FilledButton(
+                    onPressed: () async {
+                      await ref
+                          .read(trazofitControllerProvider.notifier)
+                          .updateWorkoutExerciseRepRange(
+                            exerciseId: exercise.id,
+                            minReps: isRange ? minReps : maxReps,
+                            maxReps: maxReps,
+                          );
                       if (ctx.mounted) Navigator.of(ctx).pop();
                     },
                     child: Text(tr.doneAction),
@@ -2245,6 +2501,72 @@ class _ExerciseThumb extends StatelessWidget {
       width: 52,
       height: 52,
       borderRadius: 16,
+    );
+  }
+}
+
+class _RepStepperBox extends StatelessWidget {
+  const _RepStepperBox({
+    required this.label,
+    required this.value,
+    required this.onDecrement,
+    required this.onIncrement,
+  });
+
+  final String label;
+  final int value;
+  final VoidCallback? onDecrement;
+  final VoidCallback? onIncrement;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: AppDecorations.subtleBox(
+        context,
+        color: AppDecorations.progressTrack(context),
+        radius: 12,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                '$value',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: onDecrement,
+                icon: const Icon(Icons.remove_circle_outline),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: onIncrement,
+                icon: const Icon(Icons.add_circle_outline),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

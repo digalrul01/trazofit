@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/help/faq_guide_page.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../core/nutrition/nutrition_engine.dart';
@@ -234,6 +235,8 @@ class ProfilePage extends ConsumerWidget {
             const _AppearanceSection(),
             const SizedBox(height: AppSpacing.xl),
             const _NotificationsSection(),
+            const SizedBox(height: AppSpacing.xl),
+            const _SupportGuideSection(),
             const SizedBox(height: AppSpacing.xl),
             const _LanguagePreferencesSection(),
             const SizedBox(height: AppSpacing.xl),
@@ -997,6 +1000,79 @@ class _BackupSection extends ConsumerWidget {
         );
       }
     }
+  }
+}
+
+class _SupportGuideSection extends StatelessWidget {
+  const _SupportGuideSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = context.tr;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppSectionHeader(
+          title: tr.supportSectionTitle,
+          subtitle: tr.supportSectionSubtitle,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Container(
+          decoration: AppDecorations.primaryCard(context),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const UserHelpGuidePage(),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: AppDecorations.limePill(context, radius: 12),
+                      child: Icon(
+                        Icons.menu_book_rounded,
+                        color: AppDecorations.onLime(context),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr.faqGuideTitle,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            tr.faqGuideEntrySubtitle,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 

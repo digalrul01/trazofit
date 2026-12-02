@@ -853,6 +853,34 @@ class WorkoutSetEntry {
   }
 }
 
+/// Target repetition range for an exercise inside an active or completed
+/// [WorkoutSession].
+class WorkoutRepRange {
+  const WorkoutRepRange({
+    required this.min,
+    required this.max,
+  });
+
+  final int min;
+  final int max;
+
+  bool get isRange => min != max;
+
+  String get label => isRange ? '$min–$max' : '$max';
+
+  Map<String, dynamic> toJson() => {
+        'min': min,
+        'max': max,
+      };
+
+  factory WorkoutRepRange.fromJson(Map<String, dynamic> json) {
+    final minVal = ((json['min'] as num?)?.toInt() ?? 8).clamp(1, 100);
+    final maxVal =
+        ((json['max'] as num?)?.toInt() ?? minVal).clamp(minVal, 100);
+    return WorkoutRepRange(min: minVal, max: maxVal);
+  }
+}
+
 class WorkoutSession {
   const WorkoutSession({
     required this.id,
@@ -866,6 +894,7 @@ class WorkoutSession {
     this.comment = '',
     this.privacy = WorkoutPrivacy.privateOnly,
     this.personalRecords = const [],
+    this.exerciseRepRanges = const {},
   });
 
   final String id;
@@ -879,6 +908,7 @@ class WorkoutSession {
   final String comment;
   final WorkoutPrivacy privacy;
   final List<PersonalRecord> personalRecords;
+  final Map<String, WorkoutRepRange> exerciseRepRanges;
 
   bool get isCompleted => completedAt != null;
 
@@ -909,6 +939,7 @@ class WorkoutSession {
     String? comment,
     WorkoutPrivacy? privacy,
     List<PersonalRecord>? personalRecords,
+    Map<String, WorkoutRepRange>? exerciseRepRanges,
   }) {
     return WorkoutSession(
       id: id ?? this.id,
@@ -922,6 +953,7 @@ class WorkoutSession {
       comment: comment ?? this.comment,
       privacy: privacy ?? this.privacy,
       personalRecords: personalRecords ?? this.personalRecords,
+      exerciseRepRanges: exerciseRepRanges ?? this.exerciseRepRanges,
     );
   }
 
@@ -938,10 +970,23 @@ class WorkoutSession {
       'comment': comment,
       'privacy': privacy.name,
       'personalRecords': personalRecords.map((item) => item.toJson()).toList(),
+      'exerciseRepRanges': exerciseRepRanges.map(
+        (key, value) => MapEntry(key, value.toJson()),
+      ),
     };
   }
 
   factory WorkoutSession.fromJson(Map<String, dynamic> json) {
+    final rawRanges = json['exerciseRepRanges'];
+    final parsedRanges = <String, WorkoutRepRange>{};
+    if (rawRanges is Map) {
+      rawRanges.forEach((key, value) {
+        if (value is Map) {
+          parsedRanges[key.toString()] =
+              WorkoutRepRange.fromJson(Map<String, dynamic>.from(value));
+        }
+      });
+    }
     return WorkoutSession(
       id: json['id']?.toString() ?? '',
       routineId: json['routineId']?.toString() ?? '',
@@ -963,6 +1008,7 @@ class WorkoutSession {
       personalRecords: (json['personalRecords'] as List? ?? const [])
           .map((item) => PersonalRecord.fromJson(Map<String, dynamic>.from(item)))
           .toList(),
+      exerciseRepRanges: parsedRanges,
     );
   }
 }

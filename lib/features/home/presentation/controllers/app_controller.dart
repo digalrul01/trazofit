@@ -621,6 +621,7 @@ class TrazofitController extends StateNotifier<AppState> {
       return null;
     }
     final sets = <WorkoutSetEntry>[];
+    final exerciseRepRanges = <String, WorkoutRepRange>{};
     final exerciseLanguage = state.profile?.exerciseLanguage.code ?? 'es';
     final orderedExercises = [...routine.exercises]
       ..sort((a, b) => a.order.compareTo(b.order));
@@ -629,6 +630,10 @@ class TrazofitController extends StateNotifier<AppState> {
       if (exercise == null) {
         continue;
       }
+      exerciseRepRanges[exercise.id] = WorkoutRepRange(
+        min: item.targetRepsMin,
+        max: item.targetRepsMax,
+      );
       final last = lastCompletedSetForExercise(exercise.id);
       final total = item.warmupSets + item.workingSets;
       for (var index = 0; index < total; index++) {
@@ -661,6 +666,7 @@ class TrazofitController extends StateNotifier<AppState> {
       completedAt: null,
       sets: sets,
       notes: '',
+      exerciseRepRanges: exerciseRepRanges,
     );
     state = state.copyWith(activeSession: session, clearError: true);
     await _persist();
@@ -776,7 +782,9 @@ class TrazofitController extends StateNotifier<AppState> {
     final routineExercise = routine?.exercises
         .where((item) => item.exerciseId == exerciseId)
         .firstOrNull;
-    final fallbackReps = routineExercise?.targetRepsMax ?? 10;
+    final sessionRange = session.exerciseRepRanges[exerciseId];
+    final fallbackReps =
+        sessionRange?.max ?? routineExercise?.targetRepsMax ?? 10;
 
     final double weightKg;
     final int reps;
@@ -845,6 +853,25 @@ class TrazofitController extends StateNotifier<AppState> {
             : set)
         .toList();
     state = state.copyWith(activeSession: session.copyWith(sets: updated));
+    await _persist();
+  }
+
+  Future<void> updateWorkoutExerciseRepRange({
+    required String exerciseId,
+    required int minReps,
+    required int maxReps,
+  }) async {
+    final session = state.activeSession;
+    if (session == null) return;
+    final safeMin = minReps.clamp(1, 100);
+    final safeMax = max(safeMin, maxReps.clamp(1, 100));
+    final nextRanges = {
+      ...session.exerciseRepRanges,
+      exerciseId: WorkoutRepRange(min: safeMin, max: safeMax),
+    };
+    state = state.copyWith(
+      activeSession: session.copyWith(exerciseRepRanges: nextRanges),
+    );
     await _persist();
   }
 

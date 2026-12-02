@@ -1,0 +1,468 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:trazofit/app/theme/app_theme.dart';
+import 'package:trazofit/core/data/app_repository.dart';
+import 'package:trazofit/core/help/faq_guide_page.dart';
+import 'package:trazofit/core/localization/app_translations.dart';
+import 'package:trazofit/core/models/app_models.dart';
+import 'package:trazofit/core/notifications/notification_service.dart';
+import 'package:trazofit/features/home/presentation/controllers/app_controller.dart';
+import 'package:trazofit/features/profile/presentation/pages/profile_page.dart';
+import 'package:trazofit/features/workout_session/domain/exercise_progression.dart';
+import 'package:trazofit/features/workout_session/presentation/pages/workout_pages.dart';
+
+class _InMemoryRepo implements AppRepository {
+  _InMemoryRepo(this.stored);
+
+  AppState stored;
+
+  @override
+  Future<AppState> load() async => stored;
+
+  @override
+  Future<void> save(AppState state) async {
+    stored = state;
+  }
+
+  @override
+  Future<void> clear() async {
+    stored = AppState.cleanSignedOut();
+  }
+}
+
+class _FakeNotificationService implements NotificationService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  const benchExercise = Exercise(
+    id: 'ex_bench',
+    name: 'Bench Press',
+    nameTranslations: {'es': 'Press de banca', 'en': 'Bench Press'},
+    muscleGroup: MuscleGroup.chest,
+    type: ExerciseType.strength,
+    description: '',
+    equipment: 'Barra',
+    instructions: [],
+    commonMistakes: [],
+    mediaLabel: '',
+    imageAsset: 'assets/images/Pepe_press_banca.png',
+  );
+
+  group('Live rep range editing during active workout', () {
+    test(
+        'updateWorkoutExerciseRepRange persists range, keeps completed sets intact & updates progression hint',
+        () async {
+      final prevDate = DateTime(2026, 11, 29, 18);
+      final routine = Routine(
+        id: 'r_upper',
+        name: 'Torso',
+        notes: '',
+        isTemplate: false,
+        updatedAt: prevDate,
+        exercises: const [
+          RoutineExercise(
+            id: 're_bench',
+            exerciseId: 'ex_bench',
+            order: 0,
+            warmupSets: 0,
+            workingSets: 2,
+            targetReps: 12,
+            targetRepsMin: 8,
+            targetRepsMax: 12,
+            restSeconds: 120,
+            notes: '',
+          ),
+        ],
+      );
+      final previousSession = WorkoutSession(
+        id: 'prev_1',
+        routineId: 'r_upper',
+        routineName: 'Torso',
+        startedAt: prevDate,
+        completedAt: prevDate.add(const Duration(minutes: 40)),
+        notes: '',
+        sets: [
+          WorkoutSetEntry(
+            id: 'p1',
+            exerciseId: 'ex_bench',
+            exerciseName: 'Press de banca',
+            setNumber: 1,
+            isWarmup: false,
+            weightKg: 80,
+            reps: 10,
+            restSeconds: 120,
+            completed: true,
+            completedAt: prevDate,
+          ),
+          WorkoutSetEntry(
+            id: 'p2',
+            exerciseId: 'ex_bench',
+            exerciseName: 'Press de banca',
+            setNumber: 2,
+            isWarmup: false,
+            weightKg: 80,
+            reps: 10,
+            restSeconds: 120,
+            completed: true,
+            completedAt: prevDate,
+          ),
+        ],
+      );
+
+      final repo = _InMemoryRepo(
+        AppState.seeded(exercises: const [benchExercise]).copyWith(
+          routines: [routine],
+          completedSessions: [previousSession],
+        ),
+      );
+      final controller = TrazofitController(
+        repository: repo,
+        notifications: _FakeNotificationService(),
+        supabaseClient: null,
+        authRedirectUrl: 'trazofit://auth',
+      );
+      addTearDown(controller.dispose);
+      await controller.load();
+
+      final started = await controller.startWorkout('r_upper');
+      expect(started, isNotNull);
+      expect(
+        started!.exerciseRepRanges['ex_bench']?.label,
+        equals('8–12'),
+      );
+
+      // Complete first set before editing range.
+      final firstSetId = started.sets.first.id;
+      await controller.updateWorkoutSet(
+        setId: firstSetId,
+        weightKg: 82.5,
+        reps: 9,
+      );
+      await controller.toggleSetCompleted(firstSetId);
+
+      // Under 8-12 target, previous 10-rep sets do NOT trigger +2.5 kg yet.
+      final beforeHint = buildExerciseLastSessionHint(
+        exercise: benchExercise,
+        completedSessions: controller.state.completedSessions,
+        excludeSessionId: controller.state.activeSession?.id,
+        targetRepsMax:
+            controller.state.activeSession?.exerciseRepRanges['ex_bench']?.max,
+      );
+      expect(beforeHint?.suggestion, isNull);
+
+      // Live edit rep range to 6-10 -> persists & triggers +2.5 kg suggestion,
+      // while leaving completed first set untouched!
+      await controller.updateWorkoutExerciseRepRange(
+        exerciseId: 'ex_bench',
+        minReps: 6,
+        maxReps: 10,
+      );
+
+      final active = controller.state.activeSession!;
+      expect(active.exerciseRepRanges['ex_bench']?.min, equals(6));
+      expect(active.exerciseRepRanges['ex_bench']?.max, equals(10));
+      expect(active.sets.first.completed, isTrue);
+      expect(active.sets.first.weightKg, equals(82.5));
+      expect(active.sets.first.reps, equals(9));
+
+      final reloaded = WorkoutSession.fromJson(repo.stored.activeSession!.toJson());
+      expect(reloaded.exerciseRepRanges['ex_bench']?.min, equals(6));
+      expect(reloaded.exerciseRepRanges['ex_bench']?.max, equals(10));
+
+      final afterHint = buildExerciseLastSessionHint(
+        exercise: benchExercise,
+        completedSessions: controller.state.completedSessions,
+        excludeSessionId: active.id,
+        targetRepsMax: active.exerciseRepRanges['ex_bench']?.max,
+      );
+      expect(
+        afterHint?.suggestion?.kind,
+        equals(ProgressionSuggestionKind.increaseWeight),
+      );
+      expect(afterHint?.suggestion?.weightIncrementKg, equals(2.5));
+    });
+
+    testWidgets(
+        'ActiveWorkoutPage opens live rep range sheet and updates chip & progression hint live',
+        (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final prevDate = DateTime(2026, 11, 30, 18);
+      final routine = Routine(
+        id: 'r_upper',
+        name: 'Torso',
+        notes: '',
+        isTemplate: false,
+        updatedAt: prevDate,
+        exercises: const [
+          RoutineExercise(
+            id: 're_bench',
+            exerciseId: 'ex_bench',
+            order: 0,
+            warmupSets: 0,
+            workingSets: 2,
+            targetReps: 12,
+            targetRepsMin: 8,
+            targetRepsMax: 12,
+            restSeconds: 120,
+            notes: '',
+          ),
+        ],
+      );
+      final previousSession = WorkoutSession(
+        id: 'prev_ui',
+        routineId: 'r_upper',
+        routineName: 'Torso',
+        startedAt: prevDate,
+        completedAt: prevDate.add(const Duration(minutes: 40)),
+        notes: '',
+        sets: [
+          WorkoutSetEntry(
+            id: 'pu1',
+            exerciseId: 'ex_bench',
+            exerciseName: 'Press de banca',
+            setNumber: 1,
+            isWarmup: false,
+            weightKg: 80,
+            reps: 8,
+            restSeconds: 120,
+            completed: true,
+            completedAt: prevDate,
+          ),
+          WorkoutSetEntry(
+            id: 'pu2',
+            exerciseId: 'ex_bench',
+            exerciseName: 'Press de banca',
+            setNumber: 2,
+            isWarmup: false,
+            weightKg: 80,
+            reps: 8,
+            restSeconds: 120,
+            completed: true,
+            completedAt: prevDate,
+          ),
+        ],
+      );
+
+      final active = WorkoutSession(
+        id: 'act_ui',
+        routineId: 'r_upper',
+        routineName: 'Torso',
+        startedAt: DateTime.now().subtract(const Duration(minutes: 5)),
+        completedAt: null,
+        notes: '',
+        exerciseRepRanges: const {
+          'ex_bench': WorkoutRepRange(min: 8, max: 12),
+        },
+        sets: const [
+          WorkoutSetEntry(
+            id: 'as1',
+            exerciseId: 'ex_bench',
+            exerciseName: 'Press de banca',
+            setNumber: 1,
+            isWarmup: false,
+            weightKg: 80,
+            reps: 8,
+            restSeconds: 120,
+            completed: true,
+            completedAt: null,
+          ),
+        ],
+      );
+
+      final repo = _InMemoryRepo(
+        AppState.seeded(exercises: const [benchExercise]).copyWith(
+          routines: [routine],
+          completedSessions: [previousSession],
+          activeSession: active,
+        ),
+      );
+      final controller = TrazofitController(
+        repository: repo,
+        notifications: _FakeNotificationService(),
+        supabaseClient: null,
+        authRedirectUrl: 'trazofit://auth',
+      );
+      await controller.load();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            trazofitControllerProvider.overrideWith((ref) => controller),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            locale: const Locale('es'),
+            localizationsDelegates: const [
+              AppTranslations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('es'), Locale('en')],
+            home: const ActiveWorkoutPage(),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('8–12 reps'), findsOneWidget);
+      expect(find.text('Última vez: 80 kg × 8'), findsOneWidget);
+      expect(find.text('Sugerencia: +2.5 kg'), findsNothing);
+
+      // Tap rep range chip -> opens editor sheet and switch to 5-8 preset.
+      await tester.tap(find.text('8–12 reps'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Rango objetivo de reps'), findsOneWidget);
+      await tester.tap(find.text('5–8'));
+      await tester.pump();
+      await tester.tap(find.text('Listo'));
+      await tester.pumpAndSettle();
+
+      // Chip updates live, progression suggestion triggers & completed set stays done.
+      expect(find.text('5–8 reps'), findsOneWidget);
+      expect(find.text('Sugerencia: +2.5 kg'), findsOneWidget);
+      expect(controller.state.activeSession?.sets.first.completed, isTrue);
+    });
+  });
+
+  group('User-profile FAQ guide (ES & EN)', () {
+    testWidgets(
+        'ProfilePage opens "Guía y dudas frecuentes" and filters all 4 profiles in ES',
+        (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final repo = _InMemoryRepo(AppState.seeded());
+      final controller = TrazofitController(
+        repository: repo,
+        notifications: _FakeNotificationService(),
+        supabaseClient: null,
+        authRedirectUrl: 'trazofit://auth',
+      );
+      await controller.load();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            trazofitControllerProvider.overrideWith((ref) => controller),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            locale: const Locale('es'),
+            localizationsDelegates: const [
+              AppTranslations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('es'), Locale('en')],
+            home: const ProfilePage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('Guía y dudas frecuentes'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Guía y dudas frecuentes'), findsOneWidget);
+      await tester.tap(find.text('Guía y dudas frecuentes'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(UserHelpGuidePage), findsOneWidget);
+      expect(find.text('Principiante'), findsAtLeastNWidgets(1));
+      expect(
+        find.textContaining('calorías y macros'),
+        findsOneWidget,
+      );
+
+      // Filter to Control y pérdida de peso
+      await tester.tap(find.text('Control y pérdida de peso'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('código de barras'), findsAtLeastNWidgets(1));
+
+      // Filter to Avanzado
+      await tester.tap(find.text('Avanzado'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('1RM estimado'), findsAtLeastNWidgets(1));
+      expect(find.textContaining('mapa de calor muscular'), findsAtLeastNWidgets(1));
+
+      // Filter to Poco tiempo
+      await tester.tap(find.text('Poco tiempo'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('registro rápido'), findsAtLeastNWidgets(1));
+      expect(find.textContaining('plantilla'), findsAtLeastNWidgets(1));
+    });
+
+    testWidgets('UserHelpGuidePage renders localized English content & filters',
+        (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final seeded = AppState.seeded();
+      final enController = TrazofitController(
+        repository: _InMemoryRepo(
+          seeded.copyWith(
+            deviceLanguage: ExerciseCatalogLanguage.english,
+            profile: seeded.profile?.copyWith(
+              exerciseLanguage: ExerciseCatalogLanguage.english,
+            ),
+          ),
+        ),
+        notifications: _FakeNotificationService(),
+        supabaseClient: null,
+        authRedirectUrl: 'trazofit://auth',
+      );
+      await enController.load();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            trazofitControllerProvider.overrideWith((ref) => enController),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            locale: const Locale('en'),
+            localizationsDelegates: const [
+              AppTranslations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('es'), Locale('en')],
+            home: const UserHelpGuidePage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('GUIDE & FAQ'), findsOneWidget);
+      expect(find.text('Beginner'), findsAtLeastNWidgets(1));
+      expect(find.textContaining('calories and macros'), findsOneWidget);
+
+      await tester.tap(find.text('Advanced'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Epley'), findsOneWidget);
+      expect(find.textContaining('7-day muscle heatmap'), findsOneWidget);
+    });
+  });
+}
