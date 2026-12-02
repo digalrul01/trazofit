@@ -284,24 +284,61 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.lg),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
-                child: OutlinedButton(
-                  onPressed: _finishNavigation,
-                  child: Text(tr.hevySkipAction),
+                child: SizedBox(
+                  height: 48,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      alignment: Alignment.center,
+                    ),
+                    onPressed: _finishNavigation,
+                    child: Text(
+                      tr.hevySkipAction,
+                      maxLines: 1,
+                      softWrap: false,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 flex: 2,
-                child: FilledButton.icon(
-                  onPressed: (preview != null &&
-                          preview.hasSessionsToImport &&
-                          !_importing)
-                      ? _confirmImport
-                      : null,
-                  icon: const Icon(Icons.check_circle_outline),
-                  label: Text(tr.hevyConfirmImportAction),
+                child: SizedBox(
+                  height: 48,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      alignment: Alignment.center,
+                    ),
+                    onPressed: (preview != null &&
+                            preview.hasSessionsToImport &&
+                            !_importing)
+                        ? _confirmImport
+                        : null,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.check_circle_outline, size: 18),
+                          const SizedBox(width: 8),
+                          Text(
+                            tr.hevyConfirmImportAction,
+                            maxLines: 1,
+                            softWrap: false,
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ],

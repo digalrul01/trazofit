@@ -408,6 +408,16 @@ Empuje A,1 Dec 2026 18:00,1 Dec 2026 18:45,Barbell Bench Press,1,normal,85,6
       );
       await tester.pumpAndSettle();
 
+      // Verify centered single-line aligned bottom bar buttons without overflow.
+      final skipBtnRect = tester.getRect(find.byType(OutlinedButton).last);
+      final confirmBtnRect = tester.getRect(find.byType(FilledButton).last);
+      expect(skipBtnRect.height, equals(48.0));
+      expect(confirmBtnRect.height, equals(48.0));
+      expect((skipBtnRect.center.dy - confirmBtnRect.center.dy).abs(), lessThan(1.0));
+      final confirmLabel = tester.widget<Text>(find.text('Confirmar importación'));
+      expect(confirmLabel.maxLines, equals(1));
+      expect(confirmLabel.softWrap, isFalse);
+
       await tester.tap(find.text('Cargar archivo CSV'));
       await tester.pumpAndSettle();
       expect(

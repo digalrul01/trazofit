@@ -780,7 +780,7 @@ class AppTranslations {
   String get doneAction => isEnglish ? 'Listo' : 'Listo';
   String get addSetAction => isEnglish ? 'Add set' : 'Añadir serie';
   String get addWarmupSetAction =>
-      isEnglish ? 'Warmup (W)' : 'Calentamiento (C)';
+      isEnglish ? 'Warmup' : 'Calentamiento';
   String get cannotDeleteLastSetHint => isEnglish
       ? 'At least one set is required'
       : 'Debe quedar al menos una serie';

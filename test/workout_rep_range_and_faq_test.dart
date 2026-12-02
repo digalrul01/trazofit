@@ -334,15 +334,19 @@ void main() {
 
       // Chip updates live, progression suggestion triggers & completed set stays done.
       expect(find.text('5–8 reps'), findsOneWidget);
-      expect(find.text('· Objetivo: 5–8'), findsOneWidget);
+      final liveRepsField = tester.widget<TextField>(
+        find.widgetWithText(TextField, 'reps').first,
+      );
+      expect(liveRepsField.decoration?.hintText, equals('5–8'));
       expect(find.text('Sugerencia: +2.5 kg'), findsOneWidget);
       expect(controller.state.activeSession?.sets.first.completed, isTrue);
     });
 
     testWidgets(
-        'starting a routine with rep ranges shows per-set range targets (8–12, 6–8), keeps reps empty until typed, and updates live',
+        'starting a routine with 2-digit rep ranges (10–12, 12–15) renders full hintText without ellipsis or overflow and allows live edit',
         (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
+      // Narrow 360px logical phone viewport to catch hint truncation/overflow.
+      tester.view.physicalSize = const Size(720, 1600);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() => tester.view.resetPhysicalSize());
 
@@ -374,7 +378,7 @@ void main() {
             warmupSets: 0,
             workingSets: 2,
             targetReps: 12,
-            targetRepsMin: 8,
+            targetRepsMin: 10,
             targetRepsMax: 12,
             restSeconds: 120,
             notes: '',
@@ -432,23 +436,43 @@ void main() {
       );
       await tester.pump();
 
-      // Per-set target range hints and labels appear for both exercises.
-      expect(find.text('Objetivo: 8–12'), findsNWidgets(2));
-      expect(find.text('Objetivo: 6–8'), findsOneWidget);
+      // Header pill shows full range cleanly without repeating redundant row subtitles.
+      expect(find.text('10–12 reps'), findsOneWidget);
+      expect(find.text('Objetivo: 10–12'), findsNothing);
 
-      final repsFields = tester
+      // Warmup button shows cleanly on narrow screen without ellipsis.
+      expect(find.text('Calentamiento'), findsAtLeastNWidgets(1));
+
+      final benchRepsFields = tester
           .widgetList<TextField>(find.widgetWithText(TextField, 'reps'))
           .toList();
-      expect(repsFields.length, equals(3));
-      expect(repsFields[0].decoration?.hintText, equals('8–12'));
-      expect(repsFields[0].controller?.text, isEmpty);
-      expect(repsFields[1].decoration?.hintText, equals('8–12'));
-      expect(repsFields[1].controller?.text, isEmpty);
-      expect(repsFields[2].decoration?.hintText, equals('6–8'));
-      expect(repsFields[2].controller?.text, isEmpty);
+      expect(benchRepsFields.length, greaterThanOrEqualTo(2));
+      expect(benchRepsFields[0].decoration?.hintText, equals('10–12'));
+      expect(benchRepsFields[0].decoration?.hintMaxLines, equals(1));
+      expect(benchRepsFields[0].decoration?.hintStyle?.fontSize, equals(12.5));
+      expect(benchRepsFields[0].controller?.text, isEmpty);
+      expect(benchRepsFields[1].decoration?.hintText, equals('10–12'));
+      expect(benchRepsFields[1].controller?.text, isEmpty);
+
+      // Verify full "10–12" placeholder fits on 1 line inside the rendered TextField width without ellipsis.
+      final firstRepsBox = tester.renderObject<RenderBox>(
+        find.widgetWithText(TextField, 'reps').first,
+      );
+      final hintPainter = TextPainter(
+        text: TextSpan(
+          text: '10–12',
+          style: benchRepsFields[0].decoration?.hintStyle,
+        ),
+        maxLines: 1,
+        textDirection: TextDirection.ltr,
+      )..layout();
+      expect(
+        hintPainter.width,
+        lessThan(firstRepsBox.size.width - 12),
+      );
 
       // Enter actual completed reps on set 1 and mark it completed.
-      await tester.enterText(find.widgetWithText(TextField, 'reps').first, '10');
+      await tester.enterText(find.widgetWithText(TextField, 'reps').first, '11');
       await tester.pump();
       await tester.tap(
         find.descendant(
@@ -459,25 +483,37 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(controller.state.activeSession!.sets.first.reps, equals(10));
+      expect(controller.state.activeSession!.sets.first.reps, equals(11));
       expect(controller.state.activeSession!.sets.first.completed, isTrue);
 
-      // Edit rep range live for bench press -> set rows update immediately, completed reps preserved.
+      // Edit rep range live to 12–15 -> set rows & header pill update cleanly, completed reps preserved.
       await controller.updateWorkoutExerciseRepRange(
         exerciseId: 'ex_bench',
-        minReps: 5,
-        maxReps: 8,
+        minReps: 12,
+        maxReps: 15,
       );
       await tester.pump();
 
-      expect(find.text('Objetivo: 5–8'), findsNWidgets(2));
+      expect(find.text('12–15 reps'), findsOneWidget);
       final updatedRepsFields = tester
           .widgetList<TextField>(find.widgetWithText(TextField, 'reps'))
           .toList();
-      expect(updatedRepsFields[0].decoration?.hintText, equals('5–8'));
-      expect(updatedRepsFields[1].decoration?.hintText, equals('5–8'));
-      expect(updatedRepsFields[2].decoration?.hintText, equals('6–8'));
-      expect(controller.state.activeSession!.sets.first.reps, equals(10));
+      expect(updatedRepsFields[0].decoration?.hintText, equals('12–15'));
+      expect(updatedRepsFields[1].decoration?.hintText, equals('12–15'));
+      expect(controller.state.activeSession!.sets.first.reps, equals(11));
+
+      // Scroll to second exercise ("Remo con barra") and verify 6–8 pill & hintText.
+      await tester.scrollUntilVisible(
+        find.text('6–8 reps'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
+      expect(find.text('6–8 reps'), findsOneWidget);
+      final lastRepsField = tester.widget<TextField>(
+        find.widgetWithText(TextField, 'reps').last,
+      );
+      expect(lastRepsField.decoration?.hintText, equals('6–8'));
     });
   });
 

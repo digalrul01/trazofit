@@ -639,10 +639,13 @@ void main() {
       await tester.pump();
       expect(find.text('0/2'), findsOneWidget);
 
-      await tester.tap(find.text('Calentamiento (C)'));
+      await tester.tap(find.text('Calentamiento'));
       await tester.pump();
       expect(find.text('0/3'), findsOneWidget);
       expect(find.text('C1'), findsOneWidget);
+      final warmupBtnText = tester.widget<Text>(find.text('Calentamiento'));
+      expect(warmupBtnText.softWrap, isFalse);
+      expect(warmupBtnText.maxLines, equals(1));
 
       // Remove the warmup set (first delete icon) and 1 working set cleanly.
       await tester.tap(

@@ -430,101 +430,10 @@ class _ExerciseBlock extends ConsumerWidget {
                         exercise.nameForLanguage(language),
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      const SizedBox(height: 4),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            exercise.muscleGroup.label,
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                          InkWell(
-                            borderRadius: BorderRadius.circular(8),
-                            onTap: () => _showEditRestSheet(
-                              context,
-                              ref,
-                              first.restSeconds,
-                            ),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: AppDecorations.subtleBox(
-                                context,
-                                color: AppDecorations.progressTrack(context),
-                                radius: 8,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.timer_outlined,
-                                    size: 13,
-                                    color: AppDecorations.accentInk(context),
-                                  ),
-                                  const SizedBox(width: 4),
-                                    Text(
-                                      '${tr.restTime} ${_formatRest(first.restSeconds)}',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w800,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onSurface,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          InkWell(
-                            borderRadius: BorderRadius.circular(8),
-                            onTap: () => _showEditRepRangeSheet(
-                              context,
-                              ref,
-                              initialMin: effectiveMinReps ?? 8,
-                              initialMax: effectiveMaxReps ?? 12,
-                            ),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: AppDecorations.subtleBox(
-                                context,
-                                color: AppDecorations.progressTrack(context),
-                                radius: 8,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.repeat_rounded,
-                                    size: 13,
-                                    color: AppDecorations.accentInk(context),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    repRangeLabel,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w800,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
+                      const SizedBox(height: 2),
+                      Text(
+                        exercise.muscleGroup.label,
+                        style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     ],
                   ),
@@ -637,6 +546,102 @@ class _ExerciseBlock extends ConsumerWidget {
                 ),
               ],
             ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => _showEditRestSheet(
+                    context,
+                    ref,
+                    first.restSeconds,
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: AppDecorations.subtleBox(
+                      context,
+                      color: AppDecorations.progressTrack(context),
+                      radius: 8,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.timer_outlined,
+                          size: 13,
+                          color: AppDecorations.accentInk(context),
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            '${tr.restTime} ${_formatRest(first.restSeconds)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: Theme.of(context).colorScheme.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => _showEditRepRangeSheet(
+                    context,
+                    ref,
+                    initialMin: effectiveMinReps ?? 8,
+                    initialMax: effectiveMaxReps ?? 12,
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: AppDecorations.subtleBox(
+                      context,
+                      color: AppDecorations.progressTrack(context),
+                      radius: 8,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.repeat_rounded,
+                          size: 13,
+                          color: AppDecorations.accentInk(context),
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            repRangeLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: Theme.of(context).colorScheme.onSurface,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
             if (lastHint != null) ...[
               const SizedBox(height: AppSpacing.sm),
               Container(
@@ -678,11 +683,12 @@ class _ExerciseBlock extends ConsumerWidget {
               padding: EdgeInsets.symmetric(horizontal: 4),
               child: Row(
                 children: [
-                  SizedBox(width: 38, child: Text('SET')),
-                  Expanded(child: Text('KG')),
-                  SizedBox(width: AppSpacing.sm),
-                  Expanded(child: Text('REPS')),
-                  SizedBox(width: 82),
+                  SizedBox(width: 30, child: Text('SET')),
+                  SizedBox(width: 4),
+                  Expanded(flex: 5, child: Text('KG')),
+                  SizedBox(width: 4),
+                  Expanded(flex: 6, child: Text('REPS')),
+                  SizedBox(width: 74),
                 ],
               ),
             ),
@@ -699,10 +705,11 @@ class _ExerciseBlock extends ConsumerWidget {
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton.icon(
+                  flex: 10,
+                  child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 38),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
                     onPressed: () => ref
                         .read(trazofitControllerProvider.notifier)
@@ -710,20 +717,31 @@ class _ExerciseBlock extends ConsumerWidget {
                           exerciseId: exercise.id,
                           isWarmup: false,
                         ),
-                    icon: const Icon(Icons.add_rounded, size: 17),
-                    label: Text(
-                      tr.addSetAction,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.add_rounded, size: 17),
+                          const SizedBox(width: 4),
+                          Text(
+                            tr.addSetAction,
+                            maxLines: 1,
+                            softWrap: false,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
-                  child: OutlinedButton.icon(
+                  flex: 11,
+                  child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 38),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
                     onPressed: () => ref
                         .read(trazofitControllerProvider.notifier)
@@ -731,11 +749,21 @@ class _ExerciseBlock extends ConsumerWidget {
                           exerciseId: exercise.id,
                           isWarmup: true,
                         ),
-                    icon: const Icon(Icons.whatshot_outlined, size: 16),
-                    label: Text(
-                      tr.addWarmupSetAction,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.whatshot_outlined, size: 16),
+                          const SizedBox(width: 4),
+                          Text(
+                            tr.addWarmupSetAction,
+                            maxLines: 1,
+                            softWrap: false,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -1356,9 +1384,9 @@ class _SetRowState extends ConsumerState<_SetRow> {
     }
 
     final targetRange = !set.isWarmup ? widget.targetRepRange : null;
-    final targetSubtitle = targetRange != null && targetRange.isRange
-        ? context.tr.setTargetRepsLabel(targetRange.label)
-        : null;
+    final hintLabel = targetRange?.label;
+    final repsHintFontSize =
+        hintLabel != null && hintLabel.length > 3 ? 12.5 : 15.0;
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
@@ -1373,35 +1401,22 @@ class _SetRowState extends ConsumerState<_SetRow> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (previousText != null || targetSubtitle != null)
+          if (previousText != null)
             Padding(
-              padding: const EdgeInsets.only(left: 42, bottom: 4),
+              padding: const EdgeInsets.only(left: 34, bottom: 4),
               child: Wrap(
                 spacing: AppSpacing.xs,
                 runSpacing: 2,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  if (previousText != null)
-                    Text(
-                      previousText,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                  Text(
+                    previousText,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                  if (targetSubtitle != null)
-                    Text(
-                      previousText != null
-                          ? '· $targetSubtitle'
-                          : targetSubtitle,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: AppDecorations.accentInk(context),
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
+                  ),
                   ?progressionBadge,
                 ],
               ),
@@ -1409,7 +1424,7 @@ class _SetRowState extends ConsumerState<_SetRow> {
           Row(
             children: [
               SizedBox(
-                width: 38,
+                width: 30,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(8),
                   onTap: () => _showSetOptionsSheet(context, ref, set),
@@ -1445,6 +1460,7 @@ class _SetRowState extends ConsumerState<_SetRow> {
               ),
               const SizedBox(width: 4),
               Expanded(
+                flex: 5,
                 child: TextField(
                   controller: _weightController,
                   keyboardType:
@@ -1452,7 +1468,7 @@ class _SetRowState extends ConsumerState<_SetRow> {
                   decoration: const InputDecoration(
                     labelText: 'kg',
                     contentPadding:
-                        EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        EdgeInsets.symmetric(horizontal: 6, vertical: 10),
                   ),
                   onChanged: (value) => ref
                       .read(trazofitControllerProvider.notifier)
@@ -1463,24 +1479,27 @@ class _SetRowState extends ConsumerState<_SetRow> {
                       ),
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: 4),
               Expanded(
+                flex: 6,
                 child: TextField(
                   controller: _repsController,
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
                     labelText: 'reps',
-                    hintText: targetRange?.label,
+                    hintText: hintLabel,
+                    hintMaxLines: 1,
                     floatingLabelBehavior: targetRange != null
                         ? FloatingLabelBehavior.always
                         : null,
                     hintStyle: TextStyle(
+                      fontSize: repsHintFontSize,
                       color: theme.colorScheme.onSurfaceVariant,
                       fontWeight: FontWeight.w700,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                     contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
                   ),
                   onChanged: (value) => ref
                       .read(trazofitControllerProvider.notifier)
@@ -1490,9 +1509,13 @@ class _SetRowState extends ConsumerState<_SetRow> {
                       ),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               IconButton.filled(
                 style: IconButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  minimumSize: const Size(36, 36),
+                  maximumSize: const Size(36, 36),
+                  padding: EdgeInsets.zero,
                   backgroundColor:
                       set.completed ? AppColors.success : AppColors.primary,
                   foregroundColor: AppColors.ink,
@@ -1508,16 +1531,21 @@ class _SetRowState extends ConsumerState<_SetRow> {
                 },
                 icon: Icon(
                   set.completed ? Icons.check : Icons.check_circle_outline,
+                  size: 18,
                   color: AppColors.ink,
                 ),
               ),
+              const SizedBox(width: 2),
               IconButton(
                 tooltip: widget.canRemove
                     ? context.tr.deleteSetAction
                     : context.tr.cannotDeleteLastSetHint,
                 visualDensity: VisualDensity.compact,
+                style: IconButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
                 constraints:
-                    const BoxConstraints(minWidth: 32, minHeight: 36),
+                    const BoxConstraints(minWidth: 30, minHeight: 36),
                 padding: EdgeInsets.zero,
                 iconSize: 18,
                 color: widget.canRemove
