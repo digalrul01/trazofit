@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
+import '../../../../core/nutrition/barcode_cache_service.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 import '../../data/open_food_facts_service.dart';
 import 'food_tracking_pages.dart';
@@ -1574,6 +1576,46 @@ class _AddIngredientModalState extends ConsumerState<_AddIngredientModal> {
     }
 
     final factor = grams / 100;
+    final selected = _selectedProduct;
+    if (selected != null && selected.hasBarcode) {
+      final changed = name != selected.name.trim() ||
+          (calPer100 - selected.caloriesPer100g).abs() >= 0.5 ||
+          (protPer100 - selected.proteinPer100g).abs() >= 0.05 ||
+          (carbsPer100 - selected.carbsPer100g).abs() >= 0.05 ||
+          (fatPer100 - selected.fatPer100g).abs() >= 0.05;
+      if (changed) {
+        unawaited(
+          ref.read(barcodeCacheServiceProvider).saveCorrectedProduct(
+                FoodProduct(
+                  id: selected.id,
+                  barcode: selected.barcode,
+                  name: name,
+                  brand: selected.brand,
+                  imageUrl: selected.imageUrl,
+                  caloriesPer100g: calPer100,
+                  proteinPer100g: protPer100,
+                  carbsPer100g: carbsPer100,
+                  fatPer100g: fatPer100,
+                  servingQuantityG: selected.servingQuantityG,
+                  servingLabel: selected.servingLabel,
+                  sugarsPer100g: selected.sugarsPer100g,
+                  fiberPer100g: selected.fiberPer100g,
+                  saltPer100g: selected.saltPer100g,
+                  sodiumPer100g: selected.sodiumPer100g,
+                  isUserCreated: true,
+                  localFrontImagePath: selected.localFrontImagePath,
+                  localNutritionImagePath: selected.localNutritionImagePath,
+                  novaGroup: selected.novaGroup,
+                  nutriscoreGrade: selected.nutriscoreGrade,
+                  nutriscoreScore: selected.nutriscoreScore,
+                  additivesCount: selected.additivesCount,
+                  saturatedFatPer100g: selected.saturatedFatPer100g,
+                ),
+                isUserCorrected: true,
+              ),
+        );
+      }
+    }
     final ingredient = CustomMealIngredient(
       id: const Uuid().v4(),
       name: name,

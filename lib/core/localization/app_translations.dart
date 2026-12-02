@@ -1059,6 +1059,32 @@ class AppTranslations {
       ? 'Imported $count ${count == 1 ? 'workout' : 'workouts'}.'
       : 'Se importaron $count ${count == 1 ? 'entreno' : 'entrenos'}.';
 
+  // --- Barcode Cache & Corrections ---
+  String get barcodeFromCacheBadge =>
+      isEnglish ? 'From cache' : 'Desde caché';
+  String get barcodeLocalCacheBadge =>
+      isEnglish ? 'Offline cache' : 'Caché local';
+  String get barcodeCorrectedCacheBadge =>
+      isEnglish ? 'Cached · Corrected' : 'Caché · Corregido';
+  String get scannerLookupHint => isEnglish
+      ? 'Trazofit checks the fast cache first and falls back to Open Food Facts.'
+      : 'Trazofit consulta la caché rápida y Open Food Facts para rellenar los macros.';
+  String get adjustValuesPer100g =>
+      isEnglish ? 'Adjust name / 100g' : 'Ajustar valores / 100g';
+  String get editProductAndMacrosTitle => isEnglish
+      ? 'Edit product & macros per 100 g'
+      : 'Editar producto y macros por 100 g';
+  String get productNameLabel =>
+      isEnglish ? 'Product name' : 'Nombre del producto';
+  String get updateBarcodeCacheAction =>
+      isEnglish ? 'Save correction to cache' : 'Actualizar macros en caché';
+  String get barcodeCacheUpdatedSnack => isEnglish
+      ? 'Barcode macros updated in cache for future scans.'
+      : 'Macros del código guardados en caché para futuros escaneos.';
+  String get barcodeCacheSavedLocalOnlySnack => isEnglish
+      ? 'Saved locally. It will sync once cloud cache is available.'
+      : 'Guardado en caché local para este dispositivo.';
+
   String foodScoringModeName(FoodScoringMode mode) => switch (mode) {
         FoodScoringMode.normal => foodQualityModeNormal,
         FoodScoringMode.fitness => foodQualityModeFitness,

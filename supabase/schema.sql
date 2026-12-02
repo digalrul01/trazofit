@@ -398,5 +398,56 @@ CREATE POLICY "tf_water_logs_delete_own" ON public.tf_water_logs
   FOR DELETE USING (auth.uid() = user_id);
 
 -- ============================================================================
+-- 5.9 TABLA Y SEGURIDAD: TF_BARCODE_CACHE (Caché compartida de códigos de barras)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.tf_barcode_cache (
+  barcode text NOT NULL PRIMARY KEY CHECK (char_length(trim(barcode)) > 0),
+  product_name text NOT NULL,
+  brand text NOT NULL DEFAULT '',
+  image_url text NOT NULL DEFAULT '',
+  calories_per_100g numeric NOT NULL DEFAULT 0 CHECK (calories_per_100g >= 0),
+  protein_per_100g numeric NOT NULL DEFAULT 0 CHECK (protein_per_100g >= 0),
+  carbs_per_100g numeric NOT NULL DEFAULT 0 CHECK (carbs_per_100g >= 0),
+  fat_per_100g numeric NOT NULL DEFAULT 0 CHECK (fat_per_100g >= 0),
+  sugars_per_100g numeric NOT NULL DEFAULT 0 CHECK (sugars_per_100g >= 0),
+  fiber_per_100g numeric NOT NULL DEFAULT 0 CHECK (fiber_per_100g >= 0),
+  salt_per_100g numeric NOT NULL DEFAULT 0 CHECK (salt_per_100g >= 0),
+  sodium_per_100g numeric NOT NULL DEFAULT 0 CHECK (sodium_per_100g >= 0),
+  saturated_fat_per_100g numeric NOT NULL DEFAULT 0 CHECK (saturated_fat_per_100g >= 0),
+  serving_quantity_g numeric NOT NULL DEFAULT 100 CHECK (serving_quantity_g > 0),
+  serving_label text NOT NULL DEFAULT '100 g',
+  nova_group int,
+  nutriscore_grade text,
+  nutriscore_score int,
+  additives_count int NOT NULL DEFAULT 0 CHECK (additives_count >= 0),
+  source text NOT NULL DEFAULT 'openfoodfacts' CHECK (source IN ('openfoodfacts', 'user_corrected')),
+  updated_by uuid DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_tf_barcode_cache_updated_at
+  ON public.tf_barcode_cache(updated_at DESC);
+
+DROP TRIGGER IF EXISTS tr_tf_barcode_cache_updated_at ON public.tf_barcode_cache;
+CREATE TRIGGER tr_tf_barcode_cache_updated_at
+  BEFORE UPDATE ON public.tf_barcode_cache
+  FOR EACH ROW EXECUTE FUNCTION public.tf_handle_updated_at();
+
+ALTER TABLE public.tf_barcode_cache ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "tf_barcode_cache_select_authenticated" ON public.tf_barcode_cache;
+CREATE POLICY "tf_barcode_cache_select_authenticated" ON public.tf_barcode_cache
+  FOR SELECT USING (auth.uid() IS NOT NULL);
+
+DROP POLICY IF EXISTS "tf_barcode_cache_insert_authenticated" ON public.tf_barcode_cache;
+CREATE POLICY "tf_barcode_cache_insert_authenticated" ON public.tf_barcode_cache
+  FOR INSERT WITH CHECK (auth.uid() IS NOT NULL);
+
+DROP POLICY IF EXISTS "tf_barcode_cache_update_authenticated" ON public.tf_barcode_cache;
+CREATE POLICY "tf_barcode_cache_update_authenticated" ON public.tf_barcode_cache
+  FOR UPDATE USING (auth.uid() IS NOT NULL) WITH CHECK (auth.uid() IS NOT NULL);
+
+-- ============================================================================
 -- FIN DE SCRIPT
 -- ============================================================================

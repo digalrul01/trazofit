@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/models/app_models.dart';
+import '../../core/nutrition/barcode_cache_service.dart';
 import '../../features/auth/presentation/pages/auth_page.dart';
 import '../../features/auth/presentation/pages/splash_page.dart';
 import '../../features/auth/presentation/pages/welcome_page.dart';
@@ -227,12 +228,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) {
           if (state.extra is FoodProduct) {
             return FoodLogEditorPage(product: state.extra as FoodProduct);
+          } else if (state.extra is BarcodeLookupResult) {
+            final result = state.extra as BarcodeLookupResult;
+            return FoodLogEditorPage(
+              product: result.product,
+              barcodeSource: result.source,
+              isUserCorrected: result.isUserCorrected,
+            );
           } else if (state.extra is Map<String, dynamic>) {
             final map = state.extra as Map<String, dynamic>;
             return FoodLogEditorPage(
               product: map['product'] as FoodProduct?,
               initialMealType: map['mealType'] as MealType?,
               initialDate: map['date'] as DateTime?,
+              barcodeSource: map['barcodeSource'] as BarcodeProductSource?,
+              isUserCorrected: map['isUserCorrected'] as bool? ?? false,
             );
           }
           return const FoodLogEditorPage(product: null);

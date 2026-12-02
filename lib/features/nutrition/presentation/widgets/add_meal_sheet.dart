@@ -9,6 +9,7 @@ import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
+import '../../../../core/nutrition/barcode_cache_service.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 import '../../data/open_food_facts_service.dart';
 import '../pages/custom_meals_pages.dart';
@@ -66,6 +67,7 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
   Timer? _debounceTimer;
   bool _isSearching = false;
   List<FoodProduct> _searchResults = [];
+  final Map<String, BarcodeLookupResult> _barcodeLookupById = {};
 
   // Quick log
   final _quickNameCtrl = TextEditingController();
@@ -113,8 +115,20 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
     _debounceTimer = Timer(const Duration(milliseconds: 350), () async {
       setState(() => _isSearching = true);
       try {
+        final clean = query.trim();
+        if (isLikelyBarcode(clean)) {
+          final lookup =
+              await ref.read(barcodeCacheServiceProvider).lookupByBarcode(clean);
+          if (mounted && lookup != null) {
+            setState(() {
+              _barcodeLookupById[lookup.product.id] = lookup;
+              _searchResults = [lookup.product];
+            });
+            return;
+          }
+        }
         final service = ref.read(foodApiServiceProvider);
-        final results = await service.searchByName(query);
+        final results = await service.searchByName(clean);
         if (mounted) setState(() => _searchResults = results);
       } catch (_) {
         // Ignorar fallo puntual
@@ -557,6 +571,7 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
   }
 
   void _openFoodLogger(BuildContext context, FoodProduct product) {
+    final lookup = _barcodeLookupById[product.id];
     Navigator.of(context).pop();
     context.push(
       AppRoutes.foodLog,
@@ -564,6 +579,8 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
         'product': product,
         'mealType': _currentMeal,
         'date': widget.date,
+        if (lookup != null) 'barcodeSource': lookup.source,
+        if (lookup != null) 'isUserCorrected': lookup.isUserCorrected,
       },
     );
   }
