@@ -10,6 +10,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/ble/okok_scale_service.dart';
+import '../../../../core/export/data_export_sheet.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../core/widgets/muscle_map_widget.dart';
@@ -49,6 +50,13 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
     return Scaffold(
       appBar: AppBar(
         title: Text(context.tr.historyTitle.toUpperCase()),
+        actions: [
+          IconButton(
+            tooltip: context.tr.exportDataTitle,
+            onPressed: () => showDataExportSheet(context, ref),
+            icon: const Icon(Icons.file_download_outlined),
+          ),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(70),
           child: Container(

@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/data/app_repository.dart';
+import '../../../../core/export/data_export_service.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../core/nutrition/nutrition_engine.dart';
@@ -1401,7 +1402,7 @@ class TrazofitController extends StateNotifier<AppState> {
   }
 
   String exportBackupJson() {
-    return const JsonEncoder.withIndent('  ').convert(state.toJson());
+    return buildFullBackupJson(state);
   }
 
   Future<bool> importBackupJson(String rawJson) async {

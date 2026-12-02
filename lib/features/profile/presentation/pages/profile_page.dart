@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/export/data_export_sheet.dart';
 import '../../../../core/help/faq_guide_page.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
@@ -798,18 +799,14 @@ class _BackupSection extends ConsumerWidget {
                   ),
                 ),
                 title: Text(
-                  context.tr.isEnglish
-                      ? 'Export backup (JSON)'
-                      : 'Exportar copia de seguridad (JSON)',
+                  context.tr.exportDataTitle,
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 subtitle: Text(
-                  context.tr.isEnglish
-                      ? 'Save and copy all local data to clipboard.'
-                      : 'Guarda y copia al portapapeles todos tus datos locales.',
+                  context.tr.exportDataSubtitle,
                 ),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => _exportBackup(context, ref),
+                onTap: () => showDataExportSheet(context, ref),
               ),
               const Divider(height: 1),
               ListTile(
@@ -846,77 +843,6 @@ class _BackupSection extends ConsumerWidget {
         ),
       ],
     );
-  }
-
-  Future<void> _exportBackup(BuildContext context, WidgetRef ref) async {
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      final jsonStr = ref
-          .read(trazofitControllerProvider.notifier)
-          .exportBackupJson();
-
-      await Clipboard.setData(ClipboardData(text: jsonStr));
-
-      String? filePath;
-      try {
-        final dir = await getApplicationDocumentsDirectory();
-        final now = DateTime.now();
-        final fileName =
-            'trazofit_backup_${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}.json';
-        final file = File('${dir.path}/$fileName');
-        await file.writeAsString(jsonStr);
-        filePath = file.path;
-      } catch (_) {}
-
-      if (!context.mounted) return;
-
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          icon: const Icon(
-            Icons.check_circle_outline,
-            color: AppColors.success,
-            size: 48,
-          ),
-          title: const Text(
-            'Copia de seguridad exportada',
-            textAlign: TextAlign.center,
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'El JSON completo se ha copiado al portapapeles listo para compartir o guardar.',
-              ),
-              if (filePath != null) ...[
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  'Guardado también en:\n$filePath',
-                  style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
-                        fontFamily: 'monospace',
-                      ),
-                ),
-              ],
-            ],
-          ),
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Entendido'),
-            ),
-          ],
-        ),
-      );
-    } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text('Error al exportar: $e'),
-          backgroundColor: AppColors.error,
-        ),
-      );
-    }
   }
 
   Future<void> _importBackup(BuildContext context, WidgetRef ref) async {

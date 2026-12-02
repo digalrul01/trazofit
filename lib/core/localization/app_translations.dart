@@ -977,6 +977,40 @@ class AppTranslations {
       ? 'Load any starter template once, then tap "Start workout" directly on the routine card in Routines or on the Home screen. Your previous weights pre-fill automatically.'
       : 'Carga una plantilla una vez y luego pulsa "Empezar entrenamiento" directo en su tarjeta de Rutinas o desde Inicio: tus pesos anteriores se autorrellenan solos.';
 
+  // --- Data Export (JSON / CSV) ---
+  String get exportDataTitle => isEnglish
+      ? 'Export data (JSON / CSV)'
+      : 'Exportar datos (JSON / CSV)';
+  String get exportDataSubtitle => isEnglish
+      ? 'Download or share a full JSON backup or CSV tables for workouts and body weight.'
+      : 'Descarga o comparte un backup completo JSON o tablas CSV de entrenos y peso.';
+  String get exportSheetTitle =>
+      isEnglish ? 'Choose export format' : 'Elige formato de exportación';
+  String get exportFormatJsonTitle =>
+      isEnglish ? 'Full backup (JSON)' : 'Backup completo (JSON)';
+  String get exportFormatJsonSubtitle => isEnglish
+      ? 'Profile, goals, routines, workouts, nutrition and weight.'
+      : 'Perfil, objetivos, rutinas, entrenamientos, nutrición y pesos.';
+  String get exportFormatWorkoutsCsvTitle =>
+      isEnglish ? 'Workouts (CSV)' : 'Entrenamientos (CSV)';
+  String get exportFormatWorkoutsCsvSubtitle => isEnglish
+      ? 'All completed sets, loads, reps, volume and PRs for Excel/Sheets.'
+      : 'Todas las series completadas, cargas, reps, volumen y PRs para Excel/Sheets.';
+  String get exportFormatWeightsCsvTitle =>
+      isEnglish ? 'Body weight (CSV)' : 'Peso corporal (CSV)';
+  String get exportFormatWeightsCsvSubtitle => isEnglish
+      ? 'Daily body weight log and notes ready for spreadsheets.'
+      : 'Registro diario de peso corporal y notas listo para hojas de cálculo.';
+  String exportSuccessShared(String fileName) => isEnglish
+      ? 'Exported $fileName.'
+      : 'Archivo $fileName exportado.';
+  String exportSuccessClipboard(String fileName) => isEnglish
+      ? 'Copied $fileName to clipboard.'
+      : 'Contenido de $fileName copiado al portapapeles.';
+  String get exportFailedMessage => isEnglish
+      ? 'Could not export data right now.'
+      : 'No se pudo exportar los datos ahora mismo.';
+
   String foodScoringModeName(FoodScoringMode mode) => switch (mode) {
         FoodScoringMode.normal => foodQualityModeNormal,
         FoodScoringMode.fitness => foodQualityModeFitness,
