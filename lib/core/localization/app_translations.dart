@@ -795,6 +795,8 @@ class AppTranslations {
   String progressionSuggestionReps(int incrementReps) => isEnglish
       ? 'Suggestion: +$incrementReps rep'
       : 'Sugerencia: +$incrementReps rep';
+  String setTargetRepsLabel(String rangeLabel) =>
+      isEnglish ? 'Target: $rangeLabel' : 'Objetivo: $rangeLabel';
 
   // --- Starter Routine Templates & Quick Card Actions ---
   String get loadTemplateAction =>

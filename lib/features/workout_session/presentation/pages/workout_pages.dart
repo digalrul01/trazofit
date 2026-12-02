@@ -403,12 +403,11 @@ class _ExerciseBlock extends ConsumerWidget {
       excludeSessionId: state.activeSession?.id,
       targetRepsMax: effectiveMaxReps,
     );
-    final repRangeLabel = effectiveMinReps != null && effectiveMaxReps != null
-        ? tr.repRangeChipLabel(
-            effectiveMinReps == effectiveMaxReps
-                ? '$effectiveMaxReps'
-                : '$effectiveMinReps–$effectiveMaxReps',
-          )
+    final targetRepRange = (effectiveMinReps != null && effectiveMaxReps != null)
+        ? WorkoutRepRange(min: effectiveMinReps, max: effectiveMaxReps)
+        : null;
+    final repRangeLabel = targetRepRange != null
+        ? tr.repRangeChipLabel(targetRepRange.label)
         : tr.setRepRangeHint;
     final canRemoveSet = sets.length > 1;
 
@@ -693,6 +692,7 @@ class _ExerciseBlock extends ConsumerWidget {
                 key: ValueKey(set.id),
                 set: set,
                 canRemove: canRemoveSet,
+                targetRepRange: targetRepRange,
               ),
             ),
             const SizedBox(height: AppSpacing.xs),
@@ -1252,10 +1252,12 @@ class _SetRow extends ConsumerStatefulWidget {
     super.key,
     required this.set,
     required this.canRemove,
+    this.targetRepRange,
   });
 
   final WorkoutSetEntry set;
   final bool canRemove;
+  final WorkoutRepRange? targetRepRange;
 
   @override
   ConsumerState<_SetRow> createState() => _SetRowState();
@@ -1353,6 +1355,11 @@ class _SetRowState extends ConsumerState<_SetRow> {
       }
     }
 
+    final targetRange = !set.isWarmup ? widget.targetRepRange : null;
+    final targetSubtitle = targetRange != null && targetRange.isRange
+        ? context.tr.setTargetRepsLabel(targetRange.label)
+        : null;
+
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
@@ -1366,23 +1373,36 @@ class _SetRowState extends ConsumerState<_SetRow> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (previousText != null)
+          if (previousText != null || targetSubtitle != null)
             Padding(
-              padding: const EdgeInsets.only(left: 34, bottom: 4),
-              child: Row(
+              padding: const EdgeInsets.only(left: 42, bottom: 4),
+              child: Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: 2,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(
-                    previousText,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.onSurfaceVariant,
+                  if (previousText != null)
+                    Text(
+                      previousText,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                  if (progressionBadge != null) ...[
-                    const SizedBox(width: AppSpacing.xs),
-                    progressionBadge,
-                  ],
+                  if (targetSubtitle != null)
+                    Text(
+                      previousText != null
+                          ? '· $targetSubtitle'
+                          : targetSubtitle,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: AppDecorations.accentInk(context),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ?progressionBadge,
                 ],
               ),
             ),
@@ -1448,10 +1468,19 @@ class _SetRowState extends ConsumerState<_SetRow> {
                 child: TextField(
                   controller: _repsController,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'reps',
+                    hintText: targetRange?.label,
+                    floatingLabelBehavior: targetRange != null
+                        ? FloatingLabelBehavior.always
+                        : null,
+                    hintStyle: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                     contentPadding:
-                        EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   ),
                   onChanged: (value) => ref
                       .read(trazofitControllerProvider.notifier)
@@ -1469,7 +1498,7 @@ class _SetRowState extends ConsumerState<_SetRow> {
                   foregroundColor: AppColors.ink,
                 ),
                 onPressed: () async {
-                  await HapticFeedback.selectionClick();
+                  unawaited(HapticFeedback.selectionClick());
                   final rest = await ref
                       .read(trazofitControllerProvider.notifier)
                       .toggleSetCompleted(set.id);

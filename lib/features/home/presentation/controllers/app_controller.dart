@@ -652,7 +652,7 @@ class TrazofitController extends StateNotifier<AppState> {
                 : last?.weightKg ?? 0,
             reps: warmup
                 ? max(5, item.targetRepsMax)
-                : last?.reps ?? item.targetRepsMax,
+                : last?.reps ?? (item.hasRepRange ? 0 : item.targetRepsMax),
             restSeconds: item.restSeconds,
             completed: false,
             completedAt: null,
@@ -785,6 +785,8 @@ class TrazofitController extends StateNotifier<AppState> {
         .where((item) => item.exerciseId == exerciseId)
         .firstOrNull;
     final sessionRange = session.exerciseRepRanges[exerciseId];
+    final hasRange =
+        sessionRange?.isRange ?? routineExercise?.hasRepRange ?? false;
     final fallbackReps =
         sessionRange?.max ?? routineExercise?.targetRepsMax ?? 10;
 
@@ -797,7 +799,9 @@ class TrazofitController extends StateNotifier<AppState> {
       reps = lastWarmup?.reps ?? max(5, fallbackReps);
     } else {
       weightKg = lastWorking?.weightKg ?? lastCompleted?.weightKg ?? 0;
-      reps = lastWorking?.reps ?? lastCompleted?.reps ?? fallbackReps;
+      reps = lastWorking?.reps ??
+          lastCompleted?.reps ??
+          (hasRange ? 0 : fallbackReps);
     }
 
     final newSet = WorkoutSetEntry(

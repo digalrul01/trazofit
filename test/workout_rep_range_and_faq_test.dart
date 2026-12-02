@@ -132,7 +132,6 @@ void main() {
         supabaseClient: null,
         authRedirectUrl: 'trazofit://auth',
       );
-      addTearDown(controller.dispose);
       await controller.load();
 
       final started = await controller.startWorkout('r_upper');
@@ -335,8 +334,150 @@ void main() {
 
       // Chip updates live, progression suggestion triggers & completed set stays done.
       expect(find.text('5–8 reps'), findsOneWidget);
+      expect(find.text('· Objetivo: 5–8'), findsOneWidget);
       expect(find.text('Sugerencia: +2.5 kg'), findsOneWidget);
       expect(controller.state.activeSession?.sets.first.completed, isTrue);
+    });
+
+    testWidgets(
+        'starting a routine with rep ranges shows per-set range targets (8–12, 6–8), keeps reps empty until typed, and updates live',
+        (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      const rowExercise = Exercise(
+        id: 'ex_row',
+        name: 'Barbell Row',
+        nameTranslations: {'es': 'Remo con barra', 'en': 'Barbell Row'},
+        muscleGroup: MuscleGroup.back,
+        type: ExerciseType.strength,
+        description: '',
+        equipment: 'Barra',
+        instructions: [],
+        commonMistakes: [],
+        mediaLabel: '',
+        imageAsset: 'assets/images/Pepe_remo_barra.png',
+      );
+
+      final routine = Routine(
+        id: 'r_ranges',
+        name: 'Fuerza/Hipertrofia',
+        notes: '',
+        isTemplate: false,
+        updatedAt: DateTime(2026, 12, 2),
+        exercises: const [
+          RoutineExercise(
+            id: 're1',
+            exerciseId: 'ex_bench',
+            order: 0,
+            warmupSets: 0,
+            workingSets: 2,
+            targetReps: 12,
+            targetRepsMin: 8,
+            targetRepsMax: 12,
+            restSeconds: 120,
+            notes: '',
+          ),
+          RoutineExercise(
+            id: 're2',
+            exerciseId: 'ex_row',
+            order: 1,
+            warmupSets: 0,
+            workingSets: 1,
+            targetReps: 8,
+            targetRepsMin: 6,
+            targetRepsMax: 8,
+            restSeconds: 150,
+            notes: '',
+          ),
+        ],
+      );
+
+      final repo = _InMemoryRepo(
+        AppState.seeded(exercises: const [benchExercise, rowExercise]).copyWith(
+          routines: [routine],
+        ),
+      );
+      final controller = TrazofitController(
+        repository: repo,
+        notifications: _FakeNotificationService(),
+        supabaseClient: null,
+        authRedirectUrl: 'trazofit://auth',
+      );
+      await controller.load();
+
+      final started = await controller.startWorkout('r_ranges');
+      expect(started, isNotNull);
+      expect(started!.sets.every((s) => s.reps == 0), isTrue);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            trazofitControllerProvider.overrideWith((ref) => controller),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            locale: const Locale('es'),
+            localizationsDelegates: const [
+              AppTranslations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('es'), Locale('en')],
+            home: const ActiveWorkoutPage(),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Per-set target range hints and labels appear for both exercises.
+      expect(find.text('Objetivo: 8–12'), findsNWidgets(2));
+      expect(find.text('Objetivo: 6–8'), findsOneWidget);
+
+      final repsFields = tester
+          .widgetList<TextField>(find.widgetWithText(TextField, 'reps'))
+          .toList();
+      expect(repsFields.length, equals(3));
+      expect(repsFields[0].decoration?.hintText, equals('8–12'));
+      expect(repsFields[0].controller?.text, isEmpty);
+      expect(repsFields[1].decoration?.hintText, equals('8–12'));
+      expect(repsFields[1].controller?.text, isEmpty);
+      expect(repsFields[2].decoration?.hintText, equals('6–8'));
+      expect(repsFields[2].controller?.text, isEmpty);
+
+      // Enter actual completed reps on set 1 and mark it completed.
+      await tester.enterText(find.widgetWithText(TextField, 'reps').first, '10');
+      await tester.pump();
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(ValueKey(started.sets.first.id)),
+          matching: find.byIcon(Icons.check_circle_outline),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(controller.state.activeSession!.sets.first.reps, equals(10));
+      expect(controller.state.activeSession!.sets.first.completed, isTrue);
+
+      // Edit rep range live for bench press -> set rows update immediately, completed reps preserved.
+      await controller.updateWorkoutExerciseRepRange(
+        exerciseId: 'ex_bench',
+        minReps: 5,
+        maxReps: 8,
+      );
+      await tester.pump();
+
+      expect(find.text('Objetivo: 5–8'), findsNWidgets(2));
+      final updatedRepsFields = tester
+          .widgetList<TextField>(find.widgetWithText(TextField, 'reps'))
+          .toList();
+      expect(updatedRepsFields[0].decoration?.hintText, equals('5–8'));
+      expect(updatedRepsFields[1].decoration?.hintText, equals('5–8'));
+      expect(updatedRepsFields[2].decoration?.hintText, equals('6–8'));
+      expect(controller.state.activeSession!.sets.first.reps, equals(10));
     });
   });
 
