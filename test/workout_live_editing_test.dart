@@ -8,7 +8,10 @@ import 'package:trazofit/core/data/app_repository.dart';
 import 'package:trazofit/core/localization/app_translations.dart';
 import 'package:trazofit/core/models/app_models.dart';
 import 'package:trazofit/core/notifications/notification_service.dart';
+import 'package:trazofit/core/widgets/muscle_map_widget.dart';
+import 'package:trazofit/features/exercises/presentation/pages/exercises_pages.dart';
 import 'package:trazofit/features/home/presentation/controllers/app_controller.dart';
+import 'package:trazofit/features/workout_session/domain/exercise_progression.dart';
 import 'package:trazofit/features/workout_session/presentation/pages/workout_pages.dart';
 
 class _InMemoryRepo implements AppRepository {
@@ -348,6 +351,332 @@ void main() {
       expect(find.text('Reemplazar ejercicio'), findsOneWidget);
       expect(find.text('Eliminar ejercicio'), findsOneWidget);
       expect(find.textContaining('Superserie'), findsNothing);
+    });
+  });
+
+  group('Live add/remove sets, full exercise detail & progression hints', () {
+    test(
+        'buildExerciseLastSessionHint suggests +2.5 kg or +1 rep cleanly when top reps are hit',
+        () {
+      final prevDate = DateTime(2026, 11, 28, 18);
+      final completedBenchSession = WorkoutSession(
+        id: 'done_bench',
+        routineId: 'r1',
+        routineName: 'Torso',
+        startedAt: prevDate,
+        completedAt: prevDate.add(const Duration(minutes: 45)),
+        notes: '',
+        sets: [
+          WorkoutSetEntry(
+            id: 'w1',
+            exerciseId: 'ex_1',
+            exerciseName: 'Press banca',
+            setNumber: 1,
+            isWarmup: true,
+            weightKg: 40,
+            reps: 12,
+            restSeconds: 120,
+            completed: true,
+            completedAt: prevDate,
+          ),
+          WorkoutSetEntry(
+            id: 's1',
+            exerciseId: 'ex_1',
+            exerciseName: 'Press banca',
+            setNumber: 1,
+            isWarmup: false,
+            weightKg: 80,
+            reps: 10,
+            restSeconds: 120,
+            completed: true,
+            completedAt: prevDate,
+          ),
+          WorkoutSetEntry(
+            id: 's2',
+            exerciseId: 'ex_1',
+            exerciseName: 'Press banca',
+            setNumber: 2,
+            isWarmup: false,
+            weightKg: 80,
+            reps: 10,
+            restSeconds: 120,
+            completed: true,
+            completedAt: prevDate,
+          ),
+        ],
+      );
+
+      final barbellHint = buildExerciseLastSessionHint(
+        exercise: ex1,
+        completedSessions: [completedBenchSession],
+        targetRepsMax: 10,
+      );
+      expect(barbellHint, isNotNull);
+      expect(barbellHint!.referenceWeightKg, equals(80));
+      expect(barbellHint.referenceReps, equals(10));
+      expect(
+        barbellHint.suggestion?.kind,
+        equals(ProgressionSuggestionKind.increaseWeight),
+      );
+      expect(barbellHint.suggestion?.weightIncrementKg, equals(2.5));
+      expect(barbellHint.suggestion?.suggestedWeightKg, equals(82.5));
+
+      // Small dumbbell suggests +1 rep rather than +2.5 kg jump.
+      const smallDumbbellEx = Exercise(
+        id: 'ex_db',
+        name: 'Lateral Raise',
+        nameTranslations: {'es': 'Elevaciones laterales', 'en': 'Lateral Raise'},
+        muscleGroup: MuscleGroup.shoulders,
+        type: ExerciseType.strength,
+        description: '',
+        equipment: 'Mancuerna',
+        instructions: [],
+        commonMistakes: [],
+        mediaLabel: '',
+        imageAsset: '',
+      );
+      final smallDbSession = WorkoutSession(
+        id: 'done_db',
+        routineId: 'r1',
+        routineName: 'Hombros',
+        startedAt: prevDate,
+        completedAt: prevDate.add(const Duration(minutes: 30)),
+        notes: '',
+        sets: [
+          WorkoutSetEntry(
+            id: 'db1',
+            exerciseId: 'ex_db',
+            exerciseName: 'Elevaciones laterales',
+            setNumber: 1,
+            isWarmup: false,
+            weightKg: 8,
+            reps: 12,
+            restSeconds: 60,
+            completed: true,
+            completedAt: prevDate,
+          ),
+          WorkoutSetEntry(
+            id: 'db2',
+            exerciseId: 'ex_db',
+            exerciseName: 'Elevaciones laterales',
+            setNumber: 2,
+            isWarmup: false,
+            weightKg: 8,
+            reps: 12,
+            restSeconds: 60,
+            completed: true,
+            completedAt: prevDate,
+          ),
+        ],
+      );
+      final smallDbHint = buildExerciseLastSessionHint(
+        exercise: smallDumbbellEx,
+        completedSessions: [smallDbSession],
+        targetRepsMax: 12,
+      );
+      expect(
+        smallDbHint?.suggestion?.kind,
+        equals(ProgressionSuggestionKind.increaseReps),
+      );
+      expect(smallDbHint?.suggestion?.repIncrement, equals(1));
+      expect(smallDbHint?.suggestion?.suggestedReps, equals(13));
+
+      // Incomplete top reps in at least one working set -> no suggestion.
+      final missedRepsSession = completedBenchSession.copyWith(
+        sets: [
+          completedBenchSession.sets[1],
+          completedBenchSession.sets[2].copyWith(reps: 8),
+        ],
+      );
+      final noSuggestionHint = buildExerciseLastSessionHint(
+        exercise: ex1,
+        completedSessions: [missedRepsSession],
+        targetRepsMax: 10,
+      );
+      expect(noSuggestionHint, isNotNull);
+      expect(noSuggestionHint!.suggestion, isNull);
+    });
+
+    testWidgets(
+        'adds/removes live sets safely, shows last-session hint and opens full ExerciseDetailPage from info icon',
+        (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+      await tester.runAsync(() => MuscleMapWidget.loadTemplates());
+
+      final prevDate = DateTime(2026, 11, 30, 18);
+      final routine = Routine(
+        id: 'r_prog',
+        name: 'Pecho fuerza',
+        notes: '',
+        isTemplate: false,
+        updatedAt: prevDate,
+        exercises: const [
+          RoutineExercise(
+            id: 're_prog',
+            exerciseId: 'ex_1',
+            order: 0,
+            warmupSets: 0,
+            workingSets: 2,
+            targetReps: 8,
+            targetRepsMin: 6,
+            targetRepsMax: 8,
+            restSeconds: 120,
+            notes: '',
+          ),
+        ],
+      );
+
+      final previousCompleted = WorkoutSession(
+        id: 'prev_done',
+        routineId: 'r_prog',
+        routineName: 'Pecho fuerza',
+        startedAt: prevDate,
+        completedAt: prevDate.add(const Duration(minutes: 40)),
+        notes: '',
+        sets: [
+          WorkoutSetEntry(
+            id: 'prev_s1',
+            exerciseId: 'ex_1',
+            exerciseName: 'Press banca',
+            setNumber: 1,
+            isWarmup: false,
+            weightKg: 80,
+            reps: 8,
+            restSeconds: 120,
+            completed: true,
+            completedAt: prevDate,
+          ),
+          WorkoutSetEntry(
+            id: 'prev_s2',
+            exerciseId: 'ex_1',
+            exerciseName: 'Press banca',
+            setNumber: 2,
+            isWarmup: false,
+            weightKg: 80,
+            reps: 8,
+            restSeconds: 120,
+            completed: true,
+            completedAt: prevDate,
+          ),
+        ],
+      );
+
+      final active = WorkoutSession(
+        id: 'active_prog',
+        routineId: 'r_prog',
+        routineName: 'Pecho fuerza',
+        startedAt: DateTime.now().subtract(const Duration(minutes: 5)),
+        completedAt: null,
+        notes: '',
+        sets: const [
+          WorkoutSetEntry(
+            id: 'cur_s1',
+            exerciseId: 'ex_1',
+            exerciseName: 'Press banca',
+            setNumber: 1,
+            isWarmup: false,
+            weightKg: 80,
+            reps: 8,
+            restSeconds: 120,
+            completed: false,
+            completedAt: null,
+          ),
+        ],
+      );
+
+      final repo = _InMemoryRepo(
+        AppState.seeded(exercises: const [ex1, ex2, ex3]).copyWith(
+          routines: [routine],
+          completedSessions: [previousCompleted],
+          activeSession: active,
+        ),
+      );
+      final controller = TrazofitController(
+        repository: repo,
+        notifications: _FakeNotificationService(),
+        supabaseClient: null,
+        authRedirectUrl: 'trazofit://auth',
+      );
+      await controller.load();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            trazofitControllerProvider.overrideWith((ref) => controller),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            locale: const Locale('es'),
+            localizationsDelegates: const [
+              AppTranslations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('es'), Locale('en')],
+            home: const ActiveWorkoutPage(),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Shows last-session compact reference + conservative progression hint.
+      expect(find.text('Última vez: 80 kg × 8'), findsOneWidget);
+      expect(find.text('Sugerencia: +2.5 kg'), findsOneWidget);
+
+      // Initially 1 set -> progress is 0/1 and delete icon is safely disabled.
+      expect(find.text('0/1'), findsOneWidget);
+      final deleteBtnFinder =
+          find.widgetWithIcon(IconButton, Icons.delete_outline_rounded);
+      expect(deleteBtnFinder, findsOneWidget);
+      final soleDeleteBtn = tester.widget<IconButton>(deleteBtnFinder);
+      expect(soleDeleteBtn.onPressed, isNull);
+
+      // Add a working set and a warmup set live.
+      await tester.tap(find.text('Añadir serie'));
+      await tester.pump();
+      expect(find.text('0/2'), findsOneWidget);
+
+      await tester.tap(find.text('Calentamiento (C)'));
+      await tester.pump();
+      expect(find.text('0/3'), findsOneWidget);
+      expect(find.text('C1'), findsOneWidget);
+
+      // Remove the warmup set (first delete icon) and 1 working set cleanly.
+      await tester.tap(
+        find.widgetWithIcon(IconButton, Icons.delete_outline_rounded).first,
+      );
+      await tester.pump();
+      expect(find.text('C1'), findsNothing);
+      expect(find.text('0/2'), findsOneWidget);
+
+      await tester.tap(
+        find.widgetWithIcon(IconButton, Icons.delete_outline_rounded).last,
+      );
+      await tester.pump();
+      expect(find.text('0/1'), findsOneWidget);
+
+      // Attempting controller removal of the last remaining set is a safe no-op.
+      await controller.removeWorkoutSet('cur_s1');
+      expect(controller.state.activeSession?.totalSets, equals(1));
+
+      // Tapping (i) opens the full new ExerciseDetailPage with 3 tabs & MuscleMapWidget.
+      await tester.tap(find.byIcon(Icons.info_outline));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ExerciseDetailPage), findsOneWidget);
+      expect(find.text('Resumen'), findsOneWidget);
+      expect(find.text('Historial'), findsOneWidget);
+      expect(find.text('Indicaciones'), findsOneWidget);
+      expect(find.byType(MuscleMapWidget), findsOneWidget);
+      expect(find.text('Récords personales'), findsOneWidget);
+
+      // Navigate back safely to ActiveWorkoutPage.
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+      expect(find.byType(ActiveWorkoutPage), findsOneWidget);
     });
   });
 }

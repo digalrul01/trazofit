@@ -16,7 +16,9 @@ import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/exercise_media_image.dart';
+import '../../../exercises/presentation/pages/exercises_pages.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
+import '../../domain/exercise_progression.dart';
 import '../../domain/workout_celebration_logic.dart';
 
 class StartWorkoutPage extends ConsumerStatefulWidget {
@@ -385,9 +387,18 @@ class _ExerciseBlock extends ConsumerWidget {
     final state = ref.watch(trazofitControllerProvider);
     final language =
         state.profile?.exerciseLanguage.code ?? state.deviceLanguage.code;
-    final last = ref
-        .read(trazofitControllerProvider.notifier)
-        .lastCompletedSetForExercise(exercise.id);
+    final controller = ref.read(trazofitControllerProvider.notifier);
+    final routine = controller.routineById(state.activeSession?.routineId ?? '');
+    final routineExercise = routine?.exercises
+        .where((item) => item.exerciseId == exercise.id)
+        .firstOrNull;
+    final lastHint = buildExerciseLastSessionHint(
+      exercise: exercise,
+      completedSessions: state.completedSessions,
+      excludeSessionId: state.activeSession?.id,
+      targetRepsMax: routineExercise?.targetRepsMax,
+    );
+    final canRemoveSet = sets.length > 1;
 
     return Card(
       margin: const EdgeInsets.only(bottom: AppSpacing.lg),
@@ -464,8 +475,15 @@ class _ExerciseBlock extends ConsumerWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Ver técnica',
-                  onPressed: () => _showExerciseDetails(context, language),
+                  tooltip: tr.viewExerciseInfoTooltip,
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            ExerciseDetailPage(exerciseId: exercise.id),
+                      ),
+                    );
+                  },
                   icon: const Icon(Icons.info_outline),
                 ),
                 PopupMenuButton<_WorkoutExerciseAction>(
@@ -542,21 +560,39 @@ class _ExerciseBlock extends ConsumerWidget {
                 ),
               ],
             ),
-            if (last != null) ...[
+            if (lastHint != null) ...[
               const SizedBox(height: AppSpacing.sm),
               Container(
-                padding: const EdgeInsets.all(AppSpacing.sm),
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm + 2,
+                  vertical: AppSpacing.sm,
+                ),
                 decoration: AppDecorations.subtleBox(
                   context,
                   color: AppDecorations.progressTrack(context),
                   radius: 12,
                 ),
-                child: Text(
-                  'Último rendimiento: ${last.weightKg.toStringAsFixed(1)} kg x ${last.reps}',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurface,
-                    fontWeight: FontWeight.w800,
-                  ),
+                child: Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      tr.lastTimeReference(
+                        _formatKgLabel(lastHint.referenceWeightKg),
+                        lastHint.referenceReps,
+                      ),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: Theme.of(context).colorScheme.onSurface,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    if (lastHint.suggestion != null)
+                      _ProgressionHintChip(suggestion: lastHint.suggestion!),
+                  ],
                 ),
               ),
             ],
@@ -569,12 +605,64 @@ class _ExerciseBlock extends ConsumerWidget {
                   Expanded(child: Text('KG')),
                   SizedBox(width: AppSpacing.sm),
                   Expanded(child: Text('REPS')),
-                  SizedBox(width: 54),
+                  SizedBox(width: 82),
                 ],
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            ...sets.map((set) => _SetRow(key: ValueKey(set.id), set: set)),
+            ...sets.map(
+              (set) => _SetRow(
+                key: ValueKey(set.id),
+                set: set,
+                canRemove: canRemoveSet,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 38),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                    onPressed: () => ref
+                        .read(trazofitControllerProvider.notifier)
+                        .addWorkoutSet(
+                          exerciseId: exercise.id,
+                          isWarmup: false,
+                        ),
+                    icon: const Icon(Icons.add_rounded, size: 17),
+                    label: Text(
+                      tr.addSetAction,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 38),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                    onPressed: () => ref
+                        .read(trazofitControllerProvider.notifier)
+                        .addWorkoutSet(
+                          exerciseId: exercise.id,
+                          isWarmup: true,
+                        ),
+                    icon: const Icon(Icons.whatshot_outlined, size: 16),
+                    label: Text(
+                      tr.addWarmupSetAction,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -901,80 +989,17 @@ class _ExerciseBlock extends ConsumerWidget {
           .removeWorkoutExercise(exercise.id);
     }
   }
-
-  Future<void> _showExerciseDetails(
-    BuildContext context,
-    String language,
-  ) async {
-    final instructions = exercise.instructionsForLanguage(language);
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (context) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.sm,
-              AppSpacing.lg,
-              AppSpacing.xl,
-            ),
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                Row(
-                  children: [
-                    _ExerciseThumb(exercise: exercise, size: 64),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            exercise.nameForLanguage(language),
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            exercise.description,
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                _DetailSection(
-                  title: 'Músculos principales',
-                  bullets: exercise.primaryMuscles,
-                ),
-                _DetailSection(
-                  title: 'Músculos secundarios',
-                  bullets: exercise.secondaryMuscles,
-                ),
-                _DetailSection(
-                  title: 'Técnica básica',
-                  bullets: instructions,
-                ),
-                _DetailSection(
-                  title: 'Errores comunes',
-                  bullets: exercise.commonMistakes,
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
 }
 
 class _SetRow extends ConsumerStatefulWidget {
-  const _SetRow({super.key, required this.set});
+  const _SetRow({
+    super.key,
+    required this.set,
+    required this.canRemove,
+  });
 
   final WorkoutSetEntry set;
+  final bool canRemove;
 
   @override
   ConsumerState<_SetRow> createState() => _SetRowState();
@@ -1180,7 +1205,7 @@ class _SetRowState extends ConsumerState<_SetRow> {
                       ),
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: 6),
               IconButton.filled(
                 style: IconButton.styleFrom(
                   backgroundColor:
@@ -1201,6 +1226,25 @@ class _SetRowState extends ConsumerState<_SetRow> {
                   color: AppColors.ink,
                 ),
               ),
+              IconButton(
+                tooltip: widget.canRemove
+                    ? context.tr.deleteSetAction
+                    : context.tr.cannotDeleteLastSetHint,
+                visualDensity: VisualDensity.compact,
+                constraints:
+                    const BoxConstraints(minWidth: 32, minHeight: 36),
+                padding: EdgeInsets.zero,
+                iconSize: 18,
+                color: widget.canRemove
+                    ? theme.colorScheme.onSurfaceVariant
+                    : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
+                onPressed: widget.canRemove
+                    ? () => ref
+                        .read(trazofitControllerProvider.notifier)
+                        .removeWorkoutSet(set.id)
+                    : null,
+                icon: const Icon(Icons.delete_outline_rounded),
+              ),
             ],
           ),
         ],
@@ -1214,6 +1258,7 @@ class _SetRowState extends ConsumerState<_SetRow> {
     WorkoutSetEntry set,
   ) async {
     final tr = context.tr;
+    final canRemove = widget.canRemove;
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -1235,23 +1280,31 @@ class _SetRowState extends ConsumerState<_SetRow> {
               },
             ),
             ListTile(
-              leading: const Icon(
+              enabled: canRemove,
+              leading: Icon(
                 Icons.delete_outline_rounded,
-                color: AppColors.error,
+                color: canRemove
+                    ? AppColors.error
+                    : Theme.of(ctx).colorScheme.onSurfaceVariant,
               ),
               title: Text(
                 tr.deleteSetAction,
-                style: const TextStyle(
-                  color: AppColors.error,
+                style: TextStyle(
+                  color: canRemove
+                      ? AppColors.error
+                      : Theme.of(ctx).colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              onTap: () async {
-                Navigator.of(ctx).pop();
-                await ref
-                    .read(trazofitControllerProvider.notifier)
-                    .removeWorkoutSet(set.id);
-              },
+              subtitle: canRemove ? null : Text(tr.cannotDeleteLastSetHint),
+              onTap: canRemove
+                  ? () async {
+                      Navigator.of(ctx).pop();
+                      await ref
+                          .read(trazofitControllerProvider.notifier)
+                          .removeWorkoutSet(set.id);
+                    }
+                  : null,
             ),
             const SizedBox(height: AppSpacing.sm),
           ],
@@ -2181,60 +2234,67 @@ class _SummaryKeyMetricCard extends StatelessWidget {
 class _ExerciseThumb extends StatelessWidget {
   const _ExerciseThumb({
     required this.exercise,
-    this.size = 52,
   });
 
   final Exercise exercise;
-  final double size;
 
   @override
   Widget build(BuildContext context) {
     return ExerciseMediaImage(
       exercise: exercise,
-      width: size,
-      height: size,
+      width: 52,
+      height: 52,
       borderRadius: 16,
     );
   }
 }
 
-class _DetailSection extends StatelessWidget {
-  const _DetailSection({
-    required this.title,
-    required this.bullets,
-  });
+class _ProgressionHintChip extends StatelessWidget {
+  const _ProgressionHintChip({required this.suggestion});
 
-  final String title;
-  final List<String> bullets;
+  final ExerciseProgressionSuggestion suggestion;
 
   @override
   Widget build(BuildContext context) {
-    if (bullets.isEmpty) {
-      return const SizedBox.shrink();
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final tr = context.tr;
+    final label = switch (suggestion.kind) {
+      ProgressionSuggestionKind.increaseWeight =>
+        tr.progressionSuggestionWeight(_formatKgLabel(suggestion.weightIncrementKg)),
+      ProgressionSuggestionKind.increaseReps =>
+        tr.progressionSuggestionReps(suggestion.repIncrement),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: AppDecorations.limePill(context, radius: 8),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(title, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: AppSpacing.sm),
-          ...bullets.map(
-            (item) => Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('• '),
-                  Expanded(child: Text(item)),
-                ],
-              ),
+          Icon(
+            Icons.trending_up_rounded,
+            size: 13,
+            color: AppDecorations.onLime(context),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w900,
+              color: AppDecorations.onLime(context),
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],
       ),
     );
   }
+}
+
+String _formatKgLabel(double value) {
+  if (value.truncateToDouble() == value) {
+    return value.toStringAsFixed(0);
+  }
+  return value.toStringAsFixed(1);
 }
 
 String _formatRest(int seconds) {

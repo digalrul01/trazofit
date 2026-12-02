@@ -718,11 +718,78 @@ class TrazofitController extends StateNotifier<AppState> {
     await _persist();
   }
 
+  Future<void> addWorkoutSet({
+    required String exerciseId,
+    bool isWarmup = false,
+  }) async {
+    final session = state.activeSession;
+    if (session == null) return;
+    final matching =
+        session.sets.where((s) => s.exerciseId == exerciseId).toList();
+    final exercise = exerciseById(exerciseId);
+    final exerciseLanguage =
+        state.profile?.exerciseLanguage.code ?? state.deviceLanguage.code;
+    final exerciseName = matching.firstOrNull?.exerciseName ??
+        exercise?.nameForLanguage(exerciseLanguage);
+    if (exerciseName == null) return;
+
+    final lastWorking = matching.where((s) => !s.isWarmup).lastOrNull;
+    final lastWarmup = matching.where((s) => s.isWarmup).lastOrNull;
+    final lastCompleted = lastCompletedSetForExercise(exerciseId);
+    final routine = routineById(session.routineId);
+    final routineExercise = routine?.exercises
+        .where((item) => item.exerciseId == exerciseId)
+        .firstOrNull;
+    final fallbackReps = routineExercise?.targetRepsMax ?? 10;
+
+    final double weightKg;
+    final int reps;
+    if (isWarmup) {
+      final refWeight = lastWarmup?.weightKg ??
+          ((lastWorking?.weightKg ?? lastCompleted?.weightKg ?? 0) * 0.55);
+      weightKg = max<double>(0, refWeight);
+      reps = lastWarmup?.reps ?? max(5, fallbackReps);
+    } else {
+      weightKg = lastWorking?.weightKg ?? lastCompleted?.weightKg ?? 0;
+      reps = lastWorking?.reps ?? lastCompleted?.reps ?? fallbackReps;
+    }
+
+    final newSet = WorkoutSetEntry(
+      id: _uuid.v4(),
+      exerciseId: exerciseId,
+      exerciseName: exerciseName,
+      setNumber: 1,
+      isWarmup: isWarmup,
+      weightKg: weightKg,
+      reps: reps,
+      restSeconds:
+          matching.firstOrNull?.restSeconds ?? routineExercise?.restSeconds ?? 90,
+      completed: false,
+      completedAt: null,
+    );
+
+    final updated = [...session.sets];
+    final lastIndex =
+        updated.lastIndexWhere((s) => s.exerciseId == exerciseId);
+    if (lastIndex >= 0) {
+      updated.insert(lastIndex + 1, newSet);
+    } else {
+      updated.add(newSet);
+    }
+
+    final renumbered = _renumberExerciseSets(updated, exerciseId);
+    state = state.copyWith(activeSession: session.copyWith(sets: renumbered));
+    await _persist();
+  }
+
   Future<void> removeWorkoutSet(String setId) async {
     final session = state.activeSession;
     if (session == null) return;
     final target = session.sets.where((s) => s.id == setId).firstOrNull;
     if (target == null) return;
+    final exerciseSetsCount =
+        session.sets.where((s) => s.exerciseId == target.exerciseId).length;
+    if (exerciseSetsCount <= 1) return;
     final remaining = session.sets.where((s) => s.id != setId).toList();
     final renumbered = _renumberExerciseSets(remaining, target.exerciseId);
     state = state.copyWith(activeSession: session.copyWith(sets: renumbered));
@@ -897,16 +964,18 @@ class TrazofitController extends StateNotifier<AppState> {
   }
 
   WorkoutSetEntry? lastCompletedSetForExercise(String exerciseId) {
-    final sets = state.completedSessions
+    final completedSets = state.completedSessions
         .expand((session) => session.sets)
         .where((set) => set.exerciseId == exerciseId && set.completed)
         .toList();
-    if (sets.isEmpty) {
+    if (completedSets.isEmpty) {
       return null;
     }
-    sets.sort((a, b) => (b.completedAt ?? DateTime(0))
+    final workingSets = completedSets.where((set) => !set.isWarmup).toList();
+    final pool = workingSets.isNotEmpty ? workingSets : completedSets;
+    pool.sort((a, b) => (b.completedAt ?? DateTime(0))
         .compareTo(a.completedAt ?? DateTime(0)));
-    return sets.first;
+    return pool.first;
   }
 
   WorkoutSetEntry? personalRecordForExercise(String exerciseId) {

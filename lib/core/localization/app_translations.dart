@@ -778,6 +778,23 @@ class AppTranslations {
   String get changeRestTitle =>
       isEnglish ? 'Exercise rest timer' : 'Descanso del ejercicio';
   String get doneAction => isEnglish ? 'Listo' : 'Listo';
+  String get addSetAction => isEnglish ? 'Add set' : 'Añadir serie';
+  String get addWarmupSetAction =>
+      isEnglish ? 'Warmup (W)' : 'Calentamiento (C)';
+  String get cannotDeleteLastSetHint => isEnglish
+      ? 'At least one set is required'
+      : 'Debe quedar al menos una serie';
+  String get viewExerciseInfoTooltip =>
+      isEnglish ? 'Exercise details & records' : 'Ver ficha y récords';
+  String lastTimeReference(String weightKgLabel, int reps) => isEnglish
+      ? 'Last time: $weightKgLabel kg × $reps'
+      : 'Última vez: $weightKgLabel kg × $reps';
+  String progressionSuggestionWeight(String incrementKgLabel) => isEnglish
+      ? 'Suggestion: +$incrementKgLabel kg'
+      : 'Sugerencia: +$incrementKgLabel kg';
+  String progressionSuggestionReps(int incrementReps) => isEnglish
+      ? 'Suggestion: +$incrementReps rep'
+      : 'Sugerencia: +$incrementReps rep';
 
   String foodScoringModeName(FoodScoringMode mode) => switch (mode) {
         FoodScoringMode.normal => foodQualityModeNormal,

@@ -155,9 +155,13 @@ class ExerciseDetailPage extends ConsumerWidget {
         appBar: AppBar(
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
-            onPressed: () => context.canPop()
-                ? context.pop()
-                : context.go(AppRoutes.exercises),
+            onPressed: () {
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              } else {
+                context.go(AppRoutes.exercises);
+              }
+            },
           ),
           title: Text(
             exercise.nameForLanguage(language),
