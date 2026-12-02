@@ -1,4 +1,8 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +12,7 @@ import 'package:trazofit/app/router/app_router.dart';
 import 'package:trazofit/app/theme/app_theme.dart';
 import 'package:trazofit/core/data/app_repository.dart';
 import 'package:trazofit/core/import/hevy_csv_importer.dart';
+import 'package:trazofit/core/import/incoming_csv_service.dart';
 import 'package:trazofit/core/localization/app_translations.dart';
 import 'package:trazofit/core/models/app_models.dart';
 import 'package:trazofit/core/notifications/notification_service.dart';
@@ -436,6 +441,138 @@ Empuje A,1 Dec 2026 18:00,1 Dec 2026 18:45,Barbell Bench Press,1,normal,85,6
         controller.state.completedSessions.single.sets.first.isWarmup,
         isTrue,
       );
+    });
+
+    test(
+        'normalizeCsvText, decodeCsvBytes and readCsvFileSafely strip UTF-8 BOM and normalize CRLF',
+        () async {
+      const crlfWithBom =
+          '\uFEFFtitle,start_time,end_time,exercise_title,set_index,set_type,weight_kg,reps\r\n'
+          'Torso A,1 Dec 2026 18:00,1 Dec 2026 18:40,Barbell Bench Press,0,normal,82.5,8\r\n'
+          'Torso A,1 Dec 2026 18:00,1 Dec 2026 18:40,Barbell Bench Press,1,normal,82.5,8\r\n';
+
+      final rawBytes = <int>[0xEF, 0xBB, 0xBF, ...utf8.encode(crlfWithBom.substring(1))];
+      final decoded = decodeCsvBytes(rawBytes);
+      expect(decoded.startsWith('title,'), isTrue);
+      expect(decoded.contains('\r'), isFalse);
+
+      final tmpDir = await Directory.systemTemp.createTemp('trazofit_csv_test');
+      addTearDown(() async {
+        if (await tmpDir.exists()) {
+          await tmpDir.delete(recursive: true);
+        }
+      });
+      final csvFile = File('${tmpDir.path}/workout_data.csv');
+      await csvFile.writeAsBytes(rawBytes);
+      final fileText = await readCsvFileSafely(csvFile);
+      expect(fileText, equals(decoded));
+
+      var seq = 0;
+      final preview = parseHevyWorkoutsCsv(
+        rawCsv: crlfWithBom,
+        exercises: const [benchExercise],
+        existingSessions: const [],
+        generateId: () => 'bom_${++seq}',
+      );
+      expect(preview.newSessions.length, equals(1));
+      expect(preview.newSessions.single.routineName, equals('Torso A'));
+      expect(preview.totalSetsToImport, equals(2));
+      expect(preview.newSessions.single.sets.first.weightKg, equals(82.5));
+    });
+
+    test('IncomingCsvController consumes initial Android CSV payload cleanly',
+        () async {
+      const bomCsv =
+          '\uFEFFtitle,start_time,exercise_title,set_index,set_type,weight_kg,reps\r\n'
+          'Full Body,2 Dec 2026 10:00,Barbell Bench Press,0,normal,75,10\r\n';
+      const channel = MethodChannel(IncomingCsvController.channelName);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'consumeInitialCsv') {
+          return {'csv': bomCsv, 'filename': 'workout_data.csv'};
+        }
+        return null;
+      });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+
+      final incomingController = IncomingCsvController(autoInit: false);
+      addTearDown(incomingController.dispose);
+      await incomingController.init();
+
+      expect(incomingController.state, isNotNull);
+      expect(incomingController.state!.filename, equals('workout_data.csv'));
+      expect(incomingController.state!.csvContent.startsWith('title,'), isTrue);
+      expect(incomingController.state!.csvContent.contains('\r'), isFalse);
+    });
+
+    testWidgets(
+        'HevyImportPage auto-analyzes incoming BOM+CRLF CSV, shows filename badge, and keeps Skip intact',
+        (tester) async {
+      tester.view.physicalSize = const Size(720, 1600);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      const incomingBomCsv =
+          '\uFEFFtitle,start_time,end_time,exercise_title,set_index,set_type,weight_kg,reps\r\n'
+          'Pierna Fuerza,2 Dec 2026 09:00,2 Dec 2026 09:50,Barbell Squat,0,warmup,60,8\r\n'
+          'Pierna Fuerza,2 Dec 2026 09:00,2 Dec 2026 09:50,Barbell Squat,1,normal,120,5\r\n';
+
+      final repo = _InMemoryRepo(
+        AppState.seeded(exercises: const [benchExercise])
+            .copyWith(completedSessions: const []),
+      );
+      final controller = TrazofitController(
+        repository: repo,
+        notifications: _FakeNotificationService(),
+        supabaseClient: null,
+        authRedirectUrl: 'trazofit://auth',
+      );
+      await controller.load();
+
+      final incomingController = IncomingCsvController(autoInit: false)
+        ..receiveCsv(incomingBomCsv, filename: 'workout_data.csv');
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            trazofitControllerProvider.overrideWith((ref) => controller),
+            incomingCsvProvider.overrideWith((ref) => incomingController),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            locale: const Locale('es'),
+            localizationsDelegates: const [
+              AppTranslations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('es'), Locale('en')],
+            home: const HevyImportPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Archivo recibido: workout_data.csv'), findsOneWidget);
+      expect(
+        find.text('1 entrenos · 2 series listas (0 duplicados omitidos)'),
+        findsOneWidget,
+      );
+      expect(find.text('Omitir'), findsAtLeastNWidgets(1));
+
+      await tester.tap(find.text('Confirmar importación'));
+      await tester.pumpAndSettle();
+
+      expect(controller.state.completedSessions.length, equals(1));
+      expect(
+        controller.state.completedSessions.single.routineName,
+        equals('Pierna Fuerza'),
+      );
+      expect(incomingController.state, isNull);
     });
   });
 }

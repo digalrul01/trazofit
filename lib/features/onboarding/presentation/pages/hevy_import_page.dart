@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/import/hevy_csv_importer.dart';
+import '../../../../core/import/incoming_csv_service.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
@@ -20,10 +21,14 @@ class HevyImportPage extends ConsumerStatefulWidget {
     super.key,
     this.fromOnboarding = false,
     this.onPickCsvText,
+    this.initialCsv,
+    this.initialFilename,
   });
 
   final bool fromOnboarding;
   final Future<String?> Function()? onPickCsvText;
+  final String? initialCsv;
+  final String? initialFilename;
 
   @override
   ConsumerState<HevyImportPage> createState() => _HevyImportPageState();
@@ -33,7 +38,42 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
   final _csvCtrl = TextEditingController();
   final _uuid = const Uuid();
   HevyImportPreview? _preview;
+  String? _loadedFilename;
   bool _importing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final initialText = widget.initialCsv;
+    if (initialText != null && initialText.trim().isNotEmpty) {
+      _applyIncomingCsv(initialText, filename: widget.initialFilename);
+    } else {
+      final pending = ref.read(incomingCsvProvider);
+      if (pending != null && pending.isNotEmpty) {
+        _applyIncomingCsv(pending.csvContent, filename: pending.filename);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            ref.read(incomingCsvProvider.notifier).clear();
+          }
+        });
+      }
+    }
+  }
+
+  void _applyIncomingCsv(String rawCsv, {String? filename}) {
+    final normalized = normalizeCsvText(rawCsv);
+    if (normalized.trim().isEmpty) return;
+    _csvCtrl.text = normalized;
+    _loadedFilename =
+        (filename != null && filename.trim().isNotEmpty) ? filename.trim() : null;
+    final state = ref.read(trazofitControllerProvider);
+    _preview = parseHevyWorkoutsCsv(
+      rawCsv: normalized,
+      exercises: state.exercises,
+      existingSessions: state.completedSessions,
+      generateId: _uuid.v4,
+    );
+  }
 
   @override
   void dispose() {
@@ -64,7 +104,10 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
       try {
         final content = await widget.onPickCsvText!.call();
         if (content != null && mounted) {
-          _csvCtrl.text = content;
+          setState(() {
+            _loadedFilename = null;
+          });
+          _csvCtrl.text = normalizeCsvText(content);
           _analyzeCsv();
         }
       } catch (e) {
@@ -105,8 +148,12 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
 
     if (path == null || path.isEmpty || !mounted) return;
     try {
-      final raw = await File(path).readAsString();
+      final raw = await readCsvFileSafely(File(path));
       if (!mounted) return;
+      final fileName = path.split(RegExp(r'[/\\]')).last;
+      setState(() {
+        _loadedFilename = fileName.isNotEmpty ? fileName : null;
+      });
       _csvCtrl.text = raw;
       _analyzeCsv();
     } catch (e) {
@@ -154,6 +201,19 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<IncomingCsvPayload?>(incomingCsvProvider, (prev, next) {
+      if (next != null && next.isNotEmpty && mounted) {
+        setState(() {
+          _applyIncomingCsv(next.csvContent, filename: next.filename);
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            ref.read(incomingCsvProvider.notifier).clear();
+          }
+        });
+      }
+    });
+
     final tr = ref.watch(appTranslationsProvider);
     final theme = Theme.of(context);
     final preview = _preview;
@@ -204,34 +264,45 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
                 ],
               ),
             ),
-            const SizedBox(height: AppSpacing.md),
-            OutlinedButton.icon(
-              onPressed: _loadCsvFile,
-              icon: const Icon(Icons.upload_file_rounded),
-              label: Text(tr.hevyLoadCsvFileAction),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            TextField(
-              controller: _csvCtrl,
-              minLines: 6,
-              maxLines: 10,
-              decoration: InputDecoration(
-                labelText: tr.hevyPasteCsvLabel,
-                hintText: tr.hevyPasteCsvHint,
-                alignLabelWithHint: true,
+            if (_loadedFilename != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFB4F72E),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: const Color(0xFF424242),
+                    width: 1.5,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.description_outlined,
+                      size: 16,
+                      color: Color(0xFF0D0D0D),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        tr.hevyLoadedFileBadge(_loadedFilename!),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFF0D0D0D),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              onChanged: (_) {
-                if (_preview != null) {
-                  setState(() => _preview = null);
-                }
-              },
-            ),
-            const SizedBox(height: AppSpacing.md),
-            FilledButton.tonalIcon(
-              onPressed: _analyzeCsv,
-              icon: const Icon(Icons.search_rounded),
-              label: Text(tr.hevyAnalyzeCsvAction),
-            ),
+            ],
             if (preview != null) ...[
               const SizedBox(height: AppSpacing.md),
               Container(
@@ -276,6 +347,34 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
                 ),
               ),
             ],
+            const SizedBox(height: AppSpacing.md),
+            OutlinedButton.icon(
+              onPressed: _loadCsvFile,
+              icon: const Icon(Icons.upload_file_rounded),
+              label: Text(tr.hevyLoadCsvFileAction),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextField(
+              controller: _csvCtrl,
+              minLines: 6,
+              maxLines: 10,
+              decoration: InputDecoration(
+                labelText: tr.hevyPasteCsvLabel,
+                hintText: tr.hevyPasteCsvHint,
+                alignLabelWithHint: true,
+              ),
+              onChanged: (_) {
+                if (_preview != null) {
+                  setState(() => _preview = null);
+                }
+              },
+            ),
+            const SizedBox(height: AppSpacing.md),
+            FilledButton.tonalIcon(
+              onPressed: _analyzeCsv,
+              icon: const Icon(Icons.search_rounded),
+              label: Text(tr.hevyAnalyzeCsvAction),
+            ),
           ],
         ),
       ),

@@ -1,6 +1,49 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import '../models/app_models.dart';
+
+/// Strips UTF-8 BOM (and Latin-1 misdecoded BOM) and normalizes CRLF/CR line
+/// endings to LF so pasted or Android-shared CSV files parse cleanly.
+String normalizeCsvText(String rawCsv) {
+  var text = rawCsv;
+  while (text.startsWith('\uFEFF')) {
+    text = text.substring(1);
+  }
+  if (text.startsWith('\u00EF\u00BB\u00BF')) {
+    text = text.substring(3);
+  }
+  return text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+}
+
+/// Decodes raw CSV bytes handling UTF-8 BOM `[0xEF, 0xBB, 0xBF]`, UTF-8, and
+/// Latin-1 fallback for files exported by spreadsheets or mobile apps.
+String decodeCsvBytes(List<int> bytes) {
+  if (bytes.isEmpty) {
+    return '';
+  }
+  final slice = (bytes.length >= 3 &&
+          bytes[0] == 0xEF &&
+          bytes[1] == 0xBB &&
+          bytes[2] == 0xBF)
+      ? bytes.sublist(3)
+      : bytes;
+  String decoded;
+  try {
+    decoded = utf8.decode(slice, allowMalformed: false);
+  } on FormatException {
+    decoded = latin1.decode(slice);
+  }
+  return normalizeCsvText(decoded);
+}
+
+/// Reads a CSV [file] safely as bytes, stripping any UTF-8 BOM and
+/// normalizing CRLF/CR line endings.
+Future<String> readCsvFileSafely(File file) async {
+  final bytes = await file.readAsBytes();
+  return decodeCsvBytes(bytes);
+}
 
 /// Preview result produced before confirming a Hevy-style CSV import.
 class HevyImportPreview {
@@ -23,9 +66,9 @@ class HevyImportPreview {
 }
 
 /// Parses RFC 4180 CSV text into rows of cell strings, handling quoted fields,
-/// doubled quotes (`""`), embedded newlines and UTF-8 BOM.
+/// doubled quotes (`""`), embedded newlines, CRLF/LF and UTF-8 BOM.
 List<List<String>> parseCsvRows(String rawCsv) {
-  final cleaned = rawCsv.startsWith('\uFEFF') ? rawCsv.substring(1) : rawCsv;
+  final cleaned = normalizeCsvText(rawCsv);
   if (cleaned.trim().isEmpty) {
     return const [];
   }

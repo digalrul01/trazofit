@@ -107,7 +107,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) {
           final extra = state.extra as Map<String, dynamic>?;
           final fromOnboarding = extra?['fromOnboarding'] as bool? ?? false;
-          return HevyImportPage(fromOnboarding: fromOnboarding);
+          final initialCsv = extra?['initialCsv'] as String?;
+          final initialFilename = extra?['filename'] as String?;
+          return HevyImportPage(
+            fromOnboarding: fromOnboarding,
+            initialCsv: initialCsv,
+            initialFilename: initialFilename,
+          );
         },
       ),
       GoRoute(

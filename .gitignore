@@ -70,6 +70,7 @@ supabase/.env.*
 /coverage/
 **/build/
 **/.dart_tool/
+**/.kotlin/
 **/.packages
 **/pubspec.lock.copy
 

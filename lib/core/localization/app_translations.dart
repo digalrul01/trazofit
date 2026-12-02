@@ -1060,6 +1060,9 @@ class AppTranslations {
   String hevyImportedSuccess(int count) => isEnglish
       ? 'Imported $count ${count == 1 ? 'workout' : 'workouts'}.'
       : 'Se importaron $count ${count == 1 ? 'entreno' : 'entrenos'}.';
+  String hevyLoadedFileBadge(String filename) => isEnglish
+      ? 'File received: $filename'
+      : 'Archivo recibido: $filename';
 
   // --- Barcode Cache & Corrections ---
   String get barcodeFromCacheBadge =>
