@@ -19,7 +19,7 @@ String normalizeCsvText(String rawCsv) {
 
 /// Decodes raw CSV bytes handling UTF-8 BOM `[0xEF, 0xBB, 0xBF]`, UTF-8, and
 /// Latin-1 fallback for files exported by spreadsheets or mobile apps.
-String decodeCsvBytes(List<int> bytes) {
+String decodeCsvBytes(List<int> bytes, {bool allowMalformed = false}) {
   if (bytes.isEmpty) {
     return '';
   }
@@ -33,7 +33,9 @@ String decodeCsvBytes(List<int> bytes) {
   try {
     decoded = utf8.decode(slice, allowMalformed: false);
   } on FormatException {
-    decoded = latin1.decode(slice);
+    decoded = allowMalformed
+        ? utf8.decode(slice, allowMalformed: true)
+        : latin1.decode(slice);
   }
   return normalizeCsvText(decoded);
 }
@@ -496,4 +498,307 @@ class _ParsedSetSeed {
   final double weightKg;
   final int reps;
   final DateTime completedAt;
+}
+
+/// Type of JSON payload recognized by [parseJsonImportPreview].
+enum JsonImportKind {
+  fullBackup,
+  workoutSessions,
+}
+
+/// Preview metadata parsed from a `.json` backup or workout-history export.
+class JsonImportPreview {
+  const JsonImportPreview({
+    required this.kind,
+    required this.routinesCount,
+    required this.sessionsCount,
+    required this.duplicateSessionsCount,
+    required this.bodyMetricsCount,
+    required this.foodLogsCount,
+    required this.customMealsCount,
+    required this.newSessions,
+    required this.normalizedBackupJson,
+  });
+
+  final JsonImportKind kind;
+  final int routinesCount;
+  final int sessionsCount;
+  final int duplicateSessionsCount;
+  final int bodyMetricsCount;
+  final int foodLogsCount;
+  final int customMealsCount;
+  final List<WorkoutSession> newSessions;
+  final String normalizedBackupJson;
+
+  bool get hasSessionsToImport =>
+      kind == JsonImportKind.fullBackup || newSessions.isNotEmpty;
+}
+
+/// Returns true when [raw] looks like a JSON object or array after trimming BOM
+/// and whitespace.
+bool looksLikeJsonPayload(String raw) {
+  final trimmed = normalizeCsvText(raw).trimLeft();
+  return trimmed.startsWith('{') || trimmed.startsWith('[');
+}
+
+/// Returns true when non-empty CSV text produced neither new sessions nor
+/// recognized duplicate sessions (for example missing headers or unparseable rows).
+bool isInvalidCsvImport(String rawCsv, HevyImportPreview preview) {
+  if (rawCsv.trim().isEmpty) {
+    return false;
+  }
+  return preview.newSessions.isEmpty && preview.duplicateSessionsCount == 0;
+}
+
+/// Parses and validates a `.json` file as either a full TrazoFit backup
+/// (`AppState.fromJson`) or a standalone workout-history JSON list, throwing
+/// [FormatException] when the syntax or structure is invalid.
+JsonImportPreview parseJsonImportPreview({
+  required String rawJson,
+  required List<Exercise> exercises,
+  required List<WorkoutSession> existingSessions,
+  required String Function() generateId,
+}) {
+  final cleaned = normalizeCsvText(rawJson).trim();
+  if (cleaned.isEmpty) {
+    throw const FormatException('Empty JSON input');
+  }
+
+  final dynamic decoded = jsonDecode(cleaned);
+
+  if (decoded is Map) {
+    final map = Map<String, dynamic>.from(decoded);
+    const backupKeys = <String>{
+      'schemaVersion',
+      'app',
+      'profile',
+      'nutritionGoal',
+      'routines',
+      'completedSessions',
+      'bodyMetrics',
+      'foodLogs',
+      'waterLogs',
+      'habits',
+      'habitLogs',
+      'customMeals',
+      'recentFoods',
+      'favoriteFoods',
+      'customFoods',
+    };
+    final hasWorkoutListKey =
+        map.containsKey('workouts') || map.containsKey('sessions');
+    final hasBackupKey = map.keys.any(backupKeys.contains);
+
+    if (hasWorkoutListKey && !hasBackupKey) {
+      final rawList = map['workouts'] ?? map['sessions'];
+      if (rawList is! List) {
+        throw const FormatException('Expected a workout list');
+      }
+      return _buildWorkoutListJsonPreview(
+        rawList: rawList,
+        exercises: exercises,
+        existingSessions: existingSessions,
+        generateId: generateId,
+      );
+    }
+
+    if (!hasBackupKey) {
+      throw const FormatException('Unrecognized JSON backup structure');
+    }
+
+    if (map.containsKey('app') &&
+        map['app'] != null &&
+        map['app'].toString().toUpperCase() != 'TRAZOFIT') {
+      throw const FormatException('Unsupported backup application');
+    }
+
+    try {
+      final restored = AppState.fromJson(map);
+      return JsonImportPreview(
+        kind: JsonImportKind.fullBackup,
+        routinesCount: restored.routines.length,
+        sessionsCount: restored.completedSessions.length,
+        duplicateSessionsCount: 0,
+        bodyMetricsCount: restored.bodyMetrics.length,
+        foodLogsCount: restored.foodLogs.length,
+        customMealsCount: restored.customMeals.length,
+        newSessions: const [],
+        normalizedBackupJson: jsonEncode(map),
+      );
+    } catch (error) {
+      throw FormatException('Invalid TrazoFit JSON backup: $error');
+    }
+  }
+
+  if (decoded is List) {
+    return _buildWorkoutListJsonPreview(
+      rawList: decoded,
+      exercises: exercises,
+      existingSessions: existingSessions,
+      generateId: generateId,
+    );
+  }
+
+  throw const FormatException('Unsupported JSON root type');
+}
+
+JsonImportPreview _buildWorkoutListJsonPreview({
+  required List<dynamic> rawList,
+  required List<Exercise> exercises,
+  required List<WorkoutSession> existingSessions,
+  required String Function() generateId,
+}) {
+  if (rawList.isEmpty) {
+    throw const FormatException('Workout JSON list is empty');
+  }
+
+  final parsedSessions = <WorkoutSession>[];
+  for (final item in rawList) {
+    if (item is! Map) {
+      throw const FormatException('Each workout entry must be a JSON object');
+    }
+    final map = Map<String, dynamic>.from(item);
+    parsedSessions.add(
+      _parseSingleWorkoutSessionJson(
+        map: map,
+        exercises: exercises,
+        generateId: generateId,
+      ),
+    );
+  }
+
+  var duplicates = 0;
+  final newSessions = <WorkoutSession>[];
+  for (final session in parsedSessions) {
+    final alreadyExists = existingSessions.any(
+          (existing) => isDuplicateWorkoutSession(session, existing),
+        ) ||
+        newSessions.any(
+          (pending) => isDuplicateWorkoutSession(session, pending),
+        );
+    if (alreadyExists) {
+      duplicates++;
+    } else {
+      newSessions.add(session);
+    }
+  }
+
+  return JsonImportPreview(
+    kind: JsonImportKind.workoutSessions,
+    routinesCount: 0,
+    sessionsCount: newSessions.length,
+    duplicateSessionsCount: duplicates,
+    bodyMetricsCount: 0,
+    foodLogsCount: 0,
+    customMealsCount: 0,
+    newSessions: newSessions,
+    normalizedBackupJson: '',
+  );
+}
+
+WorkoutSession _parseSingleWorkoutSessionJson({
+  required Map<String, dynamic> map,
+  required List<Exercise> exercises,
+  required String Function() generateId,
+}) {
+  final hasRecognizedWorkoutField = map.containsKey('routineName') ||
+      map.containsKey('title') ||
+      map.containsKey('name') ||
+      map.containsKey('sets') ||
+      map.containsKey('startedAt') ||
+      map.containsKey('start_time') ||
+      map.containsKey('date');
+  if (!hasRecognizedWorkoutField) {
+    throw const FormatException('Missing workout fields in JSON object');
+  }
+
+  if (map.containsKey('routineName') && map['sets'] is List) {
+    try {
+      final parsed = WorkoutSession.fromJson(map);
+      if (parsed.id.trim().isEmpty) {
+        return parsed.copyWith(id: generateId());
+      }
+      return parsed;
+    } catch (error) {
+      throw FormatException('Invalid workout session JSON: $error');
+    }
+  }
+
+  final title = (map['routineName'] ?? map['title'] ?? map['name'] ?? 'Workout')
+      .toString()
+      .trim();
+  final rawStart = (map['startedAt'] ?? map['start_time'] ?? map['date'] ?? '')
+      .toString();
+  final startedAt =
+      parseHevyDateTime(rawStart) ?? DateTime.tryParse(rawStart) ?? DateTime.now();
+  final rawEnd = (map['completedAt'] ?? map['end_time'] ?? '').toString();
+  final completedAt = parseHevyDateTime(rawEnd) ??
+      DateTime.tryParse(rawEnd) ??
+      startedAt.add(const Duration(minutes: 45));
+
+  final rawSets = map['sets'];
+  if (rawSets != null && rawSets is! List) {
+    throw const FormatException('Workout sets must be a JSON list');
+  }
+
+  final sets = <WorkoutSetEntry>[];
+  if (rawSets is List) {
+    for (var i = 0; i < rawSets.length; i++) {
+      final item = rawSets[i];
+      if (item is! Map) {
+        throw const FormatException('Each set entry must be a JSON object');
+      }
+      final setMap = Map<String, dynamic>.from(item);
+      if (setMap.containsKey('exerciseId') && setMap.containsKey('exerciseName')) {
+        sets.add(WorkoutSetEntry.fromJson(setMap));
+        continue;
+      }
+      final exerciseName = (setMap['exerciseName'] ??
+              setMap['exercise_title'] ??
+              setMap['exercise'] ??
+              '')
+          .toString()
+          .trim();
+      if (exerciseName.isEmpty) {
+        throw const FormatException('Set entry missing exercise name');
+      }
+      final weightRaw = setMap['weightKg'] ?? setMap['weight_kg'] ?? setMap['weight'] ?? 0;
+      final weightKg = weightRaw is num
+          ? weightRaw.toDouble()
+          : (double.tryParse(weightRaw.toString().replaceAll(',', '.')) ?? 0);
+      final repsRaw = setMap['reps'] ?? 0;
+      final reps = repsRaw is num
+          ? repsRaw.toInt()
+          : (int.tryParse(repsRaw.toString()) ?? 0);
+      sets.add(
+        WorkoutSetEntry(
+          id: (setMap['id']?.toString().trim().isNotEmpty ?? false)
+              ? setMap['id'].toString()
+              : generateId(),
+          exerciseId: _resolveHevyExerciseId(exercises, exerciseName),
+          exerciseName: exerciseName,
+          setNumber: (setMap['setNumber'] as num?)?.toInt() ?? (i + 1),
+          isWarmup: setMap['isWarmup'] == true,
+          weightKg: weightKg,
+          reps: reps,
+          restSeconds: (setMap['restSeconds'] as num?)?.toInt() ?? 0,
+          completed: setMap['completed'] as bool? ?? true,
+          completedAt: completedAt,
+        ),
+      );
+    }
+  }
+
+  return WorkoutSession(
+    id: (map['id']?.toString().trim().isNotEmpty ?? false)
+        ? map['id'].toString()
+        : generateId(),
+    routineId: map['routineId']?.toString() ?? 'json_import',
+    routineName: title.isEmpty ? 'Workout' : title,
+    startedAt: startedAt,
+    completedAt: completedAt,
+    sets: sets,
+    notes: map['notes']?.toString() ?? '',
+    comment: map['comment']?.toString() ?? map['notes']?.toString() ?? '',
+  );
 }

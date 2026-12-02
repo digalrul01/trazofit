@@ -11,6 +11,8 @@ import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/export/data_export_sheet.dart';
 import '../../../../core/help/faq_guide_page.dart';
+import '../../../../core/import/hevy_csv_importer.dart';
+import '../../../../core/import/import_file_service.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../core/nutrition/nutrition_engine.dart';
@@ -877,6 +879,9 @@ class _BackupSection extends ConsumerWidget {
 
   Future<void> _importBackup(BuildContext context, WidgetRef ref) async {
     final textController = TextEditingController();
+    final tr = context.tr;
+    String? selectedFilename;
+    String? fileError;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -889,22 +894,79 @@ class _BackupSection extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Pega el contenido JSON de tu copia de seguridad. Ten en cuenta que esta acción reemplazará tus rutinas, historial, peso y nutrición actuales.',
+                  'Selecciona un archivo .json o pega el contenido JSON de tu copia de seguridad. Esta acción reemplazará tus rutinas, historial, peso y nutrición actuales.',
                   style: TextStyle(fontSize: 13),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final data = await Clipboard.getData(Clipboard.kTextPlain);
-                    if (data?.text != null && data!.text!.isNotEmpty) {
-                      setDialogState(() {
-                        textController.text = data.text!;
-                      });
-                    }
-                  },
-                  icon: const Icon(Icons.content_paste_outlined, size: 18),
-                  label: const Text('Pegar del portapapeles'),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    FilledButton.tonalIcon(
+                      onPressed: () async {
+                        try {
+                          final picked = await ref.read(
+                            importFilePickerProvider,
+                          )(allowedExtensions: const ['json']);
+                          if (picked == null) return;
+                          if (picked.content.trim().isEmpty) {
+                            setDialogState(() {
+                              selectedFilename = picked.filename;
+                              fileError = tr.importEmptyFileError;
+                            });
+                            return;
+                          }
+                          setDialogState(() {
+                            selectedFilename = picked.filename;
+                            fileError = null;
+                            textController.text = picked.content;
+                          });
+                        } catch (_) {
+                          setDialogState(() {
+                            fileError = tr.hevyFileReadError;
+                          });
+                        }
+                      },
+                      icon: const Icon(Icons.upload_file_rounded, size: 18),
+                      label: Text(tr.importJsonFileAction),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final data =
+                            await Clipboard.getData(Clipboard.kTextPlain);
+                        if (data?.text != null && data!.text!.isNotEmpty) {
+                          setDialogState(() {
+                            fileError = null;
+                            textController.text = data.text!;
+                          });
+                        }
+                      },
+                      icon: const Icon(Icons.content_paste_outlined, size: 18),
+                      label: const Text('Pegar del portapapeles'),
+                    ),
+                  ],
                 ),
+                if (selectedFilename != null) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    tr.hevyLoadedFileBadge(selectedFilename!),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+                if (fileError != null) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    fileError!,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.error,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.sm),
                 TextField(
                   controller: textController,
@@ -933,24 +995,38 @@ class _BackupSection extends ConsumerWidget {
       ),
     );
 
-    if (confirmed == true &&
-        textController.text.trim().isNotEmpty &&
-        context.mounted) {
+    final rawBackup = textController.text.trim();
+    textController.dispose();
+
+    if (confirmed == true && rawBackup.isNotEmpty && context.mounted) {
       final messenger = ScaffoldMessenger.of(context);
       try {
-        await ref
+        final state = ref.read(trazofitControllerProvider);
+        final parsed = parseJsonImportPreview(
+          rawJson: rawBackup,
+          exercises: state.exercises,
+          existingSessions: state.completedSessions,
+          generateId: () => DateTime.now().microsecondsSinceEpoch.toString(),
+        );
+        if (parsed.kind != JsonImportKind.fullBackup) {
+          throw const FormatException('Not a TrazoFit backup JSON');
+        }
+        final ok = await ref
             .read(trazofitControllerProvider.notifier)
-            .importBackupJson(textController.text.trim());
+            .importBackupJson(parsed.normalizedBackupJson);
+        if (!ok) {
+          throw const FormatException('Backup rejected');
+        }
         messenger.showSnackBar(
-          const SnackBar(
-            content: Text('Copia de seguridad restaurada con éxito.'),
+          SnackBar(
+            content: Text(tr.jsonBackupRestoredSuccess),
             backgroundColor: AppColors.success,
           ),
         );
       } catch (e) {
         messenger.showSnackBar(
           SnackBar(
-            content: Text('Error al restaurar copia: $e'),
+            content: Text(tr.importInvalidJsonError),
             backgroundColor: AppColors.error,
           ),
         );

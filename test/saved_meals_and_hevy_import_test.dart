@@ -13,7 +13,9 @@ import 'package:trazofit/app/config/app_config.dart';
 import 'package:trazofit/app/router/app_router.dart';
 import 'package:trazofit/app/theme/app_theme.dart';
 import 'package:trazofit/core/data/app_repository.dart';
+import 'package:trazofit/core/export/data_export_service.dart';
 import 'package:trazofit/core/import/hevy_csv_importer.dart';
+import 'package:trazofit/core/import/import_file_service.dart';
 import 'package:trazofit/core/import/incoming_csv_service.dart';
 import 'package:trazofit/core/localization/app_translations.dart';
 import 'package:trazofit/core/models/app_models.dart';
@@ -24,6 +26,7 @@ import 'package:trazofit/features/home/presentation/controllers/app_controller.d
 import 'package:trazofit/features/nutrition/presentation/pages/nutrition_page.dart';
 import 'package:trazofit/features/nutrition/presentation/widgets/add_meal_sheet.dart';
 import 'package:trazofit/features/onboarding/presentation/pages/hevy_import_page.dart';
+import 'package:trazofit/features/profile/presentation/pages/profile_page.dart';
 
 class _InMemoryRepo implements AppRepository {
   _InMemoryRepo(this.stored);
@@ -427,7 +430,7 @@ Empuje A,1 Dec 2026 18:00,1 Dec 2026 18:45,Barbell Bench Press,1,normal,85,6
       expect(confirmLabel.maxLines, equals(1));
       expect(confirmLabel.softWrap, isFalse);
 
-      await tester.tap(find.text('Cargar archivo CSV'));
+      await tester.tap(find.text('Cargar archivo (.csv / .json)'));
       await tester.pumpAndSettle();
       expect(
         find.text('1 entrenos · 2 series listas (0 duplicados omitidos)'),
@@ -650,6 +653,414 @@ Empuje A,1 Dec 2026 18:00,1 Dec 2026 18:45,Barbell Bench Press,1,normal,85,6
       await tester.tap(find.text('Omitir').first);
       await tester.pumpAndSettle();
       expect(find.byType(HevyImportPage), findsNothing);
+    });
+
+    test(
+        'parseJsonImportPreview supports full TrazoFit backups, workout lists and rejects invalid JSON',
+        () {
+      final baseState = AppState.seeded(exercises: const [benchExercise]).copyWith(
+        routines: [
+          Routine(
+            id: 'r1',
+            name: 'Push A',
+            notes: '',
+            isTemplate: false,
+            exercises: const [],
+            updatedAt: DateTime(2026, 12, 1, 18),
+          ),
+        ],
+        completedSessions: [
+          WorkoutSession(
+            id: 's1',
+            routineId: 'r1',
+            routineName: 'Push A',
+            startedAt: DateTime(2026, 12, 1, 18),
+            completedAt: DateTime(2026, 12, 1, 18, 45),
+            notes: '',
+            sets: [
+              WorkoutSetEntry(
+                id: 'set1',
+                exerciseId: 'ex_bench',
+                exerciseName: 'Barbell Bench Press',
+                setNumber: 1,
+                isWarmup: false,
+                weightKg: 80,
+                reps: 8,
+                restSeconds: 90,
+                completed: true,
+                completedAt: DateTime(2026, 12, 1, 18, 15),
+              ),
+            ],
+          ),
+        ],
+      );
+
+      final backupJson = buildFullBackupJson(baseState);
+      final backupPreview = parseJsonImportPreview(
+        rawJson: '\uFEFF$backupJson',
+        exercises: const [benchExercise],
+        existingSessions: const [],
+        generateId: () => 'id_1',
+      );
+      expect(backupPreview.kind, equals(JsonImportKind.fullBackup));
+      expect(backupPreview.routinesCount, equals(1));
+      expect(backupPreview.sessionsCount, equals(1));
+      expect(backupPreview.hasSessionsToImport, isTrue);
+
+      final workoutListJson = jsonEncode([
+        {
+          'routineName': 'Push A',
+          'startedAt': '2026-12-01T18:00:00',
+          'completedAt': '2026-12-01T18:45:00',
+          'sets': [
+            {
+              'id': 'set1',
+              'exerciseId': 'ex_bench',
+              'exerciseName': 'Barbell Bench Press',
+              'setNumber': 1,
+              'isWarmup': false,
+              'weightKg': 80,
+              'reps': 8,
+              'restSeconds': 90,
+              'completed': true,
+              'completedAt': '2026-12-01T18:15:00',
+            },
+          ],
+        },
+        {
+          'title': 'Pull B',
+          'start_time': '2026-12-02 19:00:00',
+          'sets': [
+            {
+              'exerciseName': 'Barbell Bench Press',
+              'weightKg': 70,
+              'reps': 10,
+            },
+          ],
+        },
+      ]);
+      var seq = 0;
+      final listPreview = parseJsonImportPreview(
+        rawJson: workoutListJson,
+        exercises: const [benchExercise],
+        existingSessions: baseState.completedSessions,
+        generateId: () => 'json_${++seq}',
+      );
+      expect(listPreview.kind, equals(JsonImportKind.workoutSessions));
+      expect(listPreview.duplicateSessionsCount, equals(1));
+      expect(listPreview.newSessions.length, equals(1));
+      expect(listPreview.newSessions.single.routineName, equals('Pull B'));
+
+      expect(
+        () => parseJsonImportPreview(
+          rawJson: '{not valid json',
+          exercises: const [benchExercise],
+          existingSessions: const [],
+          generateId: () => 'x',
+        ),
+        throwsFormatException,
+      );
+      expect(
+        () => parseJsonImportPreview(
+          rawJson: '{"unknown": true}',
+          exercises: const [benchExercise],
+          existingSessions: const [],
+          generateId: () => 'x',
+        ),
+        throwsFormatException,
+      );
+    });
+
+    testWidgets(
+        'HevyImportPage native picker handles .csv, .json backup, cancel, empty file and invalid errors (ES & EN)',
+        (tester) async {
+      const validCsv =
+          'title,start_time,exercise_title,set_index,set_type,weight_kg,reps\n'
+          'Torso B,2 Dec 2026 18:00,Barbell Bench Press,0,normal,85,6\n';
+      final backupSourceState =
+          AppState.seeded(exercises: const [benchExercise]).copyWith(
+        completedSessions: [
+          WorkoutSession(
+            id: 'bak_s1',
+            routineId: 'r_bak',
+            routineName: 'Backup Fuerza',
+            startedAt: DateTime(2026, 12, 1, 17),
+            completedAt: DateTime(2026, 12, 1, 17, 50),
+            notes: '',
+            sets: [
+              WorkoutSetEntry(
+                id: 'bak_set1',
+                exerciseId: 'ex_bench',
+                exerciseName: 'Barbell Bench Press',
+                setNumber: 1,
+                isWarmup: false,
+                weightKg: 90,
+                reps: 5,
+                restSeconds: 90,
+                completed: true,
+                completedAt: DateTime(2026, 12, 1, 17, 10),
+              ),
+            ],
+          ),
+        ],
+      );
+      final validBackupJson = buildFullBackupJson(backupSourceState);
+
+      final repo = _InMemoryRepo(
+        AppState.seeded(exercises: const [benchExercise]).copyWith(
+          completedSessions: const [],
+        ),
+      );
+      final controller = TrazofitController(
+        repository: repo,
+        notifications: _FakeNotificationService(),
+        supabaseClient: null,
+        authRedirectUrl: 'trazofit://auth',
+      );
+      await controller.load();
+
+      PickedImportFile? nextPickedFile;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            trazofitControllerProvider.overrideWith((ref) => controller),
+            importFilePickerProvider.overrideWithValue(
+              ({List<String> allowedExtensions = const ['csv', 'json']}) async =>
+                  nextPickedFile,
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            locale: const Locale('es'),
+            localizationsDelegates: const [
+              AppTranslations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('es'), Locale('en')],
+            home: const HevyImportPage(key: ValueKey('es_import_page')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1) Cancellation produces no error and keeps page usable.
+      nextPickedFile = null;
+      await tester.tap(find.text('Cargar archivo (.csv / .json)'));
+      await tester.pumpAndSettle();
+      expect(find.text('El archivo seleccionado está vacío.'), findsNothing);
+      expect(find.textContaining('Archivo recibido:'), findsNothing);
+
+      // 2) Empty file produces clear ES error message.
+      nextPickedFile = const PickedImportFile(
+        filename: 'vacio.csv',
+        content: '   \n',
+        extension: 'csv',
+      );
+      await tester.tap(find.text('Cargar archivo (.csv / .json)'));
+      await tester.pumpAndSettle();
+      expect(find.text('El archivo seleccionado está vacío.'), findsAtLeastNWidgets(1));
+
+      // 3) Invalid CSV produces clear ES format error.
+      nextPickedFile = const PickedImportFile(
+        filename: 'malo.csv',
+        content: 'col_a,col_b\n1,2\n',
+        extension: 'csv',
+      );
+      await tester.tap(find.text('Cargar archivo (.csv / .json)'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Formato CSV no válido. Comprueba que incluya columnas de ejercicio de Hevy y filas de series.',
+        ),
+        findsAtLeastNWidgets(1),
+      );
+
+      // 4) Invalid JSON produces clear ES format error.
+      nextPickedFile = const PickedImportFile(
+        filename: 'roto.json',
+        content: '{"foo": 123}',
+        extension: 'json',
+      );
+      await tester.tap(find.text('Cargar archivo (.csv / .json)'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'JSON no válido. Comprueba que sea una copia de seguridad de TrazoFit o una lista de entrenamientos.',
+        ),
+        findsAtLeastNWidgets(1),
+      );
+
+      // 5) Valid CSV displays preview without errors.
+      nextPickedFile = const PickedImportFile(
+        filename: 'hevy.csv',
+        content: validCsv,
+        extension: 'csv',
+      );
+      await tester.tap(find.text('Cargar archivo (.csv / .json)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Archivo recibido: hevy.csv'), findsOneWidget);
+      expect(
+        find.text('1 entrenos · 1 series listas (0 duplicados omitidos)'),
+        findsOneWidget,
+      );
+
+      // 6) Valid JSON backup displays summary preview and restores cleanly on confirm.
+      nextPickedFile = PickedImportFile(
+        filename: 'trazofit_backup.json',
+        content: validBackupJson,
+        extension: 'json',
+      );
+      await tester.tap(find.text('Cargar archivo (.csv / .json)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Archivo recibido: trazofit_backup.json'), findsOneWidget);
+      expect(find.text('Copia JSON de TrazoFit lista'), findsOneWidget);
+
+      await tester.tap(find.text('Confirmar importación'));
+      await tester.pumpAndSettle();
+      expect(controller.state.completedSessions.length, equals(1));
+      expect(
+        controller.state.completedSessions.single.routineName,
+        equals('Backup Fuerza'),
+      );
+    });
+
+    testWidgets(
+        'HevyImportPage renders English native picker labels and invalid JSON error',
+        (tester) async {
+      final repo = _InMemoryRepo(
+        AppState.seeded(exercises: const [benchExercise]).copyWith(
+          deviceLanguage: ExerciseCatalogLanguage.english,
+          completedSessions: const [],
+        ),
+      );
+      final controller = TrazofitController(
+        repository: repo,
+        notifications: _FakeNotificationService(),
+        supabaseClient: null,
+        authRedirectUrl: 'trazofit://auth',
+      );
+      await controller.load();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            trazofitControllerProvider.overrideWith((ref) => controller),
+            appTranslationsProvider.overrideWithValue(
+              const AppTranslations(ExerciseCatalogLanguage.english),
+            ),
+            importFilePickerProvider.overrideWithValue(
+              ({List<String> allowedExtensions = const ['csv', 'json']}) async =>
+                  const PickedImportFile(
+                filename: 'broken.json',
+                content: 'not-json',
+                extension: 'json',
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            locale: const Locale('en'),
+            localizationsDelegates: const [
+              AppTranslations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('es'), Locale('en')],
+            home: const HevyImportPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Load file (.csv / .json)'), findsOneWidget);
+      expect(find.text('Skip'), findsNWidgets(2));
+      await tester.tap(find.text('Load file (.csv / .json)'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Invalid JSON file. Make sure it is a TrazoFit backup or workout history JSON.',
+        ),
+        findsAtLeastNWidgets(1),
+      );
+    });
+
+    testWidgets('ProfilePage JSON backup dialog picks and restores a .json file',
+        (tester) async {
+      final repo = _InMemoryRepo(AppState.seeded());
+      final controller = TrazofitController(
+        repository: repo,
+        notifications: _FakeNotificationService(),
+        supabaseClient: null,
+        authRedirectUrl: 'trazofit://auth',
+      );
+      await controller.load();
+
+      final backupPayload = buildFullBackupJson(
+        AppState.seeded().copyWith(
+          routines: [
+            Routine(
+              id: 'restored_r1',
+              name: 'Rutina Restaurada',
+              notes: '',
+              isTemplate: false,
+              exercises: const [],
+              updatedAt: DateTime(2026, 12, 2, 10),
+            ),
+          ],
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            trazofitControllerProvider.overrideWith((ref) => controller),
+            importFilePickerProvider.overrideWithValue(
+              ({List<String> allowedExtensions = const ['csv', 'json']}) async =>
+                  PickedImportFile(
+                filename: 'backup.json',
+                content: backupPayload,
+                extension: 'json',
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            locale: const Locale('es'),
+            localizationsDelegates: const [
+              AppTranslations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('es'), Locale('en')],
+            home: const ProfilePage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('Importar copia de seguridad (JSON)'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(
+        find.text('Importar copia de seguridad (JSON)'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Importar copia de seguridad (JSON)'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Cargar archivo (.json)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Archivo recibido: backup.json'), findsOneWidget);
+
+      await tester.tap(find.text('Restaurar datos'));
+      await tester.pumpAndSettle();
+      expect(controller.state.routines.any((r) => r.id == 'restored_r1'), isTrue);
     });
   });
 }

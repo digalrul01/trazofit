@@ -1031,32 +1031,58 @@ class AppTranslations {
   String get hevyImportTitle =>
       isEnglish ? 'Coming from Hevy?' : '¿Vienes de Hevy?';
   String get hevyImportSubtitle => isEnglish
-      ? 'Optionally import your past workout history from a Hevy CSV export so your PRs and charts start ready.'
-      : 'Importa opcionalmente tu historial desde un CSV de Hevy para empezar con tus récords y gráficas listos.';
+      ? 'Optionally import your past workout history from a Hevy CSV or TrazoFit JSON file so your PRs and charts start ready.'
+      : 'Importa opcionalmente tu historial desde un archivo CSV de Hevy o JSON de TrazoFit para empezar con tus récords y gráficas listos.';
   String get hevySkipAction => isEnglish ? 'Skip' : 'Omitir';
   String get hevyLoadCsvFileAction =>
-      isEnglish ? 'Load CSV file' : 'Cargar archivo CSV';
-  String get hevyPasteCsvLabel =>
-      isEnglish ? 'Or paste your Hevy CSV content here' : 'O pega aquí el contenido CSV de Hevy';
+      isEnglish ? 'Load file (.csv / .json)' : 'Cargar archivo (.csv / .json)';
+  String get importJsonFileAction =>
+      isEnglish ? 'Load JSON file' : 'Cargar archivo (.json)';
+  String get hevyPasteCsvLabel => isEnglish
+      ? 'Or paste your CSV / JSON content here'
+      : 'O pega aquí el contenido CSV o JSON';
   String get hevyPasteCsvHint => isEnglish
       ? 'title,start_time,exercise_title,set_index,set_type,weight_kg,reps\nPush,1 Dec 2026 18:00,Barbell Bench Press,0,normal,80,8'
       : 'title,start_time,exercise_title,set_index,set_type,weight_kg,reps\nEmpuje,1 Dec 2026 18:00,Press de banca con barra,0,normal,80,8';
   String get hevyAnalyzeCsvAction =>
-      isEnglish ? 'Preview import' : 'Analizar CSV';
+      isEnglish ? 'Preview import' : 'Analizar archivo';
   String get hevyConfirmImportAction =>
       isEnglish ? 'Confirm import' : 'Confirmar importación';
   String hevyPreviewSummary(int workouts, int sets, int duplicates) => isEnglish
       ? '$workouts workouts · $sets sets ready ($duplicates duplicates skipped)'
       : '$workouts entrenos · $sets series listas ($duplicates duplicados omitidos)';
   String get hevyNothingToImport => isEnglish
-      ? 'No new workouts found in this CSV.'
-      : 'No se encontraron entrenos nuevos en este CSV.';
-  String get hevyFilePathPromptTitle => isEnglish
-      ? 'CSV file path'
-      : 'Ruta del archivo CSV';
+      ? 'No new workouts found in this file.'
+      : 'No se encontraron entrenos nuevos en este archivo.';
   String get hevyFileReadError => isEnglish
-      ? 'Could not read that CSV file.'
-      : 'No se pudo leer ese archivo CSV.';
+      ? 'Could not read the selected file.'
+      : 'No se pudo leer el archivo seleccionado.';
+  String get importEmptyFileError => isEnglish
+      ? 'The selected file is empty.'
+      : 'El archivo seleccionado está vacío.';
+  String get importInvalidCsvError => isEnglish
+      ? 'Invalid CSV format. Check that it includes Hevy exercise columns and workout rows.'
+      : 'Formato CSV no válido. Comprueba que incluya columnas de ejercicio de Hevy y filas de series.';
+  String get importInvalidJsonError => isEnglish
+      ? 'Invalid JSON file. Make sure it is a TrazoFit backup or workout history JSON.'
+      : 'JSON no válido. Comprueba que sea una copia de seguridad de TrazoFit o una lista de entrenamientos.';
+  String get jsonBackupPreviewTitle => isEnglish
+      ? 'TrazoFit JSON backup ready'
+      : 'Copia JSON de TrazoFit lista';
+  String jsonBackupPreviewSummary(
+    int routines,
+    int sessions,
+    int bodyMetrics,
+    int foodLogs,
+  ) =>
+      isEnglish
+          ? '$routines routines · $sessions workouts · $bodyMetrics weights · $foodLogs meals'
+          : '$routines rutinas · $sessions entrenos · $bodyMetrics pesos · $foodLogs comidas';
+  String get confirmJsonBackupRestore =>
+      isEnglish ? 'Restore JSON backup' : 'Restaurar copia JSON';
+  String get jsonBackupRestoredSuccess => isEnglish
+      ? 'JSON backup restored successfully.'
+      : 'Copia de seguridad JSON restaurada.';
   String hevyImportedSuccess(int count) => isEnglish
       ? 'Imported $count ${count == 1 ? 'workout' : 'workouts'}.'
       : 'Se importaron $count ${count == 1 ? 'entreno' : 'entrenos'}.';
