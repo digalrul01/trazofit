@@ -10,7 +10,9 @@ import '../../../../core/widgets/muscle_map_widget.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/exercise_media_image.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
+import '../../domain/exercise_3d_pose.dart';
 import '../../domain/exercise_records.dart';
+import 'exercise_3d_viewer_page.dart';
 
 class ExercisesPage extends ConsumerStatefulWidget {
   const ExercisesPage({super.key});
@@ -790,8 +792,10 @@ class _ExerciseMedia extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = context.tr;
     final showLabel = exercise.mediaLabel.trim().isNotEmpty &&
         !exercise.mediaLabel.contains('Miniatura y GIF');
+    final prototype3d = resolveExercise3dPrototype(exercise);
 
     return Container(
       decoration: AppDecorations.primaryCard(context, color: Colors.white),
@@ -824,6 +828,66 @@ class _ExerciseMedia extends StatelessWidget {
                   ),
             ),
           ],
+          const SizedBox(height: AppSpacing.sm),
+          if (prototype3d != null)
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                key: const ValueKey('open_3d_viewer_btn'),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => Exercise3dViewerPage(exercise: exercise),
+                    ),
+                  );
+                },
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFB4F72E),
+                  foregroundColor: const Color(0xFF0D0D0D),
+                  side: const BorderSide(color: Color(0xFF424242), width: 1.5),
+                  minimumSize: const Size(0, 44),
+                ),
+                icon: const Icon(Icons.view_in_ar_rounded, size: 19),
+                label: Text(
+                  tr.open3dViewerAction,
+                  maxLines: 1,
+                  softWrap: false,
+                ),
+              ),
+            )
+          else
+            Container(
+              key: const ValueKey('unavailable_3d_banner'),
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF7F4EB),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFF424242), width: 1.2),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.view_in_ar_outlined,
+                    size: 16,
+                    color: Color(0xFF0D0D0D),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${tr.viewer3dBadge} · ${tr.viewer3dUnavailableTitle}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF0D0D0D),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );

@@ -1232,6 +1232,42 @@ class AppTranslations {
     return isEnglish ? en[idx] : es[idx];
   }
 
+  // --- Interactive 3D Viewer Prototype ---
+  String get viewer3dBadge => isEnglish ? '3D Prototype' : 'Prototipo 3D';
+  String get open3dViewerAction =>
+      isEnglish ? 'View in 3D (Pepe 360°)' : 'Ver en 3D (Pepe 360º)';
+  String get viewer3dTitle =>
+      isEnglish ? '3D Form Viewer' : 'Visor 3D de técnica';
+  String get viewer3dUnavailableTitle => isEnglish
+      ? '3D model not available yet'
+      : 'Modelo 3D aún no disponible';
+  String get viewer3dUnavailableBody => isEnglish
+      ? 'This interactive 3D prototype is currently available for Incline Barbell Bench Press and Barbell Squat.'
+      : 'Esta prueba interactiva en 3D está disponible por ahora en Press inclinado con barra y Sentadilla con barra.';
+  String get viewer3dHint => isEnglish
+      ? 'Drag to rotate 360° · Pinch to zoom'
+      : 'Arrastra para rotar 360º · Pellizca para zoom';
+  String get play3dAction => isEnglish ? 'Play' : 'Reproducir';
+  String get pause3dAction => isEnglish ? 'Pause' : 'Pausar';
+  String get presetOverview3d =>
+      isEnglish ? 'Overview' : 'Vista general';
+  String get presetGripFocus3d =>
+      isEnglish ? 'Grip focus' : 'Enfoque agarre';
+  String get presetSideProfile3d =>
+      isEnglish ? 'Side view' : 'Vista lateral';
+  String get resetCamera3dAction =>
+      isEnglish ? 'Reset' : 'Centrar';
+  String get viewer3dGripCueTitle =>
+      isEnglish ? 'Posture & Grip Focus' : 'Postura y agarre';
+  String get viewer3dInclineCue => isEnglish
+      ? 'Bench set to ~36°, pronated grip just outside shoulder width (lime rings), elbows tucked ~45° and bar path to upper chest.'
+      : 'Banco a ~36º, agarre prono algo más ancho que los hombros (aros lima), codos recogidos a ~45º y barra hacia la parte alta del pecho.';
+  String get viewer3dSquatCue => isEnglish
+      ? 'Bar rests across upper traps with firm close grip beside shoulders (lime rings), braced torso and vertical bar path over midfoot.'
+      : 'Barra sobre trapecios con agarre firme junto a los hombros (aros lima), torso compacto y trayectoria vertical sobre el mediopié.';
+  String get backToExerciseAction =>
+      isEnglish ? 'Back to exercise' : 'Volver al ejercicio';
+
   String foodScoringModeName(FoodScoringMode mode) => switch (mode) {
         FoodScoringMode.normal => foodQualityModeNormal,
         FoodScoringMode.fitness => foodQualityModeFitness,
