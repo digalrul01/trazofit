@@ -11,52 +11,112 @@ import '../features/home/presentation/controllers/app_controller.dart';
 import 'router/app_router.dart';
 import 'theme/app_theme.dart';
 
-class TrazofitApp extends ConsumerWidget {
+class TrazofitApp extends ConsumerStatefulWidget {
   const TrazofitApp({super.key});
 
-  void _routeIncomingCsvIfReady(
-    WidgetRef ref,
+  @override
+  ConsumerState<TrazofitApp> createState() => _TrazofitAppState();
+}
+
+class _TrazofitAppState extends ConsumerState<TrazofitApp> {
+  GoRouter? _observedRouter;
+  bool _navigatingToCsv = false;
+
+  @override
+  void dispose() {
+    _observedRouter?.routerDelegate.removeListener(_onRouterChanged);
+    super.dispose();
+  }
+
+  void _attachRouterListener(GoRouter router) {
+    if (identical(_observedRouter, router)) return;
+    _observedRouter?.routerDelegate.removeListener(_onRouterChanged);
+    _observedRouter = router;
+    router.routerDelegate.addListener(_onRouterChanged);
+  }
+
+  void _onRouterChanged() {
+    if (!mounted) return;
+    final router = _observedRouter;
+    if (router == null) return;
+    _scheduleIncomingCsvNavigation(
+      router,
+      ref.read(trazofitControllerProvider),
+      ref.read(incomingCsvProvider),
+    );
+  }
+
+  String _currentLocation(GoRouter router) {
+    final config = router.routerDelegate.currentConfiguration;
+    if (config.matches.isNotEmpty) {
+      return config.matches.last.matchedLocation;
+    }
+    return config.uri.path;
+  }
+
+  void _scheduleIncomingCsvNavigation(
     GoRouter router,
     AppState appState,
     IncomingCsvPayload? payload,
   ) {
-    if (payload == null || !payload.isNotEmpty) return;
+    if (_navigatingToCsv || payload == null || !payload.isNotEmpty) return;
     if (!appState.bootstrapped || appState.authMode != AuthMode.signedIn) {
       return;
     }
+    final location = _currentLocation(router);
+    final blockedRoutes = {
+      AppRoutes.splash,
+      AppRoutes.welcome,
+      AppRoutes.auth,
+      AppRoutes.hevyImport,
+    };
+    if (blockedRoutes.contains(location)) {
+      return;
+    }
+
+    _navigatingToCsv = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final current = ref.read(incomingCsvProvider);
-      if (current == null || !current.isNotEmpty) return;
-      final location = router.routeInformationProvider.value.uri.path;
-      if (location == AppRoutes.hevyImport) {
-        // Already on HevyImportPage: page listener consumes and updates live.
-        return;
-      }
-      ref.read(incomingCsvProvider.notifier).clear();
+      _navigatingToCsv = false;
+      if (!mounted) return;
+      final latestLoc = _currentLocation(router);
+      if (blockedRoutes.contains(latestLoc)) return;
+      final consumed = ref.read(incomingCsvProvider.notifier).consume();
+      if (consumed == null || !consumed.isNotEmpty) return;
       router.push(
         AppRoutes.hevyImport,
         extra: {
-          'initialCsv': current.csvContent,
-          'filename': current.filename,
+          'initialCsv': consumed.csvContent,
+          'filename': consumed.filename,
         },
       );
     });
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final router = ref.watch(appRouterProvider);
+    _attachRouterListener(router);
+
     final state = ref.watch(trazofitControllerProvider);
     final themeMode = ref.watch(themeModeProvider);
     final language = state.profile?.exerciseLanguage ?? state.deviceLanguage;
     final incomingCsv = ref.watch(incomingCsvProvider);
 
-    _routeIncomingCsvIfReady(ref, router, state, incomingCsv);
+    _scheduleIncomingCsvNavigation(router, state, incomingCsv);
+
     ref.listen<IncomingCsvPayload?>(incomingCsvProvider, (_, next) {
-      _routeIncomingCsvIfReady(ref, router, ref.read(trazofitControllerProvider), next);
+      _scheduleIncomingCsvNavigation(
+        router,
+        ref.read(trazofitControllerProvider),
+        next,
+      );
     });
     ref.listen<AppState>(trazofitControllerProvider, (_, next) {
-      _routeIncomingCsvIfReady(ref, router, next, ref.read(incomingCsvProvider));
+      _scheduleIncomingCsvNavigation(
+        router,
+        next,
+        ref.read(incomingCsvProvider),
+      );
     });
 
     return MaterialApp.router(

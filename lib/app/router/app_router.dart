@@ -20,6 +20,7 @@ import '../../features/onboarding/presentation/pages/hevy_import_page.dart';
 import '../../features/onboarding/presentation/pages/onboarding_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/recipes/presentation/pages/recipes_pages.dart';
+import '../../features/reports/presentation/pages/monthly_report_page.dart';
 import '../../features/routines/presentation/pages/routines_pages.dart';
 import '../../features/workout_session/presentation/pages/workout_celebration_page.dart';
 import '../../features/workout_session/presentation/pages/workout_pages.dart';
@@ -47,6 +48,7 @@ abstract final class AppRoutes {
   static const customMeals = '/nutrition/my-meals';
   static const newCustomMeal = '/nutrition/my-meals/new';
   static const weeklyNutrition = '/nutrition/weekly';
+  static const monthlyReport = '/reports/monthly';
   static const editProfile = '/profile/edit';
 }
 
@@ -269,6 +271,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.weeklyNutrition,
         builder: (context, state) => const WeeklyNutritionPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.monthlyReport,
+        builder: (context, state) {
+          final extra = state.extra as Map<String, dynamic>?;
+          final month = extra?['month'] as DateTime?;
+          return MonthlyReportPage(initialMonth: month);
+        },
       ),
     ],
   );

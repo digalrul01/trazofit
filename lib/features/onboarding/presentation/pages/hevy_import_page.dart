@@ -53,7 +53,7 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
         _applyIncomingCsv(pending.csvContent, filename: pending.filename);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
-            ref.read(incomingCsvProvider.notifier).clear();
+            ref.read(incomingCsvProvider.notifier).consume();
           }
         });
       }
@@ -208,7 +208,7 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
         });
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
-            ref.read(incomingCsvProvider.notifier).clear();
+            ref.read(incomingCsvProvider.notifier).consume();
           }
         });
       }

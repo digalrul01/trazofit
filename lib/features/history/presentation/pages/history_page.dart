@@ -18,6 +18,7 @@ import '../../../../core/workout/muscle_heatmap_logic.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 import '../../../onboarding/presentation/pages/hevy_import_page.dart';
+import '../../../reports/presentation/pages/monthly_report_page.dart';
 import '../../../workout_session/domain/workout_celebration_logic.dart';
 
 class HistoryPage extends ConsumerStatefulWidget {
@@ -52,6 +53,15 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
       appBar: AppBar(
         title: Text(context.tr.historyTitle.toUpperCase()),
         actions: [
+          IconButton(
+            tooltip: context.tr.monthlyReportTitle,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const MonthlyReportPage(),
+              ),
+            ),
+            icon: const Icon(Icons.assessment_outlined),
+          ),
           IconButton(
             tooltip: context.tr.hevyImportTitle,
             onPressed: () => Navigator.of(context).push(

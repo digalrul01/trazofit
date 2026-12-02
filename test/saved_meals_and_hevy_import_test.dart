@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:trazofit/app/app.dart';
+import 'package:trazofit/app/config/app_config.dart';
 import 'package:trazofit/app/router/app_router.dart';
 import 'package:trazofit/app/theme/app_theme.dart';
 import 'package:trazofit/core/data/app_repository.dart';
@@ -16,6 +18,8 @@ import 'package:trazofit/core/import/incoming_csv_service.dart';
 import 'package:trazofit/core/localization/app_translations.dart';
 import 'package:trazofit/core/models/app_models.dart';
 import 'package:trazofit/core/notifications/notification_service.dart';
+import 'package:trazofit/core/providers/app_providers.dart';
+import 'package:trazofit/core/reports/monthly_report_logic.dart';
 import 'package:trazofit/features/home/presentation/controllers/app_controller.dart';
 import 'package:trazofit/features/nutrition/presentation/pages/nutrition_page.dart';
 import 'package:trazofit/features/nutrition/presentation/widgets/add_meal_sheet.dart';
@@ -573,6 +577,79 @@ Empuje A,1 Dec 2026 18:00,1 Dec 2026 18:45,Barbell Bench Press,1,normal,85,6
         equals('Pierna Fuerza'),
       );
       expect(incomingController.state, isNull);
+    });
+
+    testWidgets(
+        'TrazofitApp retains pending CSV across Splash animation and opens HevyImportPage automatically on Home & warm resume',
+        (tester) async {
+      tester.view.physicalSize = const Size(960, 2000);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      const coldCsv =
+          '\uFEFFtitle,start_time,end_time,exercise_title,set_index,set_type,weight_kg,reps\r\n'
+          'Cold Start Day,2 Dec 2026 11:00,2 Dec 2026 11:40,Barbell Bench Press,0,normal,90,6\r\n';
+      const warmCsv =
+          'title,start_time,end_time,exercise_title,set_index,set_type,weight_kg,reps\n'
+          'Warm Intent Day,2 Dec 2026 12:00,2 Dec 2026 12:35,Barbell Squat,0,normal,110,5\n';
+
+      final repo = _InMemoryRepo(
+        AppState.seeded(exercises: const [benchExercise]).copyWith(
+          completedSessions: const [],
+        ),
+      );
+      final controller = TrazofitController(
+        repository: repo,
+        notifications: _FakeNotificationService(),
+        supabaseClient: null,
+        authRedirectUrl: 'trazofit://auth',
+      );
+      await controller.load();
+
+      // Simulate CSV intent arriving on cold start BEFORE Splash finishes
+      final incomingController = IncomingCsvController(autoInit: false)
+        ..receiveCsv(coldCsv, filename: 'workout_data.csv');
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appConfigProvider.overrideWithValue(const AppConfig.fromEnvironment()),
+            trazofitControllerProvider.overrideWith((ref) => controller),
+            incomingCsvProvider.overrideWith((ref) => incomingController),
+            dismissedMonthlyReportsProvider.overrideWith(
+              (ref) => DismissedMonthlyReportsNotifier(loadFromPrefs: false),
+            ),
+          ],
+          child: const TrazofitApp(),
+        ),
+      );
+
+      // Pump during Splash (700ms animation + postFrame navigation)
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(incomingController.state, isNotNull); // Still retained during Splash!
+
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pumpAndSettle();
+
+      // Automatically opened HevyImportPage with preview (NOT left behind on Inicio)
+      expect(find.byType(HevyImportPage), findsOneWidget);
+      expect(find.text('Archivo recibido: workout_data.csv'), findsOneWidget);
+      expect(
+        find.text('1 entrenos · 1 series listas (0 duplicados omitidos)'),
+        findsOneWidget,
+      );
+      expect(incomingController.state, isNull); // Consumed by HevyImportPage
+
+      // Warm intent arriving while HevyImportPage is already open updates live
+      incomingController.receiveCsv(warmCsv, filename: 'second_export.csv');
+      await tester.pumpAndSettle();
+      expect(find.text('Archivo recibido: second_export.csv'), findsOneWidget);
+      expect(incomingController.state, isNull);
+
+      // Tapping Omitir returns safely to Home
+      await tester.tap(find.text('Omitir').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(HevyImportPage), findsNothing);
     });
   });
 }

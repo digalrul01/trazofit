@@ -1090,6 +1090,103 @@ class AppTranslations {
       ? 'Saved locally. It will sync once cloud cache is available.'
       : 'Guardado en caché local para este dispositivo.';
 
+  // --- Monthly Report & Home Popup ---
+  String get monthlyReportTitle =>
+      isEnglish ? 'Monthly report' : 'Informe mensual';
+  String monthlyReportReadyTitle(String monthLabel) => isEnglish
+      ? 'Your $monthLabel report is ready'
+      : 'Tu informe de $monthLabel está listo';
+  String get viewReportAction => isEnglish ? 'View report' : 'Ver informe';
+  String get dismissReportAction => isEnglish ? 'Dismiss' : 'Descartar';
+  String get monthlyComparisonPrevLabel =>
+      isEnglish ? 'vs prev. month' : 'vs mes anterior';
+  String get workoutsMetricLabel =>
+      isEnglish ? 'Workouts' : 'Entrenamientos';
+  String get durationMetricLabel => isEnglish ? 'Duration' : 'Duración';
+  String get volumeMetricLabel => isEnglish ? 'Volume' : 'Volumen';
+  String get effectiveSetsMetricLabel =>
+      isEnglish ? 'Effective sets' : 'Series efectivas';
+  String get yearlyTrendTitle =>
+      isEnglish ? 'Monthly progress' : 'Evolución mensual';
+  String get trainingCalendarTitle =>
+      isEnglish ? 'Training calendar' : 'Calendario de entrenos';
+  String bestStreakDaysLabel(int days) => isEnglish
+      ? 'Best streak: $days ${days == 1 ? 'day' : 'days'}'
+      : 'Racha máx.: $days ${days == 1 ? 'día' : 'días'}';
+  String trainedDaysSummary(int days) => isEnglish
+      ? '$days active ${days == 1 ? 'day' : 'days'}'
+      : '$days ${days == 1 ? 'día activo' : 'días activos'}';
+  String get monthlyPrsTitle =>
+      isEnglish ? 'Personal records of the month' : 'Récords personales del mes';
+  String get noMonthlyPrsHint => isEnglish
+      ? 'No personal records logged in this month yet.'
+      : 'Sin récords personales registrados en este mes.';
+  String get topExercisesTitle =>
+      isEnglish ? 'Top exercises' : 'Ejercicios principales';
+  String exerciseTimesLabel(int times) => isEnglish
+      ? '$times ${times == 1 ? 'time' : 'times'}'
+      : '$times ${times == 1 ? 'vez' : 'veces'}';
+  String get muscleBreakdownTitle =>
+      isEnglish ? 'Sets by muscle' : 'Series por músculo';
+  String get monthlyNutritionBodyTitle =>
+      isEnglish ? 'Nutrition & body weight' : 'Nutrición y peso corporal';
+  String get avgDailyCaloriesLabel =>
+      isEnglish ? 'Avg kcal / day' : 'Media kcal / día';
+  String get avgDailyProteinLabel =>
+      isEnglish ? 'Avg protein / day' : 'Media proteína / día';
+  String get bodyWeightTrendLabel =>
+      isEnglish ? 'Body weight trend' : 'Tendencia peso corporal';
+  String get noMonthlyNutritionBodyHint => isEnglish
+      ? 'No nutrition or weight records logged in this month.'
+      : 'Sin registros de nutrición ni peso corporal en este mes.';
+  String get shareReportAction => isEnglish ? 'Share' : 'Compartir';
+  String get monthlyReportEmptyTitle => isEnglish
+      ? 'No activity in this month'
+      : 'Sin actividad registrada en este mes';
+  String get monthlyReportEmptyBody => isEnglish
+      ? 'Switch months above or log workouts, meals or weight to build your monthly report.'
+      : 'Cambia de mes arriba o registra entrenamientos, comidas o peso para generar el resumen.';
+
+  String fullMonthName(int month) {
+    const es = [
+      'enero',
+      'febrero',
+      'marzo',
+      'abril',
+      'mayo',
+      'junio',
+      'julio',
+      'agosto',
+      'septiembre',
+      'octubre',
+      'noviembre',
+      'diciembre',
+    ];
+    const en = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+    final idx = (month - 1).clamp(0, 11);
+    return isEnglish ? en[idx] : es[idx];
+  }
+
+  String shortMonthInitial(int month) {
+    const es = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+    const en = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+    final idx = (month - 1).clamp(0, 11);
+    return isEnglish ? en[idx] : es[idx];
+  }
+
   String foodScoringModeName(FoodScoringMode mode) => switch (mode) {
         FoodScoringMode.normal => foodQualityModeNormal,
         FoodScoringMode.fitness => foodQualityModeFitness,

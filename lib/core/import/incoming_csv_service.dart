@@ -73,6 +73,14 @@ class IncomingCsvController extends StateNotifier<IncomingCsvPayload?> {
     );
   }
 
+  IncomingCsvPayload? consume() {
+    final current = state;
+    if (current != null) {
+      state = null;
+    }
+    return current;
+  }
+
   void clear() {
     if (state != null) {
       state = null;

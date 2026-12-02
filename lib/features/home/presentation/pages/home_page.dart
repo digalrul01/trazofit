@@ -8,8 +8,10 @@ import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
+import '../../../../core/reports/monthly_report_logic.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../nutrition/presentation/widgets/add_meal_sheet.dart';
+import '../../../reports/presentation/pages/monthly_report_page.dart';
 import '../controllers/app_controller.dart';
 
 class HomePage extends ConsumerWidget {
@@ -79,6 +81,16 @@ class HomePage extends ConsumerWidget {
     final state = ref.watch(trazofitControllerProvider);
     final tr = ref.watch(appTranslationsProvider);
     final controller = ref.read(trazofitControllerProvider.notifier);
+    final dismissedReports = ref.watch(dismissedMonthlyReportsProvider);
+    final popupReport = resolveHomeMonthlyReportPopup(
+      completedSessions: state.completedSessions,
+      exercises: state.exercises,
+      foodLogs: state.foodLogs,
+      bodyMetrics: state.bodyMetrics,
+      dismissedMonthKeys: dismissedReports,
+      languageCode: state.profile?.exerciseLanguage.code ??
+          state.deviceLanguage.code,
+    );
     final profile = state.profile;
     final nextRoutine = state.routines.isNotEmpty ? state.routines.first : null;
     final todayTotals = controller.foodTotalsForDay(DateTime.now());
@@ -152,6 +164,35 @@ class HomePage extends ConsumerWidget {
                 session: state.activeSession!,
                 onResume: () => context.push(AppRoutes.activeWorkout),
                 isDark: isDark,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+            ],
+
+            // 2b. Pop-up neobrutalista de informe mensual disponible
+            if (popupReport != null) ...[
+              _MonthlyReportPopupCard(
+                report: popupReport,
+                isDark: isDark,
+                onView: () {
+                  final router = GoRouter.maybeOf(context);
+                  if (router != null) {
+                    router.push(
+                      AppRoutes.monthlyReport,
+                      extra: {'month': popupReport.month},
+                    );
+                  } else {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => MonthlyReportPage(
+                          initialMonth: popupReport.month,
+                        ),
+                      ),
+                    );
+                  }
+                },
+                onDismiss: () => ref
+                    .read(dismissedMonthlyReportsProvider.notifier)
+                    .dismiss(popupReport.monthKey),
               ),
               const SizedBox(height: AppSpacing.lg),
             ],
@@ -839,6 +880,155 @@ class _ExerciseLibraryBentoCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _MonthlyReportPopupCard extends StatelessWidget {
+  const _MonthlyReportPopupCard({
+    required this.report,
+    required this.isDark,
+    required this.onView,
+    required this.onDismiss,
+  });
+
+  final MonthlyReportData report;
+  final bool isDark;
+  final VoidCallback onView;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = context.tr;
+    final theme = Theme.of(context);
+    final monthName = tr.fullMonthName(report.month.month);
+    final volumeLabel = report.totalVolumeKg >= 1000
+        ? '${(report.totalVolumeKg / 1000).toStringAsFixed(1)}k kg'
+        : '${report.totalVolumeKg.round()} kg';
+    final parts = <String>[
+      if (report.workoutsCount > 0)
+        '${report.workoutsCount} ${tr.workoutsMetricLabel.toLowerCase()}',
+      if (report.totalVolumeKg > 0) volumeLabel,
+      if (report.personalRecords.isNotEmpty)
+        '${report.personalRecords.length} PR',
+      if (report.nutritionAndWeight.hasNutrition && report.workoutsCount == 0)
+        '${report.nutritionAndWeight.avgDailyCalories!.round()} kcal/d',
+    ];
+    final summaryLine = parts.join(' · ');
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : const Color(0xFFF7F4EB),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isDark ? AppColors.darkBorder : const Color(0xFF424242),
+          width: 1.5,
+        ),
+        boxShadow: isDark
+            ? const []
+            : const [
+                BoxShadow(
+                  color: Color(0xFF424242),
+                  offset: Offset(3, 4),
+                ),
+              ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFF424242), width: 1.5),
+                ),
+                child: const Icon(
+                  Icons.assessment_rounded,
+                  color: AppColors.ink,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm + 2),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr.monthlyReportReadyTitle(monthName),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 15,
+                      ),
+                    ),
+                    if (summaryLine.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        summaryLine,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 42,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 42),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                    onPressed: onDismiss,
+                    child: Text(
+                      tr.dismissReportAction,
+                      maxLines: 1,
+                      softWrap: false,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                flex: 2,
+                child: SizedBox(
+                  height: 42,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 42),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: AppColors.ink,
+                    ),
+                    onPressed: onView,
+                    icon: const Icon(Icons.bar_chart_rounded, size: 18),
+                    label: Text(
+                      tr.viewReportAction,
+                      maxLines: 1,
+                      softWrap: false,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

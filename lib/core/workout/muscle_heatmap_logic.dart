@@ -81,6 +81,22 @@ WeeklyMuscleHeatmapResult calculateWeeklyMuscleHeatmap(
   final windowStart = DateTime(reference.year, reference.month, reference.day)
       .subtract(Duration(days: safeDays - 1));
 
+  return computeMuscleHeatmapInRange(
+    sessions: sessions,
+    exercises: exercises,
+    start: windowStart,
+    end: windowEnd,
+  );
+}
+
+/// Computes SVG muscle heatmap levels and group summaries across all completed
+/// sessions falling within `[start, end]` inclusive.
+WeeklyMuscleHeatmapResult computeMuscleHeatmapInRange({
+  required List<WorkoutSession> sessions,
+  required List<Exercise> exercises,
+  required DateTime start,
+  required DateTime end,
+}) {
   final exerciseById = <String, Exercise>{
     for (final ex in exercises) ex.id: ex,
   };
@@ -92,7 +108,7 @@ WeeklyMuscleHeatmapResult calculateWeeklyMuscleHeatmap(
   for (final session in sessions) {
     if (!session.isCompleted) continue;
     final sessionTime = (session.completedAt ?? session.startedAt).toLocal();
-    if (sessionTime.isBefore(windowStart) || sessionTime.isAfter(windowEnd)) {
+    if (sessionTime.isBefore(start) || sessionTime.isAfter(end)) {
       continue;
     }
 
@@ -192,6 +208,68 @@ WeeklyMuscleHeatmapResult calculateWeeklyMuscleHeatmap(
 
   final inferred = _inferSvgRegionsFromName(set.exerciseName);
   return (primaryIds: inferred, secondaryIds: const <String>{});
+}
+
+/// Resolves the canonical [MuscleGroup] for an exercise/set, falling back to name
+/// heuristics when the exercise record is unavailable (e.g. imported workouts).
+MuscleGroup resolveExerciseMuscleGroup(WorkoutSetEntry set, Exercise? exercise) {
+  if (exercise != null) {
+    return exercise.muscleGroup;
+  }
+  final lower = set.exerciseName.toLowerCase();
+  if (lower.contains('bench') ||
+      lower.contains('banca') ||
+      lower.contains('press pecho') ||
+      lower.contains('push up') ||
+      lower.contains('flexion') ||
+      lower.contains('chest')) {
+    return MuscleGroup.chest;
+  }
+  if (lower.contains('squat') ||
+      lower.contains('sentadilla') ||
+      lower.contains('prensa') ||
+      lower.contains('leg press') ||
+      lower.contains('lunge') ||
+      lower.contains('zancada') ||
+      lower.contains('quad') ||
+      lower.contains('hamstring')) {
+    return MuscleGroup.legs;
+  }
+  if (lower.contains('row') ||
+      lower.contains('remo') ||
+      lower.contains('pulldown') ||
+      lower.contains('jalon') ||
+      lower.contains('jalón') ||
+      lower.contains('pull-up') ||
+      lower.contains('dominada') ||
+      lower.contains('deadlift') ||
+      lower.contains('peso muerto')) {
+    return MuscleGroup.back;
+  }
+  if (lower.contains('overhead') ||
+      lower.contains('militar') ||
+      lower.contains('lateral') ||
+      lower.contains('hombro') ||
+      lower.contains('shoulder')) {
+    return MuscleGroup.shoulders;
+  }
+  if (lower.contains('curl') || lower.contains('bíceps') || lower.contains('biceps')) {
+    return MuscleGroup.biceps;
+  }
+  if (lower.contains('tricep') || lower.contains('tríceps') || lower.contains('fondos')) {
+    return MuscleGroup.triceps;
+  }
+  if (lower.contains('plank') ||
+      lower.contains('plancha') ||
+      lower.contains('crunch') ||
+      lower.contains('core') ||
+      lower.contains('abdom')) {
+    return MuscleGroup.core;
+  }
+  if (lower.contains('calf') || lower.contains('gemelo')) {
+    return MuscleGroup.calves;
+  }
+  return MuscleGroup.fullBody;
 }
 
 Set<String> _inferSvgRegionsFromName(String exerciseName) {
