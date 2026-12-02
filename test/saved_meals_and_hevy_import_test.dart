@@ -22,6 +22,7 @@ import 'package:trazofit/core/models/app_models.dart';
 import 'package:trazofit/core/notifications/notification_service.dart';
 import 'package:trazofit/core/providers/app_providers.dart';
 import 'package:trazofit/core/reports/monthly_report_logic.dart';
+import 'package:trazofit/features/history/presentation/pages/history_page.dart';
 import 'package:trazofit/features/home/presentation/controllers/app_controller.dart';
 import 'package:trazofit/features/nutrition/presentation/pages/nutrition_page.dart';
 import 'package:trazofit/features/nutrition/presentation/widgets/add_meal_sheet.dart';
@@ -1183,6 +1184,265 @@ Tirón A,2 Dec 2026 17:00,2 Dec 2026 17:45,Barbell Row,0,normal,70,10
         equals(3),
       );
       expect(repo.stored.routines.length, equals(2));
+    });
+
+    test(
+        'deleteHevyImportedSessions deletes only Hevy sessions, preserves manual workouts and user routines, and allows clean re-import',
+        () async {
+      final userRoutinePierna = Routine(
+        id: 'r_pierna_1',
+        name: 'Pierna 1',
+        notes: '',
+        isTemplate: false,
+        exercises: const [],
+        updatedAt: DateTime(2026, 11, 1, 10),
+      );
+      final userRoutineTorso1 = Routine(
+        id: 'r_torso_1',
+        name: 'Torso 1',
+        notes: '',
+        isTemplate: false,
+        exercises: const [],
+        updatedAt: DateTime(2026, 11, 2, 10),
+      );
+      final manualSession = WorkoutSession(
+        id: 'manual_session_1',
+        routineId: 'r_pierna_1',
+        routineName: 'Pierna 1',
+        startedAt: DateTime(2026, 11, 20, 18),
+        completedAt: DateTime(2026, 11, 20, 18, 50),
+        notes: '',
+        sets: [
+          WorkoutSetEntry(
+            id: 'm_set_1',
+            exerciseId: 'ex_bench',
+            exerciseName: 'Press de banca con barra',
+            setNumber: 1,
+            isWarmup: false,
+            weightKg: 80,
+            reps: 8,
+            restSeconds: 90,
+            completed: true,
+            completedAt: DateTime(2026, 11, 20, 18, 15),
+          ),
+        ],
+      );
+
+      final repo = _InMemoryRepo(
+        AppState.seeded(exercises: const [benchExercise]).copyWith(
+          routines: [userRoutinePierna, userRoutineTorso1],
+          completedSessions: [manualSession],
+        ),
+      );
+      final controller = TrazofitController(
+        repository: repo,
+        notifications: _FakeNotificationService(),
+        supabaseClient: null,
+        authRedirectUrl: 'trazofit://auth',
+      );
+      await controller.load();
+
+      const hevyCsv = '''
+title,start_time,end_time,exercise_title,set_index,set_type,weight_kg,reps
+Hevy Push,1 Dec 2026 18:00,1 Dec 2026 18:45,Barbell Bench Press,0,normal,85,8
+Hevy Legs,2 Dec 2026 18:00,2 Dec 2026 18:50,Barbell Bench Press,0,normal,90,6
+''';
+
+      var seq = 0;
+      final preview = parseHevyWorkoutsCsv(
+        rawCsv: hevyCsv,
+        exercises: const [benchExercise],
+        existingSessions: controller.state.completedSessions,
+        generateId: () => 'csv_${++seq}',
+      );
+      expect(preview.newSessions.every((s) => s.id.startsWith('hevy_')), isTrue);
+
+      await controller.importHevyWorkoutSessions(preview.newSessions);
+      expect(controller.state.completedSessions.length, equals(3));
+      expect(controller.hevyImportedSessionsCount, equals(2));
+
+      // Before deletion, re-parsing the same CSV detects 2 duplicates
+      final dupCheck = parseHevyWorkoutsCsv(
+        rawCsv: hevyCsv,
+        exercises: const [benchExercise],
+        existingSessions: controller.state.completedSessions,
+        generateId: () => 'dup_${++seq}',
+      );
+      expect(dupCheck.newSessions, isEmpty);
+      expect(dupCheck.duplicateSessionsCount, equals(2));
+
+      // Delete only Hevy imported sessions
+      final deletedCount = await controller.deleteHevyImportedSessions();
+      expect(deletedCount, equals(2));
+      expect(controller.hevyImportedSessionsCount, equals(0));
+      expect(
+        controller.state.completedSessions.map((s) => s.id).toList(),
+        equals(['manual_session_1']),
+      );
+      // User routines Pierna 1 & Torso 1 remain completely intact
+      expect(
+        controller.state.routines.any((r) => r.name == 'Pierna 1'),
+        isTrue,
+      );
+      expect(
+        controller.state.routines.any((r) => r.name == 'Torso 1'),
+        isTrue,
+      );
+
+      // Re-importing the exact same CSV now detects 2 fresh sessions cleanly
+      final reimportPreview = parseHevyWorkoutsCsv(
+        rawCsv: hevyCsv,
+        exercises: const [benchExercise],
+        existingSessions: controller.state.completedSessions,
+        generateId: () => 're_${++seq}',
+      );
+      expect(reimportPreview.newSessions.length, equals(2));
+      expect(reimportPreview.duplicateSessionsCount, equals(0));
+
+      // Single-session delete removes manual session safely
+      final singleOk = await controller.deleteWorkoutSession('manual_session_1');
+      expect(singleOk, isTrue);
+      expect(controller.state.completedSessions, isEmpty);
+    });
+
+    testWidgets(
+        'HistoryPage & HevyImportPage allow deleting Hevy imports with confirmation and single-session delete',
+        (tester) async {
+      final userRoutine = Routine(
+        id: 'r_torso_2',
+        name: 'Torso 2',
+        notes: '',
+        isTemplate: false,
+        exercises: const [],
+        updatedAt: DateTime(2026, 11, 20, 10),
+      );
+      final manualSession = WorkoutSession(
+        id: 'manual_torso_2',
+        routineId: 'r_torso_2',
+        routineName: 'Torso 2',
+        startedAt: DateTime(2026, 12, 1, 18),
+        completedAt: DateTime(2026, 12, 1, 18, 45),
+        notes: '',
+        sets: [
+          WorkoutSetEntry(
+            id: 'ms1',
+            exerciseId: 'ex_bench',
+            exerciseName: 'Press de banca con barra',
+            setNumber: 1,
+            isWarmup: false,
+            weightKg: 80,
+            reps: 8,
+            restSeconds: 90,
+            completed: true,
+            completedAt: DateTime(2026, 12, 1, 18, 15),
+          ),
+        ],
+      );
+      final hevySession = WorkoutSession(
+        id: 'hevy_old_1',
+        routineId: 'hevy_import',
+        routineName: 'Hevy Push Old',
+        startedAt: DateTime(2026, 11, 25, 18),
+        completedAt: DateTime(2026, 11, 25, 18, 45),
+        notes: '',
+        sets: [
+          WorkoutSetEntry(
+            id: 'hs1',
+            exerciseId: 'ex_bench',
+            exerciseName: 'Barbell Bench Press',
+            setNumber: 1,
+            isWarmup: false,
+            weightKg: 75,
+            reps: 8,
+            restSeconds: 90,
+            completed: true,
+            completedAt: DateTime(2026, 11, 25, 18, 20),
+          ),
+        ],
+      );
+
+      final repo = _InMemoryRepo(
+        AppState.seeded(exercises: const [benchExercise]).copyWith(
+          routines: [userRoutine],
+          completedSessions: [manualSession, hevySession],
+        ),
+      );
+      final controller = TrazofitController(
+        repository: repo,
+        notifications: _FakeNotificationService(),
+        supabaseClient: null,
+        authRedirectUrl: 'trazofit://auth',
+      );
+      await controller.load();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            trazofitControllerProvider.overrideWith((ref) => controller),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            locale: const Locale('es'),
+            localizationsDelegates: const [
+              AppTranslations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('es'), Locale('en')],
+            home: const HistoryPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final verticalScrollable = find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('history_delete_hevy_btn')),
+        250,
+        scrollable: verticalScrollable.first,
+      );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('history_delete_hevy_btn')),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('history_delete_hevy_btn')));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Borrar sesiones importadas de Hevy?'), findsOneWidget);
+
+      await tester.tap(find.text('Borrar importaciones'));
+      await tester.pumpAndSettle();
+
+      expect(controller.state.completedSessions.length, equals(1));
+      expect(
+        controller.state.completedSessions.single.id,
+        equals('manual_torso_2'),
+      );
+      expect(
+        controller.state.routines.any((r) => r.name == 'Torso 2'),
+        isTrue,
+      );
+      expect(
+        find.text('Se eliminaron 1 sesión importada de Hevy.'),
+        findsOneWidget,
+      );
+
+      // Single-session delete on remaining manual workout
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('delete_history_session_manual_torso_2')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('delete_history_session_manual_torso_2')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('¿Eliminar sesión del historial?'), findsOneWidget);
+      await tester.tap(find.text('Eliminar sesión'));
+      await tester.pumpAndSettle();
+      expect(controller.state.completedSessions, isEmpty);
     });
   });
 }

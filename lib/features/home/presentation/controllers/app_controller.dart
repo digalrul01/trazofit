@@ -1726,6 +1726,15 @@ class TrazofitController extends StateNotifier<AppState> {
             (existing) => isDuplicateWorkoutSession(candidate, existing),
           ),
         )
+        .map((candidate) {
+          final looksLikeHevy = candidate.routineId == 'hevy_import' ||
+              candidate.id.startsWith('hevy_') ||
+              candidate.sets.any((s) => s.exerciseId.startsWith('hevy_'));
+          if (looksLikeHevy && !candidate.id.startsWith('hevy_')) {
+            return candidate.copyWith(id: 'hevy_${candidate.id}');
+          }
+          return candidate;
+        })
         .toList();
     if (toAdd.isEmpty) {
       return 0;
@@ -1779,6 +1788,47 @@ class TrazofitController extends StateNotifier<AppState> {
     );
     await _persist();
     return routineMerge.updatedSessions.length;
+  }
+
+  /// Number of completed workout sessions identified as imported from Hevy.
+  int get hevyImportedSessionsCount => state.completedSessions
+      .where((s) => isHevyImportedSession(s, routines: state.routines))
+      .length;
+
+  /// Safely deletes only sessions imported from Hevy while preserving manual
+  /// sessions and user routines (`Pierna 1`, `Torso 1`, `Torso 2`, etc.).
+  Future<int> deleteHevyImportedSessions() async {
+    final toDelete = state.completedSessions
+        .where((s) => isHevyImportedSession(s, routines: state.routines))
+        .toList();
+    if (toDelete.isEmpty) {
+      return 0;
+    }
+    final deleteIds = toDelete.map((s) => s.id).toSet();
+    for (final session in toDelete) {
+      unawaited(_syncService?.softDelete('tf_workout_sessions', session.id));
+    }
+    final remaining = state.completedSessions
+        .where((s) => !deleteIds.contains(s.id))
+        .toList();
+    state = state.copyWith(completedSessions: remaining, clearError: true);
+    await _persist();
+    return toDelete.length;
+  }
+
+  /// Deletes a single completed workout session by [sessionId], persisting to
+  /// Isar and soft-deleting in Supabase when authenticated.
+  Future<bool> deleteWorkoutSession(String sessionId) async {
+    final exists = state.completedSessions.any((s) => s.id == sessionId);
+    if (!exists) {
+      return false;
+    }
+    unawaited(_syncService?.softDelete('tf_workout_sessions', sessionId));
+    final remaining =
+        state.completedSessions.where((s) => s.id != sessionId).toList();
+    state = state.copyWith(completedSessions: remaining, clearError: true);
+    await _persist();
+    return true;
   }
 
   Future<void> updateFoodLogEntry({

@@ -1089,6 +1089,33 @@ class AppTranslations {
   String hevyLoadedFileBadge(String filename) => isEnglish
       ? 'File received: $filename'
       : 'Archivo recibido: $filename';
+  String get deleteHevyImportsAction =>
+      isEnglish ? 'Delete Hevy imports' : 'Borrar importaciones de Hevy';
+  String get deleteHevyImportsTitle => isEnglish
+      ? 'Delete imported Hevy sessions?'
+      : '¿Borrar sesiones importadas de Hevy?';
+  String deleteHevyImportsConfirmBody(int count) => isEnglish
+      ? 'This will remove $count ${count == 1 ? 'session' : 'sessions'} imported from Hevy so you can re-import cleanly. Your manual workouts and routines will be kept.'
+      : 'Se eliminarán $count ${count == 1 ? 'sesión importada' : 'sesiones importadas'} de Hevy para reimportar en limpio. Tus entrenamientos manuales y rutinas propias no se borrarán.';
+  String get deleteHevyImportsConfirmBtn =>
+      isEnglish ? 'Delete imports' : 'Borrar importaciones';
+  String hevyImportsDeletedSuccess(int count) => isEnglish
+      ? 'Deleted $count imported Hevy ${count == 1 ? 'session' : 'sessions'}.'
+      : 'Se eliminaron $count ${count == 1 ? 'sesión importada' : 'sesiones importadas'} de Hevy.';
+  String get noHevyImportsToDelete => isEnglish
+      ? 'No imported Hevy sessions found.'
+      : 'No hay sesiones importadas de Hevy para borrar.';
+  String get deleteSessionAction =>
+      isEnglish ? 'Delete workout' : 'Eliminar sesión';
+  String get deleteSessionConfirmTitle => isEnglish
+      ? 'Delete workout session?'
+      : '¿Eliminar sesión del historial?';
+  String deleteSessionConfirmBody(String name) => isEnglish
+      ? 'This will remove "$name" from your workout history.'
+      : 'Se eliminará "$name" de tu historial de entrenamientos.';
+  String get sessionDeletedSuccess => isEnglish
+      ? 'Workout session deleted.'
+      : 'Sesión eliminada del historial.';
 
   // --- Barcode Cache & Corrections ---
   String get barcodeFromCacheBadge =>

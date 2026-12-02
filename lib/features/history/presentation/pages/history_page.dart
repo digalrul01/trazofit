@@ -11,6 +11,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/ble/okok_scale_service.dart';
 import '../../../../core/export/data_export_sheet.dart';
+import '../../../../core/import/hevy_csv_importer.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../core/widgets/muscle_map_widget.dart';
@@ -76,6 +77,36 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
             onPressed: () => showDataExportSheet(context, ref),
             icon: const Icon(Icons.file_download_outlined),
           ),
+          PopupMenuButton<String>(
+            key: const ValueKey('history_more_menu'),
+            icon: const Icon(Icons.more_vert),
+            onSelected: (value) {
+              if (value == 'delete_hevy_imports') {
+                confirmAndDeleteHevyImports(context, ref);
+              }
+            },
+            itemBuilder: (ctx) => [
+              PopupMenuItem<String>(
+                value: 'delete_hevy_imports',
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.delete_sweep_outlined,
+                      size: 18,
+                      color: AppColors.error,
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        context.tr.deleteHevyImportsAction,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(70),
@@ -138,7 +169,11 @@ class _WorkoutsHistoryView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(trazofitControllerProvider);
+    final tr = ref.watch(appTranslationsProvider);
     final sessions = state.completedSessions;
+    final hevyCount = sessions
+        .where((s) => isHevyImportedSession(s, routines: state.routines))
+        .length;
     final language = state.profile?.exerciseLanguage.code ?? 'es';
 
     return ListView(
@@ -185,63 +220,132 @@ class _WorkoutsHistoryView extends ConsumerWidget {
           )
         else ...[
           AppSectionHeader(
-            title: context.tr.isEnglish ? 'Your sessions' : 'Tus sesiones',
-            subtitle: context.tr.isEnglish
+            title: tr.isEnglish ? 'Your sessions' : 'Tus sesiones',
+            subtitle: tr.isEnglish
                 ? 'Every workout is saved with duration, volume and PRs.'
                 : 'Cada entreno queda guardado con duración, volumen y PRs.',
           ),
+          if (hevyCount > 0) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                key: const ValueKey('history_delete_hevy_btn'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.error,
+                  side: const BorderSide(color: Color(0xFF424242), width: 1.5),
+                ),
+                onPressed: () => confirmAndDeleteHevyImports(context, ref),
+                icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                label: Text('${tr.deleteHevyImportsAction} ($hevyCount)'),
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.md),
           ...sessions.map(
             (session) {
               final sessionPrs = sessionPersonalRecordsFor(session, sessions);
+              final isFromHevy =
+                  isHevyImportedSession(session, routines: state.routines);
               return Card(
-              margin: const EdgeInsets.only(bottom: AppSpacing.md),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => context.push('/workout/summary/${session.id}'),
-                child: Column(
-                  children: [
-                    if (session.photoPath.isNotEmpty)
-                      Image.file(
-                        File(session.photoPath),
-                        height: 140,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                      ),
-                    ListTile(
-                      title: Text(session.routineName),
-                      subtitle: Text(
-                        '${session.startedAt.day}/${session.startedAt.month}/${session.startedAt.year} · ${formatDuration(session.elapsed)} · ${session.totalVolume.round()} kg',
-                      ),
-                      trailing: Text(
-                        '${sessionPrs.length} PR',
-                        style: const TextStyle(
-                          color: AppColors.primaryDark,
-                          fontWeight: FontWeight.w900,
+                key: ValueKey('history_session_${session.id}'),
+                margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => context.push('/workout/summary/${session.id}'),
+                  child: Column(
+                    children: [
+                      if (session.photoPath.isNotEmpty)
+                        Image.file(
+                          File(session.photoPath),
+                          height: 140,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
+                      ListTile(
+                        title: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                session.routineName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (isFromHevy) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: AppDecorations.limePill(
+                                  context,
+                                  radius: 6,
+                                ),
+                                child: const Text(
+                                  'Hevy',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppColors.ink,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        subtitle: Text(
+                          '${session.startedAt.day}/${session.startedAt.month}/${session.startedAt.year} · ${formatDuration(session.elapsed)} · ${session.totalVolume.round()} kg',
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${sessionPrs.length} PR',
+                              style: const TextStyle(
+                                color: AppColors.primaryDark,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                            IconButton(
+                              key: ValueKey('delete_history_session_${session.id}'),
+                              tooltip: tr.deleteSessionAction,
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                size: 20,
+                              ),
+                              onPressed: () => _confirmDeleteSingleSession(
+                                context,
+                                ref,
+                                session,
+                                tr,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                    if (session.comment.trim().isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.md,
-                          0,
-                          AppSpacing.md,
-                          AppSpacing.md,
-                        ),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            session.comment,
-                            style: Theme.of(context).textTheme.bodyMedium,
+                      if (session.comment.trim().isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.md,
+                            0,
+                            AppSpacing.md,
+                            AppSpacing.md,
+                          ),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              session.comment,
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            );
+              );
             },
           ),
           const SizedBox(height: AppSpacing.xl),
@@ -270,6 +374,44 @@ class _WorkoutsHistoryView extends ConsumerWidget {
         ],
       ],
     );
+  }
+
+  Future<void> _confirmDeleteSingleSession(
+    BuildContext context,
+    WidgetRef ref,
+    WorkoutSession session,
+    AppTranslations tr,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr.deleteSessionConfirmTitle),
+        content: Text(tr.deleteSessionConfirmBody(session.routineName)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(tr.cancel),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(tr.deleteSessionAction),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final ok = await ref
+        .read(trazofitControllerProvider.notifier)
+        .deleteWorkoutSession(session.id);
+    if (ok && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr.sessionDeletedSuccess)),
+      );
+    }
   }
 }
 

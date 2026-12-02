@@ -13,6 +13,57 @@ import '../../../../core/localization/app_translations.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 
+/// Prompts for confirmation and deletes all imported Hevy workout sessions,
+/// keeping manual workouts and custom user routines intact.
+Future<bool> confirmAndDeleteHevyImports(
+  BuildContext context,
+  WidgetRef ref, {
+  VoidCallback? onAfterDelete,
+}) async {
+  final tr = ref.read(appTranslationsProvider);
+  final controller = ref.read(trazofitControllerProvider.notifier);
+  final count = controller.hevyImportedSessionsCount;
+  if (count <= 0) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(tr.noHevyImportsToDelete)),
+    );
+    return false;
+  }
+
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(tr.deleteHevyImportsTitle),
+      content: Text(tr.deleteHevyImportsConfirmBody(count)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(tr.cancel),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.error,
+            foregroundColor: Colors.white,
+          ),
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(tr.deleteHevyImportsConfirmBtn),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) {
+    return false;
+  }
+
+  final deleted = await controller.deleteHevyImportedSessions();
+  if (!context.mounted) return deleted > 0;
+  onAfterDelete?.call();
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(tr.hevyImportsDeletedSuccess(deleted))),
+  );
+  return deleted > 0;
+}
+
 /// Optional post-onboarding (and Profile/History accessible) screen allowing
 /// users coming from Hevy (`.csv`) or TrazoFit backups (`.json`) to import
 /// history or skip cleanly.
@@ -308,6 +359,10 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
     });
 
     final tr = ref.watch(appTranslationsProvider);
+    final appState = ref.watch(trazofitControllerProvider);
+    final hevyImportedCount = appState.completedSessions
+        .where((s) => isHevyImportedSession(s, routines: appState.routines))
+        .length;
     final theme = Theme.of(context);
     final preview = _preview;
     final jsonPreview = _jsonPreview;
@@ -578,6 +633,29 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
               icon: const Icon(Icons.search_rounded),
               label: Text(tr.hevyAnalyzeCsvAction),
             ),
+            if (!widget.fromOnboarding && hevyImportedCount > 0) ...[
+              const SizedBox(height: AppSpacing.md),
+              OutlinedButton.icon(
+                key: const ValueKey('hevy_page_delete_imports_btn'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.error,
+                  side: const BorderSide(color: Color(0xFF424242), width: 1.5),
+                ),
+                onPressed: _importing
+                    ? null
+                    : () => confirmAndDeleteHevyImports(
+                          context,
+                          ref,
+                          onAfterDelete: () {
+                            if (_csvCtrl.text.trim().isNotEmpty && mounted) {
+                              setState(() => _analyzeContent());
+                            }
+                          },
+                        ),
+                icon: const Icon(Icons.delete_sweep_outlined),
+                label: Text('${tr.deleteHevyImportsAction} ($hevyImportedCount)'),
+              ),
+            ],
           ],
         ),
       ),

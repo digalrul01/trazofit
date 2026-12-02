@@ -263,9 +263,11 @@ HevyImportPreview parseHevyWorkoutsCsv({
   for (final acc in groups.values) {
     if (acc.rawEntries.isEmpty) continue;
     final sets = _buildNormalizedSets(acc.rawEntries, generateId);
+    final rawId = generateId();
+    final hevyId = rawId.startsWith('hevy_') ? rawId : 'hevy_$rawId';
     parsedSessions.add(
       WorkoutSession(
-        id: generateId(),
+        id: hevyId,
         routineId: 'hevy_import',
         routineName: acc.title,
         startedAt: acc.startedAt,
@@ -325,6 +327,45 @@ bool isDuplicateWorkoutSession(
   final closeVolume =
       (candidate.totalVolume - existing.totalVolume).abs() <= 1.0;
   return sameSetCount && closeVolume;
+}
+
+/// Returns `true` when [session] was imported from Hevy, safely excluding
+/// manually recorded workouts and custom user routines.
+bool isHevyImportedSession(
+  WorkoutSession session, {
+  List<Routine> routines = const [],
+}) {
+  final idLower = session.id.trim().toLowerCase();
+  if (idLower.startsWith('hevy_')) {
+    return true;
+  }
+  if (session.routineId.trim() == 'hevy_import') {
+    return true;
+  }
+  final hasHevySet = session.sets.any((set) {
+    final setId = set.id.trim().toLowerCase();
+    final exId = set.exerciseId.trim().toLowerCase();
+    return setId.startsWith('hevy_') || exId.startsWith('hevy_');
+  });
+  if (hasHevySet) {
+    return true;
+  }
+  final matchingRoutine =
+      routines.where((r) => r.id == session.routineId).firstOrNull;
+  if (matchingRoutine != null) {
+    final notes = matchingRoutine.notes.trim();
+    final isHevyRoutine =
+        notes == 'Importada desde Hevy' || notes == 'Imported from Hevy';
+    if (isHevyRoutine) {
+      final sessionDate = (session.completedAt ?? session.startedAt).toLocal();
+      if (!sessionDate.isAfter(
+        matchingRoutine.updatedAt.toLocal().add(const Duration(minutes: 1)),
+      )) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 /// Result returned when deriving reusable [Routine] definitions from imported
