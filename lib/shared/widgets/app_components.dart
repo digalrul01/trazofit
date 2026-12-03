@@ -52,10 +52,7 @@ class PepeMark extends StatelessWidget {
               ? t.limeFill.withValues(alpha: 0.14)
               : t.limeFill.withValues(alpha: 0.28),
           shape: BoxShape.circle,
-          border: Border.all(
-            color: t.border,
-            width: 1.0,
-          ),
+          border: Border.all(color: t.border, width: 1.0),
         ),
         alignment: Alignment.center,
         clipBehavior: Clip.antiAlias,
@@ -94,23 +91,47 @@ class AppSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    final titleBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: Theme.of(context).textTheme.titleLarge),
-              if (subtitle != null) ...[
-                const SizedBox(height: AppSpacing.xs),
-                Text(subtitle!, style: Theme.of(context).textTheme.bodyMedium),
-              ],
-            ],
+        Text(
+          title,
+          maxLines: MediaQuery.sizeOf(context).width < 360 ? 2 : null,
+          overflow: MediaQuery.sizeOf(context).width < 360
+              ? TextOverflow.ellipsis
+              : TextOverflow.visible,
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            fontSize: MediaQuery.sizeOf(context).width < 360 ? 18 : null,
           ),
         ),
-        ?action,
+        if (subtitle != null) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Text(subtitle!, style: Theme.of(context).textTheme.bodyMedium),
+        ],
       ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (action == null) return titleBlock;
+        if (constraints.maxWidth < 440) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              titleBlock,
+              const SizedBox(height: AppSpacing.xs),
+              Align(alignment: Alignment.centerRight, child: action!),
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(child: titleBlock),
+            action!,
+          ],
+        );
+      },
     );
   }
 }
@@ -270,10 +291,7 @@ class UnitsSegmentedSelector extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          tr.weightUnitLabel,
-          style: theme.textTheme.labelMedium,
-        ),
+        Text(tr.weightUnitLabel, style: theme.textTheme.labelMedium),
         const SizedBox(height: AppSpacing.xs),
         SizedBox(
           width: double.infinity,
@@ -282,12 +300,16 @@ class UnitsSegmentedSelector extends StatelessWidget {
               ButtonSegment(
                 value: WeightUnit.kg,
                 icon: const Icon(Icons.monitor_weight_outlined, size: 16),
-                label: Text('${tr.weightUnitKgOption} · ${tr.isEnglish ? 'Kilograms' : 'Kilogramos'}'),
+                label: Text(
+                  '${tr.weightUnitKgOption} · ${tr.isEnglish ? 'Kilograms' : 'Kilogramos'}',
+                ),
               ),
               ButtonSegment(
                 value: WeightUnit.lbs,
                 icon: const Icon(Icons.fitness_center_outlined, size: 16),
-                label: Text('${tr.weightUnitLbsOption} · ${tr.isEnglish ? 'Pounds' : 'Libras'}'),
+                label: Text(
+                  '${tr.weightUnitLbsOption} · ${tr.isEnglish ? 'Pounds' : 'Libras'}',
+                ),
               ),
             ],
             selected: {weightUnit},
@@ -296,10 +318,7 @@ class UnitsSegmentedSelector extends StatelessWidget {
         ),
         if (showDistance) ...[
           const SizedBox(height: AppSpacing.md),
-          Text(
-            tr.distanceUnitLabel,
-            style: theme.textTheme.labelMedium,
-          ),
+          Text(tr.distanceUnitLabel, style: theme.textTheme.labelMedium),
           const SizedBox(height: AppSpacing.xs),
           SizedBox(
             width: double.infinity,
@@ -308,12 +327,16 @@ class UnitsSegmentedSelector extends StatelessWidget {
                 ButtonSegment(
                   value: DistanceUnit.km,
                   icon: const Icon(Icons.route_outlined, size: 16),
-                  label: Text('${tr.distanceUnitKmOption} · ${tr.isEnglish ? 'Kilometers' : 'Kilómetros'}'),
+                  label: Text(
+                    '${tr.distanceUnitKmOption} · ${tr.isEnglish ? 'Kilometers' : 'Kilómetros'}',
+                  ),
                 ),
                 ButtonSegment(
                   value: DistanceUnit.mi,
                   icon: const Icon(Icons.directions_run_outlined, size: 16),
-                  label: Text('${tr.distanceUnitMiOption} · ${tr.isEnglish ? 'Miles' : 'Millas'}'),
+                  label: Text(
+                    '${tr.distanceUnitMiOption} · ${tr.isEnglish ? 'Miles' : 'Millas'}',
+                  ),
                 ),
               ],
               selected: {distanceUnit!},

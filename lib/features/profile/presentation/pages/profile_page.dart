@@ -75,15 +75,15 @@ class ProfilePage extends ConsumerWidget {
                       Text(
                         profile.displayName,
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w900,
-                            ),
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         '@${profile.username}',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
-                            ),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
                       if (profile.bio.isNotEmpty) ...[
                         const SizedBox(height: AppSpacing.xs),
@@ -135,7 +135,9 @@ class ProfilePage extends ConsumerWidget {
               physics: const NeverScrollableScrollPhysics(),
               crossAxisSpacing: AppSpacing.sm,
               mainAxisSpacing: AppSpacing.sm,
-              childAspectRatio: 1.25,
+              childAspectRatio: MediaQuery.sizeOf(context).width < 380
+                  ? 0.60
+                  : 1.25,
               children: [
                 MetricCard(
                   title: context.tr.targetCalories,
@@ -168,15 +170,55 @@ class ProfilePage extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
-            MetricCard(
-              title: context.tr.recommendedWater,
-              value: formatWaterLiters(
-                nutritionGoal.waterMl,
-                isEnglish: context.tr.isEnglish,
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                key: const ValueKey('profile_water_goal'),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                onTap: () => showQuickNutritionGoalSheet(context, ref),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
+                  ),
+                  decoration: AppDecorations.subtleBox(
+                    context,
+                    color: Theme.of(context).colorScheme.surfaceContainerLow,
+                    radius: AppRadius.md,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.water_drop_outlined,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          context.tr.recommendedWater,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      Text(
+                        formatWaterLiters(
+                          nutritionGoal.waterMl,
+                          isEnglish: context.tr.isEnglish,
+                        ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              fontWeight: FontWeight.w900,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      const Icon(Icons.edit_outlined, size: 18),
+                    ],
+                  ),
+                ),
               ),
-              icon: Icons.water_drop_outlined,
-              showEditIcon: true,
-              onTap: () => showQuickNutritionGoalSheet(context, ref),
             ),
             const SizedBox(height: AppSpacing.xl),
             AppSectionHeader(
@@ -218,7 +260,8 @@ class ProfilePage extends ConsumerWidget {
                     _SettingRow(
                       icon: Icons.height_outlined,
                       label: context.tr.height,
-                      value: '${formatLocaleDecimal(profile.heightCm, decimals: 0, isEnglish: context.tr.isEnglish)} cm',
+                      value:
+                          '${formatLocaleDecimal(profile.heightCm, decimals: 0, isEnglish: context.tr.isEnglish)} cm',
                     ),
                     const Divider(height: 1),
                     _SettingRow(
@@ -230,13 +273,17 @@ class ProfilePage extends ConsumerWidget {
                     _SettingRow(
                       icon: Icons.directions_run_outlined,
                       label: context.tr.nonGymActivityLabel,
-                      value: context.tr.activityLevelName(profile.activityLevel),
+                      value: context.tr.activityLevelName(
+                        profile.activityLevel,
+                      ),
                     ),
                     const Divider(height: 1),
                     _SettingRow(
                       icon: Icons.calendar_today_outlined,
                       label: context.tr.trainingDaysLabel,
-                      value: context.tr.trainingDaysValue(profile.trainingDaysPerWeek),
+                      value: context.tr.trainingDaysValue(
+                        profile.trainingDaysPerWeek,
+                      ),
                     ),
                     const Divider(height: 1),
                     _SettingRow(
@@ -299,11 +346,15 @@ class _SettingRow extends StatelessWidget {
               ),
             ),
           ),
-          Text(
-            value,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: theme.colorScheme.onSurface,
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              softWrap: true,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: theme.colorScheme.onSurface,
+              ),
             ),
           ),
         ],
@@ -403,9 +454,11 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       sex: _sex,
       age: int.tryParse(_age.text) ?? profile.age,
       heightCm:
-          double.tryParse(_height.text.replaceAll(',', '.')) ?? profile.heightCm,
+          double.tryParse(_height.text.replaceAll(',', '.')) ??
+          profile.heightCm,
       weightKg:
-          double.tryParse(_weight.text.replaceAll(',', '.')) ?? profile.weightKg,
+          double.tryParse(_weight.text.replaceAll(',', '.')) ??
+          profile.weightKg,
       goal: _goal,
       goalPace: _goalPace,
       level: _level,
@@ -485,18 +538,26 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             const SizedBox(height: AppSpacing.md),
             AppTextField(controller: _username, label: 'Nombre de usuario (@)'),
             const SizedBox(height: AppSpacing.md),
-            AppTextField(controller: _bio, label: 'Biografía o notas', maxLines: 3),
+            AppTextField(
+              controller: _bio,
+              label: 'Biografía o notas',
+              maxLines: 3,
+            ),
             const SizedBox(height: AppSpacing.xl),
             const AppSectionHeader(
               title: 'Datos físicos y objetivos',
-              subtitle: 'Tus medidas y objetivo sirven de base para calcular calorías y macros.',
+              subtitle:
+                  'Tus medidas y objetivo sirven de base para calcular calorías y macros.',
             ),
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<Sex>(
               initialValue: _sex,
               decoration: const InputDecoration(labelText: 'Sexo'),
               items: Sex.values
-                  .map((item) => DropdownMenuItem(value: item, child: Text(item.label)))
+                  .map(
+                    (item) =>
+                        DropdownMenuItem(value: item, child: Text(item.label)),
+                  )
                   .toList(),
               onChanged: (value) => setState(() => _sex = value ?? _sex),
             ),
@@ -524,14 +585,19 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             AppTextField(
               controller: _weight,
               label: 'Peso actual (kg)',
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
             ),
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<FitnessGoal>(
               initialValue: _goal,
               decoration: const InputDecoration(labelText: 'Objetivo físico'),
               items: FitnessGoal.values
-                  .map((item) => DropdownMenuItem(value: item, child: Text(item.label)))
+                  .map(
+                    (item) =>
+                        DropdownMenuItem(value: item, child: Text(item.label)),
+                  )
                   .toList(),
               onChanged: (value) => setState(() => _goal = value ?? _goal),
             ),
@@ -542,19 +608,27 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                 labelText: context.tr.desiredPaceLabel,
               ),
               items: GoalPace.values
-                  .map((item) => DropdownMenuItem(
-                        value: item,
-                        child: Text(context.tr.goalPaceName(item)),
-                      ))
+                  .map(
+                    (item) => DropdownMenuItem(
+                      value: item,
+                      child: Text(context.tr.goalPaceName(item)),
+                    ),
+                  )
                   .toList(),
-              onChanged: (value) => setState(() => _goalPace = value ?? _goalPace),
+              onChanged: (value) =>
+                  setState(() => _goalPace = value ?? _goalPace),
             ),
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<TrainingLevel>(
               initialValue: _level,
-              decoration: const InputDecoration(labelText: 'Nivel de entrenamiento'),
+              decoration: const InputDecoration(
+                labelText: 'Nivel de entrenamiento',
+              ),
               items: TrainingLevel.values
-                  .map((item) => DropdownMenuItem(value: item, child: Text(item.label)))
+                  .map(
+                    (item) =>
+                        DropdownMenuItem(value: item, child: Text(item.label)),
+                  )
                   .toList(),
               onChanged: (value) => setState(() => _level = value ?? _level),
             ),
@@ -565,7 +639,10 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                 labelText: context.tr.nonGymActivityLabel,
               ),
               items: ActivityLevel.values
-                  .map((item) => DropdownMenuItem(value: item, child: Text(item.label)))
+                  .map(
+                    (item) =>
+                        DropdownMenuItem(value: item, child: Text(item.label)),
+                  )
                   .toList(),
               onChanged: (value) =>
                   setState(() => _activityLevel = value ?? _activityLevel),
@@ -642,7 +719,9 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
-                onPressed: profile == null ? null : () => _recalculateMacros(profile),
+                onPressed: profile == null
+                    ? null
+                    : () => _recalculateMacros(profile),
                 icon: const Icon(Icons.calculate_outlined),
                 label: Text(context.tr.autoRecalculateMacros),
               ),
@@ -656,37 +735,45 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                       final autoGoal = calculateNutritionGoal(updatedProfile);
                       final nextGoal = _hasCustomMacros
                           ? NutritionGoal(
-                              calories: (int.tryParse(_caloriesCtrl.text.trim()) ??
-                                      autoGoal.calories)
-                                  .clamp(0, 20000),
-                              proteinG: (int.tryParse(_proteinCtrl.text.trim()) ??
-                                      autoGoal.proteinG)
-                                  .clamp(0, 2000),
-                              carbsG: (int.tryParse(_carbsCtrl.text.trim()) ??
-                                      autoGoal.carbsG)
-                                  .clamp(0, 2000),
-                              fatG: (int.tryParse(_fatCtrl.text.trim()) ??
-                                      autoGoal.fatG)
-                                  .clamp(0, 2000),
-                              waterMl: ref
+                              calories:
+                                  (int.tryParse(_caloriesCtrl.text.trim()) ??
+                                          autoGoal.calories)
+                                      .clamp(0, 20000),
+                              proteinG:
+                                  (int.tryParse(_proteinCtrl.text.trim()) ??
+                                          autoGoal.proteinG)
+                                      .clamp(0, 2000),
+                              carbsG:
+                                  (int.tryParse(_carbsCtrl.text.trim()) ??
+                                          autoGoal.carbsG)
+                                      .clamp(0, 2000),
+                              fatG:
+                                  (int.tryParse(_fatCtrl.text.trim()) ??
+                                          autoGoal.fatG)
+                                      .clamp(0, 2000),
+                              waterMl:
+                                  ref
                                           .read(trazofitControllerProvider)
                                           .nutritionGoal
                                           .waterMl >
                                       0
                                   ? ref
-                                      .read(trazofitControllerProvider)
-                                      .nutritionGoal
-                                      .waterMl
+                                        .read(trazofitControllerProvider)
+                                        .nutritionGoal
+                                        .waterMl
                                   : autoGoal.waterMl,
                               isCustom: true,
-                              audit: ref
+                              audit:
+                                  ref
                                       .read(trazofitControllerProvider)
                                       .nutritionGoal
                                       .audit ??
                                   autoGoal.audit,
                             )
                           : autoGoal;
-                      await ref.read(trazofitControllerProvider.notifier).updateProfile(
+                      await ref
+                          .read(trazofitControllerProvider.notifier)
+                          .updateProfile(
                             updatedProfile,
                             nutritionGoal: nextGoal,
                           );
@@ -738,10 +825,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
 }
 
 class _ProfileAvatar extends StatelessWidget {
-  const _ProfileAvatar({
-    required this.imagePathOrUrl,
-    required this.size,
-  });
+  const _ProfileAvatar({required this.imagePathOrUrl, required this.size});
 
   final String imagePathOrUrl;
   final double size;
@@ -808,87 +892,83 @@ class _BackupSection extends ConsumerWidget {
             child: Column(
               children: [
                 ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.xs,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs,
+                  ),
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: AppDecorations.limePill(context, radius: 10),
+                    child: Icon(
+                      Icons.download_rounded,
+                      color: AppDecorations.onLime(context),
+                    ),
+                  ),
+                  title: Text(
+                    context.tr.exportDataTitle,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(context.tr.exportDataSubtitle),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => showDataExportSheet(context, ref),
                 ),
-                leading: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: AppDecorations.limePill(context, radius: 10),
-                  child: Icon(
-                    Icons.download_rounded,
-                    color: AppDecorations.onLime(context),
+                const Divider(height: 1),
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs,
+                  ),
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: AppDecorations.limePill(context, radius: 10),
+                    child: Icon(
+                      Icons.upload_rounded,
+                      color: AppDecorations.onLime(context),
+                    ),
+                  ),
+                  title: Text(
+                    context.tr.isEnglish
+                        ? 'Import backup (JSON)'
+                        : 'Importar copia de seguridad (JSON)',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(
+                    context.tr.isEnglish
+                        ? 'Restore your data from JSON text or file.'
+                        : 'Restaura tus datos desde un texto o archivo JSON.',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _importBackup(context, ref),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs,
+                  ),
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: AppDecorations.limePill(context, radius: 10),
+                    child: Icon(
+                      Icons.upload_file_rounded,
+                      color: AppDecorations.onLime(context),
+                    ),
+                  ),
+                  title: Text(
+                    context.tr.hevyImportTitle,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(context.tr.hevyLoadCsvFileAction),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const HevyImportPage(),
+                    ),
                   ),
                 ),
-                title: Text(
-                  context.tr.exportDataTitle,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: Text(
-                  context.tr.exportDataSubtitle,
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => showDataExportSheet(context, ref),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.xs,
-                ),
-                leading: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: AppDecorations.limePill(context, radius: 10),
-                  child: Icon(
-                    Icons.upload_rounded,
-                    color: AppDecorations.onLime(context),
-                  ),
-                ),
-                title: Text(
-                  context.tr.isEnglish
-                      ? 'Import backup (JSON)'
-                      : 'Importar copia de seguridad (JSON)',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: Text(
-                  context.tr.isEnglish
-                      ? 'Restore your data from JSON text or file.'
-                      : 'Restaura tus datos desde un texto o archivo JSON.',
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _importBackup(context, ref),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.xs,
-                ),
-                leading: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: AppDecorations.limePill(context, radius: 10),
-                  child: Icon(
-                    Icons.upload_file_rounded,
-                    color: AppDecorations.onLime(context),
-                  ),
-                ),
-                title: Text(
-                  context.tr.hevyImportTitle,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: Text(
-                  context.tr.hevyLoadCsvFileAction,
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const HevyImportPage(),
-                  ),
-                ),
-              ),
               ],
             ),
           ),
@@ -952,8 +1032,9 @@ class _BackupSection extends ConsumerWidget {
                     ),
                     OutlinedButton.icon(
                       onPressed: () async {
-                        final data =
-                            await Clipboard.getData(Clipboard.kTextPlain);
+                        final data = await Clipboard.getData(
+                          Clipboard.kTextPlain,
+                        );
                         if (data?.text != null && data!.text!.isNotEmpty) {
                           setDialogState(() {
                             fileError = null;
@@ -1211,7 +1292,10 @@ class _AppearanceSection extends ConsumerWidget {
                       ),
                       ButtonSegment(
                         value: ThemeMode.system,
-                        icon: const Icon(Icons.brightness_auto_outlined, size: 16),
+                        icon: const Icon(
+                          Icons.brightness_auto_outlined,
+                          size: 16,
+                        ),
                         label: Text(isEnglish ? 'Auto' : 'Sistema'),
                       ),
                     ],
@@ -1458,7 +1542,9 @@ class _FoodQualitySection extends ConsumerWidget {
                                 : 'Modo de puntuación al escanear o buscar alimentos.',
                             style: TextStyle(
                               fontSize: 12,
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -1533,7 +1619,9 @@ class _FoodQualitySection extends ConsumerWidget {
                                 context.tr.foodQualityInfoExample,
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
                                   fontStyle: FontStyle.italic,
                                 ),
                               ),
@@ -1598,7 +1686,8 @@ class _CloudSyncSection extends ConsumerWidget {
     final state = ref.watch(trazofitControllerProvider);
     final supabaseClient = ref.watch(supabaseClientProvider);
     final cloudUser = supabaseClient?.auth.currentUser;
-    final hasCloudSession = supabaseClient != null &&
+    final hasCloudSession =
+        supabaseClient != null &&
         cloudUser != null &&
         state.authMode == AuthMode.signedIn;
 
@@ -1649,10 +1738,13 @@ class _CloudSyncSection extends ConsumerWidget {
                           ? AppDecorations.limePill(context, radius: 12)
                           : AppDecorations.subtleBox(
                               context,
-                              color: (syncError != null
-                                      ? AppColors.error
-                                      : Theme.of(context).colorScheme.onSurfaceVariant)
-                                  .withValues(alpha: 0.12),
+                              color:
+                                  (syncError != null
+                                          ? AppColors.error
+                                          : Theme.of(
+                                              context,
+                                            ).colorScheme.onSurfaceVariant)
+                                      .withValues(alpha: 0.12),
                               radius: 12,
                             ),
                       child: isSyncing
@@ -1671,14 +1763,16 @@ class _CloudSyncSection extends ConsumerWidget {
                           : Icon(
                               hasCloudSession
                                   ? (syncError != null
-                                      ? Icons.sync_problem_rounded
-                                      : Icons.cloud_done_rounded)
+                                        ? Icons.sync_problem_rounded
+                                        : Icons.cloud_done_rounded)
                                   : Icons.cloud_off_rounded,
                               color: hasCloudSession
                                   ? (syncError != null
-                                      ? AppColors.error
-                                      : AppDecorations.onLime(context))
-                                  : Theme.of(context).colorScheme.onSurfaceVariant,
+                                        ? AppColors.error
+                                        : AppDecorations.onLime(context))
+                                  : Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
                             ),
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -1689,10 +1783,10 @@ class _CloudSyncSection extends ConsumerWidget {
                           Text(
                             hasCloudSession
                                 ? (cloudUser.email ??
-                                    state.profile?.email ??
-                                    (context.tr.isEnglish
-                                        ? 'Connected account'
-                                        : 'Cuenta conectada'))
+                                      state.profile?.email ??
+                                      (context.tr.isEnglish
+                                          ? 'Connected account'
+                                          : 'Cuenta conectada'))
                                 : context.tr.localModeTitle,
                             style: const TextStyle(
                               fontWeight: FontWeight.w800,
@@ -1708,7 +1802,9 @@ class _CloudSyncSection extends ConsumerWidget {
                               fontSize: 12,
                               color: syncError != null
                                   ? AppColors.error
-                                  : Theme.of(context).colorScheme.onSurfaceVariant,
+                                  : Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
                               fontWeight: syncError != null
                                   ? FontWeight.w600
                                   : FontWeight.normal,
@@ -1733,8 +1829,8 @@ class _CloudSyncSection extends ConsumerWidget {
                           onPressed: isSyncing
                               ? null
                               : () => ref
-                                  .read(trazofitControllerProvider.notifier)
-                                  .syncWithSupabase(),
+                                    .read(trazofitControllerProvider.notifier)
+                                    .syncWithSupabase(),
                           icon: const Icon(Icons.sync, size: 18),
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
@@ -1845,59 +1941,76 @@ class _NotificationsSection extends ConsumerWidget {
               child: Column(
                 children: [
                   SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  secondary: Icon(Icons.timer_outlined, color: iconColor),
-                  title: Text(
-                    tr.restTimerNotificationTitle,
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                    contentPadding: EdgeInsets.zero,
+                    secondary: Icon(Icons.timer_outlined, color: iconColor),
+                    title: Text(
+                      tr.restTimerNotificationTitle,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
+                    ),
+                    subtitle: Text(
+                      tr.restTimerNotificationSubtitle,
+                      style: TextStyle(fontSize: 12, color: subtitleColor),
+                    ),
+                    value: settings.restTimerEnabled,
+                    onChanged: (val) {
+                      controller.updateNotificationSettings(
+                        restTimerEnabled: val,
+                      );
+                    },
                   ),
-                  subtitle: Text(
-                    tr.restTimerNotificationSubtitle,
-                    style: TextStyle(fontSize: 12, color: subtitleColor),
+                  const Divider(height: 1),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    secondary: Icon(
+                      Icons.fitness_center_outlined,
+                      color: iconColor,
+                    ),
+                    title: Text(
+                      tr.dailyTrainingNotificationTitle,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '${tr.dailyTrainingNotificationSubtitle} (${state.profile?.trainingTime ?? '18:30'})',
+                      style: TextStyle(fontSize: 12, color: subtitleColor),
+                    ),
+                    value: settings.dailyTrainingReminderEnabled,
+                    onChanged: (val) {
+                      controller.updateNotificationSettings(
+                        dailyTrainingReminderEnabled: val,
+                      );
+                    },
                   ),
-                  value: settings.restTimerEnabled,
-                  onChanged: (val) {
-                    controller.updateNotificationSettings(restTimerEnabled: val);
-                  },
-                ),
-                const Divider(height: 1),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  secondary: Icon(Icons.fitness_center_outlined, color: iconColor),
-                  title: Text(
-                    tr.dailyTrainingNotificationTitle,
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                  const Divider(height: 1),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    secondary: Icon(
+                      Icons.monitor_weight_outlined,
+                      color: iconColor,
+                    ),
+                    title: Text(
+                      tr.weeklyWeightNotificationTitle,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
+                    ),
+                    subtitle: Text(
+                      tr.weeklyWeightNotificationSubtitle,
+                      style: TextStyle(fontSize: 12, color: subtitleColor),
+                    ),
+                    value: settings.weeklyWeightReminderEnabled,
+                    onChanged: (val) {
+                      controller.updateNotificationSettings(
+                        weeklyWeightReminderEnabled: val,
+                      );
+                    },
                   ),
-                  subtitle: Text(
-                    '${tr.dailyTrainingNotificationSubtitle} (${state.profile?.trainingTime ?? '18:30'})',
-                    style: TextStyle(fontSize: 12, color: subtitleColor),
-                  ),
-                  value: settings.dailyTrainingReminderEnabled,
-                  onChanged: (val) {
-                    controller.updateNotificationSettings(
-                      dailyTrainingReminderEnabled: val,
-                    );
-                  },
-                ),
-                const Divider(height: 1),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  secondary: Icon(Icons.monitor_weight_outlined, color: iconColor),
-                  title: Text(
-                    tr.weeklyWeightNotificationTitle,
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                  ),
-                  subtitle: Text(
-                    tr.weeklyWeightNotificationSubtitle,
-                    style: TextStyle(fontSize: 12, color: subtitleColor),
-                  ),
-                  value: settings.weeklyWeightReminderEnabled,
-                  onChanged: (val) {
-                    controller.updateNotificationSettings(
-                      weeklyWeightReminderEnabled: val,
-                    );
-                  },
-                ),
                 ],
               ),
             ),
@@ -1913,7 +2026,8 @@ void _showHowNutritionCalculatedSheet(
   UserProfile profile,
   NutritionGoal goal,
 ) {
-  final audit = goal.audit ?? NutritionRecommendations.calculate(profile).audit!;
+  final audit =
+      goal.audit ?? NutritionRecommendations.calculate(profile).audit!;
   final tr = context.tr;
   final theme = Theme.of(context);
   final isDark = AppDecorations.isDark(context);
@@ -1997,7 +2111,8 @@ void _showHowNutritionCalculatedSheet(
                       const Divider(height: 16),
                       _CalculationInfoRow(
                         label: tr.activityFactorLabel,
-                        value: 'x${formatLocaleDecimal(audit.activityFactor, decimals: 2, isEnglish: tr.isEnglish)}',
+                        value:
+                            'x${formatLocaleDecimal(audit.activityFactor, decimals: 2, isEnglish: tr.isEnglish)}',
                       ),
                       const Divider(height: 16),
                       _CalculationInfoRow(
@@ -2093,9 +2208,7 @@ class _CalculationInfoRow extends StatelessWidget {
     final theme = Theme.of(context);
     return Row(
       children: [
-        Expanded(
-          child: Text(label, style: theme.textTheme.bodyMedium),
-        ),
+        Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
         const SizedBox(width: 8),
         Text(
           value,

@@ -40,6 +40,7 @@ class AddMealBottomSheet extends ConsumerStatefulWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useRootNavigator: true,
       useSafeArea: true,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       shape: const RoundedRectangleBorder(
@@ -118,8 +119,9 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
       try {
         final clean = query.trim();
         if (isLikelyBarcode(clean)) {
-          final lookup =
-              await ref.read(barcodeCacheServiceProvider).lookupByBarcode(clean);
+          final lookup = await ref
+              .read(barcodeCacheServiceProvider)
+              .lookupByBarcode(clean);
           if (mounted && lookup != null) {
             setState(() {
               _barcodeLookupById[lookup.product.id] = lookup;
@@ -160,7 +162,9 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
                 width: 44,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+                  color: theme.colorScheme.onSurfaceVariant.withValues(
+                    alpha: 0.3,
+                  ),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -183,8 +187,14 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: AppDecorations.limePill(context, radius: 20),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: AppDecorations.limePill(
+                          context,
+                          radius: 20,
+                        ),
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
@@ -226,7 +236,9 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
                                 );
                               }).toList(),
                               onChanged: (val) {
-                                if (val != null) setState(() => _currentMeal = val);
+                                if (val != null) {
+                                  setState(() => _currentMeal = val);
+                                }
                               },
                             ),
                           ),
@@ -266,7 +278,10 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
                 labelPadding: const EdgeInsets.symmetric(horizontal: 6),
                 labelColor: AppDecorations.onLime(context),
                 unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
-                labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                labelStyle: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
+                ),
                 unselectedLabelStyle: const TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 13,
@@ -354,7 +369,9 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
               Icon(
                 Icons.bookmark_border_rounded,
                 size: 48,
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5),
+                color: Theme.of(
+                  context,
+                ).colorScheme.primary.withValues(alpha: 0.5),
               ),
               const SizedBox(height: AppSpacing.md),
               const Text(
@@ -371,7 +388,9 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
               FilledButton.icon(
                 onPressed: () {
                   Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const CustomMealEditorPage()),
+                    MaterialPageRoute(
+                      builder: (_) => const CustomMealEditorPage(),
+                    ),
                   );
                 },
                 icon: const Icon(Icons.add),
@@ -410,7 +429,9 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
                 Navigator.of(context).pop();
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text(tr.repeatedMealSnack(addedCount, _currentMeal)),
+                    content: Text(
+                      tr.repeatedMealSnack(addedCount, _currentMeal),
+                    ),
                     duration: const Duration(seconds: 2),
                   ),
                 );
@@ -527,14 +548,14 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
                           ),
                         )
                       : (_searchCtrl.text.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear),
-                              onPressed: () {
-                                _searchCtrl.clear();
-                                _onSearchChanged('');
-                              },
-                            )
-                          : null),
+                            ? IconButton(
+                                icon: const Icon(Icons.clear),
+                                onPressed: () {
+                                  _searchCtrl.clear();
+                                  _onSearchChanged('');
+                                },
+                              )
+                            : null),
                 ),
                 onChanged: _onSearchChanged,
               ),
@@ -560,10 +581,12 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
           ),
           const SizedBox(height: 8),
-          ..._searchResults.map((product) => _FoodSearchResultTile(
-                product: product,
-                onTap: () => _openFoodLogger(context, product),
-              )),
+          ..._searchResults.map(
+            (product) => _FoodSearchResultTile(
+              product: product,
+              onTap: () => _openFoodLogger(context, product),
+            ),
+          ),
         ] else if (_searchCtrl.text.trim().length >= 2 && !_isSearching) ...[
           const Padding(
             padding: EdgeInsets.all(AppSpacing.xl),
@@ -582,10 +605,14 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
               style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
             ),
             const SizedBox(height: 8),
-            ...state.favoriteFoods.take(4).map((f) => _FoodSearchResultTile(
-                  product: f,
-                  onTap: () => _openFoodLogger(context, f),
-                )),
+            ...state.favoriteFoods
+                .take(4)
+                .map(
+                  (f) => _FoodSearchResultTile(
+                    product: f,
+                    onTap: () => _openFoodLogger(context, f),
+                  ),
+                ),
             const SizedBox(height: AppSpacing.md),
           ],
           if (state.recentFoods.isNotEmpty) ...[
@@ -594,10 +621,14 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
               style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
             ),
             const SizedBox(height: 8),
-            ...state.recentFoods.take(6).map((f) => _FoodSearchResultTile(
-                  product: f,
-                  onTap: () => _openFoodLogger(context, f),
-                )),
+            ...state.recentFoods
+                .take(6)
+                .map(
+                  (f) => _FoodSearchResultTile(
+                    product: f,
+                    onTap: () => _openFoodLogger(context, f),
+                  ),
+                ),
           ],
         ],
       ],
@@ -620,12 +651,18 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
   }
 
   // TAB 3: REGISTRO RÁPIDO
-  Widget _buildQuickLogTab(BuildContext context, TrazofitController controller) {
+  Widget _buildQuickLogTab(
+    BuildContext context,
+    TrazofitController controller,
+  ) {
     final tr = context.tr;
     final isEn = tr.isEnglish;
     final opt = isEn ? 'opt.' : 'opc.';
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.sm,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -647,7 +684,9 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
           TextField(
             controller: _quickNameCtrl,
             decoration: InputDecoration(
-              labelText: isEn ? 'Food name ($opt)' : 'Nombre del alimento ($opt)',
+              labelText: isEn
+                  ? 'Food name ($opt)'
+                  : 'Nombre del alimento ($opt)',
               hintText: isEn
                   ? 'E.g. Omelette, Grilled chicken...'
                   : 'Ej. Tortilla francesa, Pollo asado...',
@@ -660,10 +699,13 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
               Expanded(
                 child: TextField(
                   controller: _quickCalCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: InputDecoration(
                     labelText: isEn ? 'Calories *' : 'Calorías *',
                     suffixText: 'kcal',
+                    hintText: isEn ? '0.0' : '0,0',
                   ),
                 ),
               ),
@@ -671,10 +713,13 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
               Expanded(
                 child: TextField(
                   controller: _quickProtCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: InputDecoration(
                     labelText: isEn ? 'Protein ($opt)' : 'Proteína ($opt)',
                     suffixText: 'g',
+                    hintText: isEn ? '0.0' : '0,0',
                   ),
                 ),
               ),
@@ -687,10 +732,16 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
               Expanded(
                 child: TextField(
                   controller: _quickCarbsCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: InputDecoration(
                     labelText: '${tr.carbsShortLabel} ($opt)',
                     suffixText: 'g',
+                    hintText: isEn ? '0.0' : '0,0',
+                    labelStyle: Theme.of(
+                      context,
+                    ).textTheme.labelSmall?.copyWith(fontSize: 11),
                   ),
                 ),
               ),
@@ -698,10 +749,13 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
               Expanded(
                 child: TextField(
                   controller: _quickFatCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: InputDecoration(
                     labelText: isEn ? 'Fat ($opt)' : 'Grasas ($opt)',
                     suffixText: 'g',
+                    hintText: isEn ? '0.0' : '0,0',
                   ),
                 ),
               ),
@@ -718,7 +772,10 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
                 setState(() => _saveQuickAsTemplate = val ?? false),
             title: Text(
               tr.saveAlsoToMyMealsLabel,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 13.5,
+              ),
             ),
           ),
 
@@ -745,9 +802,12 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
   Future<void> _submitQuickLog(TrazofitController controller) async {
     final tr = context.tr;
     final name = _quickNameCtrl.text.trim();
-    final calories = double.tryParse(_quickCalCtrl.text.replaceAll(',', '.')) ?? 0;
-    final protein = double.tryParse(_quickProtCtrl.text.replaceAll(',', '.')) ?? 0;
-    final carbs = double.tryParse(_quickCarbsCtrl.text.replaceAll(',', '.')) ?? 0;
+    final calories =
+        double.tryParse(_quickCalCtrl.text.replaceAll(',', '.')) ?? 0;
+    final protein =
+        double.tryParse(_quickProtCtrl.text.replaceAll(',', '.')) ?? 0;
+    final carbs =
+        double.tryParse(_quickCarbsCtrl.text.replaceAll(',', '.')) ?? 0;
     final fat = double.tryParse(_quickFatCtrl.text.replaceAll(',', '.')) ?? 0;
 
     if (calories <= 0) {
@@ -909,10 +969,7 @@ class _RepeatPreviousMealCard extends StatelessWidget {
 
 /// Fila para añadir comida guardada con botones rápidos 0.5x, 1x, 1.5x
 class _QuickAddMealTile extends StatelessWidget {
-  const _QuickAddMealTile({
-    required this.meal,
-    required this.onAddPortion,
-  });
+  const _QuickAddMealTile({required this.meal, required this.onAddPortion});
 
   final CustomMeal meal;
   final ValueChanged<double> onAddPortion;
@@ -951,7 +1008,10 @@ class _QuickAddMealTile extends StatelessWidget {
                   children: [
                     Text(
                       meal.name,
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1023,9 +1083,7 @@ class _QuickAddMealTile extends StatelessWidget {
         color: color.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Center(
-        child: Icon(Icons.restaurant_menu, size: 20, color: color),
-      ),
+      child: Center(child: Icon(Icons.restaurant_menu, size: 20, color: color)),
     );
   }
 }
@@ -1090,10 +1148,7 @@ class _QuickPortionChip extends StatelessWidget {
 }
 
 class _FoodSearchResultTile extends StatelessWidget {
-  const _FoodSearchResultTile({
-    required this.product,
-    required this.onTap,
-  });
+  const _FoodSearchResultTile({required this.product, required this.onTap});
 
   final FoodProduct product;
   final VoidCallback onTap;
@@ -1108,7 +1163,10 @@ class _FoodSearchResultTile extends StatelessWidget {
         subtitle: Text(
           '${product.caloriesPer100g.round()} kcal · P ${formatLocaleDecimal(product.proteinPer100g, isEnglish: context.tr.isEnglish)}g / 100g',
         ),
-        trailing: const Icon(Icons.add_circle_outline, color: Color(0xFF6366F1)),
+        trailing: const Icon(
+          Icons.add_circle_outline,
+          color: Color(0xFF6366F1),
+        ),
       ),
     );
   }

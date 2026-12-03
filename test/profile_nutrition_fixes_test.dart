@@ -26,11 +26,11 @@ class _TestController extends StateNotifier<AppState>
 
   @override
   FoodMacroTotals foodTotalsForDay(DateTime date) => const FoodMacroTotals(
-        calories: 1450,
-        proteinG: 110,
-        carbsG: 160,
-        fatG: 45,
-      );
+    calories: 1450,
+    proteinG: 110,
+    carbsG: 160,
+    fatG: 45,
+  );
 
   @override
   List<FoodLogEntry> foodLogsForDay(DateTime date) => const [];
@@ -48,9 +48,7 @@ Widget _wrapWithApp(
   ThemeData? theme,
 }) {
   return ProviderScope(
-    overrides: [
-      trazofitControllerProvider.overrideWith((ref) => controller),
-    ],
+    overrides: [trazofitControllerProvider.overrideWith((ref) => controller)],
     child: MaterialApp(
       theme: theme ?? AppTheme.light(),
       locale: const Locale('es'),
@@ -73,74 +71,80 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('formatWaterLiters formats ml cleanly with 1-2 decimals (ES comma / EN dot)', () {
-    expect(formatWaterLiters(0), '0,0 L');
-    expect(formatWaterLiters(250), '0,25 L');
-    expect(formatWaterLiters(500), '0,5 L');
-    expect(formatWaterLiters(1250), '1,25 L');
-    expect(formatWaterLiters(3600), '3,6 L');
-    expect(formatWaterLiters(3630), '3,63 L');
-    expect(formatWaterLiters(1250, isEnglish: true), '1.25 L');
-  });
+  test(
+    'formatWaterLiters formats ml cleanly with 1-2 decimals (ES comma / EN dot)',
+    () {
+      expect(formatWaterLiters(0), '0,0 L');
+      expect(formatWaterLiters(250), '0,25 L');
+      expect(formatWaterLiters(500), '0,5 L');
+      expect(formatWaterLiters(1250), '1,25 L');
+      expect(formatWaterLiters(3600), '3,6 L');
+      expect(formatWaterLiters(3630), '3,63 L');
+      expect(formatWaterLiters(1250, isEnglish: true), '1.25 L');
+    },
+  );
 
   test('UserProfile serialization preserves updatedAt timestamp', () {
     final ts = DateTime.utc(2026, 5, 10, 14, 30);
     final base = AppState.seeded().profile!.copyWith(
-          weightKg: 82.5,
-          updatedAt: ts,
-        );
+      weightKg: 82.5,
+      updatedAt: ts,
+    );
     final decoded = UserProfile.fromJson(base.toJson());
     expect(decoded.weightKg, 82.5);
     expect(decoded.updatedAt, ts);
   });
 
-  test('resolveProfileSyncDecision keeps newer local weight & custom macros',
-      () {
-    final base = AppState.seeded().profile!;
-    final olderRemote = base.copyWith(
-      displayName: 'Pepe',
-      weightKg: 75.0,
-      onboardingCompleted: true,
-      updatedAt: DateTime.utc(2026, 5, 1, 10, 0),
-    );
-    final newerLocal = base.copyWith(
-      displayName: 'Pepe',
-      weightKg: 83.0,
-      onboardingCompleted: true,
-      updatedAt: DateTime.utc(2026, 5, 2, 12, 0),
-    );
-    const localCustomGoal = NutritionGoal(
-      calories: 2750,
-      proteinG: 190,
-      carbsG: 310,
-      fatG: 80,
-      waterMl: 3600,
-      isCustom: true,
-    );
-    const remoteOlderGoal = NutritionGoal(
-      calories: 2400,
-      proteinG: 150,
-      carbsG: 290,
-      fatG: 70,
-      waterMl: 2600,
-    );
+  test(
+    'resolveProfileSyncDecision keeps newer local weight & custom macros',
+    () {
+      final base = AppState.seeded().profile!;
+      final olderRemote = base.copyWith(
+        displayName: 'Pepe',
+        weightKg: 75.0,
+        onboardingCompleted: true,
+        updatedAt: DateTime.utc(2026, 5, 1, 10, 0),
+      );
+      final newerLocal = base.copyWith(
+        displayName: 'Pepe',
+        weightKg: 83.0,
+        onboardingCompleted: true,
+        updatedAt: DateTime.utc(2026, 5, 2, 12, 0),
+      );
+      const localCustomGoal = NutritionGoal(
+        calories: 2750,
+        proteinG: 190,
+        carbsG: 310,
+        fatG: 80,
+        waterMl: 3600,
+        isCustom: true,
+      );
+      const remoteOlderGoal = NutritionGoal(
+        calories: 2400,
+        proteinG: 150,
+        carbsG: 290,
+        fatG: 70,
+        waterMl: 2600,
+      );
 
-    final decision = SupabaseSyncService.resolveProfileSyncDecision(
-      localProfile: newerLocal,
-      localGoal: localCustomGoal,
-      remoteProfile: olderRemote,
-      remoteGoal: remoteOlderGoal,
-      userId: 'user-1',
-    );
+      final decision = SupabaseSyncService.resolveProfileSyncDecision(
+        localProfile: newerLocal,
+        localGoal: localCustomGoal,
+        remoteProfile: olderRemote,
+        remoteGoal: remoteOlderGoal,
+        userId: 'user-1',
+      );
 
-    expect(decision.shouldPush, isTrue);
-    expect(decision.profile.weightKg, 83.0);
-    expect(decision.goal.calories, 2750);
-    expect(decision.goal.waterMl, 3600);
-  });
+      expect(decision.shouldPush, isTrue);
+      expect(decision.profile.weightKg, 83.0);
+      expect(decision.goal.calories, 2750);
+      expect(decision.goal.waterMl, 3600);
+    },
+  );
 
-  testWidgets('ProfilePage opens quick macro editor modal and saves liters',
-      (tester) async {
+  testWidgets('ProfilePage opens quick macro editor modal and saves liters', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(() => tester.view.resetPhysicalSize());
@@ -177,10 +181,7 @@ void main() {
       find.widgetWithText(TextField, 'Calorías (kcal)'),
       '2650',
     );
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Agua (L)'),
-      '3.8',
-    );
+    await tester.enterText(find.widgetWithText(TextField, 'Agua (L)'), '3.8');
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
 
@@ -190,8 +191,45 @@ void main() {
     expect(controller.lastUpdatedGoal!.isCustom, isTrue);
   });
 
-  testWidgets('NutritionPage shows edit goals shortcut and liter readout',
-      (tester) async {
+  testWidgets(
+    'Profile nutrition goals header and water goal remain balanced on a narrow screen',
+    (tester) async {
+      tester.view.physicalSize = const Size(640, 1800);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final state = AppState.seeded().copyWith(
+        nutritionGoal: const NutritionGoal(
+          calories: 2200,
+          proteinG: 160,
+          carbsG: 220,
+          fatG: 70,
+          waterMl: 3360,
+        ),
+      );
+      final controller = _TestController(state);
+      await tester.pumpWidget(
+        _wrapWithApp(const ProfilePage(), controller: controller),
+      );
+      await tester.pumpAndSettle();
+
+      final title = find.text('Objetivos diarios de nutrición');
+      await tester.ensureVisible(title);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(title).height, lessThan(64));
+      expect(find.text('¿Cómo se calcula?'), findsOneWidget);
+      expect(find.byKey(const ValueKey('profile_water_goal')), findsOneWidget);
+      expect(find.text('3,36 L'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('NutritionPage shows edit goals shortcut and liter readout', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(() => tester.view.resetPhysicalSize());
@@ -220,8 +258,9 @@ void main() {
     expect(find.text('Objetivos nutricionales'), findsOneWidget);
   });
 
-  testWidgets('AddMealBottomSheet fixes contrast, tab sizing and Carbs label',
-      (tester) async {
+  testWidgets('AddMealBottomSheet fixes contrast, tab sizing and Carbs label', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(() => tester.view.resetPhysicalSize());
@@ -248,15 +287,19 @@ void main() {
     expect(find.text('Rápido'), findsOneWidget);
 
     // Meal dropdown closed label uses high contrast ink instead of lime
-    final dropdownText = tester
-        .widgetList<Text>(find.text('Desayuno'))
-        .first;
+    final dropdownText = tester.widgetList<Text>(find.text('Desayuno')).first;
     expect(dropdownText.style?.color, AppColors.ink);
 
     // Quick log tab shows Carbs (g)
     await tester.tap(find.text('Rápido'));
     await tester.pumpAndSettle();
 
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is TextField && widget.decoration?.hintText == '0,0',
+      ),
+      findsNWidgets(4),
+    );
     expect(find.text('Carbs (g) (opc.)'), findsOneWidget);
     expect(find.text('Carbohidratos (opc)'), findsNothing);
   });

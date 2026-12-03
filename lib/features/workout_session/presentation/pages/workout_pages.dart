@@ -53,9 +53,7 @@ class _StartWorkoutPageState extends ConsumerState<StartWorkoutPage> {
       });
     }
 
-    return const Scaffold(
-      body: Center(child: CircularProgressIndicator()),
-    );
+    return const Scaffold(body: Center(child: CircularProgressIndicator()));
   }
 }
 
@@ -374,10 +372,7 @@ class _WorkoutHeroState extends State<_WorkoutHero> {
 }
 
 class _WorkoutHeroStat extends StatelessWidget {
-  const _WorkoutHeroStat({
-    required this.label,
-    required this.value,
-  });
+  const _WorkoutHeroStat({required this.label, required this.value});
 
   final String label;
   final String value;
@@ -433,11 +428,7 @@ enum _WorkoutExerciseAction {
 }
 
 class _ExerciseBlock extends ConsumerWidget {
-  const _ExerciseBlock({
-    super.key,
-    required this.exercise,
-    required this.sets,
-  });
+  const _ExerciseBlock({super.key, required this.exercise, required this.sets});
 
   final Exercise exercise;
   final List<WorkoutSetEntry> sets;
@@ -450,7 +441,9 @@ class _ExerciseBlock extends ConsumerWidget {
     final language =
         state.profile?.exerciseLanguage.code ?? state.deviceLanguage.code;
     final controller = ref.read(trazofitControllerProvider.notifier);
-    final routine = controller.routineById(state.activeSession?.routineId ?? '');
+    final routine = controller.routineById(
+      state.activeSession?.routineId ?? '',
+    );
     final routineExercise = routine?.exercises
         .where((item) => item.exerciseId == exercise.id)
         .firstOrNull;
@@ -465,7 +458,8 @@ class _ExerciseBlock extends ConsumerWidget {
       excludeSessionId: state.activeSession?.id,
       targetRepsMax: effectiveMaxReps,
     );
-    final targetRepRange = (effectiveMinReps != null && effectiveMaxReps != null)
+    final targetRepRange =
+        (effectiveMinReps != null && effectiveMaxReps != null)
         ? WorkoutRepRange(min: effectiveMinReps, max: effectiveMaxReps)
         : null;
     final repRangeLabel = targetRepRange != null
@@ -473,7 +467,8 @@ class _ExerciseBlock extends ConsumerWidget {
         : tr.setRepRangeHint;
     final canRemoveSet = sets.length > 1;
     final weightedIds = state.activeSession?.weightedExerciseIds ?? const [];
-    final hasBallastEnabled = !exercise.isBodyweight ||
+    final hasBallastEnabled =
+        !exercise.isBodyweight ||
         weightedIds.contains(exercise.id) ||
         sets.any((s) => s.weightKg > 0);
     final isBodyweightOnly = exercise.isBodyweight && !hasBallastEnabled;
@@ -644,11 +639,8 @@ class _ExerciseBlock extends ConsumerWidget {
               children: [
                 InkWell(
                   borderRadius: BorderRadius.circular(8),
-                  onTap: () => _showEditRestSheet(
-                    context,
-                    ref,
-                    first.restSeconds,
-                  ),
+                  onTap: () =>
+                      _showEditRestSheet(context, ref, first.restSeconds),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
@@ -777,12 +769,18 @@ class _ExerciseBlock extends ConsumerWidget {
               child: Row(
                 children: [
                   SizedBox(
-                    width: 32,
-                    child: Text(
-                      'SET',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            letterSpacing: 0.4,
-                          ),
+                    width: 36,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'SET',
+                        maxLines: 1,
+                        softWrap: false,
+                        style: Theme.of(
+                          context,
+                        ).textTheme.labelSmall?.copyWith(letterSpacing: 0.4),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -791,9 +789,9 @@ class _ExerciseBlock extends ConsumerWidget {
                       width: 48,
                       child: Text(
                         tr.bodyweightBadge,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              letterSpacing: 0.4,
-                            ),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.labelSmall?.copyWith(letterSpacing: 0.4),
                       ),
                     )
                   else
@@ -801,9 +799,9 @@ class _ExerciseBlock extends ConsumerWidget {
                       flex: 5,
                       child: Text(
                         'KG',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              letterSpacing: 0.4,
-                            ),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.labelSmall?.copyWith(letterSpacing: 0.4),
                       ),
                     ),
                   const SizedBox(width: 6),
@@ -811,9 +809,9 @@ class _ExerciseBlock extends ConsumerWidget {
                     flex: isBodyweightOnly ? 1 : 6,
                     child: Text(
                       'REPS',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            letterSpacing: 0.4,
-                          ),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelSmall?.copyWith(letterSpacing: 0.4),
                     ),
                   ),
                   const SizedBox(width: 90),
@@ -854,11 +852,7 @@ class _ExerciseBlock extends ConsumerWidget {
                         children: [
                           const Icon(Icons.add_rounded, size: 17),
                           const SizedBox(width: 4),
-                          Text(
-                            tr.addSetAction,
-                            maxLines: 1,
-                            softWrap: false,
-                          ),
+                          Text(tr.addSetAction, maxLines: 1, softWrap: false),
                         ],
                       ),
                     ),
@@ -874,10 +868,7 @@ class _ExerciseBlock extends ConsumerWidget {
                     ),
                     onPressed: () => ref
                         .read(trazofitControllerProvider.notifier)
-                        .addWorkoutSet(
-                          exerciseId: exercise.id,
-                          isWarmup: true,
-                        ),
+                        .addWorkoutSet(exerciseId: exercise.id, isWarmup: true),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Row(
@@ -934,8 +925,8 @@ class _ExerciseBlock extends ConsumerWidget {
                       Text(
                         tr.changeRestTitle,
                         style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w900,
-                            ),
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                       Text(
                         _formatRest(selected),
@@ -975,7 +966,8 @@ class _ExerciseBlock extends ConsumerWidget {
                       OutlinedButton(
                         onPressed: selected >= 15
                             ? () => setSheetState(
-                                () => selected = max(0, selected - 15))
+                                () => selected = max(0, selected - 15),
+                              )
                             : null,
                         child: const Text('-15s'),
                       ),
@@ -983,7 +975,8 @@ class _ExerciseBlock extends ConsumerWidget {
                       OutlinedButton(
                         onPressed: selected <= 585
                             ? () => setSheetState(
-                                () => selected = min(600, selected + 15))
+                                () => selected = min(600, selected + 15),
+                              )
                             : null,
                         child: const Text('+15s'),
                       ),
@@ -1024,8 +1017,9 @@ class _ExerciseBlock extends ConsumerWidget {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
           final tr = ctx.tr;
-          final displayLabel =
-              isRange && minReps != maxReps ? '$minReps–$maxReps' : '$maxReps';
+          final displayLabel = isRange && minReps != maxReps
+              ? '$minReps–$maxReps'
+              : '$maxReps';
 
           return SafeArea(
             child: Padding(
@@ -1045,8 +1039,8 @@ class _ExerciseBlock extends ConsumerWidget {
                       Text(
                         tr.repRangeSheetTitle,
                         style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w900,
-                            ),
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                       Text(
                         '$displayLabel reps',
@@ -1101,7 +1095,8 @@ class _ExerciseBlock extends ConsumerWidget {
                         ChoiceChip(
                           showCheckmark: false,
                           label: Text(preset.$3),
-                          selected: isRange &&
+                          selected:
+                              isRange &&
                               minReps == preset.$1 &&
                               maxReps == preset.$2,
                           onSelected: (_) => setSheetState(() {
@@ -1125,9 +1120,9 @@ class _ExerciseBlock extends ConsumerWidget {
                                 : null,
                             onIncrement: minReps < 50
                                 ? () => setSheetState(() {
-                                      minReps++;
-                                      if (maxReps < minReps) maxReps = minReps;
-                                    })
+                                    minReps++;
+                                    if (maxReps < minReps) maxReps = minReps;
+                                  })
                                 : null,
                           ),
                         ),
@@ -1152,15 +1147,15 @@ class _ExerciseBlock extends ConsumerWidget {
                       value: maxReps,
                       onDecrement: maxReps > 1
                           ? () => setSheetState(() {
-                                maxReps--;
-                                minReps = maxReps;
-                              })
+                              maxReps--;
+                              minReps = maxReps;
+                            })
                           : null,
                       onIncrement: maxReps < 50
                           ? () => setSheetState(() {
-                                maxReps++;
-                                minReps = maxReps;
-                              })
+                              maxReps++;
+                              minReps = maxReps;
+                            })
                           : null,
                     ),
                   const SizedBox(height: AppSpacing.lg),
@@ -1193,7 +1188,8 @@ class _ExerciseBlock extends ConsumerWidget {
     final session = ref.read(trazofitControllerProvider).activeSession;
     if (session == null) return;
     final controller = ref.read(trazofitControllerProvider.notifier);
-    final language = ref.read(trazofitControllerProvider).profile?.exerciseLanguage.code ??
+    final language =
+        ref.read(trazofitControllerProvider).profile?.exerciseLanguage.code ??
         ref.read(trazofitControllerProvider).deviceLanguage.code;
 
     final orderedIds = <String>[];
@@ -1225,8 +1221,8 @@ class _ExerciseBlock extends ConsumerWidget {
                   Text(
                     tr.reorderExercisesAction,
                     style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w900,
-                        ),
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.md),
                   ConstrainedBox(
@@ -1244,7 +1240,8 @@ class _ExerciseBlock extends ConsumerWidget {
                       itemBuilder: (itemCtx, idx) {
                         final id = orderedIds[idx];
                         final ex = controller.exerciseById(id);
-                        final title = ex?.nameForLanguage(language) ??
+                        final title =
+                            ex?.nameForLanguage(language) ??
                             session.sets
                                 .firstWhere((s) => s.exerciseId == id)
                                 .exerciseName;
@@ -1294,16 +1291,19 @@ class _ExerciseBlock extends ConsumerWidget {
               .split(RegExp(r'\s+'))
               .where((t) => t.isNotEmpty)
               .toList();
-          final matches = allExercises.where((e) {
-            if (e.id == exercise.id) return false;
-            if (terms.isEmpty) return true;
-            final hay = [
-              ...e.searchTermsForLanguage(language),
-              e.muscleGroup.label,
-              e.equipment,
-            ].join(' ').toLowerCase();
-            return terms.every(hay.contains);
-          }).take(40).toList();
+          final matches = allExercises
+              .where((e) {
+                if (e.id == exercise.id) return false;
+                if (terms.isEmpty) return true;
+                final hay = [
+                  ...e.searchTermsForLanguage(language),
+                  e.muscleGroup.label,
+                  e.equipment,
+                ].join(' ').toLowerCase();
+                return terms.every(hay.contains);
+              })
+              .take(40)
+              .toList();
 
           return SafeArea(
             child: Padding(
@@ -1321,8 +1321,8 @@ class _ExerciseBlock extends ConsumerWidget {
                     Text(
                       ctx.tr.replaceExerciseAction,
                       style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w900,
-                          ),
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     TextField(
@@ -1450,7 +1450,8 @@ class _SetRowState extends ConsumerState<_SetRow> {
   @override
   void didUpdateWidget(covariant _SetRow oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_weightFocusNode.hasFocus && oldWidget.set.weightKg != widget.set.weightKg) {
+    if (!_weightFocusNode.hasFocus &&
+        oldWidget.set.weightKg != widget.set.weightKg) {
       final parsed =
           double.tryParse(_weightController.text.replaceAll(',', '.')) ?? 0;
       if ((parsed - widget.set.weightKg).abs() > 0.001) {
@@ -1495,8 +1496,10 @@ class _SetRowState extends ConsumerState<_SetRow> {
         : t.border;
 
     final controller = ref.read(trazofitControllerProvider.notifier);
-    final previous =
-        controller.getPreviousExerciseSet(set.exerciseId, set.setNumber);
+    final previous = controller.getPreviousExerciseSet(
+      set.exerciseId,
+      set.setNumber,
+    );
 
     String? previousText;
     Widget? progressionBadge;
@@ -1504,7 +1507,8 @@ class _SetRowState extends ConsumerState<_SetRow> {
     if (previous != null) {
       final isEn = context.tr.isEnglish;
       if (widget.isBodyweightOnly && previous.weightKg <= 0) {
-        previousText = 'Anterior: ${context.tr.bodyweightBadge} × ${previous.reps}';
+        previousText =
+            'Anterior: ${context.tr.bodyweightBadge} × ${previous.reps}';
       } else {
         final prevWeightStr = formatCompactLocaleNumber(
           previous.weightKg,
@@ -1549,8 +1553,9 @@ class _SetRowState extends ConsumerState<_SetRow> {
 
     final targetRange = !set.isWarmup ? widget.targetRepRange : null;
     final hintLabel = targetRange?.label;
-    final repsHintFontSize =
-        hintLabel != null && hintLabel.length > 3 ? 12.5 : 15.0;
+    final repsHintFontSize = hintLabel != null && hintLabel.length > 3
+        ? 12.5
+        : 15.0;
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
@@ -1655,8 +1660,9 @@ class _SetRowState extends ConsumerState<_SetRow> {
                       fontWeight: FontWeight.w700,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: InputDecoration(
                       labelText: 'kg',
                       fillColor: isDark ? t.surface : t.background,
@@ -1730,17 +1736,15 @@ class _SetRowState extends ConsumerState<_SetRow> {
                       width: 1.0,
                     ),
                   ),
-                  backgroundColor:
-                      set.completed ? t.limeFill : t.surface,
-                  foregroundColor:
-                      set.completed ? t.onLime : t.textSecondary,
+                  backgroundColor: set.completed ? t.limeFill : t.surface,
+                  foregroundColor: set.completed ? t.onLime : t.textSecondary,
                 ),
                 onPressed: () async {
                   if (_isCompletingSet) return;
                   final currentSet = widget.set;
                   final parsedReps =
                       int.tryParse(_repsController.text.trim()) ??
-                          currentSet.reps;
+                      currentSet.reps;
                   if (!currentSet.completed && parsedReps <= 0) {
                     _repsFocusNode.requestFocus();
                     unawaited(HapticFeedback.heavyImpact());
@@ -1814,13 +1818,14 @@ class _SetRowState extends ConsumerState<_SetRow> {
                   maximumSize: const Size(36, 48),
                   padding: EdgeInsets.zero,
                 ),
-                constraints:
-                    const BoxConstraints(minWidth: 36, minHeight: 48),
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 48),
                 padding: EdgeInsets.zero,
                 iconSize: 18,
                 color: widget.canRemove
                     ? theme.colorScheme.onSurfaceVariant
-                    : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
+                    : theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.35,
+                      ),
                 onPressed: widget.canRemove
                     ? () {
                         FocusManager.instance.primaryFocus?.unfocus();
@@ -1939,7 +1944,8 @@ class _RestBar extends ConsumerStatefulWidget {
   ConsumerState<_RestBar> createState() => _RestBarState();
 }
 
-class _RestBarState extends ConsumerState<_RestBar> with WidgetsBindingObserver {
+class _RestBarState extends ConsumerState<_RestBar>
+    with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
@@ -2012,7 +2018,9 @@ class _RestBarState extends ConsumerState<_RestBar> with WidgetsBindingObserver 
                         child: LinearProgressIndicator(
                           minHeight: 6,
                           value: rest.progress,
-                          backgroundColor: AppDecorations.progressTrack(context),
+                          backgroundColor: AppDecorations.progressTrack(
+                            context,
+                          ),
                           color: AppColors.primary,
                         ),
                       ),
@@ -2020,7 +2028,9 @@ class _RestBarState extends ConsumerState<_RestBar> with WidgetsBindingObserver 
                   ),
                 ),
                 IconButton(
-                  onPressed: rest.running ? controller.pause : controller.resume,
+                  onPressed: rest.running
+                      ? controller.pause
+                      : controller.resume,
                   color: fgColor,
                   icon: Icon(rest.running ? Icons.pause : Icons.play_arrow),
                 ),
@@ -2142,8 +2152,9 @@ WorkoutSummaryMetrics computeWorkoutSummaryMetrics(WorkoutSession session) {
 
   final items = orderedKeys.map((key) {
     final sets = grouped[key]!;
-    final workingWithReps =
-        sets.where((s) => !s.isWarmup && s.reps > 0).toList();
+    final workingWithReps = sets
+        .where((s) => !s.isWarmup && s.reps > 0)
+        .toList();
     final withReps = sets.where((s) => s.reps > 0).toList();
     final candidateSets = workingWithReps.isNotEmpty
         ? workingWithReps
@@ -2236,8 +2247,8 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
     final session = _isPendingSave
         ? state.activeSession
         : state.completedSessions
-            .where((item) => item.id == widget.sessionId)
-            .firstOrNull;
+              .where((item) => item.id == widget.sessionId)
+              .firstOrNull;
     _titleController = TextEditingController(text: session?.routineName ?? '');
     _commentController = TextEditingController(text: session?.comment ?? '');
     _photoPath = session?.photoPath ?? '';
@@ -2262,8 +2273,8 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
     final session = _isPendingSave
         ? state.activeSession
         : state.completedSessions
-            .where((item) => item.id == widget.sessionId)
-            .firstOrNull;
+              .where((item) => item.id == widget.sessionId)
+              .firstOrNull;
 
     if (session == null) {
       return Scaffold(
@@ -2290,9 +2301,7 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
         '${session.startedAt.day.toString().padLeft(2, '0')}/${session.startedAt.month.toString().padLeft(2, '0')}/${session.startedAt.year}';
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(tr.workoutSummaryTitle),
-      ),
+      appBar: AppBar(title: Text(tr.workoutSummaryTitle)),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
@@ -2316,7 +2325,10 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                           horizontal: 10,
                           vertical: 5,
                         ),
-                        decoration: AppDecorations.limePill(context, radius: 999),
+                        decoration: AppDecorations.limePill(
+                          context,
+                          radius: 999,
+                        ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -2343,7 +2355,10 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                           horizontal: 10,
                           vertical: 5,
                         ),
-                        decoration: AppDecorations.subtleBox(context, radius: 999),
+                        decoration: AppDecorations.subtleBox(
+                          context,
+                          radius: 999,
+                        ),
                         child: Text(
                           '${sessionPrs.length} PR',
                           style: GoogleFonts.plusJakartaSans(
@@ -2401,7 +2416,9 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              fontFeatures: const [FontFeature.tabularFigures()],
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
@@ -2421,7 +2438,9 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
-                              fontFeatures: const [FontFeature.tabularFigures()],
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                               color: theme.colorScheme.onSurface,
                             ),
                           ),
@@ -2501,7 +2520,8 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                   ...metrics.exercises.asMap().entries.map((entry) {
                     final idx = entry.key;
                     final item = entry.value;
-                    final localizedName = controller
+                    final localizedName =
+                        controller
                             .exerciseById(item.exerciseId)
                             ?.nameForLanguage(language) ??
                         item.exerciseName;
@@ -2511,11 +2531,7 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                     );
                     return Column(
                       children: [
-                        if (idx > 0)
-                          Divider(
-                            color: cardBorder,
-                            height: 16,
-                          ),
+                        if (idx > 0) Divider(color: cardBorder, height: 16),
                         Row(
                           children: [
                             Container(
@@ -2559,7 +2575,10 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                                 horizontal: 10,
                                 vertical: 4,
                               ),
-                              decoration: AppDecorations.limePill(context, radius: 999),
+                              decoration: AppDecorations.limePill(
+                                context,
+                                radius: 999,
+                              ),
                               child: Text(
                                 bestSetLabel,
                                 style: GoogleFonts.plusJakartaSans(
@@ -2616,7 +2635,10 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () => _pickPhoto(ImageSource.gallery),
-                          icon: const Icon(Icons.photo_library_outlined, size: 18),
+                          icon: const Icon(
+                            Icons.photo_library_outlined,
+                            size: 18,
+                          ),
                           label: Text(tr.galleryLabel),
                         ),
                       ),
@@ -2624,7 +2646,10 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () => _pickPhoto(ImageSource.camera),
-                          icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                          icon: const Icon(
+                            Icons.photo_camera_outlined,
+                            size: 18,
+                          ),
                           label: Text(tr.cameraLabel),
                         ),
                       ),
@@ -2660,9 +2685,7 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  onPressed: _isSaving
-                      ? null
-                      : () => _saveSummary(session),
+                  onPressed: _isSaving ? null : () => _saveSummary(session),
                   icon: _isSaving
                       ? const SizedBox(
                           width: 18,
@@ -2680,12 +2703,17 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
-                    onPressed: _isSaving ? null : () => _confirmDiscardWorkout(context),
+                    onPressed: _isSaving
+                        ? null
+                        : () => _confirmDiscardWorkout(context),
                     icon: const Icon(Icons.delete_outline_rounded, size: 18),
                     label: Text(tr.discardWorkoutBtn),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.error,
-                      side: const BorderSide(color: AppColors.error, width: 1.5),
+                      side: const BorderSide(
+                        color: AppColors.error,
+                        width: 1.5,
+                      ),
                     ),
                   ),
                 ),
@@ -2739,7 +2767,9 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
       return;
     }
     final directory = await getApplicationDocumentsDirectory();
-    final extension = picked.path.contains('.') ? picked.path.split('.').last : 'jpg';
+    final extension = picked.path.contains('.')
+        ? picked.path.split('.').last
+        : 'jpg';
     final target = File(
       '${directory.path}/workout_${DateTime.now().millisecondsSinceEpoch}.$extension',
     );
@@ -2851,9 +2881,7 @@ class _SummaryKeyMetricCard extends StatelessWidget {
 }
 
 class _ExerciseThumb extends StatelessWidget {
-  const _ExerciseThumb({
-    required this.exercise,
-  });
+  const _ExerciseThumb({required this.exercise});
 
   final Exercise exercise;
 
@@ -2945,13 +2973,11 @@ class _ProgressionHintChip extends StatelessWidget {
     final label = switch (suggestion.kind) {
       ProgressionSuggestionKind.increaseWeight =>
         tr.progressionSuggestionWeight(
-          _formatKgLabel(
-            suggestion.weightIncrementKg,
-            isEnglish: tr.isEnglish,
-          ),
+          _formatKgLabel(suggestion.weightIncrementKg, isEnglish: tr.isEnglish),
         ),
-      ProgressionSuggestionKind.increaseReps =>
-        tr.progressionSuggestionReps(suggestion.repIncrement),
+      ProgressionSuggestionKind.increaseReps => tr.progressionSuggestionReps(
+        suggestion.repIncrement,
+      ),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -2981,11 +3007,7 @@ class _ProgressionHintChip extends StatelessWidget {
 }
 
 String _formatKgLabel(double value, {bool isEnglish = false}) {
-  return formatCompactLocaleNumber(
-    value,
-    decimals: 1,
-    isEnglish: isEnglish,
-  );
+  return formatCompactLocaleNumber(value, decimals: 1, isEnglish: isEnglish);
 }
 
 String _formatRest(int seconds) {

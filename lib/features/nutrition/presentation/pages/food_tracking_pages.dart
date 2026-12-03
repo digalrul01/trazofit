@@ -54,7 +54,8 @@ class FoodScannerPage extends ConsumerStatefulWidget {
     BuildContext context,
     MobileScannerController controller,
     Future<void> Function(BarcodeCapture) onDetect,
-  )? scannerBuilder;
+  )?
+  scannerBuilder;
 
   @override
   ConsumerState<FoodScannerPage> createState() => _FoodScannerPageState();
@@ -114,10 +115,7 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
     final tr = ref.watch(appTranslationsProvider);
     final scannerWidget = widget.scannerBuilder != null
         ? widget.scannerBuilder!(context, _scanner, _onDetect)
-        : MobileScanner(
-            controller: _scanner,
-            onDetect: _onDetect,
-          );
+        : MobileScanner(controller: _scanner, onDetect: _onDetect);
 
     return Scaffold(
       appBar: AppBar(
@@ -133,9 +131,11 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
             }
           },
         ),
-        title: Text(widget.rateOnly
-            ? tr.rateProduct
-            : (tr.isEnglish ? 'Scan food' : 'Escanear alimento')),
+        title: Text(
+          widget.rateOnly
+              ? tr.rateProduct
+              : (tr.isEnglish ? 'Scan food' : 'Escanear alimento'),
+        ),
       ),
       body: Stack(
         children: [
@@ -203,13 +203,13 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
                             : tr.scannerLookupHint),
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: _lastLookupFailed
-                              ? AppColors.error
-                              : AppColors.ink,
-                          fontWeight: _lastLookupFailed || _isHandlingBarcode
-                              ? FontWeight.w700
-                              : null,
-                        ),
+                      color: _lastLookupFailed
+                          ? AppColors.error
+                          : AppColors.ink,
+                      fontWeight: _lastLookupFailed || _isHandlingBarcode
+                          ? FontWeight.w700
+                          : null,
+                    ),
                   ),
                   if (_isHandlingBarcode) ...[
                     const SizedBox(height: AppSpacing.md),
@@ -260,8 +260,9 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
     unawaited(HapticFeedback.selectionClick());
     await _safePauseScanner();
     try {
-      final lookup =
-          await ref.read(barcodeCacheServiceProvider).lookupByBarcode(barcode);
+      final lookup = await ref
+          .read(barcodeCacheServiceProvider)
+          .lookupByBarcode(barcode);
       if (!mounted) return;
       final product = lookup?.product;
       if (lookup == null || product == null) {
@@ -336,7 +337,9 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
                   width: 44,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+                    color: theme.colorScheme.onSurfaceVariant.withValues(
+                      alpha: 0.3,
+                    ),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -388,7 +391,9 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
                   vertical: AppSpacing.sm,
                 ),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                  color: theme.colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.35,
+                  ),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
@@ -400,15 +405,18 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
                     ),
                     _MacroInfoItem(
                       label: context.tr.protein,
-                      value: '${formatLocaleDecimal(product.proteinPer100g, isEnglish: context.tr.isEnglish)}g',
+                      value:
+                          '${formatLocaleDecimal(product.proteinPer100g, isEnglish: context.tr.isEnglish)}g',
                     ),
                     _MacroInfoItem(
                       label: context.tr.carbs,
-                      value: '${formatLocaleDecimal(product.carbsPer100g, isEnglish: context.tr.isEnglish)}g',
+                      value:
+                          '${formatLocaleDecimal(product.carbsPer100g, isEnglish: context.tr.isEnglish)}g',
                     ),
                     _MacroInfoItem(
                       label: context.tr.fat,
-                      value: '${formatLocaleDecimal(product.fatPer100g, isEnglish: context.tr.isEnglish)}g',
+                      value:
+                          '${formatLocaleDecimal(product.fatPer100g, isEnglish: context.tr.isEnglish)}g',
                     ),
                   ],
                 ),
@@ -494,8 +502,9 @@ class _FoodSearchPageState extends ConsumerState<FoodSearchPage> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () =>
-              context.canPop() ? context.pop() : context.go(AppRoutes.nutrition),
+          onPressed: () => context.canPop()
+              ? context.pop()
+              : context.go(AppRoutes.nutrition),
         ),
         title: const Text('Buscar alimento'),
       ),
@@ -620,8 +629,9 @@ class _FoodSearchPageState extends ConsumerState<FoodSearchPage> {
     });
     try {
       if (isLikelyBarcode(clean)) {
-        final lookup =
-            await ref.read(barcodeCacheServiceProvider).lookupByBarcode(clean);
+        final lookup = await ref
+            .read(barcodeCacheServiceProvider)
+            .lookupByBarcode(clean);
         if (!mounted) return;
         if (lookup != null) {
           setState(() {
@@ -632,7 +642,9 @@ class _FoodSearchPageState extends ConsumerState<FoodSearchPage> {
           return;
         }
       }
-      final results = await ref.read(foodApiServiceProvider).searchByName(clean);
+      final results = await ref
+          .read(foodApiServiceProvider)
+          .searchByName(clean);
       if (!mounted) return;
       setState(() {
         _results = results;
@@ -702,8 +714,9 @@ class _FoodSearchPageState extends ConsumerState<FoodSearchPage> {
     if (product == null) {
       return;
     }
-    final saved =
-        await ref.read(trazofitControllerProvider.notifier).saveCustomFood(product);
+    final saved = await ref
+        .read(trazofitControllerProvider.notifier)
+        .saveCustomFood(product);
     if (mounted) {
       context.push(AppRoutes.foodLog, extra: saved);
     }
@@ -809,8 +822,9 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () =>
-              context.canPop() ? context.pop() : context.go(AppRoutes.nutrition),
+          onPressed: () => context.canPop()
+              ? context.pop()
+              : context.go(AppRoutes.nutrition),
         ),
         title: const Text('Nuevo producto'),
       ),
@@ -855,7 +869,9 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.document_scanner_outlined),
-              label: Text(_extracting ? 'Leyendo etiqueta...' : 'Extraer datos'),
+              label: Text(
+                _extracting ? 'Leyendo etiqueta...' : 'Extraer datos',
+              ),
             ),
             const SizedBox(height: AppSpacing.xl),
             AppTextField(controller: _name, label: 'Nombre del producto'),
@@ -874,6 +890,7 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
             ),
             const SizedBox(height: AppSpacing.md),
             _MacroFieldGrid(
+              isEnglish: context.tr.isEnglish,
               fields: [
                 _MacroFieldData('kcal', _calories),
                 _MacroFieldData('Grasas', _fat),
@@ -926,7 +943,9 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
   Future<void> _extractFromImages() async {
     setState(() => _extracting = true);
     try {
-      final draft = await ref.read(nutritionOcrServiceProvider).extractDraft(
+      final draft = await ref
+          .read(nutritionOcrServiceProvider)
+          .extractDraft(
             frontImagePath: _frontImagePath,
             nutritionImagePath: _nutritionImagePath,
           );
@@ -1000,8 +1019,9 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
       localFrontImagePath: _frontImagePath,
       localNutritionImagePath: _nutritionImagePath,
     );
-    final saved =
-        await ref.read(trazofitControllerProvider.notifier).saveCustomFood(product);
+    final saved = await ref
+        .read(trazofitControllerProvider.notifier)
+        .saveCustomFood(product);
     await HapticFeedback.mediumImpact();
     if (mounted) {
       context.go(AppRoutes.foodLog, extra: saved);
@@ -1047,9 +1067,15 @@ class _PhotoCaptureCard extends StatelessWidget {
             : Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.add_a_photo_outlined, color: AppColors.primary),
+                  const Icon(
+                    Icons.add_a_photo_outlined,
+                    color: AppColors.primary,
+                  ),
                   const SizedBox(height: AppSpacing.sm),
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+                  Text(
+                    title,
+                    style: const TextStyle(fontWeight: FontWeight.w900),
+                  ),
                   Text(
                     subtitle,
                     textAlign: TextAlign.center,
@@ -1070,9 +1096,10 @@ class _MacroFieldData {
 }
 
 class _MacroFieldGrid extends StatelessWidget {
-  const _MacroFieldGrid({required this.fields});
+  const _MacroFieldGrid({required this.fields, required this.isEnglish});
 
   final List<_MacroFieldData> fields;
+  final bool isEnglish;
 
   @override
   Widget build(BuildContext context) {
@@ -1090,8 +1117,11 @@ class _MacroFieldGrid extends StatelessWidget {
         final field = fields[index];
         return TextField(
           controller: field.controller,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(labelText: field.label),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: field.label,
+            hintText: isEnglish ? '0.0' : '0,0',
+          ),
         );
       },
     );
@@ -1154,10 +1184,21 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
 
     if (p != null) {
       _nameCtrl.text = p.name;
-      _calPer100.text = p.caloriesPer100g.toStringAsFixed(0);
-      _protPer100.text = p.proteinPer100g.toStringAsFixed(1);
-      _carbsPer100.text = p.carbsPer100g.toStringAsFixed(1);
-      _fatPer100.text = p.fatPer100g.toStringAsFixed(1);
+      final isEnglish = ref.read(appTranslationsProvider).isEnglish;
+      _calPer100.text = formatLocaleDecimal(
+        p.caloriesPer100g,
+        decimals: 0,
+        isEnglish: isEnglish,
+      );
+      _protPer100.text = formatLocaleDecimal(
+        p.proteinPer100g,
+        isEnglish: isEnglish,
+      );
+      _carbsPer100.text = formatLocaleDecimal(
+        p.carbsPer100g,
+        isEnglish: isEnglish,
+      );
+      _fatPer100.text = formatLocaleDecimal(p.fatPer100g, isEnglish: isEnglish);
       _syncBaselines();
       // Si faltan macros o son 0 en Open Food Facts, activar edición por defecto
       if (p.caloriesPer100g == 0 && p.proteinPer100g == 0) {
@@ -1184,13 +1225,17 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
 
   FoodProduct _buildEffectiveProduct(FoodProduct base) {
     final calPer100 =
-        double.tryParse(_calPer100.text.replaceAll(',', '.')) ?? base.caloriesPer100g;
+        double.tryParse(_calPer100.text.replaceAll(',', '.')) ??
+        base.caloriesPer100g;
     final protPer100 =
-        double.tryParse(_protPer100.text.replaceAll(',', '.')) ?? base.proteinPer100g;
+        double.tryParse(_protPer100.text.replaceAll(',', '.')) ??
+        base.proteinPer100g;
     final carbsPer100 =
-        double.tryParse(_carbsPer100.text.replaceAll(',', '.')) ?? base.carbsPer100g;
+        double.tryParse(_carbsPer100.text.replaceAll(',', '.')) ??
+        base.carbsPer100g;
     final fatPer100 =
-        double.tryParse(_fatPer100.text.replaceAll(',', '.')) ?? base.fatPer100g;
+        double.tryParse(_fatPer100.text.replaceAll(',', '.')) ??
+        base.fatPer100g;
     final editedName = _nameCtrl.text.trim();
     return FoodProduct(
       id: base.id,
@@ -1277,10 +1322,18 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
     final grams = _currentGrams();
     final servings = grams / max(1, product.servingQuantityG);
     final factor = grams / 100;
-    final calPer100 = double.tryParse(_calPer100.text.replaceAll(',', '.')) ?? product.caloriesPer100g;
-    final protPer100 = double.tryParse(_protPer100.text.replaceAll(',', '.')) ?? product.proteinPer100g;
-    final carbsPer100 = double.tryParse(_carbsPer100.text.replaceAll(',', '.')) ?? product.carbsPer100g;
-    final fatPer100 = double.tryParse(_fatPer100.text.replaceAll(',', '.')) ?? product.fatPer100g;
+    final calPer100 =
+        double.tryParse(_calPer100.text.replaceAll(',', '.')) ??
+        product.caloriesPer100g;
+    final protPer100 =
+        double.tryParse(_protPer100.text.replaceAll(',', '.')) ??
+        product.proteinPer100g;
+    final carbsPer100 =
+        double.tryParse(_carbsPer100.text.replaceAll(',', '.')) ??
+        product.carbsPer100g;
+    final fatPer100 =
+        double.tryParse(_fatPer100.text.replaceAll(',', '.')) ??
+        product.fatPer100g;
     final calories = calPer100 * factor;
     final protein = protPer100 * factor;
     final carbs = carbsPer100 * factor;
@@ -1298,21 +1351,26 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
 
     final dailyGoal = ref.watch(trazofitControllerProvider).nutritionGoal;
     final goalCal = dailyGoal.calories > 0 ? dailyGoal.calories : 2000.0;
-    final goalProt = dailyGoal.proteinG > 0 ? dailyGoal.proteinG.toDouble() : 120.0;
-    final goalCarbs = dailyGoal.carbsG > 0 ? dailyGoal.carbsG.toDouble() : 250.0;
+    final goalProt = dailyGoal.proteinG > 0
+        ? dailyGoal.proteinG.toDouble()
+        : 120.0;
+    final goalCarbs = dailyGoal.carbsG > 0
+        ? dailyGoal.carbsG.toDouble()
+        : 250.0;
     final goalFat = dailyGoal.fatG > 0 ? dailyGoal.fatG.toDouble() : 65.0;
 
-    final calRatio = (calories / goalCal).clamp(0.05, 1.0);
-    final protRatio = (protein / goalProt).clamp(0.05, 1.0);
-    final carbsRatio = (carbs / goalCarbs).clamp(0.05, 1.0);
-    final fatRatio = (fat / goalFat).clamp(0.05, 1.0);
+    final calRatio = (calories / goalCal).clamp(0.0, 1.0);
+    final protRatio = (protein / goalProt).clamp(0.0, 1.0);
+    final carbsRatio = (carbs / goalCarbs).clamp(0.0, 1.0);
+    final fatRatio = (fat / goalFat).clamp(0.0, 1.0);
 
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () =>
-              context.canPop() ? context.pop() : context.go(AppRoutes.nutrition),
+          onPressed: () => context.canPop()
+              ? context.pop()
+              : context.go(AppRoutes.nutrition),
         ),
         title: Text(
           context.tr.isEnglish ? 'Log food' : 'Registrar alimento',
@@ -1376,8 +1434,10 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
-                      if (_barcodeSource == BarcodeProductSource.supabaseCache ||
-                          _barcodeSource == BarcodeProductSource.localCache) ...[
+                      if (_barcodeSource ==
+                              BarcodeProductSource.supabaseCache ||
+                          _barcodeSource ==
+                              BarcodeProductSource.localCache) ...[
                         const SizedBox(height: 6),
                         _BarcodeCacheSourceBadge(
                           source: _barcodeSource!,
@@ -1401,7 +1461,10 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: cardBorder, width: 1),
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 2,
+                  ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -1458,12 +1521,16 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                         Expanded(
                           child: TextField(
                             controller: _grams,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
                             textAlign: TextAlign.right,
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 15,
                               fontWeight: FontWeight.w800,
-                              fontFeatures: const [FontFeature.tabularFigures()],
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                               color: theme.colorScheme.onSurface,
                             ),
                             decoration: const InputDecoration(
@@ -1472,10 +1539,17 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                               contentPadding: EdgeInsets.zero,
                             ),
                             onChanged: (val) {
-                              final g = double.tryParse(val.replaceAll(',', '.')) ?? 0;
-                              final servingG = max(1.0, product.servingQuantityG);
+                              final g =
+                                  double.tryParse(val.replaceAll(',', '.')) ??
+                                  0;
+                              final servingG = max(
+                                1.0,
+                                product.servingQuantityG,
+                              );
                               final s = g / servingG;
-                              _servings.text = s.toStringAsFixed(s % 1 == 0 ? 0 : 1);
+                              _servings.text = s.toStringAsFixed(
+                                s % 1 == 0 ? 0 : 1,
+                              );
                               setState(() {});
                             },
                           ),
@@ -1680,8 +1754,12 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                 else
                   const Spacer(),
                 TextButton.icon(
-                  onPressed: () => setState(() => _editNutriments = !_editNutriments),
-                  icon: Icon(_editNutriments ? Icons.check : Icons.tune_rounded, size: 16),
+                  onPressed: () =>
+                      setState(() => _editNutriments = !_editNutriments),
+                  icon: Icon(
+                    _editNutriments ? Icons.check : Icons.tune_rounded,
+                    size: 16,
+                  ),
                   label: Text(
                     _editNutriments ? 'Listo' : context.tr.adjustValuesPer100g,
                   ),
@@ -1692,10 +1770,14 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
               Container(
                 padding: const EdgeInsets.all(AppSpacing.md),
                 decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkSurface : const Color(0xFFF7F4EB),
+                  color: isDark
+                      ? AppColors.darkSurface
+                      : const Color(0xFFF7F4EB),
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
-                    color: isDark ? AppColors.darkBorder : const Color(0xFF424242),
+                    color: isDark
+                        ? AppColors.darkBorder
+                        : const Color(0xFF424242),
                     width: 1.5,
                   ),
                   boxShadow: isDark
@@ -1712,7 +1794,10 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                   children: [
                     Text(
                       context.tr.editProductAndMacrosTitle,
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
                     ),
                     const SizedBox(height: 10),
                     TextField(
@@ -1728,9 +1813,12 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                         Expanded(
                           child: TextField(
                             controller: _calPer100,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: InputDecoration(
                               labelText: 'Kcal / 100g',
+                              hintText: context.tr.isEnglish ? '0.0' : '0,0',
                               suffixText: 'kcal',
                             ),
                             onChanged: (_) => setState(() {}),
@@ -1740,9 +1828,12 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                         Expanded(
                           child: TextField(
                             controller: _protPer100,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: InputDecoration(
                               labelText: 'Proteína',
+                              hintText: context.tr.isEnglish ? '0.0' : '0,0',
                               suffixText: 'g',
                             ),
                             onChanged: (_) => setState(() {}),
@@ -1756,9 +1847,12 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                         Expanded(
                           child: TextField(
                             controller: _carbsPer100,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: InputDecoration(
                               labelText: 'Carbos',
+                              hintText: context.tr.isEnglish ? '0.0' : '0,0',
                               suffixText: 'g',
                             ),
                             onChanged: (_) => setState(() {}),
@@ -1768,9 +1862,12 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                         Expanded(
                           child: TextField(
                             controller: _fatPer100,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: InputDecoration(
                               labelText: 'Grasas',
+                              hintText: context.tr.isEnglish ? '0.0' : '0,0',
                               suffixText: 'g',
                             ),
                             onChanged: (_) => setState(() {}),
@@ -1790,9 +1887,14 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                               ? const SizedBox(
                                   width: 16,
                                   height: 16,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 )
-                              : const Icon(Icons.cloud_upload_outlined, size: 18),
+                              : const Icon(
+                                  Icons.cloud_upload_outlined,
+                                  size: 18,
+                                ),
                           label: Text(context.tr.updateBarcodeCacheAction),
                           style: OutlinedButton.styleFrom(
                             backgroundColor: _hasPendingCacheEdits
@@ -1828,7 +1930,9 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                     ? null
                     : () async {
                         await HapticFeedback.mediumImpact();
-                        final effectiveProduct = _buildEffectiveProduct(product);
+                        final effectiveProduct = _buildEffectiveProduct(
+                          product,
+                        );
                         if (product.hasBarcode && _hasPendingCacheEdits) {
                           unawaited(
                             ref
@@ -1839,7 +1943,9 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                                 ),
                           );
                         }
-                        await ref.read(trazofitControllerProvider.notifier).logFood(
+                        await ref
+                            .read(trazofitControllerProvider.notifier)
+                            .logFood(
                               product: effectiveProduct,
                               mealType: _mealType,
                               quantityGrams: grams,
@@ -1946,7 +2052,11 @@ class _BentoMacroCard extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-      decoration: AppDecorations.primaryCard(context, color: cardBg, radius: 18),
+      decoration: AppDecorations.primaryCard(
+        context,
+        color: cardBg,
+        radius: 18,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -2016,7 +2126,8 @@ class _FoodResultTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: ListTile(
-        onTap: () => context.push(AppRoutes.foodLog, extra: lookupResult ?? food),
+        onTap: () =>
+            context.push(AppRoutes.foodLog, extra: lookupResult ?? food),
         leading: _FoodImage(food: food, size: 48),
         title: Text(food.name),
         subtitle: Text(
@@ -2043,8 +2154,8 @@ class _BarcodeCacheSourceBadge extends StatelessWidget {
     final label = isUserCorrected
         ? tr.barcodeCorrectedCacheBadge
         : (source == BarcodeProductSource.localCache
-            ? tr.barcodeLocalCacheBadge
-            : tr.barcodeFromCacheBadge);
+              ? tr.barcodeLocalCacheBadge
+              : tr.barcodeFromCacheBadge);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
@@ -2052,10 +2163,7 @@ class _BarcodeCacheSourceBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: const Color(0xFF424242), width: 1.3),
         boxShadow: const [
-          BoxShadow(
-            color: Color(0xFF424242),
-            offset: Offset(1.5, 1.5),
-          ),
+          BoxShadow(color: Color(0xFF424242), offset: Offset(1.5, 1.5)),
         ],
       ),
       child: Row(
@@ -2065,8 +2173,8 @@ class _BarcodeCacheSourceBadge extends StatelessWidget {
             isUserCorrected
                 ? Icons.edit_note_rounded
                 : (source == BarcodeProductSource.localCache
-                    ? Icons.offline_bolt_outlined
-                    : Icons.bolt_rounded),
+                      ? Icons.offline_bolt_outlined
+                      : Icons.bolt_rounded),
             size: 13,
             color: const Color(0xFF0D0D0D),
           ),
@@ -2096,11 +2204,7 @@ class _QuickAmount extends StatelessWidget {
     return ActionChip(
       label: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 160),
-        child: Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
       onPressed: onTap,
       avatar: const Icon(Icons.add, size: 16),

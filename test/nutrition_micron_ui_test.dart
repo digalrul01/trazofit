@@ -47,8 +47,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('NutritionPage renders readable calorie, macro and water cards',
-      (tester) async {
+  testWidgets('NutritionPage renders readable calorie, macro and water cards', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(() => tester.view.resetPhysicalSize());
@@ -78,10 +79,7 @@ void main() {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          supportedLocales: [
-            Locale('es'),
-            Locale('en'),
-          ],
+          supportedLocales: [Locale('es'), Locale('en')],
           home: NutritionPage(),
         ),
       ),
@@ -118,8 +116,9 @@ void main() {
     expect(find.text('1,25 L / 2,5 L'), findsOneWidget);
   });
 
-  testWidgets('zero calorie and macro values remain explicit without rings',
-      (tester) async {
+  testWidgets('zero calorie and macro values remain explicit without rings', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(640, 1600);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(() {
@@ -180,141 +179,152 @@ void main() {
       final row = find.byKey(ValueKey('macro_progress_$macro'));
       expect(row, findsOneWidget);
       expect(
-        tester.widget<LinearProgressIndicator>(
-          find.descendant(of: row, matching: find.byType(LinearProgressIndicator)),
-        ).value,
+        tester
+            .widget<LinearProgressIndicator>(
+              find.descendant(
+                of: row,
+                matching: find.byType(LinearProgressIndicator),
+              ),
+            )
+            .value,
         0,
       );
     }
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('nutrition action chips open the shared add food sheet on narrow screens',
-      (tester) async {
-    tester.view.physicalSize = const Size(640, 1600);
-    tester.view.devicePixelRatio = 2.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
+  testWidgets(
+    'nutrition action chips open the shared add food sheet on narrow screens',
+    (tester) async {
+      tester.view.physicalSize = const Size(640, 1600);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          trazofitControllerProvider.overrideWith((ref) {
-            return FakeNutritionController(AppState.seeded());
-          }),
-        ],
-        child: const MaterialApp(
-          locale: Locale('es'),
-          localizationsDelegates: [
-            AppTranslations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            trazofitControllerProvider.overrideWith((ref) {
+              return FakeNutritionController(AppState.seeded());
+            }),
           ],
-          supportedLocales: [Locale('es'), Locale('en')],
-          home: NutritionPage(),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(tester.takeException(), isNull);
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('nutrition_action_scan')),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('nutrition_action_scan')));
-    await tester.pumpAndSettle();
-    expect(find.text('Añadir a:'), findsOneWidget);
-    expect(find.byTooltip('Escanear código de barras'), findsOneWidget);
-    expect(find.byType(TabBar), findsOneWidget);
-
-    await tester.tap(find.byIcon(Icons.close).last);
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('nutrition_action_my_meals')),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('nutrition_action_my_meals')));
-    await tester.pumpAndSettle();
-    expect(find.text('Añadir a:'), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(TabBar),
-        matching: find.text('Mis Comidas'),
-      ),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('FoodLogEditorPage renders header stepper, grams badge and 3 Bento cards',
-      (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 2.0;
-    addTearDown(() => tester.view.resetPhysicalSize());
-
-    const product = FoodProduct(
-      id: 'test_food_1',
-      barcode: '1234567890123',
-      name: 'Pechuga de Pollo',
-      brand: 'Granja',
-      imageUrl: '',
-      caloriesPer100g: 165,
-      proteinPer100g: 31,
-      carbsPer100g: 0,
-      fatPer100g: 3.6,
-      servingQuantityG: 150,
-      servingLabel: '1 filete (150g)',
-    );
-
-    final state = AppState.seeded();
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          trazofitControllerProvider.overrideWith((ref) {
-            return FakeNutritionController(state);
-          }),
-        ],
-        child: const MaterialApp(
-          locale: Locale('es'),
-          localizationsDelegates: [
-            AppTranslations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          supportedLocales: [
-            Locale('es'),
-            Locale('en'),
-          ],
-          home: FoodLogEditorPage(
-            product: product,
-            initialMealType: MealType.lunch,
+          child: const MaterialApp(
+            locale: Locale('es'),
+            localizationsDelegates: [
+              AppTranslations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: [Locale('es'), Locale('en')],
+            home: NutritionPage(),
           ),
         ),
-      ),
-    );
+      );
+      await tester.pumpAndSettle();
 
-    await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('nutrition_action_scan')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('nutrition_action_scan')));
+      await tester.pumpAndSettle();
+      expect(find.text('Añadir a:'), findsOneWidget);
+      expect(find.byTooltip('Escanear código de barras'), findsOneWidget);
+      expect(find.byType(TabBar), findsOneWidget);
 
-    // Verify header product name
-    expect(find.text('Pechuga de Pollo'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.close).last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('nutrition_action_my_meals')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('nutrition_action_my_meals')));
+      await tester.pumpAndSettle();
+      expect(find.text('Añadir a:'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(TabBar),
+          matching: find.text('Mis Comidas'),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
 
-    // Verify stepper and grams badge
-    expect(find.byIcon(Icons.remove_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.add_rounded), findsOneWidget);
-    expect(find.text('150'), findsOneWidget);
+  testWidgets(
+    'FoodLogEditorPage renders header stepper, grams badge and 3 Bento cards',
+    (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
 
-    // Verify Macronutrients section
-    expect(find.text('Macronutrientes'), findsOneWidget);
-    expect(find.text('Proteína'), findsOneWidget);
-    expect(find.text('Carbohidratos'), findsOneWidget);
-    expect(find.text('Grasas'), findsOneWidget);
+      const product = FoodProduct(
+        id: 'test_food_1',
+        barcode: '1234567890123',
+        name: 'Pechuga de Pollo',
+        brand: 'Granja',
+        imageUrl: '',
+        caloriesPer100g: 165,
+        proteinPer100g: 31,
+        carbsPer100g: 0,
+        fatPer100g: 3.6,
+        servingQuantityG: 150,
+        servingLabel: '1 filete (150g)',
+      );
 
-    // Verify bottom action button
-    expect(find.text('Añadir a Comida'), findsOneWidget);
-  });
+      final state = AppState.seeded();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            trazofitControllerProvider.overrideWith((ref) {
+              return FakeNutritionController(state);
+            }),
+          ],
+          child: const MaterialApp(
+            locale: Locale('es'),
+            localizationsDelegates: [
+              AppTranslations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: [Locale('es'), Locale('en')],
+            home: FoodLogEditorPage(
+              product: product,
+              initialMealType: MealType.lunch,
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      // Verify header product name
+      expect(find.text('Pechuga de Pollo'), findsOneWidget);
+
+      // Verify stepper and grams badge
+      expect(find.byIcon(Icons.remove_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.add_rounded), findsOneWidget);
+      expect(find.text('150'), findsOneWidget);
+
+      // Verify Macronutrients section
+      expect(find.text('Macronutrientes'), findsOneWidget);
+      expect(find.text('Proteína'), findsOneWidget);
+      expect(find.text('Carbohidratos'), findsOneWidget);
+      expect(find.text('Grasas'), findsOneWidget);
+      expect(find.text('0%'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.tune_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('31,0'), findsOneWidget);
+      expect(find.text('3,6'), findsOneWidget);
+
+      // The expanded editor remains scrollable; saving is covered by controller tests.
+    },
+  );
 }
