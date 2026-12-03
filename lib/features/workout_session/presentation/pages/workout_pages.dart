@@ -93,35 +93,34 @@ class ActiveWorkoutPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.keyboard_arrow_down),
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          icon: const Icon(Icons.keyboard_arrow_down_rounded),
           onPressed: () => context.go(AppRoutes.routines),
         ),
-        title: Text(session.routineName),
-        actions: [
-          TextButton(
-            onPressed: () => _finishWorkout(context, ref),
-            child: Text(context.tr.finishAction),
-          ),
-        ],
+        title: Text(
+          session.routineName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
       body: SafeArea(
         child: Column(
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.sm,
-                AppSpacing.lg,
                 AppSpacing.md,
+                AppSpacing.xs,
+                AppSpacing.md,
+                AppSpacing.sm,
               ),
               child: _WorkoutHero(session: session),
             ),
             Expanded(
               child: ListView.builder(
                 padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
+                  AppSpacing.md,
                   0,
-                  AppSpacing.lg,
+                  AppSpacing.md,
                   AppSpacing.lg,
                 ),
                 itemCount: exerciseIds.length,
@@ -146,21 +145,34 @@ class ActiveWorkoutPage extends ConsumerWidget {
           ],
         ),
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.sm,
-            AppSpacing.lg,
-            AppSpacing.sm,
+      bottomNavigationBar: Container(
+        key: const ValueKey('finish_workout_bar'),
+        decoration: BoxDecoration(
+          color: AppDecorations.tokens(context).background,
+          border: Border(
+            top: BorderSide(
+              color: AppDecorations.tokens(context).border,
+              width: 1.0,
+            ),
           ),
-          child: SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: () => _finishWorkout(context, ref),
-              icon: const Icon(Icons.check_circle_outline),
-              label: Text(context.tr.finishWorkoutBtn),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.sm,
+            ),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                key: const ValueKey('finish_workout_button'),
+                onPressed: () => _finishWorkout(context, ref),
+                icon: const Icon(Icons.check_circle_outline_rounded),
+                label: Text(context.tr.finishWorkoutBtn),
+              ),
             ),
           ),
         ),
@@ -173,8 +185,8 @@ class ActiveWorkoutPage extends ConsumerWidget {
     if (session == null) {
       return;
     }
+    final tr = context.tr;
     if (session.completedSets == 0) {
-      final tr = context.tr;
       final discard = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -199,6 +211,27 @@ class ActiveWorkoutPage extends ConsumerWidget {
           context.go(AppRoutes.routines);
         }
       }
+      return;
+    }
+
+    final confirmFinish = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr.finishWorkoutConfirmTitle),
+        content: Text(tr.finishWorkoutConfirmMsg),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(tr.continueTrainingAction),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(tr.finishAction),
+          ),
+        ],
+      ),
+    );
+    if (confirmFinish != true) {
       return;
     }
 
@@ -243,35 +276,44 @@ class _WorkoutHeroState extends State<_WorkoutHero> {
     final session = widget.session;
     final isDark = AppDecorations.isDark(context);
     final theme = Theme.of(context);
-    final titleColor = isDark ? Colors.white : AppColors.ink;
+    final tr = context.tr;
+    final titleColor = isDark ? AppColors.darkTextPrimary : AppColors.ink;
     final subtitleColor = theme.colorScheme.onSurfaceVariant;
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      key: const ValueKey('workout_compact_hero'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: 10,
+      ),
       decoration: AppDecorations.primaryCard(context),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
-              const PepeMark(size: 58, asset: 'assets/images/Pepe_flex.png'),
-              const SizedBox(width: AppSpacing.md),
+              const PepeMark(size: 38, asset: 'assets/images/Pepe_flex.png'),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      context.tr.activeWorkoutTitle,
+                      tr.activeWorkoutTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: titleColor,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 1),
                     Text(
-                      '${formatDuration(session.elapsed)} · ${session.totalVolume.round()} kg',
+                      '${formatDuration(session.elapsed)} · ${formatGroupedInt(session.totalVolume.round(), isEnglish: tr.isEnglish)} kg',
                       style: TextStyle(
                         color: subtitleColor,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
@@ -281,33 +323,33 @@ class _WorkoutHeroState extends State<_WorkoutHero> {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: 8),
           Row(
             children: [
               Expanded(
                 child: _WorkoutHeroStat(
                   label: session.totalWorkingSets > 0
-                      ? context.tr.effectiveSetsHeroLabel
-                      : (context.tr.isEnglish ? 'Progress' : 'Progreso'),
+                      ? tr.effectiveSetsHeroLabel
+                      : (tr.isEnglish ? 'Progress' : 'Progreso'),
                   value: session.totalWorkingSets > 0
                       ? '${session.completedWorkingSets}/${session.totalWorkingSets}'
                       : '${session.completedSets}/${session.totalSets}',
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: 6),
               Expanded(
                 child: _WorkoutHeroStat(
-                  label: context.tr.isEnglish ? 'Exercises' : 'Ejercicios',
+                  label: tr.isEnglish ? 'Exercises' : 'Ejercicios',
                   value:
                       '${session.sets.map((set) => set.exerciseId).toSet().length}',
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: 6),
               Expanded(
                 child: _WorkoutHeroStat(
                   label: session.totalWarmupSets > 0
-                      ? context.tr.warmupShortHeroLabel
-                      : context.tr.doneSetsHeroLabel,
+                      ? tr.warmupShortHeroLabel
+                      : tr.doneSetsHeroLabel,
                   value: session.totalWarmupSets > 0
                       ? '${session.completedWarmupSets}/${session.totalWarmupSets}'
                       : '${session.completedWorkingSets}',
@@ -315,11 +357,11 @@ class _WorkoutHeroState extends State<_WorkoutHero> {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: 8),
           ClipRRect(
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
             child: LinearProgressIndicator(
-              minHeight: 8,
+              minHeight: 5,
               value: session.effectiveProgress,
               backgroundColor: AppDecorations.progressTrack(context),
               color: AppColors.primary,
@@ -345,32 +387,35 @@ class _WorkoutHeroStat extends StatelessWidget {
     final isDark = AppDecorations.isDark(context);
     final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.sm),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
       decoration: AppDecorations.subtleBox(
         context,
         color: isDark
             ? AppColors.darkSurfaceElevated
             : AppColors.lightBackground,
-        radius: 14,
+        radius: 12,
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             value,
             style: TextStyle(
-              color: isDark ? Colors.white : AppColors.ink,
-              fontWeight: FontWeight.w900,
-              fontSize: 16,
+              color: isDark ? AppColors.darkTextPrimary : AppColors.ink,
+              fontWeight: FontWeight.w800,
+              fontSize: 14,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 1),
           Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: theme.colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w700,
-              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              fontSize: 11,
             ),
           ),
         ],
@@ -731,18 +776,47 @@ class _ExerciseBlock extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Row(
                 children: [
-                  const SizedBox(width: 30, child: Text('SET')),
-                  const SizedBox(width: 4),
+                  SizedBox(
+                    width: 32,
+                    child: Text(
+                      'SET',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            letterSpacing: 0.4,
+                          ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
                   if (isBodyweightOnly)
-                    SizedBox(width: 48, child: Text(tr.bodyweightBadge))
+                    SizedBox(
+                      width: 48,
+                      child: Text(
+                        tr.bodyweightBadge,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              letterSpacing: 0.4,
+                            ),
+                      ),
+                    )
                   else
-                    const Expanded(flex: 5, child: Text('KG')),
-                  const SizedBox(width: 4),
+                    Expanded(
+                      flex: 5,
+                      child: Text(
+                        'KG',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              letterSpacing: 0.4,
+                            ),
+                      ),
+                    ),
+                  const SizedBox(width: 6),
                   Expanded(
                     flex: isBodyweightOnly ? 1 : 6,
-                    child: const Text('REPS'),
+                    child: Text(
+                      'REPS',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            letterSpacing: 0.4,
+                          ),
+                    ),
                   ),
-                  const SizedBox(width: 74),
+                  const SizedBox(width: 90),
                 ],
               ),
             ),
@@ -1411,13 +1485,14 @@ class _SetRowState extends ConsumerState<_SetRow> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final t = AppDecorations.tokens(context);
     final set = widget.set;
     final rowColor = set.completed
-        ? AppColors.success.withValues(alpha: isDark ? 0.12 : 0.22)
-        : (isDark ? AppColors.darkSurface : AppColors.lightSurface);
+        ? t.limeFill.withValues(alpha: isDark ? 0.14 : 0.18)
+        : (isDark ? t.surfaceElevated : t.background);
     final borderColor = set.completed
-        ? (isDark ? AppColors.success.withValues(alpha: 0.35) : AppColors.ink)
-        : (isDark ? AppColors.darkBorder : AppColors.ink);
+        ? t.limeFill.withValues(alpha: isDark ? 0.48 : 0.85)
+        : t.border;
 
     final controller = ref.read(trazofitControllerProvider.notifier);
     final previous =
@@ -1513,30 +1588,30 @@ class _SetRowState extends ConsumerState<_SetRow> {
           Row(
             children: [
               SizedBox(
-                width: 30,
+                width: 32,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(10),
                   onTap: () => _showSetOptionsSheet(context, ref, set),
                   child: Container(
-                    height: 32,
+                    height: 40,
                     alignment: Alignment.center,
                     decoration: set.isWarmup
                         ? AppDecorations.subtleBox(
                             context,
-                            color: AppColors.warning.withValues(alpha: 0.18),
-                            radius: 8,
+                            color: AppColors.warning.withValues(alpha: 0.16),
+                            radius: 10,
                           )
                         : AppDecorations.subtleBox(
                             context,
                             color: AppDecorations.progressTrack(context),
-                            radius: 8,
+                            radius: 10,
                           ),
                     child: Text(
                       set.isWarmup
                           ? '${context.tr.warmupBadge}${set.setNumber}'
                           : '${set.setNumber}',
                       style: TextStyle(
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                         fontSize: 13,
                         color: set.isWarmup
                             ? AppDecorations.accentInk(context)
@@ -1547,22 +1622,22 @@ class _SetRowState extends ConsumerState<_SetRow> {
                   ),
                 ),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 6),
               if (widget.isBodyweightOnly)
                 Container(
                   key: ValueKey('bodyweight_badge_${set.id}'),
                   width: 48,
-                  height: 38,
+                  height: 42,
                   alignment: Alignment.center,
                   decoration: AppDecorations.subtleBox(
                     context,
                     color: AppDecorations.progressTrack(context),
-                    radius: 10,
+                    radius: 12,
                   ),
                   child: Text(
                     context.tr.bodyweightBadge,
                     style: TextStyle(
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w800,
                       fontSize: 13,
                       color: theme.colorScheme.onSurface,
                       fontFeatures: const [FontFeature.tabularFigures()],
@@ -1575,12 +1650,20 @@ class _SetRowState extends ConsumerState<_SetRow> {
                   child: TextField(
                     controller: _weightController,
                     focusNode: _weightFocusNode,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'kg',
-                      contentPadding:
-                          EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                      fillColor: isDark ? t.surface : t.background,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 11,
+                      ),
                     ),
                     onChanged: (value) => ref
                         .read(trazofitControllerProvider.notifier)
@@ -1591,17 +1674,23 @@ class _SetRowState extends ConsumerState<_SetRow> {
                         ),
                   ),
                 ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 6),
               Expanded(
                 flex: widget.isBodyweightOnly ? 1 : 6,
                 child: TextField(
                   controller: _repsController,
                   focusNode: _repsFocusNode,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
                     labelText: 'reps',
                     hintText: hintLabel,
                     hintMaxLines: 1,
+                    fillColor: isDark ? t.surface : t.background,
                     floatingLabelBehavior: targetRange != null
                         ? FloatingLabelBehavior.always
                         : null,
@@ -1611,8 +1700,10 @@ class _SetRowState extends ConsumerState<_SetRow> {
                       fontWeight: FontWeight.w700,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 11,
+                    ),
                   ),
                   onChanged: (value) => ref
                       .read(trazofitControllerProvider.notifier)
@@ -1622,17 +1713,27 @@ class _SetRowState extends ConsumerState<_SetRow> {
                       ),
                 ),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 6),
               IconButton.filled(
                 key: ValueKey('toggle_set_${set.id}'),
                 style: IconButton.styleFrom(
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  minimumSize: const Size(36, 36),
-                  maximumSize: const Size(36, 36),
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                  minimumSize: const Size(48, 48),
+                  maximumSize: const Size(48, 48),
                   padding: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(
+                      color: set.completed
+                          ? t.limeTextAccent.withValues(alpha: 0.35)
+                          : t.border,
+                      width: 1.0,
+                    ),
+                  ),
                   backgroundColor:
-                      set.completed ? AppColors.success : AppColors.primary,
-                  foregroundColor: AppColors.ink,
+                      set.completed ? t.limeFill : t.surface,
+                  foregroundColor:
+                      set.completed ? t.onLime : t.textSecondary,
                 ),
                 onPressed: () async {
                   if (_isCompletingSet) return;
@@ -1697,8 +1798,8 @@ class _SetRowState extends ConsumerState<_SetRow> {
                 },
                 icon: Icon(
                   set.completed ? Icons.check : Icons.check_circle_outline,
-                  size: 18,
-                  color: AppColors.ink,
+                  size: 20,
+                  color: set.completed ? t.onLime : t.textSecondary,
                 ),
               ),
               const SizedBox(width: 2),
@@ -1709,12 +1810,12 @@ class _SetRowState extends ConsumerState<_SetRow> {
                     : context.tr.cannotDeleteLastSetHint,
                 style: IconButton.styleFrom(
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  minimumSize: const Size(36, 36),
-                  maximumSize: const Size(36, 36),
+                  minimumSize: const Size(36, 48),
+                  maximumSize: const Size(36, 48),
                   padding: EdgeInsets.zero,
                 ),
                 constraints:
-                    const BoxConstraints(minWidth: 36, minHeight: 36),
+                    const BoxConstraints(minWidth: 36, minHeight: 48),
                 padding: EdgeInsets.zero,
                 iconSize: 18,
                 color: widget.canRemove

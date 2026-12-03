@@ -471,20 +471,35 @@ void main() {
         lessThan(firstRepsBox.size.width - 12),
       );
 
+      final setToggle =
+          find.byKey(ValueKey('toggle_set_${started.sets.first.id}'));
+      final rowFinder = find.ancestor(
+        of: setToggle,
+        matching: find.byType(AnimatedContainer),
+      ).first;
+      Color? rowColor() =>
+          (tester.widget<AnimatedContainer>(rowFinder).decoration
+                  as BoxDecoration)
+              .color;
+      final initialRowColor = rowColor();
+
+      // Completing a set with zero reps is rejected and leaves the row uncompleted.
+      await tester.tap(setToggle);
+      await tester.pumpAndSettle();
+      expect(controller.state.activeSession!.sets.first.completed, isFalse);
+      expect(controller.state.activeSession!.sets.first.reps, equals(0));
+
       // Enter actual completed reps on set 1 and mark it completed.
       await tester.enterText(find.widgetWithText(TextField, 'reps').first, '11');
       await tester.pump();
-      await tester.tap(
-        find.descendant(
-          of: find.byKey(ValueKey(started.sets.first.id)),
-          matching: find.byIcon(Icons.check_circle_outline),
-        ),
-      );
+      await tester.tap(setToggle);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(controller.state.activeSession!.sets.first.reps, equals(11));
       expect(controller.state.activeSession!.sets.first.completed, isTrue);
+      final completedRowColor = rowColor();
+      expect(completedRowColor, isNot(equals(initialRowColor)));
 
       // Edit rep range live to 12–15 -> set rows & header pill update cleanly, completed reps preserved.
       await controller.updateWorkoutExerciseRepRange(

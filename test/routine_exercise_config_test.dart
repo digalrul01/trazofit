@@ -177,4 +177,33 @@ void main() {
 
     expect(find.text('3×8-12'), findsOneWidget);
   });
+
+  testWidgets(
+      'exercise picker shows a fixed multi-select counter', (tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(buildTestWidget());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Añadir primer ejercicio'));
+    await tester.pumpAndSettle();
+
+    final addSelectors = find.byIcon(Icons.add_circle_outline_rounded);
+    expect(addSelectors, findsAtLeastNWidgets(2));
+    await tester.tap(addSelectors.at(0));
+    await tester.pump();
+    expect(find.text('Añadir 1 ejercicio'), findsOneWidget);
+
+    await tester.tap(addSelectors.at(1));
+    await tester.pump();
+    expect(find.text('Añadir 2 ejercicios'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('batch_add_exercises_btn')),
+      findsOneWidget,
+    );
+  });
 }

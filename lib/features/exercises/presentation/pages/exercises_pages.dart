@@ -25,10 +25,12 @@ class ExercisesPage extends ConsumerStatefulWidget {
 class _ExercisesPageState extends ConsumerState<ExercisesPage> {
   String _query = '';
   MuscleGroup? _group;
+  String? _equipment;
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(trazofitControllerProvider);
+    final tr = context.tr;
     final language = state.profile?.exerciseLanguage.code ?? 'es';
     final queryTerms = _searchTerms(_query);
     final exercises = state.exercises.where((exercise) {
@@ -44,15 +46,23 @@ class _ExercisesPageState extends ConsumerState<ExercisesPage> {
       ].join(' ');
       final matchesQuery = _matchesSearch(searchable, queryTerms);
       final matchesGroup = _group == null || exercise.muscleGroup == _group;
-      return matchesQuery && matchesGroup;
+      final matchesEquipment = _equipment == null ||
+          exercise.equipment.trim().toLowerCase() == _equipment!.toLowerCase();
+      return matchesQuery && matchesGroup && matchesEquipment;
     }).toList();
     final groups = [
       for (final group in MuscleGroup.values)
         if (state.exercises.any((exercise) => exercise.muscleGroup == group)) group,
     ];
+    final equipments = state.exercises
+        .map((e) => e.equipment.trim())
+        .where((eq) => eq.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Ejercicios')),
+      appBar: AppBar(title: Text(tr.exercisesTitle)),
       body: SafeArea(
         child: CustomScrollView(
           slivers: [
@@ -69,8 +79,8 @@ class _ExercisesPageState extends ConsumerState<ExercisesPage> {
                   children: [
                     TextField(
                       decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.search),
-                        labelText: context.tr.isEnglish
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        labelText: tr.isEnglish
                             ? 'Search exercise'
                             : 'Buscar ejercicio',
                       ),
@@ -85,7 +95,7 @@ class _ExercisesPageState extends ConsumerState<ExercisesPage> {
                             padding: const EdgeInsets.only(right: AppSpacing.sm),
                             child: ChoiceChip(
                               label: Text(
-                                context.tr.isEnglish ? 'All' : 'Todos',
+                                tr.isEnglish ? 'All' : 'Todos',
                               ),
                               selected: _group == null,
                               onSelected: (_) => setState(() => _group = null),
@@ -106,6 +116,39 @@ class _ExercisesPageState extends ConsumerState<ExercisesPage> {
                         ],
                       ),
                     ),
+                    if (equipments.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            Padding(
+                              padding:
+                                  const EdgeInsets.only(right: AppSpacing.sm),
+                              child: FilterChip(
+                                label: Text(tr.allEquipmentLabel),
+                                selected: _equipment == null,
+                                onSelected: (_) =>
+                                    setState(() => _equipment = null),
+                              ),
+                            ),
+                            ...equipments.map(
+                              (eq) => Padding(
+                                padding:
+                                    const EdgeInsets.only(right: AppSpacing.sm),
+                                child: FilterChip(
+                                  label: Text(eq),
+                                  selected: _equipment == eq,
+                                  onSelected: (sel) => setState(
+                                    () => _equipment = sel ? eq : null,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.lg),
                   ],
                 ),
@@ -189,15 +232,22 @@ class ExerciseDetailPage extends ConsumerWidget {
       state.completedSessions,
       exercise.id,
     );
+    final lastSet = historySessions.firstOrNull?.sets
+            .where((s) => !s.isWarmup && s.reps > 0)
+            .lastOrNull ??
+        historySessions.firstOrNull?.sets
+            .where((s) => s.reps > 0)
+            .lastOrNull;
     final instructions = exercise.instructionsForLanguage(language);
-    final isDark = AppDecorations.isDark(context);
     final theme = Theme.of(context);
+    final t = AppDecorations.tokens(context);
 
     return DefaultTabController(
       length: 3,
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             icon: const Icon(Icons.arrow_back),
             onPressed: () {
               if (Navigator.of(context).canPop()) {
@@ -221,23 +271,20 @@ class ExerciseDetailPage extends ConsumerWidget {
                 AppSpacing.md,
                 6,
               ),
+              padding: const EdgeInsets.all(4),
               decoration: AppDecorations.subtleBox(
                 context,
-                color: isDark ? const Color(0xFF141414) : AppColors.lightSurface,
-                radius: 14,
+                color: t.surface,
+                radius: AppRadius.pill,
               ),
               child: TabBar(
                 indicator: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isDark ? const Color(0xFF000000) : AppColors.ink,
-                    width: 1.5,
-                  ),
+                  color: t.limeFill,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
                 indicatorSize: TabBarIndicatorSize.tab,
                 labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-                labelColor: AppColors.ink,
+                labelColor: t.onLime,
                 unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
                 labelStyle: const TextStyle(
                   fontWeight: FontWeight.w800,
@@ -286,6 +333,7 @@ class ExerciseDetailPage extends ConsumerWidget {
               _ExerciseSummaryTab(
                 exercise: exercise,
                 records: records,
+                lastSet: lastSet,
                 tr: tr,
               ),
               _ExerciseHistoryTab(
@@ -309,11 +357,13 @@ class _ExerciseSummaryTab extends StatelessWidget {
   const _ExerciseSummaryTab({
     required this.exercise,
     required this.records,
+    required this.lastSet,
     required this.tr,
   });
 
   final Exercise exercise;
   final ExercisePersonalRecords records;
+  final WorkoutSetEntry? lastSet;
   final AppTranslations tr;
 
   @override
@@ -476,6 +526,50 @@ class _ExerciseSummaryTab extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
+              if (lastSet != null) ...[
+                Container(
+                  key: const ValueKey('exercise_last_mark_banner'),
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm + 4,
+                    vertical: 8,
+                  ),
+                  decoration: AppDecorations.subtleBox(
+                    context,
+                    color: AppDecorations.progressTrack(context),
+                    radius: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.history_rounded,
+                        size: 16,
+                        color: AppDecorations.accentGreenInk(context),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${tr.lastMarkLabel}: ',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          '${_formatKg(lastSet!.weightKg, isEnglish: tr.isEnglish)} kg × ${lastSet!.reps} reps',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurface,
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: const [
+                              FontFeature.tabularFigures(),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+              ],
               Row(
                 children: [
                   Expanded(
@@ -711,7 +805,7 @@ class _ExerciseHistoryTab extends StatelessWidget {
                       ),
                       Expanded(
                         child: Text(
-                          '${_formatKg(set.weightKg)} kg × ${set.reps}',
+                          '${_formatKg(set.weightKg, isEnglish: tr.isEnglish)} kg × ${set.reps}',
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: theme.colorScheme.onSurface,
                             fontWeight: FontWeight.w700,
@@ -914,10 +1008,11 @@ class _ExerciseMedia extends StatelessWidget {
                   );
                 },
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFB4F72E),
-                  foregroundColor: const Color(0xFF0D0D0D),
-                  side: const BorderSide(color: Color(0xFF424242), width: 1.5),
-                  minimumSize: const Size(0, 44),
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.ink,
+                  elevation: 0,
+                  shape: const StadiumBorder(),
+                  minimumSize: const Size(48, 48),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                 ),
                 child: FittedBox(

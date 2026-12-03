@@ -119,20 +119,13 @@ class _Exercise3dViewerPageState extends ConsumerState<Exercise3dViewerPage>
                           horizontal: 10,
                           vertical: 5,
                         ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFB4F72E),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: const Color(0xFF424242),
-                            width: 1.5,
-                          ),
-                        ),
+                        decoration: AppDecorations.limePill(context),
                         child: Text(
                           tr.viewer3dBadge,
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
-                            color: const Color(0xFF0D0D0D),
+                            color: AppDecorations.onLime(context),
                           ),
                         ),
                       ),
@@ -347,7 +340,7 @@ class _CameraPresetChip extends StatelessWidget {
         icon,
         size: 16,
         color: selected
-            ? const Color(0xFF0D0D0D)
+            ? AppColors.ink
             : Theme.of(context).colorScheme.onSurface,
       ),
       label: Text(
@@ -355,11 +348,11 @@ class _CameraPresetChip extends StatelessWidget {
         style: TextStyle(
           fontWeight: FontWeight.w800,
           color: selected
-              ? const Color(0xFF0D0D0D)
+              ? AppColors.ink
               : Theme.of(context).colorScheme.onSurface,
         ),
       ),
-      selectedColor: const Color(0xFFB4F72E),
+      selectedColor: AppColors.primary,
     );
   }
 }

@@ -144,6 +144,20 @@ class AppTranslations {
   String exercisesAddedCount(int count) => isEnglish
       ? '$count ${count == 1 ? 'exercise added' : 'exercises added'}'
       : '$count ${count == 1 ? 'ejercicio añadido' : 'ejercicios añadidos'}';
+  String addExercisesCount(int count) => isEnglish
+      ? 'Add $count ${count == 1 ? 'exercise' : 'exercises'}'
+      : 'Añadir $count ${count == 1 ? 'ejercicio' : 'ejercicios'}';
+  String get allEquipmentLabel => isEnglish ? 'All equipment' : 'Todo el equipo';
+  String get allMusclesLabel =>
+      isEnglish ? 'All muscles' : 'Todos los músculos';
+  String get lastMarkLabel => isEnglish ? 'Last mark' : 'Última marca';
+  String get finishWorkoutConfirmTitle =>
+      isEnglish ? 'Finish workout?' : '¿Finalizar entrenamiento?';
+  String get finishWorkoutConfirmMsg => isEnglish
+      ? 'You will review your workout summary before saving.'
+      : 'Revisarás el resumen de tu sesión antes de guardarlo.';
+  String get continueTrainingAction =>
+      isEnglish ? 'Keep training' : 'Seguir';
   String get done => isEnglish ? 'Done' : 'Listo';
   String get exerciseUpdated =>
       isEnglish ? 'Exercise updated' : 'Ejercicio actualizado';
