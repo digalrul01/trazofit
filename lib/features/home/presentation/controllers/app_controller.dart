@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -40,9 +41,18 @@ final trazofitControllerProvider =
   return controller;
 });
 
+/// Wall-clock provider used by [RestTimerController] so elapsed rest time is
+/// always computed against real time and remains deterministic in tests.
+final restTimerClockProvider =
+    Provider<DateTime Function()>((ref) => () => clock.now());
+
 final restTimerProvider =
     StateNotifierProvider<RestTimerController, RestTimerState>((ref) {
-  return RestTimerController(ref.watch(notificationServiceProvider), ref);
+  return RestTimerController(
+    ref.watch(notificationServiceProvider),
+    ref,
+    now: ref.watch(restTimerClockProvider),
+  );
 });
 
 class TrazofitController extends StateNotifier<AppState> {
@@ -2111,11 +2121,15 @@ class RestTimerState {
     required this.totalSeconds,
     required this.remainingSeconds,
     required this.running,
+    this.targetEndTime,
+    this.pausedRemaining,
   });
 
   final int totalSeconds;
   final int remainingSeconds;
   final bool running;
+  final DateTime? targetEndTime;
+  final Duration? pausedRemaining;
 
   bool get active => totalSeconds > 0 && remainingSeconds > 0;
 
@@ -2123,7 +2137,7 @@ class RestTimerState {
     if (totalSeconds == 0) {
       return 0;
     }
-    return remainingSeconds / totalSeconds;
+    return (remainingSeconds / totalSeconds).clamp(0.0, 1.0);
   }
 
   String get label {
@@ -2136,11 +2150,20 @@ class RestTimerState {
     int? totalSeconds,
     int? remainingSeconds,
     bool? running,
+    DateTime? targetEndTime,
+    bool clearTargetEndTime = false,
+    Duration? pausedRemaining,
+    bool clearPausedRemaining = false,
   }) {
     return RestTimerState(
       totalSeconds: totalSeconds ?? this.totalSeconds,
       remainingSeconds: remainingSeconds ?? this.remainingSeconds,
       running: running ?? this.running,
+      targetEndTime:
+          clearTargetEndTime ? null : (targetEndTime ?? this.targetEndTime),
+      pausedRemaining: clearPausedRemaining
+          ? null
+          : (pausedRemaining ?? this.pausedRemaining),
     );
   }
 
@@ -2152,53 +2175,135 @@ class RestTimerState {
 }
 
 class RestTimerController extends StateNotifier<RestTimerState> {
-  RestTimerController(this._notifications, this._ref) : super(RestTimerState.idle);
+  RestTimerController(
+    this._notifications,
+    this._ref, {
+    DateTime Function()? now,
+  })  : _now = now ?? (() => clock.now()),
+        super(RestTimerState.idle);
 
   final NotificationService _notifications;
   final Ref _ref;
+  final DateTime Function() _now;
   Timer? _timer;
+
+  int _ceilSeconds(Duration duration) {
+    if (duration <= Duration.zero) {
+      return 0;
+    }
+    return (duration.inMilliseconds + 999) ~/ 1000;
+  }
+
+  void _startRefreshTicker() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(milliseconds: 200), (_) {
+      syncWithClock();
+    });
+  }
+
+  void _finishRest() {
+    _timer?.cancel();
+    _timer = null;
+    state = RestTimerState.idle;
+    final appState = _ref.read(trazofitControllerProvider);
+    if (appState.notificationSettings.restTimerEnabled) {
+      final tr = _ref.read(appTranslationsProvider);
+      unawaited(
+        _safeNotifyRestDone(
+          title: tr.restFinishedTitle,
+          body: tr.restFinishedBody,
+        ),
+      );
+    }
+  }
+
+  Future<void> _safeNotifyRestDone({
+    required String title,
+    required String body,
+  }) async {
+    try {
+      await _notifications.showWorkoutRestDone(title: title, body: body);
+    } catch (_) {
+      // Ignore notification plugin errors in headless or restricted hosts.
+    }
+  }
+
+  /// Recomputes remaining seconds from wall-clock elapsed time against
+  /// [RestTimerState.targetEndTime], avoiding timer tick drift.
+  void syncWithClock() {
+    if (!state.running) {
+      return;
+    }
+    final targetEnd = state.targetEndTime;
+    if (targetEnd == null) {
+      return;
+    }
+    final remaining = targetEnd.difference(_now());
+    if (remaining <= Duration.zero) {
+      _finishRest();
+      return;
+    }
+    final nextSeconds = _ceilSeconds(remaining);
+    if (nextSeconds != state.remainingSeconds) {
+      state = state.copyWith(remainingSeconds: nextSeconds);
+    }
+  }
 
   void start(int seconds) {
     _timer?.cancel();
+    _timer = null;
     if (seconds <= 0) {
       state = RestTimerState.idle;
       return;
     }
+    final targetEnd = _now().add(Duration(seconds: seconds));
     state = RestTimerState(
       totalSeconds: seconds,
       remainingSeconds: seconds,
       running: true,
+      targetEndTime: targetEnd,
     );
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!state.running) {
-        return;
-      }
-      final next = state.remainingSeconds - 1;
-      if (next <= 0) {
-        _timer?.cancel();
-        state = RestTimerState.idle;
-        final appState = _ref.read(trazofitControllerProvider);
-        if (appState.notificationSettings.restTimerEnabled) {
-          final tr = _ref.read(appTranslationsProvider);
-          unawaited(_notifications.showWorkoutRestDone(
-            title: tr.restFinishedTitle,
-            body: tr.restFinishedBody,
-          ));
-        }
-      } else {
-        state = state.copyWith(remainingSeconds: next);
-      }
-    });
+    _startRefreshTicker();
   }
 
   void pause() {
-    state = state.copyWith(running: false);
+    if (!state.running) {
+      return;
+    }
+    final remaining = state.targetEndTime != null
+        ? state.targetEndTime!.difference(_now())
+        : Duration(seconds: state.remainingSeconds);
+    _timer?.cancel();
+    _timer = null;
+    if (remaining <= Duration.zero) {
+      _finishRest();
+      return;
+    }
+    state = RestTimerState(
+      totalSeconds: state.totalSeconds,
+      remainingSeconds: _ceilSeconds(remaining),
+      running: false,
+      pausedRemaining: remaining,
+    );
   }
 
   void resume() {
-    if (state.remainingSeconds > 0) {
-      state = state.copyWith(running: true);
+    if (state.running || !state.active) {
+      return;
     }
+    final remaining =
+        state.pausedRemaining ?? Duration(seconds: state.remainingSeconds);
+    if (remaining <= Duration.zero) {
+      _finishRest();
+      return;
+    }
+    state = RestTimerState(
+      totalSeconds: state.totalSeconds,
+      remainingSeconds: _ceilSeconds(remaining),
+      running: true,
+      targetEndTime: _now().add(remaining),
+    );
+    _startRefreshTicker();
   }
 
   void reset() {
@@ -2209,6 +2314,7 @@ class RestTimerController extends StateNotifier<RestTimerState> {
 
   void skip() {
     _timer?.cancel();
+    _timer = null;
     state = RestTimerState.idle;
   }
 
@@ -2216,16 +2322,31 @@ class RestTimerController extends StateNotifier<RestTimerState> {
     if (!state.active) {
       return;
     }
-    final nextRemaining = state.remainingSeconds + delta;
-    if (nextRemaining <= 0) {
+    final currentRemaining = state.running && state.targetEndTime != null
+        ? state.targetEndTime!.difference(_now())
+        : (state.pausedRemaining ?? Duration(seconds: state.remainingSeconds));
+    final nextDuration = currentRemaining + Duration(seconds: delta);
+    if (nextDuration <= Duration.zero) {
       skip();
       return;
     }
-    final nextTotal = max(state.totalSeconds, nextRemaining);
-    state = state.copyWith(
-      totalSeconds: nextTotal,
-      remainingSeconds: nextRemaining,
-    );
+    final nextRemainingSeconds = _ceilSeconds(nextDuration);
+    final nextTotal = max(state.totalSeconds, nextRemainingSeconds);
+    if (state.running) {
+      state = RestTimerState(
+        totalSeconds: nextTotal,
+        remainingSeconds: nextRemainingSeconds,
+        running: true,
+        targetEndTime: _now().add(nextDuration),
+      );
+    } else {
+      state = RestTimerState(
+        totalSeconds: nextTotal,
+        remainingSeconds: nextRemainingSeconds,
+        running: false,
+        pausedRemaining: nextDuration,
+      );
+    }
   }
 
   @override

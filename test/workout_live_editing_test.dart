@@ -223,6 +223,75 @@ void main() {
       timer.addSeconds(-30);
       expect(container.read(restTimerProvider).active, isFalse);
     });
+
+    test(
+        'RestTimerController computes remaining time from wall-clock targetEndTime across delayed ticks, pause/resume and expiry',
+        () async {
+      var fakeNow = DateTime(2026, 12, 2, 18, 0, 0);
+      final repo = _InMemoryRepo(AppState.seeded());
+      final controller = TrazofitController(
+        repository: repo,
+        notifications: _FakeNotificationService(),
+        supabaseClient: null,
+        authRedirectUrl: 'trazofit://auth',
+      );
+      await controller.load();
+
+      final container = ProviderContainer(
+        overrides: [
+          notificationServiceProvider.overrideWithValue(
+            _FakeNotificationService(),
+          ),
+          trazofitControllerProvider.overrideWith((ref) => controller),
+          restTimerClockProvider.overrideWithValue(() => fakeNow),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final timer = container.read(restTimerProvider.notifier);
+      timer.start(90);
+      var state = container.read(restTimerProvider);
+      expect(state.remainingSeconds, equals(90));
+      expect(state.targetEndTime, equals(DateTime(2026, 12, 2, 18, 1, 30)));
+
+      // Simulate 42.3s passing without any timer ticks firing (e.g. backgrounded/delayed)
+      fakeNow = fakeNow.add(const Duration(milliseconds: 42300));
+      timer.syncWithClock();
+      state = container.read(restTimerProvider);
+      expect(state.remainingSeconds, equals(48));
+      expect(state.label, equals('00:48'));
+
+      // Pause and advance wall clock 60s -> remaining time must stay frozen
+      timer.pause();
+      state = container.read(restTimerProvider);
+      expect(state.running, isFalse);
+      expect(state.remainingSeconds, equals(48));
+
+      fakeNow = fakeNow.add(const Duration(seconds: 60));
+      timer.syncWithClock();
+      expect(container.read(restTimerProvider).remainingSeconds, equals(48));
+
+      // Adjust +15s while paused -> 47.7 + 15 = 62.7 -> 63s
+      timer.addSeconds(15);
+      expect(container.read(restTimerProvider).remainingSeconds, equals(63));
+
+      // Resume -> sets new targetEndTime relative to current fakeNow
+      timer.resume();
+      state = container.read(restTimerProvider);
+      expect(state.running, isTrue);
+      expect(
+        state.targetEndTime,
+        equals(fakeNow.add(const Duration(milliseconds: 62700))),
+      );
+
+      // Advance past targetEndTime -> finishes cleanly to idle
+      fakeNow = fakeNow.add(const Duration(seconds: 63));
+      timer.syncWithClock();
+      state = container.read(restTimerProvider);
+      expect(state.active, isFalse);
+      expect(state.running, isFalse);
+      expect(state.remainingSeconds, equals(0));
+    });
   });
 
   group('ActiveWorkoutPage light theme & live UI controls', () {
@@ -322,6 +391,13 @@ void main() {
       await tester.tap(find.text('-10s'));
       await tester.pump();
       expect(find.text('02:00'), findsOneWidget);
+
+      // Advance fake clock 15s and resume lifecycle -> countdown jumps accurately
+      await tester.pump(const Duration(seconds: 15));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(find.text('01:45'), findsOneWidget);
+
       await tester.tap(find.byIcon(Icons.skip_next));
       await tester.pump();
 

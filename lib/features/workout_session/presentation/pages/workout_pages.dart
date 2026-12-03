@@ -1748,13 +1748,38 @@ class _ProgressionBadge extends StatelessWidget {
   }
 }
 
-class _RestBar extends ConsumerWidget {
+class _RestBar extends ConsumerStatefulWidget {
   const _RestBar({required this.rest});
 
   final RestTimerState rest;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_RestBar> createState() => _RestBarState();
+}
+
+class _RestBarState extends ConsumerState<_RestBar> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(restTimerProvider.notifier).syncWithClock();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rest = widget.rest;
     final controller = ref.read(restTimerProvider.notifier);
     final isDark = AppDecorations.isDark(context);
     final theme = Theme.of(context);
