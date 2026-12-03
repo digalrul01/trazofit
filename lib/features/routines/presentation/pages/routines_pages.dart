@@ -48,7 +48,7 @@ class _RoutinesPageState extends ConsumerState<RoutinesPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(tr.routinesTitle.toUpperCase()),
+        title: Text(tr.routinesTitle),
         actions: [
           IconButton(
             tooltip: tr.loadTemplateAction,
@@ -170,15 +170,12 @@ class _RoutineListCard extends ConsumerWidget {
                     Container(
                       width: 46,
                       height: 46,
-                      decoration: AppDecorations.limePill(
-                        context,
-                        radius: AppRadius.md,
-                      ),
+                      decoration: AppDecorations.iconTile(context),
                       child: Icon(
                         routine.isTemplate
                             ? Icons.auto_awesome_rounded
                             : AppIcons.routinesSelected,
-                        color: AppDecorations.onLime(context),
+                        color: theme.colorScheme.onSurfaceVariant,
                         size: 22,
                       ),
                     ),
@@ -206,16 +203,6 @@ class _RoutineListCard extends ConsumerWidget {
                           ),
                         ],
                       ),
-                    ),
-                    IconButton(
-                      tooltip: tr.editRoutineAction,
-                      constraints: const BoxConstraints.tightFor(
-                        width: 48,
-                        height: 48,
-                      ),
-                      onPressed: () =>
-                          _openRoutineEditor(context, routineId: routine.id),
-                      icon: const Icon(Icons.edit_outlined),
                     ),
                     Icon(
                       Icons.chevron_right_rounded,
@@ -419,7 +406,7 @@ class _RoutineTemplatesSheetState
                                   horizontal: 10,
                                   vertical: 4,
                                 ),
-                                decoration: AppDecorations.limePill(
+                                decoration: AppDecorations.iconTile(
                                   ctx,
                                   radius: 8,
                                 ),
@@ -428,7 +415,7 @@ class _RoutineTemplatesSheetState
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w900,
-                                    color: AppDecorations.onLime(ctx),
+                                    color: AppDecorations.accentGreenInk(ctx),
                                   ),
                                 ),
                               ),
@@ -1809,13 +1796,13 @@ class _ExerciseConfigSheetState extends State<_ExerciseConfigSheet> {
     final surfaceElevated = isDark
         ? AppColors.darkSurfaceElevated
         : AppColors.lightProgressTrack;
-    final borderColor = isDark ? AppColors.darkBorder : AppColors.ink;
+    final borderColor = AppDecorations.tokens(context).border;
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
+        color: AppDecorations.tokens(context).surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(top: BorderSide(color: borderColor, width: 1.5)),
+        border: Border(top: BorderSide(color: borderColor, width: 1)),
       ),
       child: SafeArea(
         top: false,

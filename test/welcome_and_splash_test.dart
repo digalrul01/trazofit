@@ -10,6 +10,7 @@ import 'package:trazofit/features/auth/presentation/pages/auth_page.dart';
 import 'package:trazofit/features/auth/presentation/pages/splash_page.dart';
 import 'package:trazofit/features/auth/presentation/pages/welcome_page.dart';
 import 'package:trazofit/features/home/presentation/controllers/app_controller.dart';
+import 'package:trazofit/shared/widgets/app_components.dart';
 
 class FakeTrazofitController extends StateNotifier<AppState>
     implements TrazofitController {
@@ -83,6 +84,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('TRAZOFIT'), findsOneWidget);
+      expect(find.byType(TrazoMark), findsOneWidget);
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
       expect(scaffold.backgroundColor, equals(Colors.black));
     });

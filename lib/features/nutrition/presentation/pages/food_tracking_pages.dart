@@ -177,22 +177,22 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
             child: Container(
               padding: const EdgeInsets.all(AppSpacing.lg),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(AppRadius.lg),
-                border: Border.all(color: AppColors.ink, width: 2),
-                boxShadow: const [
-                  BoxShadow(color: AppColors.ink, offset: Offset(4, 4)),
-                ],
+                border: Border.all(
+                  color: AppDecorations.tokens(context).border,
+                  width: 1,
+                ),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     widget.rateOnly ? tr.rateProduct : tr.pointAtBarcodeTitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w900,
-                      color: AppColors.ink,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
@@ -205,7 +205,7 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: _lastLookupFailed
                           ? AppColors.error
-                          : AppColors.ink,
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
                       fontWeight: _lastLookupFailed || _isHandlingBarcode
                           ? FontWeight.w700
                           : null,

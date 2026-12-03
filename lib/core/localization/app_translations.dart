@@ -273,6 +273,16 @@ class AppTranslations {
   // ==========================================
   String get profileTitle => isEnglish ? 'Profile & Settings' : 'Perfil y Ajustes';
   String get editProfileTooltip => isEnglish ? 'Edit profile' : 'Editar perfil';
+  String get dataSourcesTitle => isEnglish ? 'Data sources & credits' : 'Fuentes y atribuciones';
+  String get dataSourcesSubtitle => isEnglish
+      ? 'Open data and exercise media credits.'
+      : 'Datos abiertos y créditos de medios de ejercicio.';
+  String get openFoodFactsAttribution => isEnglish
+      ? 'Food product data: Open Food Facts, available under ODbL 1.0; individual database contents under DbCL. Product images have their own CC BY-SA terms. Source: world.openfoodfacts.org.'
+      : 'Datos de productos: Open Food Facts, disponibles bajo ODbL 1.0; los contenidos individuales bajo DbCL. Las imágenes de producto tienen sus propias condiciones CC BY-SA. Fuente: world.openfoodfacts.org.';
+  String get gymVisualAttribution => isEnglish
+      ? 'Exercise media attribution: © Gym visual — gymvisual.com. Use only assets covered by the applicable license; confirm each bundled or remotely loaded asset before release.'
+      : 'Atribución de medios de ejercicio: © Gym visual — gymvisual.com. Usa solo recursos cubiertos por la licencia aplicable y verifica cada recurso local o remoto antes de publicar.';
   String get editDetailsAndGoals =>
       isEnglish ? 'Edit details and goals' : 'Editar datos y objetivos';
   String get dailyNutritionGoalsTitle =>

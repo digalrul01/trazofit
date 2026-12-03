@@ -1104,43 +1104,46 @@ class _QuickPortionChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final tokens = AppDecorations.tokens(context);
+    final foreground = isDark ? AppColors.primary : AppColors.primaryDark;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: isPrimary
-              ? theme.colorScheme.primary
-              : theme.colorScheme.primary.withValues(alpha: 0.09),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isPrimary
-                ? theme.colorScheme.primary
-                : theme.colorScheme.primary.withValues(alpha: 0.2),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: isPrimary ? AppColors.primary : tokens.surfaceElevated,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: isPrimary ? AppColors.primaryDark : tokens.border,
+            ),
           ),
-        ),
-        child: Column(
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w900,
-                color: isPrimary ? Colors.white : theme.colorScheme.primary,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  color: isPrimary ? AppColors.ink : foreground,
+                ),
               ),
-            ),
-            Text(
-              sublabel,
-              style: TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.w600,
-                color: isPrimary
-                    ? Colors.white.withValues(alpha: 0.85)
-                    : theme.colorScheme.onSurfaceVariant,
+              Text(
+                sublabel,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: isPrimary
+                      ? AppColors.ink.withValues(alpha: 0.72)
+                      : theme.colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

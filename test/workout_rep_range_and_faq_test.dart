@@ -334,9 +334,9 @@ void main() {
 
       // Chip updates live, progression suggestion triggers & completed set stays done.
       expect(find.text('5–8 reps'), findsOneWidget);
-      final liveRepsField = tester.widget<TextField>(
-        find.widgetWithText(TextField, 'reps').first,
-      );
+      final liveRepsField = tester
+          .widgetList<TextField>(find.byType(TextField))
+          .firstWhere((field) => field.decoration?.hintText == '5–8');
       expect(liveRepsField.decoration?.hintText, equals('5–8'));
       expect(find.text('Sugerencia: +2,5 kg'), findsOneWidget);
       expect(controller.state.activeSession?.sets.first.completed, isTrue);
@@ -444,7 +444,8 @@ void main() {
       expect(find.text('Calentamiento'), findsAtLeastNWidgets(1));
 
       final benchRepsFields = tester
-          .widgetList<TextField>(find.widgetWithText(TextField, 'reps'))
+          .widgetList<TextField>(find.byType(TextField))
+          .where((field) => field.decoration?.hintText == '10–12')
           .toList();
       expect(benchRepsFields.length, greaterThanOrEqualTo(2));
       expect(benchRepsFields[0].decoration?.hintText, equals('10–12'));
@@ -456,7 +457,7 @@ void main() {
 
       // Verify full "10–12" placeholder fits on 1 line inside the rendered TextField width without ellipsis.
       final firstRepsBox = tester.renderObject<RenderBox>(
-        find.widgetWithText(TextField, 'reps').first,
+        find.byWidget(benchRepsFields.first),
       );
       final hintPainter = TextPainter(
         text: TextSpan(
@@ -490,7 +491,7 @@ void main() {
       expect(controller.state.activeSession!.sets.first.reps, equals(0));
 
       // Enter actual completed reps on set 1 and mark it completed.
-      await tester.enterText(find.widgetWithText(TextField, 'reps').first, '11');
+      await tester.enterText(find.byWidget(benchRepsFields.first), '11');
       await tester.pump();
       await tester.tap(setToggle);
       await tester.pump();
@@ -511,7 +512,8 @@ void main() {
 
       expect(find.text('12–15 reps'), findsOneWidget);
       final updatedRepsFields = tester
-          .widgetList<TextField>(find.widgetWithText(TextField, 'reps'))
+          .widgetList<TextField>(find.byType(TextField))
+          .where((field) => field.decoration?.hintText == '12–15')
           .toList();
       expect(updatedRepsFields[0].decoration?.hintText, equals('12–15'));
       expect(updatedRepsFields[1].decoration?.hintText, equals('12–15'));
@@ -525,9 +527,9 @@ void main() {
       );
       await tester.pump();
       expect(find.text('6–8 reps'), findsOneWidget);
-      final lastRepsField = tester.widget<TextField>(
-        find.widgetWithText(TextField, 'reps').last,
-      );
+      final lastRepsField = tester
+          .widgetList<TextField>(find.byType(TextField))
+          .firstWhere((field) => field.decoration?.hintText == '6–8');
       expect(lastRepsField.decoration?.hintText, equals('6–8'));
     });
   });

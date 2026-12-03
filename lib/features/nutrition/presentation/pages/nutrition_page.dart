@@ -115,7 +115,7 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(tr.nutritionTitle.toUpperCase()),
+        title: Text(tr.nutritionTitle),
         actions: [
           IconButton(
             tooltip: tr.weeklySummary,
@@ -574,8 +574,8 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
                     color: badgeBg,
                     borderRadius: BorderRadius.circular(999),
                     border: Border.all(
-                      color: isDark ? const Color(0xFF000000) : AppColors.ink,
-                      width: 1.0,
+                      color: AppDecorations.tokens(context).border,
+                      width: 1,
                     ),
                   ),
                   child: Text(
@@ -601,8 +601,8 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
               color: trackBg,
               borderRadius: BorderRadius.circular(999),
               border: Border.all(
-                color: isDark ? AppColors.darkBorder : AppColors.ink,
-                width: 1.5,
+                color: AppDecorations.tokens(context).border,
+                width: 1,
               ),
             ),
             child: ClipRRect(
@@ -1181,8 +1181,8 @@ class _MealDayBlockState extends State<_MealDayBlock> {
                         color: AppColors.primary,
                         shape: CircleBorder(
                           side: BorderSide(
-                            color: isDark ? const Color(0xFF000000) : AppColors.ink,
-                            width: 1.5,
+                            color: AppDecorations.tokens(context).border,
+                            width: 1,
                           ),
                         ),
                         child: InkWell(

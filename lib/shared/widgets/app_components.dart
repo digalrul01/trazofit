@@ -8,8 +8,8 @@ import '../../core/models/app_models.dart';
 abstract final class AppIcons {
   static const home = Icons.home_outlined;
   static const homeSelected = Icons.home_rounded;
-  static const routines = Icons.fitness_center_outlined;
-  static const routinesSelected = Icons.fitness_center_rounded;
+  static const routines = Icons.view_list_outlined;
+  static const routinesSelected = Icons.view_list_rounded;
   static const nutrition = Icons.restaurant_outlined;
   static const nutritionSelected = Icons.restaurant_rounded;
   static const history = Icons.bar_chart_outlined;
@@ -35,7 +35,6 @@ class PepeMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = AppDecorations.isDark(context);
     final t = AppDecorations.tokens(context);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.92, end: 1),
@@ -48,9 +47,7 @@ class PepeMark extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: isDark
-              ? t.limeFill.withValues(alpha: 0.14)
-              : t.limeFill.withValues(alpha: 0.28),
+          color: t.surfaceElevated,
           shape: BoxShape.circle,
           border: Border.all(color: t.border, width: 1.0),
         ),
@@ -75,6 +72,77 @@ class PepeMark extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A single, continuous movement line that anchors the TrazoFit wordmark.
+class TrazoMark extends StatelessWidget {
+  const TrazoMark({super.key, this.size = 28});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = AppDecorations.isDark(context)
+        ? AppColors.primary
+        : AppColors.primaryDark;
+    return Semantics(
+      label: 'TrazoFit',
+      image: true,
+      child: SizedBox.square(
+        dimension: size,
+        child: CustomPaint(painter: _TrazoMarkPainter(color)),
+      ),
+    );
+  }
+}
+
+class _TrazoMarkPainter extends CustomPainter {
+  const _TrazoMarkPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(size.width * 0.08, size.height * 0.72)
+      ..cubicTo(
+        size.width * 0.22,
+        size.height * 0.70,
+        size.width * 0.20,
+        size.height * 0.27,
+        size.width * 0.39,
+        size.height * 0.28,
+      )
+      ..cubicTo(
+        size.width * 0.58,
+        size.height * 0.29,
+        size.width * 0.57,
+        size.height * 0.74,
+        size.width * 0.75,
+        size.height * 0.68,
+      )
+      ..cubicTo(
+        size.width * 0.84,
+        size.height * 0.65,
+        size.width * 0.84,
+        size.height * 0.36,
+        size.width * 0.94,
+        size.height * 0.30,
+      );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = size.shortestSide * 0.105
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _TrazoMarkPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class AppSectionHeader extends StatelessWidget {
@@ -169,14 +237,11 @@ class MetricCard extends StatelessWidget {
                 Container(
                   width: 36,
                   height: 36,
-                  decoration: AppDecorations.limePill(
-                    context,
-                    radius: AppRadius.md,
-                  ),
+                  decoration: AppDecorations.iconTile(context),
                   alignment: Alignment.center,
                   child: Icon(
                     icon,
-                    color: AppDecorations.onLime(context),
+                    color: theme.colorScheme.onSurfaceVariant,
                     size: 18,
                   ),
                 ),

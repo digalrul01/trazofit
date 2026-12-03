@@ -133,7 +133,7 @@ class _QuickNutritionGoalSheetState
     final isDark = AppDecorations.isDark(context);
     final tr = context.tr;
     final sheetBg = isDark ? AppColors.darkSurface : AppColors.lightSurface;
-    final borderColor = isDark ? AppColors.darkBorder : AppColors.ink;
+    final borderColor = AppDecorations.tokens(context).border;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -144,9 +144,9 @@ class _QuickNutritionGoalSheetState
           color: sheetBg,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           border: Border(
-            top: BorderSide(color: borderColor, width: 2),
-            left: BorderSide(color: borderColor, width: 2),
-            right: BorderSide(color: borderColor, width: 2),
+            top: BorderSide(color: borderColor, width: 1),
+            left: BorderSide(color: borderColor, width: 1),
+            right: BorderSide(color: borderColor, width: 1),
           ),
         ),
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),

@@ -344,7 +344,13 @@ void main() {
 
       // Default bodyweight UI: PC badge visible, no kg TextField, 1 TextField (reps) per row.
       expect(find.byKey(const ValueKey('bodyweight_badge_bw_1')), findsOneWidget);
-      expect(find.widgetWithText(TextField, 'kg'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('bw_1')),
+          matching: find.byType(TextField),
+        ),
+        findsOneWidget,
+      );
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('bw_1')),
@@ -365,7 +371,14 @@ void main() {
         controller.state.activeSession!.weightedExerciseIds,
         contains('ex_pullups'),
       );
-      expect(find.widgetWithText(TextField, 'kg'), findsNWidgets(2));
+      expect(find.text('KG'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('bw_1')),
+          matching: find.byType(TextField),
+        ),
+        findsNWidgets(2),
+      );
       expect(find.byKey(const ValueKey('bodyweight_badge_bw_1')), findsNothing);
 
       // Revert back to bodyweight only.
@@ -373,7 +386,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Usar solo peso corporal'));
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(TextField, 'kg'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('bw_1')),
+          matching: find.byType(TextField),
+        ),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey('bodyweight_badge_bw_1')), findsOneWidget);
     });
   });

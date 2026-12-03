@@ -1531,22 +1531,13 @@ class _SetRowState extends ConsumerState<_SetRow> {
             decimals: 1,
             isEnglish: isEn,
           );
-          progressionBadge = _ProgressionBadge(
-            label: '▲ +$diffStr kg',
-            color: AppColors.success,
-          );
+          progressionBadge = _ProgressionBadge(label: '▲ +$diffStr kg');
         } else if (currentWeight == previous.weightKg &&
             currentReps > previous.reps) {
           final diff = currentReps - previous.reps;
-          progressionBadge = _ProgressionBadge(
-            label: '▲ +$diff reps',
-            color: AppColors.success,
-          );
+          progressionBadge = _ProgressionBadge(label: '▲ +$diff reps');
         } else if (currentVolume > prevVolume) {
-          progressionBadge = const _ProgressionBadge(
-            label: '▲ +Volumen',
-            color: AppColors.success,
-          );
+          progressionBadge = const _ProgressionBadge(label: '▲ +Volumen');
         }
       }
     }
@@ -1664,7 +1655,6 @@ class _SetRowState extends ConsumerState<_SetRow> {
                       decimal: true,
                     ),
                     decoration: InputDecoration(
-                      labelText: 'kg',
                       fillColor: isDark ? t.surface : t.background,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 8,
@@ -1693,7 +1683,6 @@ class _SetRowState extends ConsumerState<_SetRow> {
                   ),
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
-                    labelText: 'reps',
                     hintText: hintLabel,
                     hintMaxLines: 1,
                     fillColor: isDark ? t.surface : t.background,
@@ -1909,26 +1898,29 @@ class _SetRowState extends ConsumerState<_SetRow> {
 }
 
 class _ProgressionBadge extends StatelessWidget {
-  const _ProgressionBadge({required this.label, required this.color});
+  const _ProgressionBadge({required this.label});
 
   final String label;
-  final Color color;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final foreground = isDark ? AppColors.primary : AppColors.primaryDark;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
+        color: foreground.withValues(alpha: isDark ? 0.14 : 0.09),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: foreground.withValues(alpha: 0.22)),
       ),
       child: Text(
         label,
-        style: TextStyle(
-          fontSize: 10,
+        style: theme.textTheme.labelMedium?.copyWith(
+          fontSize: 12,
           fontWeight: FontWeight.w800,
-          color: color,
+          color: foreground,
+          fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
     );
@@ -2733,15 +2725,12 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
         title: Text(tr.discardWorkoutConfirmTitle),
         content: Text(tr.discardWorkoutConfirmMsg),
         actions: [
-          TextButton(
+          FilledButton(
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text(tr.keepTraining),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.error,
-              foregroundColor: Colors.white,
-            ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(tr.discardWorkoutBtn),
           ),
@@ -2981,14 +2970,14 @@ class _ProgressionHintChip extends StatelessWidget {
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: AppDecorations.limePill(context, radius: 8),
+      decoration: AppDecorations.iconTile(context, radius: 8),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
             Icons.trending_up_rounded,
             size: 13,
-            color: AppDecorations.onLime(context),
+            color: AppDecorations.accentGreenInk(context),
           ),
           const SizedBox(width: 4),
           Text(
@@ -2996,7 +2985,7 @@ class _ProgressionHintChip extends StatelessWidget {
             style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w900,
-              color: AppDecorations.onLime(context),
+              color: AppDecorations.accentGreenInk(context),
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),

@@ -250,6 +250,20 @@ abstract final class AppDecorations {
     );
   }
 
+  /// Neutral icon holder for informational surfaces; lime stays reserved for
+  /// primary actions and selected states.
+  static BoxDecoration iconTile(
+    BuildContext context, {
+    double radius = AppRadius.md,
+  }) {
+    final t = tokens(context);
+    return BoxDecoration(
+      color: t.surfaceElevated,
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: t.border, width: 1),
+    );
+  }
+
   /// Highlighted lime pill / badge with high-contrast #0E0F12 ink.
   static BoxDecoration limePill(
     BuildContext context, {

@@ -239,7 +239,7 @@ Remo con barra | 4x8-10 | 2m
 
   group('RoutinesPage template modal & direct card actions', () {
     testWidgets(
-      'loads starter template into editor, saves, and shows direct Edit & Start buttons on routine card',
+      'loads starter template and keeps one primary action on the routine card',
       (tester) async {
         tester.view.physicalSize = const Size(1080, 2400);
         tester.view.devicePixelRatio = 2.0;
@@ -320,15 +320,18 @@ Remo con barra | 4x8-10 | 2m
         await tester.tap(find.text('Guardar rutina'));
         await tester.pumpAndSettle();
 
-        // Back on RoutinesPage with direct Edit & Start buttons on the routine card
+        // The card keeps Start as its only prominent action. Edit lives in detail.
         expect(find.byType(RoutinesPage), findsOneWidget);
         expect(find.text('Pierna Editada'), findsOneWidget);
-        expect(find.byTooltip('Editar rutina'), findsOneWidget);
+        expect(find.byTooltip('Editar rutina'), findsNothing);
         expect(find.text('Empezar entrenamiento'), findsOneWidget);
         expect(find.text('Plantillas'), findsOneWidget);
 
-        // The edit icon is the secondary action next to the Start action.
-        await tester.tap(find.byTooltip('Editar rutina'));
+        await tester.tap(find.text('Pierna Editada'));
+        await tester.pumpAndSettle();
+        expect(find.byType(RoutineDetailPage), findsOneWidget);
+        expect(find.byTooltip('Editar'), findsOneWidget);
+        await tester.tap(find.byTooltip('Editar'));
         await tester.pumpAndSettle();
         expect(find.byType(RoutineEditorPage), findsOneWidget);
         await tester.tap(find.byIcon(Icons.arrow_back));

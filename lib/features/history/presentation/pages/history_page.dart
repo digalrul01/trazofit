@@ -53,7 +53,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.tr.historyTitle.toUpperCase()),
+        title: Text(context.tr.historyTitle),
         actions: [
           IconButton(
             tooltip: context.tr.monthlyReportTitle,

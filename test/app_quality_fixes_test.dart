@@ -377,6 +377,10 @@ void main() {
           final setHeader = tester.widget<Text>(find.text('SET'));
           expect(setHeader.maxLines, 1);
           expect(setHeader.softWrap, isFalse);
+          expect(find.text('KG'), findsOneWidget);
+          expect(find.text('REPS'), findsOneWidget);
+          expect(find.text('kg'), findsNothing);
+          expect(find.text('reps'), findsNothing);
           await tester.tap(find.byKey(const ValueKey('toggle_set_s_zero')));
           await tester.pumpAndSettle();
           expect(

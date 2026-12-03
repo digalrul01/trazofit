@@ -169,7 +169,6 @@ void main() {
 
     // Displays water goal in Liters on ProfilePage
     expect(find.text('3,6 L'), findsOneWidget);
-
     // Tap calories MetricCard to open quick nutrition goal modal
     await tester.tap(find.text('2500 kcal'));
     await tester.pumpAndSettle();
@@ -189,6 +188,14 @@ void main() {
     expect(controller.lastUpdatedGoal!.calories, 2650);
     expect(controller.lastUpdatedGoal!.waterMl, 3800);
     expect(controller.lastUpdatedGoal!.isCustom, isTrue);
+
+    await tester.scrollUntilVisible(
+      find.text('Fuentes y atribuciones'),
+      500,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining('Open Food Facts'), findsOneWidget);
+    expect(find.textContaining('Gym visual'), findsOneWidget);
   });
 
   testWidgets(

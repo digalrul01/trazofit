@@ -46,7 +46,7 @@ class ProfilePage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.tr.profileTitle.toUpperCase()),
+        title: Text(context.tr.profileTitle),
         actions: [
           IconButton(
             tooltip: context.tr.editProfileTooltip,
@@ -311,6 +311,8 @@ class ProfilePage extends ConsumerWidget {
             const _BackupSection(),
             const SizedBox(height: AppSpacing.xl),
             const _CloudSyncSection(),
+            const SizedBox(height: AppSpacing.xl),
+            const _DataSourcesSection(),
           ],
         ),
       ),
@@ -359,6 +361,48 @@ class _SettingRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _DataSourcesSection extends StatelessWidget {
+  const _DataSourcesSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = context.tr;
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppSectionHeader(
+          title: tr.dataSourcesTitle,
+          subtitle: tr.dataSourcesSubtitle,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Container(
+          decoration: AppDecorations.primaryCard(context),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr.openFoodFactsAttribution,
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                const Divider(height: 1),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  tr.gymVisualAttribution,
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -899,7 +943,7 @@ class _BackupSection extends ConsumerWidget {
                   leading: Container(
                     width: 40,
                     height: 40,
-                    decoration: AppDecorations.limePill(context, radius: 10),
+                    decoration: AppDecorations.iconTile(context, radius: 10),
                     child: Icon(
                       Icons.download_rounded,
                       color: AppDecorations.onLime(context),
@@ -922,7 +966,7 @@ class _BackupSection extends ConsumerWidget {
                   leading: Container(
                     width: 40,
                     height: 40,
-                    decoration: AppDecorations.limePill(context, radius: 10),
+                    decoration: AppDecorations.iconTile(context, radius: 10),
                     child: Icon(
                       Icons.upload_rounded,
                       color: AppDecorations.onLime(context),
@@ -951,7 +995,7 @@ class _BackupSection extends ConsumerWidget {
                   leading: Container(
                     width: 40,
                     height: 40,
-                    decoration: AppDecorations.limePill(context, radius: 10),
+                    decoration: AppDecorations.iconTile(context, radius: 10),
                     child: Icon(
                       Icons.upload_file_rounded,
                       color: AppDecorations.onLime(context),
@@ -1168,7 +1212,7 @@ class _SupportGuideSection extends StatelessWidget {
                     Container(
                       width: 44,
                       height: 44,
-                      decoration: AppDecorations.limePill(context, radius: 12),
+                      decoration: AppDecorations.iconTile(context, radius: 12),
                       child: Icon(
                         Icons.menu_book_rounded,
                         color: AppDecorations.onLime(context),
@@ -1240,7 +1284,7 @@ class _AppearanceSection extends ConsumerWidget {
                     Container(
                       width: 44,
                       height: 44,
-                      decoration: AppDecorations.limePill(context, radius: 12),
+                      decoration: AppDecorations.iconTile(context, radius: 12),
                       child: Icon(
                         currentMode == ThemeMode.dark
                             ? Icons.dark_mode_rounded
@@ -1346,7 +1390,7 @@ class _LanguagePreferencesSection extends ConsumerWidget {
                     Container(
                       width: 44,
                       height: 44,
-                      decoration: AppDecorations.limePill(context, radius: 12),
+                      decoration: AppDecorations.iconTile(context, radius: 12),
                       child: Icon(
                         Icons.translate_rounded,
                         color: AppDecorations.onLime(context),
@@ -1439,7 +1483,7 @@ class _UnitsPreferencesSection extends ConsumerWidget {
                     Container(
                       width: 44,
                       height: 44,
-                      decoration: AppDecorations.limePill(
+                      decoration: AppDecorations.iconTile(
                         context,
                         radius: AppRadius.md,
                       ),
@@ -1517,7 +1561,7 @@ class _FoodQualitySection extends ConsumerWidget {
                     Container(
                       width: 44,
                       height: 44,
-                      decoration: AppDecorations.limePill(context, radius: 12),
+                      decoration: AppDecorations.iconTile(context, radius: 12),
                       child: Icon(
                         Icons.star_rate_rounded,
                         color: AppDecorations.onLime(context),
@@ -2032,7 +2076,7 @@ void _showHowNutritionCalculatedSheet(
   final theme = Theme.of(context);
   final isDark = AppDecorations.isDark(context);
   final sheetBg = isDark ? AppColors.darkSurface : AppColors.lightSurface;
-  final borderColor = isDark ? AppColors.darkBorder : AppColors.ink;
+  final borderColor = AppDecorations.tokens(context).border;
   final pctInt = (audit.calorieAdjustmentPct * 100).round();
   final pctText = pctInt == 0 ? '0%' : '${pctInt > 0 ? '+' : ''}$pctInt%';
 
@@ -2046,9 +2090,9 @@ void _showHowNutritionCalculatedSheet(
           color: sheetBg,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           border: Border(
-            top: BorderSide(color: borderColor, width: 2),
-            left: BorderSide(color: borderColor, width: 2),
-            right: BorderSide(color: borderColor, width: 2),
+            top: BorderSide(color: borderColor, width: 1),
+            left: BorderSide(color: borderColor, width: 1),
+            right: BorderSide(color: borderColor, width: 1),
           ),
         ),
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -2075,7 +2119,7 @@ void _showHowNutritionCalculatedSheet(
                     Container(
                       width: 34,
                       height: 34,
-                      decoration: AppDecorations.limePill(context, radius: 10),
+                      decoration: AppDecorations.iconTile(context, radius: 10),
                       alignment: Alignment.center,
                       child: Icon(
                         Icons.calculate_outlined,

@@ -313,6 +313,17 @@ void main() {
     expect(find.text('Series'), findsOneWidget);
     expect(find.text('Descartar entreno'), findsOneWidget);
 
+    await tester.tap(find.text('Descartar entreno'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, 'Seguir entrenando'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Descartar entreno'), findsOneWidget);
+    final keepButton = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Seguir entrenando'),
+    );
+    expect(keepButton.onPressed, isNotNull);
+    await tester.tap(find.text('Seguir entrenando'));
+    await tester.pumpAndSettle();
+
     // Edit workout title before saving
     await tester.enterText(
       find.widgetWithText(TextField, 'Título del entreno'),

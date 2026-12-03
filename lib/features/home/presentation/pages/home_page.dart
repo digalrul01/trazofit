@@ -93,7 +93,6 @@ class HomePage extends ConsumerWidget {
     final nextRoutine = state.routines.isNotEmpty ? state.routines.first : null;
     final todayTotals = controller.foodTotalsForDay(DateTime.now());
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     final sortedMetrics = [...state.bodyMetrics]
       ..removeWhere((m) => m.weightKg <= 0)
@@ -159,7 +158,6 @@ class HomePage extends ConsumerWidget {
               guidanceText: profile != null
                   ? tr.fitnessGoalGuidance(profile.goal)
                   : tr.defaultGuidance,
-              isDark: isDark,
             ),
             const SizedBox(height: AppSpacing.lg),
 
@@ -241,13 +239,11 @@ class _HomeHeader extends StatelessWidget {
     required this.displayName,
     required this.formattedDate,
     required this.guidanceText,
-    required this.isDark,
   });
 
   final String displayName;
   final String formattedDate;
   final String guidanceText;
-  final bool isDark;
 
   @override
   Widget build(BuildContext context) {
@@ -255,7 +251,28 @@ class _HomeHeader extends StatelessWidget {
 
     return Row(
       children: [
-        const PepeMark(size: 48),
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            const PepeMark(size: 48),
+            Positioned(
+              right: -3,
+              bottom: -2,
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surface,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppDecorations.tokens(context).border,
+                    width: 1,
+                  ),
+                ),
+                child: const TrazoMark(size: 16),
+              ),
+            ),
+          ],
+        ),
         const SizedBox(width: AppSpacing.md),
         Expanded(
           child: Column(
@@ -280,9 +297,10 @@ class _HomeHeader extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: AppColors.primary,
                       shape: BoxShape.circle,
-                      border: isDark
-                          ? null
-                          : Border.all(color: AppColors.ink, width: 1.2),
+                      border: Border.all(
+                        color: AppDecorations.tokens(context).border,
+                        width: 1,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 6),

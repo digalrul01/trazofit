@@ -58,7 +58,6 @@ class _AppShellState extends ConsumerState<AppShell>
     final activeSession = ref.watch(trazofitControllerProvider).activeSession;
     final tr = ref.watch(appTranslationsProvider);
     final tokens = AppDecorations.tokens(context);
-    final isDark = AppDecorations.isDark(context);
 
     final navItems = [
       _NavItem(
@@ -122,9 +121,9 @@ class _AppShellState extends ConsumerState<AppShell>
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.36 : 0.08),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8),
+                      color: Colors.black.withValues(alpha: 0.06),
+                      blurRadius: 12,
+                      offset: const Offset(0, 3),
                     ),
                   ],
                 ),
@@ -241,6 +240,7 @@ class _ActiveWorkoutMiniBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = AppDecorations.tokens(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
@@ -249,7 +249,11 @@ class _ActiveWorkoutMiniBar extends StatelessWidget {
         AppSpacing.xs,
       ),
       child: Material(
-        color: AppColors.ink,
+        color: tokens.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          side: BorderSide(color: tokens.border, width: 1),
+        ),
         borderRadius: BorderRadius.circular(AppRadius.card),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.card),
@@ -267,8 +271,8 @@ class _ActiveWorkoutMiniBar extends StatelessWidget {
                     children: [
                       Text(
                         routineName,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: tokens.textPrimary,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -276,7 +280,7 @@ class _ActiveWorkoutMiniBar extends StatelessWidget {
                       Text(
                         '$elapsedLabel · ${(progress * 100).round()}% completado',
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.72),
+                          color: tokens.textSecondary,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -286,15 +290,15 @@ class _ActiveWorkoutMiniBar extends StatelessWidget {
                         child: LinearProgressIndicator(
                           minHeight: 6,
                           value: progress,
-                          backgroundColor: Colors.white.withValues(alpha: 0.14),
-                          color: AppColors.primary,
+                          backgroundColor: AppDecorations.progressTrack(context),
+                          color: AppDecorations.accentGreenInk(context),
                         ),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                const Icon(Icons.open_in_new_rounded, color: Colors.white),
+                Icon(Icons.open_in_new_rounded, color: tokens.textSecondary),
               ],
             ),
           ),

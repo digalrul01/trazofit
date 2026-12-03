@@ -108,7 +108,14 @@ class _SplashPageState extends ConsumerState<SplashPage>
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const PepeMark(size: 92),
+                        const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            PepeMark(size: 92),
+                            SizedBox(width: 14),
+                            TrazoMark(size: 44),
+                          ],
+                        ),
                         const SizedBox(height: 20),
                         Text(
                           'TRAZOFIT',
@@ -136,7 +143,14 @@ class _SplashPageState extends ConsumerState<SplashPage>
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const PepeMark(size: 92),
+                            const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                PepeMark(size: 92),
+                                SizedBox(width: 14),
+                                TrazoMark(size: 44),
+                              ],
+                            ),
                             const SizedBox(height: 20),
                             Text(
                               'TRAZOFIT',
