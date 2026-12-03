@@ -196,9 +196,9 @@ class AppTranslations {
   String get waterOfGoal => isEnglish ? 'of' : 'de';
   String get waterGoalReached =>
       isEnglish ? 'Goal reached!' : '¡Objetivo alcanzado!';
-  String get add250ml => '+0.25 L';
-  String get add500ml => '+0.5 L';
-  String get sub250ml => '-0.25 L';
+  String get add250ml => isEnglish ? '+0.25 L' : '+0,25 L';
+  String get add500ml => isEnglish ? '+0.5 L' : '+0,5 L';
+  String get sub250ml => isEnglish ? '-0.25 L' : '-0,25 L';
   String get oneGlass => isEnglish ? '1 glass' : '1 vaso';
 
   // ==========================================
@@ -694,8 +694,8 @@ class AppTranslations {
 
   // --- Ingredient Modal ---
   String get searchOpenFoodFactsHint => isEnglish
-      ? 'Search Open Food Facts...'
-      : 'Buscar en Open Food Facts...';
+      ? 'Search Open Food Facts'
+      : 'Buscar en Open Food Facts';
   String get scanBarcodeTooltip =>
       isEnglish ? 'Scan barcode' : 'Escanear código de barras';
   String get macrosPer100g =>
@@ -813,8 +813,8 @@ class AppTranslations {
       isEnglish ? 'Load & edit' : 'Cargar y editar';
   String get addTemplateNow => isEnglish ? 'Add' : 'Añadir';
   String get importBlockHelper => isEnglish
-      ? 'Optional title on line 1, then one exercise per line: Exercise | SetsxReps | Rest'
-      : 'Título opcional en la 1.ª línea y un ejercicio por línea: Ejercicio | SeriesxReps | Descanso';
+      ? 'Optional title on line 1, then one exercise per line: Exercise | Sets×Reps | Rest'
+      : 'Título opcional en la 1.ª línea y un ejercicio por línea: Ejercicio | Series×Reps | Descanso';
   String get importBlockHint => isEnglish
       ? 'Upper Strength\nBarbell bench press | 4x6-8 | 150s\nBarbell bent over row | 4x8 | 120s'
       : 'Torso Fuerza\nPress de banca con barra | 4x6-8 | 150s\nRemo con barra | 4x8 | 120s';
@@ -846,8 +846,8 @@ class AppTranslations {
   String get unstimulatedMusclesThisWeek =>
       isEnglish ? 'No stimulus (7d)' : 'Sin estímulo (7d)';
   String effectiveSetsCountLabel(int count) => isEnglish
-      ? '$count ${count == 1 ? 'set' : 'sets'}'
-      : '$count ${count == 1 ? 'serie' : 'series'}';
+      ? '$count ${count == 1 ? 'effective set' : 'effective sets'}'
+      : '$count ${count == 1 ? 'serie efectiva' : 'series efectivas'}';
   String muscleGroupLocalized(MuscleGroup group) {
     return switch (group) {
       MuscleGroup.chest => isEnglish ? 'Chest' : 'Pectorales',
@@ -940,20 +940,20 @@ class AppTranslations {
       ? 'How are PRs (weight, estimated 1RM and volume) calculated?'
       : '¿Cómo se calculan los PRs (peso, 1RM estimado y volumen)?';
   String get faqA1Advanced => isEnglish
-      ? 'Only completed working sets count. Heaviest weight tracks top load, estimated 1RM uses the Epley formula w * (1 + reps/30), set volume measures kg * reps, and session volume sums the whole exercise.'
+      ? 'Only completed working sets count. Heaviest weight tracks top load, estimated 1RM uses the Epley formula w × (1 + reps/30), set volume measures kg × reps, and session volume sums the whole exercise.'
       : 'Solo cuentan series efectivas completadas. Mayor peso registra la carga máxima, 1RM estimado usa Epley w × (1 + reps/30), mejor volumen de serie mide kg × reps y el de sesión suma todo el ejercicio.';
   String get faqQ2Advanced => isEnglish
       ? 'When do load/rep progression suggestions appear?'
       : '¿Cómo funciona la progresión de cargas y rangos de reps?';
   String get faqA2Advanced => isEnglish
       ? 'If every working set in your previous completed session reached the upper limit of your rep range, TrazoFit suggests +2.5 kg on barbells/machines or +1 rep on bodyweight and light dumbbells. You can adjust the target rep range live mid-workout.'
-      : 'Si en la sesión anterior completaste el límite superior del rango en todas las series efectivas, TrazoFit sugiere +2.5 kg en barra/máquina o +1 rep en peso corporal o mancuerna ligera. Puedes ajustar el rango en directo.';
+      : 'Si en la sesión anterior completaste el límite superior del rango en todas las series efectivas, TrazoFit sugiere +2,5 kg en barra/máquina o +1 rep en peso corporal o mancuerna ligera. Puedes ajustar el rango en directo.';
   String get faqQ3Advanced => isEnglish
       ? 'How does the 7-day muscle heatmap score volume?'
       : '¿Cómo interpreta el mapa de calor muscular los últimos 7 días?';
   String get faqA3Advanced => isEnglish
       ? 'Each completed effective set adds 1.0 point to primary target muscles and 0.5 points to secondary muscles over the trailing 7 days: < 4 eq. sets (Low), 4–9 (Medium), ≥ 10 (High).'
-      : 'Cada serie efectiva completada en los últimos 7 días suma 1.0 punto al músculo principal y 0.5 a los secundarios: < 4 series eq. (Baja), 4–9 (Media) y ≥ 10 (Alta).';
+      : 'Cada serie efectiva completada en los últimos 7 días suma 1,0 punto al músculo principal y 0,5 a los secundarios: < 4 series eq. (Baja), 4–9 (Media) y ≥ 10 (Alta).';
 
   String get faqProfileBusyTitle =>
       isEnglish ? 'Short on time' : 'Poco tiempo';
@@ -1259,18 +1259,18 @@ class AppTranslations {
     return isEnglish ? en[idx] : es[idx];
   }
 
-  // --- Interactive 3D Viewer Prototype ---
-  String get viewer3dBadge => isEnglish ? '3D Prototype' : 'Prototipo 3D';
+  // --- Interactive 3D Viewer ---
+  String get viewer3dBadge => isEnglish ? '3D View' : 'Vista 3D';
   String get open3dViewerAction =>
       isEnglish ? 'View in 3D (Pepe 360°)' : 'Ver en 3D (Pepe 360º)';
   String get viewer3dTitle =>
       isEnglish ? '3D Form Viewer' : 'Visor 3D de técnica';
   String get viewer3dUnavailableTitle => isEnglish
-      ? '3D model not available yet'
-      : 'Modelo 3D aún no disponible';
+      ? '3D view coming soon'
+      : 'Vista 3D en preparación';
   String get viewer3dUnavailableBody => isEnglish
-      ? 'This interactive 3D prototype is currently available for Barbell Bench Press, Incline Barbell Bench Press and Barbell Squat.'
-      : 'Esta prueba interactiva en 3D está disponible por ahora en Press de banca con barra, Press inclinado con barra y Sentadilla con barra.';
+      ? 'Interactive 3D form is currently available for Barbell Bench Press, Incline Barbell Bench Press and Barbell Squat.'
+      : 'La vista interactiva en 3D está disponible por ahora en Press de banca con barra, Press inclinado con barra y Sentadilla con barra.';
   String get viewer3dHint => isEnglish
       ? 'Drag to rotate 360° · Pinch to zoom'
       : 'Arrastra para rotar 360º · Pellizca para zoom';
@@ -1287,16 +1287,31 @@ class AppTranslations {
   String get viewer3dGripCueTitle =>
       isEnglish ? 'Posture & Grip Focus' : 'Postura y agarre';
   String get viewer3dFlatBenchCue => isEnglish
-      ? 'Flat bench (0°), retracted scapulae, pronated grip just outside shoulder width (lime rings) and forearms vertical under the bar.'
-      : 'Banco plano (0º), escápulas retraídas, agarre prono algo más ancho que los hombros (aros lima) y antebrazos verticales bajo la barra.';
+      ? 'Flat bench (0°), retracted scapulae, pronated grip just outside shoulder width (grip markers) and forearms vertical under the bar.'
+      : 'Banco plano (0º), escápulas retraídas, agarre prono algo más ancho que los hombros (marcas de agarre) y antebrazos verticales bajo la barra.';
   String get viewer3dInclineCue => isEnglish
-      ? 'Bench set to ~36°, pronated grip just outside shoulder width (lime rings), elbows tucked ~45° and bar path to upper chest.'
-      : 'Banco a ~36º, agarre prono algo más ancho que los hombros (aros lima), codos recogidos a ~45º y barra hacia la parte alta del pecho.';
+      ? 'Bench set to ~36°, pronated grip just outside shoulder width (grip markers), elbows tucked ~45° and bar path to upper chest.'
+      : 'Banco a ~36º, agarre prono algo más ancho que los hombros (marcas de agarre), codos recogidos a ~45º y barra hacia la parte alta del pecho.';
   String get viewer3dSquatCue => isEnglish
-      ? 'Bar rests across upper traps with firm close grip beside shoulders (lime rings), braced torso and vertical bar path over midfoot.'
-      : 'Barra sobre trapecios con agarre firme junto a los hombros (aros lima), torso compacto y trayectoria vertical sobre el mediopié.';
+      ? 'Bar rests across upper traps with firm close grip beside shoulders (grip markers), braced torso and vertical bar path over midfoot.'
+      : 'Barra sobre trapecios con agarre firme junto a los hombros (marcas de agarre), torso compacto y trayectoria vertical sobre el mediopié.';
   String get backToExerciseAction =>
       isEnglish ? 'Back to exercise' : 'Volver al ejercicio';
+
+  // --- Workout Set Validation, Counters & PR Labels ---
+  String get enterValidRepsError => isEnglish
+      ? 'Enter valid reps (> 0) before completing the set.'
+      : 'Introduce repeticiones válidas (> 0) antes de completar la serie.';
+  String enterValidRepsWithTargetError(String targetLabel) => isEnglish
+      ? 'Enter reps (> 0) before completing. Target: $targetLabel'
+      : 'Introduce repeticiones (> 0) antes de completar. Objetivo: $targetLabel';
+  String useTargetRepsAction(int reps) =>
+      isEnglish ? 'Use $reps reps' : 'Usar $reps reps';
+  String get effectiveSetsHeroLabel => isEnglish ? 'Effective' : 'Efectivas';
+  String get warmupShortHeroLabel => isEnglish ? 'Warmup' : 'Calentam.';
+  String get doneSetsHeroLabel => isEnglish ? 'Done' : 'Completadas';
+  String get setVolumeShortLabel =>
+      isEnglish ? 'Set volume' : 'Volumen de serie';
 
   String foodScoringModeName(FoodScoringMode mode) => switch (mode) {
         FoodScoringMode.normal => foodQualityModeNormal,

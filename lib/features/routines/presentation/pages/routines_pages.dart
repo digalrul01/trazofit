@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/formatting/app_number_format.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../shared/widgets/app_components.dart';
@@ -641,8 +642,8 @@ class RoutineDetailPage extends ConsumerWidget {
             AppSectionHeader(
               title: tr.isEnglish ? 'Exercises' : 'Ejercicios',
               subtitle: tr.isEnglish
-                  ? '${items.length} blocks · ${routine.totalSets} sets'
-                  : '${items.length} bloques · ${routine.totalSets} series',
+                  ? '${items.length} exercises · ${routine.totalSets} sets'
+                  : '${items.length} ejercicios · ${routine.totalSets} series',
             ),
             const SizedBox(height: AppSpacing.md),
             ...items.map((item) {
@@ -749,11 +750,15 @@ class _RoutineExerciseCard extends StatelessWidget {
                       size: 20,
                     ),
                     const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      'Temporizador de descanso: ${_formatRest(item.restSeconds)}',
-                      style: TextStyle(
-                        color: AppDecorations.accentInk(context),
-                        fontWeight: FontWeight.w800,
+                    Expanded(
+                      child: Text(
+                        'Temporizador de descanso: ${_formatRest(item.restSeconds)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppDecorations.accentInk(context),
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ],
@@ -772,9 +777,9 @@ class _RoutineExerciseCard extends StatelessWidget {
                       if (last != null)
                         Expanded(
                           child: _MiniStat(
-                            label: 'Última',
+                            label: language == 'en' ? 'Last' : 'Última',
                             value:
-                                '${last!.weightKg.toStringAsFixed(1)} kg x ${last!.reps}',
+                                '${formatWeightKg(last!.weightKg, isEnglish: language == 'en', trimWhole: false)} × ${last!.reps}',
                           ),
                         ),
                       if (last != null && pr != null)
@@ -783,7 +788,8 @@ class _RoutineExerciseCard extends StatelessWidget {
                         Expanded(
                           child: _MiniStat(
                             label: 'PR',
-                            value: '${pr!.volume.round()} kg',
+                            value:
+                                '${formatWeightKg(pr!.weightKg, isEnglish: language == 'en')} × ${pr!.reps}',
                           ),
                         ),
                     ],

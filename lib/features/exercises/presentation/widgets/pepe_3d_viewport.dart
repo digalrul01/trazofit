@@ -44,105 +44,104 @@ class _Pepe3dViewportState extends State<Pepe3dViewport> {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
-        child: Stack(
+        child: Column(
           children: [
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onScaleStart: (_) {
-                  _zoomAtScaleStart = widget.camera.zoom;
-                },
-                onScaleUpdate: (details) {
-                  final nextYaw =
-                      widget.camera.yaw + details.focalPointDelta.dx * 0.012;
-                  final nextPitch = (widget.camera.pitch +
-                          details.focalPointDelta.dy * 0.010)
-                      .clamp(-0.20, 1.25);
-                  final nextZoom = details.pointerCount >= 2
-                      ? (_zoomAtScaleStart * details.scale).clamp(0.70, 2.60)
-                      : widget.camera.zoom;
-                  widget.onCameraChanged(
-                    widget.camera.copyWith(
-                      yaw: nextYaw,
-                      pitch: nextPitch,
-                      zoom: nextZoom,
-                      clearPreset: true,
-                    ),
-                  );
-                },
-                child: CustomPaint(
-                  key: const ValueKey('pepe_3d_canvas'),
-                  painter: _Pepe3dScenePainter(
-                    snapshot: widget.snapshot,
-                    camera: widget.camera,
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 10,
-              left: 10,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF7F4EB),
-                  borderRadius: BorderRadius.circular(999),
-                  border:
-                      Border.all(color: const Color(0xFF424242), width: 1.5),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.threesixty_rounded,
-                      size: 15,
-                      color: Color(0xFF0D0D0D),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      '${widget.camera.yawDegrees}° · ${widget.camera.zoom.toStringAsFixed(1)}×',
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF0D0D0D),
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: 10,
-              left: 12,
-              right: 12,
-              child: IgnorePointer(
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.92),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: const Color(0xFF424242),
-                        width: 1.2,
-                      ),
-                    ),
-                    child: Text(
-                      widget.hintLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF0D0D0D),
+            Expanded(
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onScaleStart: (_) {
+                        _zoomAtScaleStart = widget.camera.zoom;
+                      },
+                      onScaleUpdate: (details) {
+                        final nextYaw = widget.camera.yaw +
+                            details.focalPointDelta.dx * 0.012;
+                        final nextPitch = (widget.camera.pitch +
+                                details.focalPointDelta.dy * 0.010)
+                            .clamp(-0.20, 1.25);
+                        final nextZoom = details.pointerCount >= 2
+                            ? (_zoomAtScaleStart * details.scale)
+                                .clamp(0.70, 2.60)
+                            : widget.camera.zoom;
+                        widget.onCameraChanged(
+                          widget.camera.copyWith(
+                            yaw: nextYaw,
+                            pitch: nextPitch,
+                            zoom: nextZoom,
+                            clearPreset: true,
+                          ),
+                        );
+                      },
+                      child: CustomPaint(
+                        key: const ValueKey('pepe_3d_canvas'),
+                        painter: _Pepe3dScenePainter(
+                          snapshot: widget.snapshot,
+                          camera: widget.camera,
+                        ),
                       ),
                     ),
                   ),
+                  Positioned(
+                    top: 10,
+                    left: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF7F4EB),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: const Color(0xFF424242),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.threesixty_rounded,
+                            size: 15,
+                            color: Color(0xFF0D0D0D),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            '${widget.camera.yawDegrees}° · ${widget.camera.zoom.toStringAsFixed(1)}×',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF0D0D0D),
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: const BoxDecoration(
+                color: Color(0xFFF7F4EB),
+                border: Border(
+                  top: BorderSide(color: Color(0xFF424242), width: 1.2),
+                ),
+              ),
+              child: Text(
+                widget.hintLabel,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF0D0D0D),
                 ),
               ),
             ),

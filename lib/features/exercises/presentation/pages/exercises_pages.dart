@@ -53,60 +53,101 @@ class _ExercisesPageState extends ConsumerState<ExercisesPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Ejercicios')),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          children: [
-            TextField(
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                labelText: 'Buscar ejercicio',
+        child: CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.lg,
+                0,
               ),
-              onChanged: (value) => setState(() => _query = value),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: AppSpacing.sm),
-                    child: ChoiceChip(
-                      label: const Text('Todos'),
-                      selected: _group == null,
-                      onSelected: (_) => setState(() => _group = null),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.search),
+                        labelText: context.tr.isEnglish
+                            ? 'Search exercise'
+                            : 'Buscar ejercicio',
+                      ),
+                      onChanged: (value) => setState(() => _query = value),
                     ),
-                  ),
-                  ...groups.map(
-                    (group) => Padding(
-                      padding: const EdgeInsets.only(right: AppSpacing.sm),
-                      child: ChoiceChip(
-                        label: Text(group.label),
-                        selected: _group == group,
-                        onSelected: (_) => setState(() => _group = group),
+                    const SizedBox(height: AppSpacing.md),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(right: AppSpacing.sm),
+                            child: ChoiceChip(
+                              label: Text(
+                                context.tr.isEnglish ? 'All' : 'Todos',
+                              ),
+                              selected: _group == null,
+                              onSelected: (_) => setState(() => _group = null),
+                            ),
+                          ),
+                          ...groups.map(
+                            (group) => Padding(
+                              padding:
+                                  const EdgeInsets.only(right: AppSpacing.sm),
+                              child: ChoiceChip(
+                                label: Text(group.label),
+                                selected: _group == group,
+                                onSelected: (_) =>
+                                    setState(() => _group = group),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: AppSpacing.lg),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: AppSpacing.lg),
             if (exercises.isEmpty)
-              const EmptyState(
-                title: 'Sin resultados',
-                message: 'Prueba otro grupo muscular o cambia la búsqueda.',
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                sliver: SliverToBoxAdapter(
+                  child: EmptyState(
+                    title: context.tr.isEnglish
+                        ? 'No results'
+                        : 'Sin resultados',
+                    message: context.tr.isEnglish
+                        ? 'Try another muscle group or change your search.'
+                        : 'Prueba otro grupo muscular o cambia la búsqueda.',
+                  ),
+                ),
               )
             else
-              ...exercises.map(
-                (exercise) => Card(
-                  child: ListTile(
-                    onTap: () => context.push('/exercises/${exercise.id}'),
-                    leading: _ExerciseThumb(exercise: exercise),
-                    title: Text(exercise.nameForLanguage(language)),
-                    subtitle: Text(
-                      '${exercise.muscleGroup.label} · ${exercise.equipment}',
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                  ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  0,
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                ),
+                sliver: SliverList.builder(
+                  itemCount: exercises.length,
+                  itemBuilder: (context, index) {
+                    final exercise = exercises[index];
+                    return Card(
+                      child: ListTile(
+                        onTap: () => context.push('/exercises/${exercise.id}'),
+                        leading: _ExerciseThumb(exercise: exercise),
+                        title: Text(exercise.nameForLanguage(language)),
+                        subtitle: Text(
+                          '${exercise.muscleGroup.label} · ${exercise.equipment}',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                      ),
+                    );
+                  },
                 ),
               ),
           ],
@@ -174,9 +215,9 @@ class ExerciseDetailPage extends ConsumerWidget {
             preferredSize: const Size.fromHeight(60),
             child: Container(
               margin: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
+                AppSpacing.md,
                 10,
-                AppSpacing.lg,
+                AppSpacing.md,
                 6,
               ),
               decoration: AppDecorations.subtleBox(
@@ -194,17 +235,45 @@ class ExerciseDetailPage extends ConsumerWidget {
                   ),
                 ),
                 indicatorSize: TabBarIndicatorSize.tab,
+                labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                 labelColor: AppColors.ink,
                 unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
                 labelStyle: const TextStyle(
                   fontWeight: FontWeight.w800,
-                  fontSize: 13,
+                  fontSize: 12.5,
                 ),
                 dividerColor: Colors.transparent,
                 tabs: [
-                  Tab(text: tr.exerciseTabSummary),
-                  Tab(text: tr.exerciseTabHistory),
-                  Tab(text: tr.exerciseTabInstructions),
+                  Tab(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        tr.exerciseTabSummary,
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
+                    ),
+                  ),
+                  Tab(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        tr.exerciseTabHistory,
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
+                    ),
+                  ),
+                  Tab(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        tr.exerciseTabInstructions,
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -256,6 +325,8 @@ class _ExerciseSummaryTab extends StatelessWidget {
         .where((m) => m.trim().isNotEmpty && !primaryMuscles.contains(m))
         .toList();
 
+    final tags = _buildUniqueExerciseTags(exercise);
+
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
@@ -265,12 +336,7 @@ class _ExerciseSummaryTab extends StatelessWidget {
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.sm,
           children: [
-            Chip(label: Text(exercise.muscleGroup.label)),
-            Chip(label: Text(exercise.type.label)),
-            if (exercise.equipment.trim().isNotEmpty)
-              Chip(label: Text(exercise.equipment)),
-            if (exercise.bodyPart.trim().isNotEmpty)
-              Chip(label: Text(_bodyPartLabel(exercise.bodyPart))),
+            for (final tag in tags) Chip(label: Text(tag)),
           ],
         ),
         const SizedBox(height: AppSpacing.md),
@@ -343,10 +409,13 @@ class _ExerciseSummaryTab extends StatelessWidget {
                       .toList(),
                 ),
               ],
-              if (exercise.description.trim().isNotEmpty) ...[
+              if (exercise
+                  .descriptionForLanguage(tr.language.code)
+                  .trim()
+                  .isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.md),
                 Text(
-                  exercise.description,
+                  exercise.descriptionForLanguage(tr.language.code),
                   style: theme.textTheme.bodyMedium,
                 ),
               ],
@@ -412,7 +481,7 @@ class _ExerciseSummaryTab extends StatelessWidget {
                     child: _PrMetricTile(
                       label: tr.prMaxWeight,
                       value: records.maxWeightKg > 0
-                          ? '${_formatKg(records.maxWeightKg)} kg'
+                          ? '${_formatKg(records.maxWeightKg, isEnglish: tr.isEnglish)} kg'
                           : '—',
                       subtitle: records.maxWeightReps > 0
                           ? '× ${records.maxWeightReps} reps'
@@ -424,7 +493,7 @@ class _ExerciseSummaryTab extends StatelessWidget {
                     child: _PrMetricTile(
                       label: tr.prEstimated1Rm,
                       value: records.bestEstimated1RmKg > 0
-                          ? '${_formatKg(records.bestEstimated1RmKg)} kg'
+                          ? '${_formatKg(records.bestEstimated1RmKg, isEnglish: tr.isEnglish)} kg'
                           : '—',
                       subtitle: records.bestEstimated1RmKg > 0 ? 'Epley' : null,
                     ),
@@ -763,10 +832,11 @@ class _ExerciseInstructionsTab extends StatelessWidget {
   }
 }
 
-String _formatKg(double weight) {
-  return weight % 1 == 0
+String _formatKg(double weight, {bool isEnglish = false}) {
+  final raw = weight % 1 == 0
       ? weight.toStringAsFixed(0)
       : weight.toStringAsFixed(1);
+  return isEnglish ? raw : raw.replaceAll('.', ',');
 }
 
 class _ExerciseThumb extends StatelessWidget {
@@ -828,8 +898,8 @@ class _ExerciseMedia extends StatelessWidget {
                   ),
             ),
           ],
-          const SizedBox(height: AppSpacing.sm),
-          if (prototype3d != null)
+          if (prototype3d != null) ...[
+            const SizedBox(height: AppSpacing.sm),
             SizedBox(
               width: double.infinity,
               child: FilledButton(
@@ -864,44 +934,8 @@ class _ExerciseMedia extends StatelessWidget {
                   ),
                 ),
               ),
-            )
-          else
-            Container(
-              key: const ValueKey('unavailable_3d_banner'),
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF7F4EB),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFF424242), width: 1.2),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.view_in_ar_outlined,
-                    size: 16,
-                    color: Color(0xFF0D0D0D),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        tr.viewer3dUnavailableTitle,
-                        maxLines: 1,
-                        softWrap: false,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF0D0D0D),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
             ),
+          ],
         ],
       ),
     );
@@ -926,6 +960,40 @@ class _Bullet extends StatelessWidget {
       ),
     );
   }
+}
+
+List<String> _buildUniqueExerciseTags(Exercise exercise) {
+  final result = <String>[];
+  final seen = <String>{};
+
+  String norm(String s) => s.trim().toLowerCase();
+
+  void addIfUnique(String raw, {Set<String> redundantWith = const {}}) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return;
+    final key = norm(trimmed);
+    if (seen.contains(key)) return;
+    for (final alt in redundantWith) {
+      if (seen.contains(alt)) return;
+    }
+    seen.add(key);
+    result.add(trimmed);
+  }
+
+  addIfUnique(exercise.muscleGroup.label);
+  addIfUnique(exercise.type.label);
+  addIfUnique(exercise.equipment);
+
+  if (exercise.bodyPart.trim().isNotEmpty) {
+    final bp = _bodyPartLabel(exercise.bodyPart);
+    final bpNorm = norm(bp);
+    final redundant = <String>{};
+    if (bpNorm == 'pecho') redundant.add('pectorales');
+    if (bpNorm == 'core') redundant.add('abdomen');
+    if (bpNorm == 'brazos') redundant.addAll(['bíceps', 'tríceps']);
+    addIfUnique(bp, redundantWith: redundant);
+  }
+  return result;
 }
 
 String _bodyPartLabel(String bodyPart) {

@@ -73,7 +73,10 @@ ExercisePersonalRecords calculateExercisePersonalRecords(
     final workingSets = session.sets
         .where(
           (set) =>
-              set.exerciseId == exerciseId && set.completed && !set.isWarmup,
+              set.exerciseId == exerciseId &&
+              set.completed &&
+              !set.isWarmup &&
+              set.reps > 0,
         )
         .toList();
     if (workingSets.isEmpty) continue;

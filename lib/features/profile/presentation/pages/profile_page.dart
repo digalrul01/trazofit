@@ -164,7 +164,10 @@ class ProfilePage extends ConsumerWidget {
             const SizedBox(height: AppSpacing.sm),
             MetricCard(
               title: context.tr.recommendedWater,
-              value: formatWaterLiters(nutritionGoal.waterMl),
+              value: formatWaterLiters(
+                nutritionGoal.waterMl,
+                isEnglish: context.tr.isEnglish,
+              ),
               icon: Icons.water_drop_outlined,
               showEditIcon: true,
               onTap: () => showQuickNutritionGoalSheet(context, ref),
@@ -1123,8 +1126,8 @@ class _AppearanceSection extends ConsumerWidget {
         AppSectionHeader(
           title: isEnglish ? 'Appearance' : 'Apariencia',
           subtitle: isEnglish
-              ? 'Choose between Neobrutalist Light or Dark theme.'
-              : 'Elige entre el tema Claro Neobrutalista o el Modo Oscuro.',
+              ? 'Choose Light, Dark, or System appearance.'
+              : 'Elige entre modo Claro, Oscuro o Sistema.',
         ),
         const SizedBox(height: AppSpacing.md),
         Container(
@@ -1162,8 +1165,8 @@ class _AppearanceSection extends ConsumerWidget {
                           const SizedBox(height: 2),
                           Text(
                             isEnglish
-                                ? 'Changes the entire interface immediately.'
-                                : 'Actualiza los colores de toda la interfaz al instante.',
+                                ? 'Updates the app appearance immediately.'
+                                : 'Actualiza el aspecto de la interfaz al instante.',
                             style: TextStyle(
                               fontSize: 12,
                               color: secondaryColor,

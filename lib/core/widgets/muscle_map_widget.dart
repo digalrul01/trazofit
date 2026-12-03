@@ -881,24 +881,30 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
         if (widget.showLegend) ...[
           const SizedBox(height: 8),
           Wrap(
-            spacing: 14,
-            runSpacing: 4,
+            spacing: 12,
+            runSpacing: 6,
             alignment: WrapAlignment.center,
             children: isHeatmap
                 ? [
                     _LegendDot(
                       color: heatLowColor,
                       label: tr.muscleHeatLow,
+                      detailLabel: '<4',
+                      intensityBars: 1,
                       isDark: isDark,
                     ),
                     _LegendDot(
                       color: heatMediumColor,
                       label: tr.muscleHeatMedium,
+                      detailLabel: '4–9',
+                      intensityBars: 2,
                       isDark: isDark,
                     ),
                     _LegendDot(
                       color: AppColors.primary,
                       label: tr.muscleHeatHigh,
+                      detailLabel: '≥10',
+                      intensityBars: 3,
                       isDark: isDark,
                     ),
                   ]
@@ -906,11 +912,15 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
                     _LegendDot(
                       color: AppColors.primary,
                       label: tr.muscleLegendPrimary,
+                      detailLabel: '100%',
+                      isPrimaryRole: true,
                       isDark: isDark,
                     ),
                     _LegendDot(
                       color: secondaryColor,
                       label: tr.muscleLegendSecondary,
+                      detailLabel: '50%',
+                      isPrimaryRole: false,
                       isDark: isDark,
                     ),
                   ],
@@ -925,41 +935,110 @@ class _LegendDot extends StatelessWidget {
   const _LegendDot({
     required this.color,
     required this.label,
+    required this.detailLabel,
     required this.isDark,
+    this.intensityBars,
+    this.isPrimaryRole,
   });
 
   final Color color;
   final String label;
+  final String detailLabel;
   final bool isDark;
+  final int? intensityBars;
+  final bool? isPrimaryRole;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 11,
-          height: 11,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: isDark ? AppColors.darkHardShadow : AppColors.ink,
-              width: 1.2,
+    final outlineColor = isDark ? AppColors.darkHardShadow : AppColors.ink;
+    return Semantics(
+      label: '$label ($detailLabel)',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (intensityBars != null) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (var bar = 1; bar <= 3; bar++)
+                  Container(
+                    width: 4,
+                    height: 5.0 + (bar * 2.5),
+                    margin: const EdgeInsets.only(right: 1.5),
+                    decoration: BoxDecoration(
+                      color: bar <= intensityBars!
+                          ? color
+                          : theme.colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(1.5),
+                      border: Border.all(
+                        color: bar <= intensityBars!
+                            ? outlineColor
+                            : theme.colorScheme.outlineVariant,
+                        width: 0.8,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(width: 4),
+          ] else ...[
+            Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(
+                color: isPrimaryRole == false ? color.withValues(alpha: 0.7) : color,
+                shape: isPrimaryRole == true ? BoxShape.rectangle : BoxShape.circle,
+                borderRadius:
+                    isPrimaryRole == true ? BorderRadius.circular(3) : null,
+                border: Border.all(
+                  color: outlineColor,
+                  width: isPrimaryRole == true ? 1.5 : 1.2,
+                ),
+              ),
+              child: isPrimaryRole == false
+                  ? Center(
+                      child: Container(
+                        width: 4,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: outlineColor,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    )
+                  : null,
+            ),
+            const SizedBox(width: 5),
+          ],
+          Text(
+            label,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: theme.colorScheme.onSurface,
             ),
           ),
-        ),
-        const SizedBox(width: 5),
-        Text(
-          label,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: theme.colorScheme.onSurfaceVariant,
+          const SizedBox(width: 3),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest
+                  .withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: Text(
+              detailLabel,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w700,
+                color: theme.colorScheme.onSurfaceVariant,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

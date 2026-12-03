@@ -409,7 +409,7 @@ void main() {
     // Swipe to Slide 3: Breakdown
     await tester.drag(find.byType(PageView), const Offset(-450, 0));
     await tester.pumpAndSettle();
-    expect(find.textContaining('1x '), findsWidgets);
+    expect(find.textContaining('1× '), findsWidgets);
 
     // Swipe to Slide 4: Volume equivalence
     await tester.drag(find.byType(PageView), const Offset(-450, 0));

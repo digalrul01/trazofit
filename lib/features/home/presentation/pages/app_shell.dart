@@ -8,7 +8,7 @@ import '../../../../core/localization/app_translations.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../controllers/app_controller.dart';
 
-class AppShell extends ConsumerWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({
     super.key,
     required this.currentIndex,
@@ -18,6 +18,12 @@ class AppShell extends ConsumerWidget {
   final int currentIndex;
   final Widget child;
 
+  @override
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell>
+    with WidgetsBindingObserver {
   static const _routes = [
     AppRoutes.home,
     AppRoutes.routines,
@@ -26,7 +32,28 @@ class AppShell extends ConsumerWidget {
   ];
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(restTimerProvider.notifier).syncWithClock();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final currentIndex = widget.currentIndex;
+    final child = widget.child;
     final activeSession = ref.watch(trazofitControllerProvider).activeSession;
     final tr = ref.watch(appTranslationsProvider);
     final theme = Theme.of(context);
@@ -69,7 +96,7 @@ class AppShell extends ConsumerWidget {
           if (activeSession != null)
             _ActiveWorkoutMiniBar(
               routineName: activeSession.routineName,
-              progress: activeSession.progress,
+              progress: activeSession.effectiveProgress,
               elapsedLabel: formatDuration(activeSession.elapsed),
               onTap: () => context.push(AppRoutes.activeWorkout),
             ),

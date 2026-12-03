@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/formatting/app_number_format.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../core/reports/monthly_report_logic.dart';
@@ -260,8 +261,14 @@ class _MonthlyReportPageState extends ConsumerState<MonthlyReportPage> {
                         ),
                         _ReportKpiTile(
                           label: tr.volumeMetricLabel,
-                          value: _formatVolumeKg(report.totalVolumeKg),
-                          deltaText: _signedVolume(report.volumeDeltaKg),
+                          value: _formatVolumeKg(
+                            report.totalVolumeKg,
+                            isEnglish: tr.isEnglish,
+                          ),
+                          deltaText: _signedVolume(
+                            report.volumeDeltaKg,
+                            isEnglish: tr.isEnglish,
+                          ),
                           positive: report.volumeDeltaKg > 0,
                           negative: report.volumeDeltaKg < 0,
                         ),
@@ -878,10 +885,10 @@ class _MonthlyNutritionBodyCard extends StatelessWidget {
                     value: summary.startWeightKg != null &&
                             summary.endWeightKg != null &&
                             summary.startWeightKg != summary.endWeightKg
-                        ? '${summary.startWeightKg!.toStringAsFixed(1)} → ${summary.endWeightKg!.toStringAsFixed(1)} kg'
-                        : '${summary.endWeightKg!.toStringAsFixed(1)} kg',
+                        ? '${formatLocaleDecimal(summary.startWeightKg!, decimals: 1, isEnglish: tr.isEnglish)} → ${formatWeightKg(summary.endWeightKg!, isEnglish: tr.isEnglish, trimWhole: false)}'
+                        : formatWeightKg(summary.endWeightKg!, isEnglish: tr.isEnglish, trimWhole: false),
                     delta: summary.weightDeltaKg != null
-                        ? '${summary.weightDeltaKg! >= 0 ? '+' : ''}${summary.weightDeltaKg!.toStringAsFixed(1)} kg'
+                        ? '${summary.weightDeltaKg! >= 0 ? '+' : ''}${formatWeightKg(summary.weightDeltaKg!, isEnglish: tr.isEnglish, trimWhole: false)}'
                         : null,
                     isDark: isDark,
                   ),
@@ -1211,19 +1218,21 @@ String _signedDuration(Duration delta) {
   return '$sign${_formatDurationLabel(Duration(minutes: mins.abs()))}';
 }
 
-String _formatVolumeKg(double kg) {
-  if (kg >= 10000) {
-    return '${(kg / 1000).toStringAsFixed(1)}k kg';
-  }
-  return '${kg.round()} kg';
+String _formatVolumeKg(double kg, {bool isEnglish = false}) {
+  return formatVolumeCompact(kg, isEnglish: isEnglish);
 }
 
-String _signedVolume(double kg) {
+String _signedVolume(double kg, {bool isEnglish = false}) {
   if (kg.round() == 0) return '0 kg';
   final sign = kg > 0 ? '+' : '-';
   final absKg = kg.abs();
   if (absKg >= 1000) {
-    return '$sign${(absKg / 1000).toStringAsFixed(1)}k';
+    final val = formatLocaleDecimal(
+      absKg / 1000,
+      decimals: 1,
+      isEnglish: isEnglish,
+    );
+    return '$sign${val}k';
   }
   return '$sign${absKg.round()}';
 }

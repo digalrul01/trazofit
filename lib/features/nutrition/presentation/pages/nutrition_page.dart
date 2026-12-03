@@ -628,8 +628,11 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
               Expanded(
                 child: _CompactMacroRing(
                   label: tr.water,
-                  valueText: formatWaterLiters(waterCurrent),
-                  targetText: '/ ${formatWaterLiters(waterGoal)}',
+                  valueText: formatWaterLiters(
+                    waterCurrent,
+                    isEnglish: tr.isEnglish,
+                  ),
+                  targetText: '/ ${formatWaterLiters(waterGoal, isEnglish: tr.isEnglish)}',
                   progress: waterGoal > 0
                       ? (waterCurrent / waterGoal).clamp(0.0, 1.0)
                       : 0.0,
@@ -689,13 +692,18 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              Text(
-                '${formatWaterLiters(waterCurrent)} / ${formatWaterLiters(waterGoal)}',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                  color: theme.colorScheme.onSurfaceVariant,
+              Flexible(
+                flex: 0,
+                child: Text(
+                  '${formatWaterLiters(waterCurrent, isEnglish: tr.isEnglish)} / ${formatWaterLiters(waterGoal, isEnglish: tr.isEnglish)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ],
@@ -782,14 +790,18 @@ class _CompactMacroRing extends StatelessWidget {
             ],
           ),
         ),
-        Text(
-          targetText,
-          maxLines: 1,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 10,
-            fontWeight: FontWeight.w600,
-            fontFeatures: const [FontFeature.tabularFigures()],
-            color: theme.colorScheme.onSurfaceVariant,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            targetText,
+            maxLines: 1,
+            softWrap: false,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
       ],
@@ -1053,14 +1065,13 @@ class _MealDayBlockState extends State<_MealDayBlock> {
   double get _totalCarbs => widget.entries.fold(0, (sum, e) => sum + e.carbsG);
   double get _totalFat => widget.entries.fold(0, (sum, e) => sum + e.fatG);
 
-  /// Reparto estimado de calorías según la comida (estilo Yazio)
-  double get _estimatedMealTarget => switch (widget.mealType) {
-        MealType.breakfast => widget.dailyGoalCalories * 0.25,
-        MealType.lunch => widget.dailyGoalCalories * 0.35,
-        MealType.snacks => widget.dailyGoalCalories * 0.15,
-        MealType.dinner => widget.dailyGoalCalories * 0.25,
-        MealType.extra => widget.dailyGoalCalories * 0.10,
-      };
+  /// Reparto calórico por comida cuadrado exactamente al 100 % del objetivo diario.
+  double get _estimatedMealTarget {
+    final targets = NutritionCalculator.mealCalorieTargets(
+      widget.dailyGoalCalories.round(),
+    );
+    return (targets[widget.mealType] ?? 0).toDouble();
+  }
 
   /// Emoji realista de comida según la categoría
   String get _mealEmoji => switch (widget.mealType) {

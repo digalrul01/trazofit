@@ -57,4 +57,26 @@ abstract final class NutritionCalculator {
         (carbsG * kcalPerCarbGram) +
         (fatG * kcalPerFatGram);
   }
+
+  /// Distributes [dailyGoalCalories] across [MealType] slots so their sum
+  /// strictly equals `dailyGoalCalories` (100%, never >100%).
+  /// [MealType.extra] stays flexible (0 kcal target) outside the fixed split.
+  static Map<MealType, int> mealCalorieTargets(int dailyGoalCalories) {
+    if (dailyGoalCalories <= 0) {
+      return {
+        for (final type in MealType.values) type: 0,
+      };
+    }
+    final breakfast = (dailyGoalCalories * 0.25).round();
+    final snacks = (dailyGoalCalories * 0.15).round();
+    final dinner = (dailyGoalCalories * 0.25).round();
+    final lunch = dailyGoalCalories - breakfast - snacks - dinner;
+    return {
+      MealType.breakfast: breakfast,
+      MealType.lunch: lunch < 0 ? 0 : lunch,
+      MealType.snacks: snacks,
+      MealType.dinner: dinner,
+      MealType.extra: 0,
+    };
+  }
 }

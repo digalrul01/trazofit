@@ -299,13 +299,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('open_3d_viewer_btn')), findsNothing);
-      expect(find.byKey(const ValueKey('unavailable_3d_banner')), findsOneWidget);
-      expect(
-        find.textContaining('3D model not available yet'),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('unavailable_3d_banner')), findsNothing);
 
-      // Direct fallback viewer also renders politely
+      // Direct fallback viewer also renders politely without technical prototype copy
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -329,7 +325,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('3D model not available yet'), findsOneWidget);
+      expect(find.text('3D view coming soon'), findsOneWidget);
       expect(find.text('Back to exercise'), findsOneWidget);
     });
 

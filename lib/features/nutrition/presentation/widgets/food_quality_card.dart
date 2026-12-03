@@ -202,12 +202,16 @@ class _FoodQualityCardState extends ConsumerState<FoodQualityCard> {
                           ),
                         ),
                         const SizedBox(width: 5),
-                        Text(
-                          tierLabel,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: tierColor,
+                        Flexible(
+                          child: Text(
+                            tierLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: tierColor,
+                            ),
                           ),
                         ),
                       ],

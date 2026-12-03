@@ -61,11 +61,17 @@ class AssetExerciseDatasetLoader {
       bodyPart: bodyPart,
       equipment: equipmentRaw,
     );
-    final target = _formatMuscleLabel(targetRaw);
+    final isAnkleExercise = name.toLowerCase().contains('ankle') ||
+        muscleGroupRaw.toLowerCase().contains('ankle');
+    final target = isAnkleExercise
+        ? 'Tobillo y estabilidad'
+        : _formatMuscleLabel(targetRaw);
     final muscleGroup = _mapMuscleGroup(
+      name: name,
       bodyPart: bodyPart,
       target: targetRaw,
       muscleGroup: muscleGroupRaw,
+      type: type,
     );
     final translatedInstructions = _extractInstructionSteps(json);
 
@@ -88,8 +94,9 @@ class AssetExerciseDatasetLoader {
       type: type,
       description: _buildDescription(
         bodyPart: bodyPart,
-        target: target,
+        target: isAnkleExercise ? '' : target,
         equipment: equipmentRaw,
+        translatedInstructions: translatedInstructions,
       ),
       equipment: _formatEquipmentLabel(equipmentRaw),
       difficulty: _estimateDifficulty(name: name, type: type, equipment: equipmentRaw),
@@ -101,6 +108,13 @@ class AssetExerciseDatasetLoader {
       instructionStepsByLanguage: translatedInstructions,
       commonMistakes: _defaultCommonMistakes(type),
       mediaLabel: '',
+      imageAsset: defaultExerciseAsset(
+        id: json['id']?.toString() ?? '',
+        name: canonicalName,
+        muscleGroup: muscleGroup,
+        type: type,
+        equipment: _formatEquipmentLabel(equipmentRaw),
+      ),
       imageUrl: Exercise.resolveMediaUrl(imagePath),
       animationUrl: Exercise.resolveMediaUrl(gifPath),
       attribution: json['attribution']?.toString() ?? '',
@@ -193,13 +207,21 @@ List<String> _defaultInstructions(Map<String, List<String>> translations) {
 }
 
 MuscleGroup _mapMuscleGroup({
+  required String name,
   required String bodyPart,
   required String target,
   required String muscleGroup,
+  required ExerciseType type,
 }) {
+  final normalizedName = name.toLowerCase().trim();
   final normalizedBodyPart = bodyPart.toLowerCase().trim();
   final normalizedTarget = target.toLowerCase().trim();
   final normalizedMuscleGroup = muscleGroup.toLowerCase().trim();
+
+  if (normalizedName.contains('ankle') ||
+      normalizedMuscleGroup.contains('ankle')) {
+    return MuscleGroup.fullBody;
+  }
 
   switch (normalizedBodyPart) {
     case 'chest':
@@ -211,9 +233,14 @@ MuscleGroup _mapMuscleGroup({
     case 'upper legs':
       return MuscleGroup.legs;
     case 'lower legs':
+      if (type == ExerciseType.mobility) {
+        return MuscleGroup.fullBody;
+      }
       return MuscleGroup.calves;
     case 'waist':
       return MuscleGroup.core;
+    case 'lower arms':
+      return MuscleGroup.arms;
     case 'cardio':
       return MuscleGroup.fullBody;
   }
@@ -263,11 +290,21 @@ String _buildDescription({
   required String bodyPart,
   required String target,
   required String equipment,
+  required Map<String, List<String>> translatedInstructions,
 }) {
-  final zone = _formatBodyPartLabel(bodyPart);
-  final targetLabel = target.isEmpty ? 'varios grupos musculares' : _formatMuscleLabel(target);
+  final spanishSteps = translatedInstructions['es'] ?? const [];
+  if (spanishSteps.isNotEmpty) {
+    return spanishSteps.take(2).join(' ');
+  }
+  final englishSteps = translatedInstructions['en'] ?? const [];
+  if (englishSteps.isNotEmpty) {
+    return englishSteps.take(2).join(' ');
+  }
+  final zone = _formatBodyPartLabel(bodyPart).toLowerCase();
+  final targetLabel =
+      target.isEmpty ? 'control articular y estabilidad' : target.toLowerCase();
   final equipmentLabel = _formatEquipmentLabel(equipment).toLowerCase();
-  return 'Ejercicio de $zone enfocado en $targetLabel. Se realiza con $equipmentLabel.';
+  return 'Control postural y recorrido guiado en $zone con foco en $targetLabel ($equipmentLabel).';
 }
 
 String _estimateDifficulty({
@@ -351,6 +388,10 @@ List<String> _buildSearchAliases(
   return aliases.toList();
 }
 
+/// Exposed for unit testing Spanish dataset name translations.
+String translateExerciseNameToSpanish(String source) =>
+    _spanishExerciseName(source);
+
 String _spanishExerciseName(String source) {
   var translated = source
       .toLowerCase()
@@ -360,10 +401,16 @@ String _spanishExerciseName(String source) {
       .replaceAll('v. ', 'variante ');
 
   for (final entry in _spanishNamePhrases) {
-    translated = translated.replaceAll(entry.key, entry.value);
+    final pattern = RegExp(
+      '(?<![a-z])${RegExp.escape(entry.key)}(?![a-z])',
+    );
+    translated = translated.replaceAll(pattern, entry.value);
   }
   for (final entry in _spanishNameTokens) {
-    translated = translated.replaceAll(entry.key, entry.value);
+    final pattern = RegExp(
+      '(?<![a-z])${RegExp.escape(entry.key)}(?![a-z])',
+    );
+    translated = translated.replaceAll(pattern, entry.value);
   }
 
   translated = _reorderSpanishExerciseName(translated)
@@ -383,28 +430,40 @@ String _reorderSpanishExerciseName(String value) {
   var text = _moveLeadingEquipmentToEnd(value);
 
   const leadingModifiers = [
+    'con agarre ancho',
+    'con agarre cerrado',
+    'agarre ancho',
+    'agarre cerrado',
+    'con giro',
     'alterno',
     'de pie',
     'sentado',
     'tumbado',
     'asistido',
     'boca abajo',
+    'a una mano',
   ];
 
-  for (final mod in leadingModifiers) {
-    final prefix = '$mod ';
-    if (text.startsWith(prefix)) {
-      final rest = text.substring(prefix.length).trim();
-      final match = RegExp(r'^(.*?)\s+((?:con|en|desde)\s+.*)$').firstMatch(rest);
-      if (match != null) {
-        final exerciseName = match.group(1)!;
-        final equipPart = match.group(2)!;
-        text = '$exerciseName $mod $equipPart';
-      } else {
-        text = '$rest $mod';
+  for (var pass = 0; pass < 3; pass++) {
+    var changed = false;
+    for (final mod in leadingModifiers) {
+      final prefix = '$mod ';
+      if (text.startsWith(prefix)) {
+        final rest = text.substring(prefix.length).trim();
+        final match =
+            RegExp(r'^(.*?)\s+((?:con|en|desde)\s+.*)$').firstMatch(rest);
+        if (match != null) {
+          final exerciseName = match.group(1)!;
+          final equipPart = match.group(2)!;
+          text = '$exerciseName $mod $equipPart';
+        } else {
+          text = '$rest $mod';
+        }
+        changed = true;
+        break;
       }
-      break;
     }
+    if (!changed) break;
   }
 
   return text;
@@ -435,6 +494,11 @@ final _spanishNamePhrases = <MapEntry<String, String>>[
   // Ejemplos corregidos y expresiones compuestas
   const MapEntry('all fours squad stretch', 'estiramiento de cuádriceps en cuadrupedia'),
   const MapEntry('all fours quad stretch', 'estiramiento de cuádriceps en cuadrupedia'),
+  const MapEntry('back and forth step', 'paso adelante y atrás'),
+  const MapEntry('twisting chest press', 'press de pecho con giro'),
+  const MapEntry('calves stretch', 'estiramiento de gemelos'),
+  const MapEntry('calf stretch', 'estiramiento de gemelo'),
+  const MapEntry('bench squat', 'sentadilla a banco'),
   const MapEntry('alternate heel touchers', 'toques de talón alternos'),
   const MapEntry('alternate lateral pulldown', 'jalón lateral alterno'),
   const MapEntry('alternating lateral pulldown', 'jalón lateral alterno'),
@@ -575,8 +639,13 @@ final _spanishNameTokens = <MapEntry<String, String>>[
   const MapEntry('two legs', 'a dos piernas'),
   const MapEntry('one arm', 'a una mano'),
   const MapEntry('two arm', 'a dos manos'),
-  const MapEntry('close grip', 'agarre cerrado'),
-  const MapEntry('wide grip', 'agarre ancho'),
+  const MapEntry('close-grip', 'con agarre cerrado'),
+  const MapEntry('wide-grip', 'con agarre ancho'),
+  const MapEntry('close grip', 'con agarre cerrado'),
+  const MapEntry('wide grip', 'con agarre ancho'),
+  const MapEntry('twisting', 'con giro'),
+  const MapEntry('calves', 'gemelos'),
+  const MapEntry('calf', 'gemelo'),
   const MapEntry('underhand', 'agarre supino'),
   const MapEntry('overhand', 'agarre prono'),
   const MapEntry('reverse grip', 'agarre inverso'),

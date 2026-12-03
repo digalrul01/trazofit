@@ -76,7 +76,7 @@ List<PersonalRecord> calculateSessionPersonalRecords(
   List<WorkoutSession> previousSessions,
 ) {
   final workingSets = session.sets
-      .where((set) => set.completed && !set.isWarmup)
+      .where((set) => set.completed && !set.isWarmup && set.reps > 0)
       .toList();
   if (workingSets.isEmpty) {
     return const [];
@@ -104,6 +104,7 @@ List<PersonalRecord> calculateSessionPersonalRecords(
           (item) =>
               item.completed &&
               !item.isWarmup &&
+              item.reps > 0 &&
               (item.exerciseId.isNotEmpty
                       ? item.exerciseId
                       : item.exerciseName) ==

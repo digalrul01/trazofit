@@ -1414,7 +1414,16 @@ class _AddIngredientModalState extends ConsumerState<_AddIngredientModal> {
               controller: _searchCtrl,
               decoration: InputDecoration(
                 hintText: tr.searchOpenFoodFactsHint,
-                prefixIcon: const Icon(Icons.search),
+                hintStyle: const TextStyle(fontSize: 13),
+                prefixIcon: const Icon(Icons.search, size: 20),
+                prefixIconConstraints: const BoxConstraints(
+                  minWidth: 38,
+                  minHeight: 38,
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 12,
+                ),
                 suffixIcon: _isSearching
                     ? const SizedBox(
                         width: 20,

@@ -315,7 +315,7 @@ MonthlyReportData calculateMonthlyReport({
   for (final session in currentSessions) {
     final seenInSession = <String>{};
     for (final set in session.sets) {
-      if (!set.completed || set.isWarmup) continue;
+      if (!set.completed || set.isWarmup || set.reps <= 0) continue;
       final key = set.exerciseId.isNotEmpty ? set.exerciseId : set.exerciseName;
       final ex = exerciseById[set.exerciseId];
       final resolvedName = ex?.nameForLanguage(languageCode) ?? set.exerciseName;
@@ -469,10 +469,11 @@ List<WorkoutSession> _sessionsInRange(
       totalSeconds += secs;
     }
     for (final set in s.sets) {
-      volumeKg += set.volume;
-      if (set.completed && !set.isWarmup) {
-        effectiveSets++;
+      if (!set.completed || set.isWarmup || set.reps <= 0) {
+        continue;
       }
+      volumeKg += set.volume;
+      effectiveSets++;
     }
   }
   return (

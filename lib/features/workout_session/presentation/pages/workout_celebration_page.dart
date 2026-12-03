@@ -789,7 +789,7 @@ class _CelebrationBreakdownCard extends StatelessWidget {
                         ?.nameForLanguage(language) ??
                     item.exerciseName;
                 return Text(
-                  '${item.completedSets}x $name',
+                  '${item.completedSets}× $name',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(

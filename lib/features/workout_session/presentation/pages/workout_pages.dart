@@ -285,22 +285,31 @@ class _WorkoutHeroState extends State<_WorkoutHero> {
             children: [
               Expanded(
                 child: _WorkoutHeroStat(
-                  label: 'Progreso',
-                  value: '${session.completedSets}/${session.totalSets}',
+                  label: session.totalWorkingSets > 0
+                      ? context.tr.effectiveSetsHeroLabel
+                      : (context.tr.isEnglish ? 'Progress' : 'Progreso'),
+                  value: session.totalWorkingSets > 0
+                      ? '${session.completedWorkingSets}/${session.totalWorkingSets}'
+                      : '${session.completedSets}/${session.totalSets}',
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: _WorkoutHeroStat(
-                  label: 'Ejercicios',
-                  value: '${session.sets.map((set) => set.exerciseId).toSet().length}',
+                  label: context.tr.isEnglish ? 'Exercises' : 'Ejercicios',
+                  value:
+                      '${session.sets.map((set) => set.exerciseId).toSet().length}',
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: _WorkoutHeroStat(
-                  label: 'Series',
-                  value: '${session.completedSets}',
+                  label: session.totalWarmupSets > 0
+                      ? context.tr.warmupShortHeroLabel
+                      : context.tr.doneSetsHeroLabel,
+                  value: session.totalWarmupSets > 0
+                      ? '${session.completedWarmupSets}/${session.totalWarmupSets}'
+                      : '${session.completedWorkingSets}',
                 ),
               ),
             ],
@@ -310,7 +319,7 @@ class _WorkoutHeroState extends State<_WorkoutHero> {
             borderRadius: BorderRadius.circular(999),
             child: LinearProgressIndicator(
               minHeight: 8,
-              value: session.progress,
+              value: session.effectiveProgress,
               backgroundColor: AppDecorations.progressTrack(context),
               color: AppColors.primary,
             ),
@@ -1340,6 +1349,7 @@ class _SetRowState extends ConsumerState<_SetRow> {
   late final TextEditingController _repsController;
   final FocusNode _weightFocusNode = FocusNode();
   final FocusNode _repsFocusNode = FocusNode();
+  bool _isCompletingSet = false;
 
   @override
   void initState() {
@@ -1605,13 +1615,64 @@ class _SetRowState extends ConsumerState<_SetRow> {
                   foregroundColor: AppColors.ink,
                 ),
                 onPressed: () async {
-                  FocusManager.instance.primaryFocus?.unfocus();
-                  unawaited(HapticFeedback.selectionClick());
-                  final rest = await ref
-                      .read(trazofitControllerProvider.notifier)
-                      .toggleSetCompleted(set.id);
-                  if (rest != null && mounted) {
-                    ref.read(restTimerProvider.notifier).start(rest);
+                  if (_isCompletingSet) return;
+                  final currentSet = widget.set;
+                  final parsedReps =
+                      int.tryParse(_repsController.text.trim()) ??
+                          currentSet.reps;
+                  if (!currentSet.completed && parsedReps <= 0) {
+                    _repsFocusNode.requestFocus();
+                    unawaited(HapticFeedback.heavyImpact());
+                    final tr = context.tr;
+                    final messenger = ScaffoldMessenger.maybeOf(context);
+                    messenger?.hideCurrentSnackBar();
+                    messenger?.showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          targetRange != null
+                              ? tr.enterValidRepsWithTargetError(
+                                  targetRange.label,
+                                )
+                              : tr.enterValidRepsError,
+                        ),
+                        action: targetRange != null && targetRange.max > 0
+                            ? SnackBarAction(
+                                label: tr.useTargetRepsAction(targetRange.max),
+                                onPressed: () async {
+                                  await ref
+                                      .read(trazofitControllerProvider.notifier)
+                                      .updateWorkoutSet(
+                                        setId: currentSet.id,
+                                        reps: targetRange.max,
+                                      );
+                                  final rest = await ref
+                                      .read(trazofitControllerProvider.notifier)
+                                      .toggleSetCompleted(currentSet.id);
+                                  if (rest != null && mounted) {
+                                    ref
+                                        .read(restTimerProvider.notifier)
+                                        .start(rest);
+                                  }
+                                },
+                              )
+                            : null,
+                      ),
+                    );
+                    return;
+                  }
+                  _isCompletingSet = true;
+                  try {
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    unawaited(HapticFeedback.selectionClick());
+                    final wasCompleted = currentSet.completed;
+                    final rest = await ref
+                        .read(trazofitControllerProvider.notifier)
+                        .toggleSetCompleted(currentSet.id);
+                    if (!wasCompleted && rest != null && mounted) {
+                      ref.read(restTimerProvider.notifier).start(rest);
+                    }
+                  } finally {
+                    _isCompletingSet = false;
                   }
                 },
                 icon: Icon(
@@ -1958,7 +2019,13 @@ WorkoutSummaryMetrics computeWorkoutSummaryMetrics(WorkoutSession session) {
 
   final items = orderedKeys.map((key) {
     final sets = grouped[key]!;
-    final bestSet = sets.reduce((best, current) {
+    final workingWithReps =
+        sets.where((s) => !s.isWarmup && s.reps > 0).toList();
+    final withReps = sets.where((s) => s.reps > 0).toList();
+    final candidateSets = workingWithReps.isNotEmpty
+        ? workingWithReps
+        : (withReps.isNotEmpty ? withReps : sets);
+    final bestSet = candidateSets.reduce((best, current) {
       if (current.weightKg > best.weightKg) return current;
       if (current.weightKg == best.weightKg && current.reps > best.reps) {
         return current;

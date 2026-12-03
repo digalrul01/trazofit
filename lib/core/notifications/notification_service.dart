@@ -40,28 +40,65 @@ class NotificationService {
     _initialized = true;
   }
 
+  static const int workoutRestNotificationId = 9001;
+
+  NotificationDetails _workoutRestDetails() {
+    return const NotificationDetails(
+      android: AndroidNotificationDetails(
+        'workout_rest',
+        'Descansos',
+        channelDescription: 'Avisos del temporizador de descanso',
+        importance: Importance.high,
+        priority: Priority.high,
+      ),
+      iOS: DarwinNotificationDetails(),
+      macOS: DarwinNotificationDetails(),
+      windows: WindowsNotificationDetails(
+        subtitle: 'Descanso',
+        duration: WindowsNotificationDuration.short,
+      ),
+    );
+  }
+
   Future<void> showWorkoutRestDone({String? title, String? body}) async {
     await initialize();
     await _plugin.show(
-      id: 9001,
+      id: workoutRestNotificationId,
       title: title ?? 'Descanso terminado',
       body: body ?? 'Vamos a por la siguiente serie.',
-      notificationDetails: const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'workout_rest',
-          'Descansos',
-          channelDescription: 'Avisos del temporizador de descanso',
-          importance: Importance.high,
-          priority: Priority.high,
-        ),
-        iOS: DarwinNotificationDetails(),
-        macOS: DarwinNotificationDetails(),
-        windows: WindowsNotificationDetails(
-          subtitle: 'Descanso',
-          duration: WindowsNotificationDuration.short,
-        ),
-      ),
+      notificationDetails: _workoutRestDetails(),
     );
+  }
+
+  Future<void> scheduleWorkoutRestDone({
+    required DateTime scheduledAt,
+    String? title,
+    String? body,
+  }) async {
+    if (kIsWeb) {
+      return;
+    }
+    await initialize();
+    final target = tz.TZDateTime.from(scheduledAt, tz.local);
+    final now = tz.TZDateTime.now(tz.local);
+    if (!target.isAfter(now)) {
+      return;
+    }
+    await _plugin.zonedSchedule(
+      id: workoutRestNotificationId,
+      title: title ?? 'Descanso terminado',
+      body: body ?? 'Vamos a por la siguiente serie.',
+      scheduledDate: target,
+      notificationDetails: _workoutRestDetails(),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    );
+  }
+
+  Future<void> cancelWorkoutRestDone() async {
+    if (kIsWeb) {
+      return;
+    }
+    await _plugin.cancel(id: workoutRestNotificationId);
   }
 
   Future<void> scheduleDailyReminder({

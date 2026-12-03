@@ -11,6 +11,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/ble/okok_scale_service.dart';
 import '../../../../core/export/data_export_sheet.dart';
+import '../../../../core/formatting/app_number_format.dart';
 import '../../../../core/import/hevy_csv_importer.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
@@ -359,14 +360,15 @@ class _WorkoutsHistoryView extends ConsumerWidget {
             if (pr == null || pr.weightKg <= 0) {
               return const SizedBox.shrink();
             }
+            final isEn = context.tr.isEnglish;
             return ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(exercise.nameForLanguage(language)),
               subtitle: Text(
-                '${pr.weightKg.toStringAsFixed(1)} kg x ${pr.reps}',
+                '${context.tr.setVolumeShortLabel}: ${pr.volume.round()} kg',
               ),
               trailing: Text(
-                '${pr.volume.round()} kg',
+                '${formatWeightKg(pr.weightKg, isEnglish: isEn)} × ${pr.reps}',
                 style: const TextStyle(fontWeight: FontWeight.w900),
               ),
             );
@@ -1368,29 +1370,29 @@ class _WeightHeroCard extends StatelessWidget {
     Color changeColor;
     IconData changeIcon;
 
+    final isEn = context.tr.isEnglish;
     if (!hasRecords) {
-      changeText = context.tr.isEnglish ? 'No records' : 'Sin registros';
+      changeText = isEn ? 'No records' : 'Sin registros';
       changeColor = theme.colorScheme.onSurfaceVariant;
       changeIcon = Icons.remove;
     } else if (weeklyChange == null) {
-      changeText = context.tr.isEnglish ? 'First entry' : 'Primer registro';
+      changeText = isEn ? 'First entry' : 'Primer registro';
       changeColor = theme.colorScheme.onSurfaceVariant;
       changeIcon = Icons.remove;
     } else if (weeklyChange! > 0) {
-      changeText = context.tr.isEnglish
-          ? '+${weeklyChange!.toStringAsFixed(1)} kg this wk'
-          : '+${weeklyChange!.toStringAsFixed(1)} kg esta sem.';
+      final changeStr =
+          formatLocaleDecimal(weeklyChange!, decimals: 1, isEnglish: isEn);
+      changeText = isEn ? '+$changeStr kg this wk' : '+$changeStr kg esta sem.';
       changeColor = const Color(0xFF3B82F6);
       changeIcon = Icons.arrow_upward_rounded;
     } else if (weeklyChange! < 0) {
-      changeText = context.tr.isEnglish
-          ? '${weeklyChange!.toStringAsFixed(1)} kg this wk'
-          : '${weeklyChange!.toStringAsFixed(1)} kg esta sem.';
+      final changeStr =
+          formatLocaleDecimal(weeklyChange!, decimals: 1, isEnglish: isEn);
+      changeText = isEn ? '$changeStr kg this wk' : '$changeStr kg esta sem.';
       changeColor = const Color(0xFF10B981);
       changeIcon = Icons.arrow_downward_rounded;
     } else {
-      changeText =
-          context.tr.isEnglish ? 'No weekly change' : 'Sin cambio semanal';
+      changeText = isEn ? 'No weekly change' : 'Sin cambio semanal';
       changeColor = theme.colorScheme.onSurfaceVariant;
       changeIcon = Icons.remove;
     }
@@ -1417,7 +1419,7 @@ class _WeightHeroCard extends StatelessWidget {
             children: [
               Text(
                 currentWeight != null
-                    ? currentWeight!.toStringAsFixed(1)
+                    ? formatLocaleDecimal(currentWeight!, decimals: 1, isEnglish: isEn)
                     : '--',
                 style: theme.textTheme.headlineLarge?.copyWith(
                   fontWeight: FontWeight.w900,

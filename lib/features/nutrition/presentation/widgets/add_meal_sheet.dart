@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/formatting/app_number_format.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../core/nutrition/barcode_cache_service.dart';
@@ -447,12 +448,16 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
             widget.onAdded?.call();
             if (context.mounted) {
               Navigator.of(context).pop();
+              final portionStr = formatCompactLocaleNumber(
+                portion,
+                isEnglish: context.tr.isEnglish,
+              );
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(
                     context.tr.isEnglish
-                        ? '${meal.name} (${portion}x) added to ${context.tr.mealTypeName(_currentMeal)}'
-                        : '${meal.name} (${portion}x) añadido a ${context.tr.mealTypeName(_currentMeal)}',
+                        ? '${meal.name} ($portionStr×) added to ${context.tr.mealTypeName(_currentMeal)}'
+                        : '${meal.name} ($portionStr×) añadido a ${context.tr.mealTypeName(_currentMeal)}',
                   ),
                   duration: const Duration(seconds: 2),
                 ),
@@ -481,8 +486,17 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
               child: TextField(
                 controller: _searchCtrl,
                 decoration: InputDecoration(
-                  hintText: 'Buscar en Open Food Facts...',
-                  prefixIcon: const Icon(Icons.search),
+                  hintText: context.tr.searchOpenFoodFactsHint,
+                  hintStyle: const TextStyle(fontSize: 13),
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  prefixIconConstraints: const BoxConstraints(
+                    minWidth: 38,
+                    minHeight: 38,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 12,
+                  ),
                   suffixIcon: _isSearching
                       ? const SizedBox(
                           width: 20,
@@ -587,29 +601,36 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
 
   // TAB 3: REGISTRO RÁPIDO
   Widget _buildQuickLogTab(BuildContext context, TrazofitController controller) {
+    final tr = context.tr;
+    final isEn = tr.isEnglish;
+    final opt = isEn ? 'opt.' : 'opc.';
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            context.tr.isEnglish
-                ? 'Quick log in ${context.tr.mealTypeName(_currentMeal)}'
-                : 'Registro rápido en ${context.tr.mealTypeName(_currentMeal)}',
+            isEn
+                ? 'Quick log in ${tr.mealTypeName(_currentMeal)}'
+                : 'Registro rápido en ${tr.mealTypeName(_currentMeal)}',
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Introduce los macros directamente sin buscar productos.',
-            style: TextStyle(fontSize: 12),
+          Text(
+            isEn
+                ? 'Enter calories directly; food name and macros are optional.'
+                : 'Introduce las calorías directamente; nombre y macros son opcionales.',
+            style: const TextStyle(fontSize: 12),
           ),
           const SizedBox(height: AppSpacing.md),
 
           TextField(
             controller: _quickNameCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Nombre del alimento *',
-              hintText: 'Ej. Tortilla francesa, Pollo asado...',
+            decoration: InputDecoration(
+              labelText: isEn ? 'Food name ($opt)' : 'Nombre del alimento ($opt)',
+              hintText: isEn
+                  ? 'E.g. Omelette, Grilled chicken...'
+                  : 'Ej. Tortilla francesa, Pollo asado...',
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -619,9 +640,9 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
               Expanded(
                 child: TextField(
                   controller: _quickCalCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Calorías *',
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(
+                    labelText: isEn ? 'Calories *' : 'Calorías *',
                     suffixText: 'kcal',
                   ),
                 ),
@@ -630,9 +651,9 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
               Expanded(
                 child: TextField(
                   controller: _quickProtCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Proteína *',
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(
+                    labelText: isEn ? 'Protein ($opt)' : 'Proteína ($opt)',
                     suffixText: 'g',
                   ),
                 ),
@@ -646,9 +667,9 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
               Expanded(
                 child: TextField(
                   controller: _quickCarbsCtrl,
-                  keyboardType: TextInputType.number,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(
-                    labelText: context.tr.carbsShortLabel,
+                    labelText: '${tr.carbsShortLabel} ($opt)',
                     suffixText: 'g',
                   ),
                 ),
@@ -657,9 +678,9 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
               Expanded(
                 child: TextField(
                   controller: _quickFatCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Grasas (opc)',
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(
+                    labelText: isEn ? 'Fat ($opt)' : 'Grasas ($opt)',
                     suffixText: 'g',
                   ),
                 ),
@@ -676,7 +697,7 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
             onChanged: (val) =>
                 setState(() => _saveQuickAsTemplate = val ?? false),
             title: Text(
-              context.tr.saveAlsoToMyMealsLabel,
+              tr.saveAlsoToMyMealsLabel,
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
             ),
           ),
@@ -686,9 +707,14 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
+              key: const ValueKey('quick_log_submit_btn'),
               onPressed: () => _submitQuickLog(controller),
               icon: const Icon(Icons.flash_on),
-              label: Text('Añadir a ${context.tr.mealTypeName(_currentMeal)}'),
+              label: Text(
+                isEn
+                    ? 'Add to ${tr.mealTypeName(_currentMeal)}'
+                    : 'Añadir a ${tr.mealTypeName(_currentMeal)}',
+              ),
             ),
           ),
         ],
@@ -697,6 +723,7 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
   }
 
   Future<void> _submitQuickLog(TrazofitController controller) async {
+    final tr = context.tr;
     final name = _quickNameCtrl.text.trim();
     final calories = double.tryParse(_quickCalCtrl.text.replaceAll(',', '.')) ?? 0;
     final protein = double.tryParse(_quickProtCtrl.text.replaceAll(',', '.')) ?? 0;
@@ -705,14 +732,22 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
 
     if (calories <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Indica al menos las calorías.')),
+        SnackBar(
+          content: Text(
+            tr.isEnglish
+                ? 'Please enter calories (> 0).'
+                : 'Indica al menos las calorías (> 0).',
+          ),
+        ),
       );
       return;
     }
 
-    final mealLabel = context.tr.mealTypeName(_currentMeal);
-    await HapticFeedback.mediumImpact();
-    final safeName = name.isEmpty ? 'Alimento rápido' : name;
+    final mealLabel = tr.mealTypeName(_currentMeal);
+    unawaited(HapticFeedback.mediumImpact());
+    final safeName = name.isEmpty
+        ? (tr.isEnglish ? 'Quick log' : 'Alimento rápido')
+        : name;
     await controller.logQuickFood(
       name: safeName,
       calories: calories,
@@ -744,7 +779,9 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '${name.isEmpty ? 'Alimento' : name} añadido a ${_currentMeal.label}',
+            tr.isEnglish
+                ? '$safeName added to $mealLabel'
+                : '$safeName añadido a $mealLabel',
           ),
           duration: const Duration(seconds: 2),
         ),
@@ -820,19 +857,20 @@ class _RepeatPreviousMealCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          Row(
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               for (final p in const [0.5, 1.0, 1.5])
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    showCheckmark: false,
-                    label: Text('${p == 1.0 ? '1' : p}x'),
-                    selected: portion == p,
-                    onSelected: (_) => onPortionChanged(p),
+                ChoiceChip(
+                  showCheckmark: false,
+                  label: Text(
+                    '${formatCompactLocaleNumber(p, isEnglish: tr.isEnglish)}×',
                   ),
+                  selected: portion == p,
+                  onSelected: (_) => onPortionChanged(p),
                 ),
-              const Spacer(),
               FilledButton(
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(0, 36),
@@ -898,7 +936,7 @@ class _QuickAddMealTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
-                      '${meal.calories.round()} kcal · P ${meal.proteinG.toStringAsFixed(1)}g · C ${meal.carbsG.toStringAsFixed(1)}g · G ${meal.fatG.toStringAsFixed(1)}g',
+                      '${meal.calories.round()} kcal · P ${formatLocaleDecimal(meal.proteinG, isEnglish: context.tr.isEnglish)}g · C ${formatLocaleDecimal(meal.carbsG, isEnglish: context.tr.isEnglish)}g · G ${formatLocaleDecimal(meal.fatG, isEnglish: context.tr.isEnglish)}g',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -909,37 +947,40 @@ class _QuickAddMealTile extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Text(
-                'Porción:',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
+          Align(
+            alignment: Alignment.centerRight,
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: WrapAlignment.end,
+              children: [
+                Text(
+                  context.tr.isEnglish ? 'Portion:' : 'Porción:',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              _QuickPortionChip(
-                label: '0.5x',
-                sublabel: '${(meal.calories * 0.5).round()} kcal',
-                onTap: () => onAddPortion(0.5),
-              ),
-              const SizedBox(width: 6),
-              _QuickPortionChip(
-                label: '1x',
-                sublabel: '${meal.calories.round()} kcal',
-                isPrimary: true,
-                onTap: () => onAddPortion(1.0),
-              ),
-              const SizedBox(width: 6),
-              _QuickPortionChip(
-                label: '1.5x',
-                sublabel: '${(meal.calories * 1.5).round()} kcal',
-                onTap: () => onAddPortion(1.5),
-              ),
-            ],
+                _QuickPortionChip(
+                  label: context.tr.isEnglish ? '0.5×' : '0,5×',
+                  sublabel: '${(meal.calories * 0.5).round()} kcal',
+                  onTap: () => onAddPortion(0.5),
+                ),
+                _QuickPortionChip(
+                  label: '1×',
+                  sublabel: '${meal.calories.round()} kcal',
+                  isPrimary: true,
+                  onTap: () => onAddPortion(1.0),
+                ),
+                _QuickPortionChip(
+                  label: context.tr.isEnglish ? '1.5×' : '1,5×',
+                  sublabel: '${(meal.calories * 1.5).round()} kcal',
+                  onTap: () => onAddPortion(1.5),
+                ),
+              ],
+            ),
           ),
         ],
       ),

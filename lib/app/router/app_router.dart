@@ -120,30 +120,42 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.home,
-        builder: (context, state) => const AppShell(
-          currentIndex: 0,
-          child: HomePage(),
+        pageBuilder: (context, state) => NoTransitionPage<void>(
+          key: state.pageKey,
+          child: const AppShell(
+            currentIndex: 0,
+            child: HomePage(),
+          ),
         ),
       ),
       GoRoute(
         path: AppRoutes.routines,
-        builder: (context, state) => const AppShell(
-          currentIndex: 1,
-          child: RoutinesPage(),
+        pageBuilder: (context, state) => NoTransitionPage<void>(
+          key: state.pageKey,
+          child: const AppShell(
+            currentIndex: 1,
+            child: RoutinesPage(),
+          ),
         ),
       ),
       GoRoute(
         path: AppRoutes.nutrition,
-        builder: (context, state) => const AppShell(
-          currentIndex: 2,
-          child: NutritionPage(),
+        pageBuilder: (context, state) => NoTransitionPage<void>(
+          key: state.pageKey,
+          child: const AppShell(
+            currentIndex: 2,
+            child: NutritionPage(),
+          ),
         ),
       ),
       GoRoute(
         path: AppRoutes.history,
-        builder: (context, state) => const AppShell(
-          currentIndex: 3,
-          child: HistoryPage(),
+        pageBuilder: (context, state) => NoTransitionPage<void>(
+          key: state.pageKey,
+          child: const AppShell(
+            currentIndex: 3,
+            child: HistoryPage(),
+          ),
         ),
       ),
       GoRoute(

@@ -298,7 +298,7 @@ void main() {
       await tester.tap(find.text('Añadir'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Buscar en Open Food Facts...'), findsOneWidget);
+      expect(find.text('Buscar en Open Food Facts'), findsOneWidget);
       expect(find.byIcon(Icons.qr_code_scanner), findsOneWidget);
       expect(find.text('Macros por 100 g'), findsOneWidget);
       expect(find.text('Prot (g)'), findsOneWidget);

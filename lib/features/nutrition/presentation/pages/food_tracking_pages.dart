@@ -2093,7 +2093,14 @@ class _QuickAmount extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ActionChip(
-      label: Text(label),
+      label: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 160),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
       onPressed: onTap,
       avatar: const Icon(Icons.add, size: 16),
     );

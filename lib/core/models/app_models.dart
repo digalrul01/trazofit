@@ -489,6 +489,17 @@ class Exercise {
     return nameTranslations[normalized] ?? nameTranslations['en'] ?? name;
   }
 
+  String descriptionForLanguage(String? languageCode) {
+    final normalized = _normalizeLanguageCode(languageCode);
+    final steps = instructionsForLanguage(normalized);
+    final isGeneric = description.trim().isEmpty ||
+        description.startsWith('Ejercicio de ');
+    if ((normalized == 'en' || isGeneric) && steps.isNotEmpty) {
+      return steps.take(2).join(' ');
+    }
+    return description;
+  }
+
   List<String> searchTermsForLanguage(String? languageCode) {
     return {
       name,
@@ -931,7 +942,20 @@ class WorkoutSession {
 
   int get totalSets => sets.length;
 
+  int get completedWorkingSets =>
+      sets.where((set) => !set.isWarmup && set.completed).length;
+
+  int get totalWorkingSets => sets.where((set) => !set.isWarmup).length;
+
+  int get completedWarmupSets =>
+      sets.where((set) => set.isWarmup && set.completed).length;
+
+  int get totalWarmupSets => sets.where((set) => set.isWarmup).length;
+
   double get progress => totalSets == 0 ? 0 : completedSets / totalSets;
+
+  double get effectiveProgress =>
+      totalWorkingSets == 0 ? progress : completedWorkingSets / totalWorkingSets;
 
   double get totalVolume {
     return sets.fold<double>(0, (sum, set) => sum + set.volume);
@@ -1840,7 +1864,7 @@ class FoodLogEntry {
   final double fatG;
   final String? customMealId;
 
-  String get day => dateKey(loggedAt);
+  String get day => dateKey(loggedAt.toLocal());
 
   FoodLogEntry copyWith({
     String? id,
@@ -2468,7 +2492,7 @@ class AppState {
       recentFoods: const [],
       favoriteFoods: const [],
       customFoods: const [],
-      customMeals: _seedCustomMeals(),
+      customMeals: const [],
       favoriteRecipeIds: const [],
       friends: const [],
       workoutPosts: const [],
@@ -2479,7 +2503,9 @@ class AppState {
   }
 }
 
-List<CustomMeal> _seedCustomMeals() {
+/// Optional starter meal ideas that users can explicitly adopt, never
+/// pre-populated inside `state.customMeals`.
+List<CustomMeal> suggestedCustomMealTemplates() {
   return [
     CustomMeal(
       id: 'seed-meal-1',
@@ -2551,7 +2577,55 @@ FitnessHabit _mergeSeedHabit(FitnessHabit seed, FitnessHabit? saved) {
 
 const _pepeAsset = 'assets/images/pepe.png';
 const _pepeFlexAsset = 'assets/images/Pepe_flex.png';
+const _pepePesaAsset = 'assets/images/Pepe_pesa.png';
 const _pepeBenchAsset = 'assets/images/pepe_press_banca.png';
+
+/// Picks an accurate local Pepe illustration when remote media is absent or fails.
+String defaultExerciseAsset({
+  required String id,
+  required String name,
+  required MuscleGroup muscleGroup,
+  required ExerciseType type,
+  required String equipment,
+}) {
+  final haystack =
+      '${id.toLowerCase()} ${name.toLowerCase()} ${equipment.toLowerCase()}';
+  if (haystack.contains('bench press') ||
+      haystack.contains('press de banca') ||
+      haystack.contains('press inclinado') ||
+      haystack.contains('press declinado') ||
+      haystack.contains('chest press') ||
+      haystack.contains('press de pecho')) {
+    return _pepeBenchAsset;
+  }
+  if (type == ExerciseType.bodyweight ||
+      type == ExerciseType.mobility ||
+      haystack.contains('push-up') ||
+      haystack.contains('push up') ||
+      haystack.contains('flexión') ||
+      haystack.contains('flexion') ||
+      haystack.contains('peso corporal') ||
+      haystack.contains('bodyweight') ||
+      haystack.contains('body weight')) {
+    return _pepeFlexAsset;
+  }
+  if (type == ExerciseType.strength &&
+      (haystack.contains('barra') ||
+          haystack.contains('barbell') ||
+          haystack.contains('mancuerna') ||
+          haystack.contains('dumbbell') ||
+          haystack.contains('kettlebell') ||
+          haystack.contains('sentadilla') ||
+          haystack.contains('squat') ||
+          haystack.contains('peso muerto') ||
+          haystack.contains('deadlift'))) {
+    return _pepePesaAsset;
+  }
+  if (type == ExerciseType.cardio || muscleGroup == MuscleGroup.fullBody) {
+    return _pepeAsset;
+  }
+  return _pepePesaAsset;
+}
 
 List<FriendProfile> seedFriends() {
   return const [
@@ -3521,7 +3595,7 @@ Exercise _exercise({
   List<String> secondary = const [],
   String difficulty = 'Intermedio',
   String? mediaLabel,
-  String imageAsset = _pepeFlexAsset,
+  String? imageAsset,
   List<String> animationFrames = const [],
   List<String>? instructions,
   List<String>? commonMistakes,
@@ -3539,7 +3613,14 @@ Exercise _exercise({
     instructions: instructions ?? _defaultExerciseInstructions(type),
     commonMistakes: commonMistakes ?? _defaultExerciseMistakes(group),
     mediaLabel: mediaLabel ?? 'Pepe: técnica limpia y recorrido controlado',
-    imageAsset: imageAsset,
+    imageAsset: imageAsset ??
+        defaultExerciseAsset(
+          id: id,
+          name: name,
+          muscleGroup: group,
+          type: type,
+          equipment: equipment,
+        ),
     animationFrames: animationFrames,
   );
 }
@@ -3931,12 +4012,16 @@ NutritionGoal calculateNutritionGoal(UserProfile profile) {
   return NutritionRecommendations.calculate(profile);
 }
 
-/// Formats a hydration volume stored in milliliters cleanly in liters (`0.0 L`, `1.25 L`, `3.6 L`).
-String formatWaterLiters(int ml) {
-  if (ml <= 0) return '0.0 L';
-  final formatted = (ml / 1000.0).toStringAsFixed(2);
+/// Formats a hydration volume stored in milliliters cleanly in liters (`0,0 L`, `1,25 L`, `3,6 L` in ES).
+String formatWaterLiters(int ml, {bool isEnglish = false}) {
+  final sep = isEnglish ? '.' : ',';
+  if (ml <= 0) return '0${sep}0 L';
+  var formatted = (ml / 1000.0).toStringAsFixed(2);
   if (formatted.endsWith('0')) {
-    return '${formatted.substring(0, formatted.length - 1)} L';
+    formatted = formatted.substring(0, formatted.length - 1);
+  }
+  if (!isEnglish) {
+    formatted = formatted.replaceAll('.', ',');
   }
   return '$formatted L';
 }

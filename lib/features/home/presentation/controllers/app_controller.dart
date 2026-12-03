@@ -148,10 +148,15 @@ class TrazofitController extends StateNotifier<AppState> {
             _newProfile(email: 'user@trazofit.local', name: 'Atleta'))
         .copyWith(exerciseLanguage: effectiveLanguage);
 
+    final cleanedCustomMeals = loaded.customMeals
+        .where((m) => m.id != 'seed-meal-1' && m.id != 'seed-meal-2')
+        .toList();
+
     state = loaded.copyWith(
       bootstrapped: true,
       authMode: initialAuthMode,
       profile: profile,
+      customMeals: cleanedCustomMeals,
       deviceLanguage: effectiveLanguage,
       clearPendingVerificationEmail:
           initialAuthMode != AuthMode.pendingVerification,
@@ -722,6 +727,14 @@ class TrazofitController extends StateNotifier<AppState> {
     if (session == null) {
       return null;
     }
+    final targetSet = session.sets.where((set) => set.id == setId).firstOrNull;
+    if (targetSet == null) {
+      return null;
+    }
+    // Block marking a set as completed when reps are 0 or empty.
+    if (!targetSet.completed && targetSet.reps <= 0) {
+      return null;
+    }
     int? restSeconds;
     final sets = session.sets.map((set) {
       if (set.id != setId) {
@@ -1103,12 +1116,25 @@ class TrazofitController extends StateNotifier<AppState> {
   WorkoutSetEntry? personalRecordForExercise(String exerciseId) {
     final sets = state.completedSessions
         .expand((session) => session.sets)
-        .where((set) => set.exerciseId == exerciseId && set.completed && set.weightKg > 0)
+        .where(
+          (set) =>
+              set.exerciseId == exerciseId &&
+              set.completed &&
+              !set.isWarmup &&
+              set.weightKg > 0 &&
+              set.reps > 0,
+        )
         .toList();
     if (sets.isEmpty) {
       return null;
     }
-    sets.sort((a, b) => b.volume.compareTo(a.volume));
+    sets.sort((a, b) {
+      final weightCmp = b.weightKg.compareTo(a.weightKg);
+      if (weightCmp != 0) return weightCmp;
+      final repsCmp = b.reps.compareTo(a.reps);
+      if (repsCmp != 0) return repsCmp;
+      return b.volume.compareTo(a.volume);
+    });
     return sets.first;
   }
 
@@ -1972,7 +1998,7 @@ class TrazofitController extends StateNotifier<AppState> {
   }
 
   List<FoodLogEntry> foodLogsForDay(DateTime date) {
-    final day = dateKey(date);
+    final day = dateKey(date.toLocal());
     return state.foodLogs.where((entry) => entry.day == day).toList();
   }
 
@@ -2205,6 +2231,7 @@ class RestTimerController extends StateNotifier<RestTimerState> {
     _timer?.cancel();
     _timer = null;
     state = RestTimerState.idle;
+    unawaited(_safeCancelRestNotification());
     final appState = _ref.read(trazofitControllerProvider);
     if (appState.notificationSettings.restTimerEnabled) {
       final tr = _ref.read(appTranslationsProvider);
@@ -2228,6 +2255,31 @@ class RestTimerController extends StateNotifier<RestTimerState> {
     }
   }
 
+  Future<void> _safeScheduleRestNotification(DateTime targetEnd) async {
+    try {
+      final appState = _ref.read(trazofitControllerProvider);
+      if (!appState.notificationSettings.restTimerEnabled) {
+        return;
+      }
+      final tr = _ref.read(appTranslationsProvider);
+      await _notifications.scheduleWorkoutRestDone(
+        scheduledAt: targetEnd,
+        title: tr.restFinishedTitle,
+        body: tr.restFinishedBody,
+      );
+    } catch (_) {
+      // Ignore notification or standalone container errors in tests/headless hosts.
+    }
+  }
+
+  Future<void> _safeCancelRestNotification() async {
+    try {
+      await _notifications.cancelWorkoutRestDone();
+    } catch (_) {
+      // Ignore notification plugin errors in headless or restricted hosts.
+    }
+  }
+
   /// Recomputes remaining seconds from wall-clock elapsed time against
   /// [RestTimerState.targetEndTime], avoiding timer tick drift.
   void syncWithClock() {
@@ -2243,7 +2295,10 @@ class RestTimerController extends StateNotifier<RestTimerState> {
       _finishRest();
       return;
     }
-    final nextSeconds = _ceilSeconds(remaining);
+    final computedSeconds = _ceilSeconds(remaining);
+    final nextSeconds = state.remainingSeconds > 0
+        ? min(state.remainingSeconds, computedSeconds)
+        : computedSeconds;
     if (nextSeconds != state.remainingSeconds) {
       state = state.copyWith(remainingSeconds: nextSeconds);
     }
@@ -2252,6 +2307,7 @@ class RestTimerController extends StateNotifier<RestTimerState> {
   void start(int seconds) {
     _timer?.cancel();
     _timer = null;
+    unawaited(_safeCancelRestNotification());
     if (seconds <= 0) {
       state = RestTimerState.idle;
       return;
@@ -2264,6 +2320,7 @@ class RestTimerController extends StateNotifier<RestTimerState> {
       targetEndTime: targetEnd,
     );
     _startRefreshTicker();
+    unawaited(_safeScheduleRestNotification(targetEnd));
   }
 
   void pause() {
@@ -2275,6 +2332,7 @@ class RestTimerController extends StateNotifier<RestTimerState> {
         : Duration(seconds: state.remainingSeconds);
     _timer?.cancel();
     _timer = null;
+    unawaited(_safeCancelRestNotification());
     if (remaining <= Duration.zero) {
       _finishRest();
       return;
@@ -2297,13 +2355,15 @@ class RestTimerController extends StateNotifier<RestTimerState> {
       _finishRest();
       return;
     }
+    final targetEnd = _now().add(remaining);
     state = RestTimerState(
       totalSeconds: state.totalSeconds,
       remainingSeconds: _ceilSeconds(remaining),
       running: true,
-      targetEndTime: _now().add(remaining),
+      targetEndTime: targetEnd,
     );
     _startRefreshTicker();
+    unawaited(_safeScheduleRestNotification(targetEnd));
   }
 
   void reset() {
@@ -2316,6 +2376,7 @@ class RestTimerController extends StateNotifier<RestTimerState> {
     _timer?.cancel();
     _timer = null;
     state = RestTimerState.idle;
+    unawaited(_safeCancelRestNotification());
   }
 
   void addSeconds(int delta) {
@@ -2333,12 +2394,14 @@ class RestTimerController extends StateNotifier<RestTimerState> {
     final nextRemainingSeconds = _ceilSeconds(nextDuration);
     final nextTotal = max(state.totalSeconds, nextRemainingSeconds);
     if (state.running) {
+      final targetEnd = _now().add(nextDuration);
       state = RestTimerState(
         totalSeconds: nextTotal,
         remainingSeconds: nextRemainingSeconds,
         running: true,
-        targetEndTime: _now().add(nextDuration),
+        targetEndTime: targetEnd,
       );
+      unawaited(_safeScheduleRestNotification(targetEnd));
     } else {
       state = RestTimerState(
         totalSeconds: nextTotal,
@@ -2356,24 +2419,28 @@ class RestTimerController extends StateNotifier<RestTimerState> {
   }
 }
 
-/// Pure lookup returning entries from the most recent prior calendar day
-/// before [targetDate] matching [mealType].
+/// Pure lookup returning entries strictly from the previous calendar day
+/// (yesterday relative to [targetDate]) matching [mealType].
 List<FoodLogEntry> findPreviousMealEntriesForType(
   List<FoodLogEntry> foodLogs, {
   required MealType mealType,
   required DateTime targetDate,
 }) {
-  final targetKey = dateKey(targetDate);
-  final priorMatching = foodLogs
+  final localTarget = targetDate.toLocal();
+  final yesterday = DateTime(
+    localTarget.year,
+    localTarget.month,
+    localTarget.day - 1,
+  );
+  final yesterdayKey = dateKey(yesterday);
+  final matching = foodLogs
       .where(
-        (entry) =>
-            entry.mealType == mealType && entry.day.compareTo(targetKey) < 0,
+        (entry) => entry.mealType == mealType && entry.day == yesterdayKey,
       )
       .toList();
-  if (priorMatching.isEmpty) {
+  if (matching.isEmpty) {
     return const [];
   }
-  priorMatching.sort((a, b) => b.loggedAt.compareTo(a.loggedAt));
-  final latestDay = priorMatching.first.day;
-  return priorMatching.where((e) => e.day == latestDay).toList();
+  matching.sort((a, b) => b.loggedAt.compareTo(a.loggedAt));
+  return matching;
 }

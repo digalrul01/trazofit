@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/formatting/app_number_format.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../core/reports/monthly_report_logic.dart';
@@ -101,15 +102,27 @@ class HomePage extends ConsumerWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final latestWeight = () {
-      if (state.bodyMetrics.isNotEmpty) {
-        final sorted = [...state.bodyMetrics]..sort((a, b) => b.day.compareTo(a.day));
-        if (sorted.first.weightKg > 0) return sorted.first.weightKg;
+    final sortedMetrics = [...state.bodyMetrics]
+      ..removeWhere((m) => m.weightKg <= 0)
+      ..sort((a, b) => b.day.compareTo(a.day));
+    final latestWeight = sortedMetrics.isNotEmpty
+        ? sortedMetrics.first.weightKg
+        : (profile != null && profile.weightKg > 0 ? profile.weightKg : null);
+    final weightBadge = () {
+      if (sortedMetrics.length >= 2) {
+        final delta = sortedMetrics.first.weightKg - sortedMetrics[1].weightKg;
+        final sign = delta > 0 ? '+' : '';
+        final deltaStr = formatLocaleDecimal(
+          delta,
+          decimals: 1,
+          isEnglish: tr.isEnglish,
+        );
+        return '$sign$deltaStr kg';
       }
-      if (profile != null && profile.weightKg > 0) {
-        return profile.weightKg;
+      if (latestWeight != null) {
+        return formatWeightKg(latestWeight, isEnglish: tr.isEnglish);
       }
-      return null;
+      return tr.isEnglish ? 'Log' : 'Registrar';
     }();
 
     return Scaffold(
@@ -233,7 +246,9 @@ class HomePage extends ConsumerWidget {
                   subtitle: nextRoutine != null
                       ? tr.quickStart
                       : tr.createRoutine,
-                  badge: nextRoutine != null ? '${nextRoutine.exercises.length} ej.' : null,
+                  badge: nextRoutine != null
+                      ? '${nextRoutine.exercises.length} ${tr.isEnglish ? 'ex.' : 'ejerc.'}'
+                      : null,
                   onTap: () async {
                     if (nextRoutine != null) {
                       final session =
@@ -242,7 +257,7 @@ class HomePage extends ConsumerWidget {
                         context.push(AppRoutes.activeWorkout);
                       }
                     } else {
-                      context.push(AppRoutes.routines);
+                      context.go(AppRoutes.routines);
                     }
                   },
                   isDark: isDark,
@@ -271,10 +286,14 @@ class HomePage extends ConsumerWidget {
                   iconColor: AppColors.water,
                   iconBgColor: AppColors.water.withValues(alpha: 0.15),
                   title: latestWeight != null
-                      ? '${latestWeight.toStringAsFixed(1)} kg'
+                      ? formatWeightKg(
+                          latestWeight,
+                          isEnglish: tr.isEnglish,
+                          trimWhole: false,
+                        )
                       : '-- kg',
                   subtitle: tr.isEnglish ? 'Body weight' : 'Peso corporal',
-                  badge: tr.isEnglish ? 'Trend' : 'Tendencia',
+                  badge: weightBadge,
                   onTap: () => context.push(AppRoutes.history),
                   isDark: isDark,
                 ),
@@ -284,7 +303,10 @@ class HomePage extends ConsumerWidget {
                   icon: Icons.bar_chart_rounded,
                   iconColor: const Color(0xFF8B5CF6),
                   iconBgColor: const Color(0xFF8B5CF6).withValues(alpha: 0.15),
-                  title: '${state.weeklyVolume.round()} kg',
+                  title: formatVolumeCompact(
+                    state.weeklyVolume,
+                    isEnglish: tr.isEnglish,
+                  ),
                   subtitle: tr.volume,
                   badge: '${state.weeklyWorkouts}/${profile?.trainingDaysPerWeek ?? 4} sem',
                   onTap: () => context.push(AppRoutes.history),
@@ -446,7 +468,7 @@ class _ActiveSessionBanner extends StatelessWidget {
               borderRadius: BorderRadius.circular(999),
               child: FractionallySizedBox(
                 alignment: Alignment.centerLeft,
-                widthFactor: session.progress.clamp(0.0, 1.0),
+                widthFactor: session.effectiveProgress.clamp(0.0, 1.0),
                 child: Container(color: AppColors.primary),
               ),
             ),
@@ -592,7 +614,7 @@ class _HomeHeroCard extends StatelessWidget {
                   color: AppColors.water,
                   label: tr.isEnglish ? 'Water' : 'Agua',
                   valueText:
-                      '${formatWaterLiters(todayWater)} / ${formatWaterLiters(targetWater)}',
+                      '${formatWaterLiters(todayWater, isEnglish: tr.isEnglish)} / ${formatWaterLiters(targetWater, isEnglish: tr.isEnglish)}',
                   ratio: waterRatio,
                   isDark: isDark,
                 ),
@@ -605,10 +627,10 @@ class _HomeHeroCard extends StatelessWidget {
                   iconColorOverride: AppDecorations.accentInk(context),
                   label: tr.isEnglish ? 'Workout' : 'Entreno',
                   valueText: activeSession != null
-                      ? '${(activeSession!.progress * 100).round()}%'
+                      ? '${(activeSession!.effectiveProgress * 100).round()}%'
                       : '$weeklyWorkouts/$targetWorkouts sem',
                   ratio: activeSession != null
-                      ? activeSession!.progress
+                      ? activeSession!.effectiveProgress
                       : workoutRatio,
                   isDark: isDark,
                 ),
@@ -903,9 +925,10 @@ class _MonthlyReportPopupCard extends StatelessWidget {
     final tr = context.tr;
     final theme = Theme.of(context);
     final monthName = tr.fullMonthName(report.month.month);
-    final volumeLabel = report.totalVolumeKg >= 1000
-        ? '${(report.totalVolumeKg / 1000).toStringAsFixed(1)}k kg'
-        : '${report.totalVolumeKg.round()} kg';
+    final volumeLabel = formatVolumeCompact(
+      report.totalVolumeKg,
+      isEnglish: tr.isEnglish,
+    );
     final parts = <String>[
       if (report.workoutsCount > 0)
         '${report.workoutsCount} ${tr.workoutsMetricLabel.toLowerCase()}',

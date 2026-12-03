@@ -717,7 +717,8 @@ void main() {
 
       await tester.tap(find.text('Calentamiento'));
       await tester.pump();
-      expect(find.text('0/3'), findsOneWidget);
+      expect(find.text('0/2'), findsOneWidget);
+      expect(find.text('0/1'), findsOneWidget);
       expect(find.text('C1'), findsOneWidget);
       final warmupBtnText = tester.widget<Text>(find.text('Calentamiento'));
       expect(warmupBtnText.softWrap, isFalse);

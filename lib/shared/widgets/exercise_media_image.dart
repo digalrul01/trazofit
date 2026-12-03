@@ -48,7 +48,7 @@ class ExerciseMediaImage extends StatelessWidget {
           if (progress == null) {
             return child;
           }
-          return _placeholder();
+          return _buildStaticImage();
         },
       );
     }
@@ -58,10 +58,14 @@ class ExerciseMediaImage extends StatelessWidget {
 
   Widget _buildStaticImage() {
     if (exercise.hasRemoteImage) {
+      final isCompact = width.isFinite && width <= 72;
       return CachedNetworkImage(
         imageUrl: exercise.imageUrl,
         fit: fit,
-        placeholder: (_, _) => _placeholder(),
+        fadeInDuration: const Duration(milliseconds: 120),
+        memCacheWidth: isCompact ? 160 : null,
+        placeholder: (_, _) =>
+            isCompact ? _compactPlaceholder() : _buildLocalAssetFallback(),
         errorWidget: (_, _, _) => _buildLocalAssetFallback(),
       );
     }
@@ -77,15 +81,11 @@ class ExerciseMediaImage extends StatelessWidget {
     );
   }
 
-  Widget _placeholder() {
+  Widget _compactPlaceholder() {
     return Container(
       color: AppColors.primary.withValues(alpha: 0.08),
       alignment: Alignment.center,
-      child: const SizedBox(
-        width: 28,
-        height: 28,
-        child: CircularProgressIndicator(strokeWidth: 2.4),
-      ),
+      child: const PepeMark(size: 32),
     );
   }
 
@@ -93,7 +93,7 @@ class ExerciseMediaImage extends StatelessWidget {
     return Container(
       color: AppColors.primary.withValues(alpha: 0.08),
       alignment: Alignment.center,
-      child: const PepeMark(size: 58),
+      child: PepeMark(size: width.isFinite && width <= 72 ? 32 : 58),
     );
   }
 }

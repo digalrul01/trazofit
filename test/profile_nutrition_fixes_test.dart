@@ -73,13 +73,14 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('formatWaterLiters formats ml cleanly with 1-2 decimals', () {
-    expect(formatWaterLiters(0), '0.0 L');
-    expect(formatWaterLiters(250), '0.25 L');
-    expect(formatWaterLiters(500), '0.5 L');
-    expect(formatWaterLiters(1250), '1.25 L');
-    expect(formatWaterLiters(3600), '3.6 L');
-    expect(formatWaterLiters(3630), '3.63 L');
+  test('formatWaterLiters formats ml cleanly with 1-2 decimals (ES comma / EN dot)', () {
+    expect(formatWaterLiters(0), '0,0 L');
+    expect(formatWaterLiters(250), '0,25 L');
+    expect(formatWaterLiters(500), '0,5 L');
+    expect(formatWaterLiters(1250), '1,25 L');
+    expect(formatWaterLiters(3600), '3,6 L');
+    expect(formatWaterLiters(3630), '3,63 L');
+    expect(formatWaterLiters(1250, isEnglish: true), '1.25 L');
   });
 
   test('UserProfile serialization preserves updatedAt timestamp', () {
@@ -163,7 +164,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Displays water goal in Liters on ProfilePage
-    expect(find.text('3.6 L'), findsOneWidget);
+    expect(find.text('3,6 L'), findsOneWidget);
 
     // Tap calories MetricCard to open quick nutrition goal modal
     await tester.tap(find.text('2500 kcal'));
@@ -211,7 +212,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('0.0 L / 3.6 L'), findsOneWidget);
+    expect(find.text('0,0 L / 3,6 L'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Editar objetivos nutricionales'));
     await tester.pumpAndSettle();
@@ -256,7 +257,7 @@ void main() {
     await tester.tap(find.text('Rápido'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Carbs (g)'), findsOneWidget);
+    expect(find.text('Carbs (g) (opc.)'), findsOneWidget);
     expect(find.text('Carbohidratos (opc)'), findsNothing);
   });
 }

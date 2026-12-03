@@ -385,11 +385,53 @@ class SupabaseSyncService {
     }
 
     if (sessionPayloads.isNotEmpty) {
-      await _client.from('tf_workout_sessions').upsert(sessionPayloads);
+      await _upsertInChunks('tf_workout_sessions', sessionPayloads);
     }
     if (setPayloads.isNotEmpty) {
-      await _client.from('tf_workout_sets').upsert(setPayloads);
+      await _upsertInChunks('tf_workout_sets', setPayloads);
     }
+  }
+
+  Future<void> _upsertInChunks(
+    String table,
+    List<Map<String, dynamic>> payloads, {
+    int chunkSize = 250,
+  }) async {
+    for (var i = 0; i < payloads.length; i += chunkSize) {
+      final end = (i + chunkSize < payloads.length)
+          ? i + chunkSize
+          : payloads.length;
+      await _client.from(table).upsert(payloads.sublist(i, end));
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchAllPagedRows(
+    String table,
+    String userId, {
+    String orderBy = 'id',
+    bool ascending = true,
+    int pageSize = 1000,
+  }) async {
+    final rows = <Map<String, dynamic>>[];
+    var from = 0;
+    while (true) {
+      final res = await _client
+          .from(table)
+          .select()
+          .eq('user_id', userId)
+          .isFilter('deleted_at', null)
+          .order(orderBy, ascending: ascending)
+          .range(from, from + pageSize - 1);
+      final batch = (res as List)
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
+      rows.addAll(batch);
+      if (batch.length < pageSize) {
+        break;
+      }
+      from += pageSize;
+    }
+    return rows;
   }
 
   Future<void> _pushCustomMeals(
@@ -816,22 +858,22 @@ class SupabaseSyncService {
   Future<List<WorkoutSession>> _pullWorkoutSessions(
       List<WorkoutSession> local, String userId) async {
     try {
-      final sessionsRes = await _client
-          .from('tf_workout_sessions')
-          .select()
-          .eq('user_id', userId)
-          .isFilter('deleted_at', null)
-          .order('started_at', ascending: false);
+      final sessionsRes = await _fetchAllPagedRows(
+        'tf_workout_sessions',
+        userId,
+        orderBy: 'started_at',
+        ascending: false,
+      );
 
-      final setsRes = await _client
-          .from('tf_workout_sets')
-          .select()
-          .eq('user_id', userId)
-          .isFilter('deleted_at', null)
-          .order('set_number', ascending: true);
+      final setsRes = await _fetchAllPagedRows(
+        'tf_workout_sets',
+        userId,
+        orderBy: 'id',
+        ascending: true,
+      );
 
       final setsBySession = <String, List<WorkoutSetEntry>>{};
-      for (final row in setsRes as List) {
+      for (final row in setsRes) {
         final sId = row['session_id'] as String;
         final entry = WorkoutSetEntry(
           id: row['id'] as String,
@@ -844,39 +886,53 @@ class SupabaseSyncService {
           completed: row['completed'] as bool? ?? false,
           restSeconds: (row['rest_seconds'] as num?)?.toInt() ?? 90,
           completedAt: row['completed_at'] != null
-              ? DateTime.tryParse(row['completed_at'] as String)
+              ? DateTime.tryParse(row['completed_at'] as String)?.toLocal()
               : null,
         );
         setsBySession.putIfAbsent(sId, () => []).add(entry);
       }
 
+      for (final entryList in setsBySession.values) {
+        entryList.sort((a, b) {
+          final warmupCmp = (a.isWarmup ? 0 : 1).compareTo(b.isWarmup ? 0 : 1);
+          if (warmupCmp != 0) return warmupCmp;
+          return a.setNumber.compareTo(b.setNumber);
+        });
+      }
+
+      final localById = <String, WorkoutSession>{
+        for (final s in local) s.id: s,
+      };
+
       final remoteSessions = <WorkoutSession>[];
-      for (final row in sessionsRes as List) {
+      for (final row in sessionsRes) {
         final id = row['id'] as String;
         final privacyStr = row['privacy'] as String? ?? 'privateOnly';
         final privacy = WorkoutPrivacy.values.asNameMap()[privacyStr] ??
             WorkoutPrivacy.privateOnly;
+        final pulledSets = setsBySession[id] ?? const <WorkoutSetEntry>[];
+        final preservedSets = pulledSets.isNotEmpty
+            ? pulledSets
+            : (localById[id]?.sets ?? const <WorkoutSetEntry>[]);
 
         remoteSessions.add(WorkoutSession(
           id: id,
           routineId: row['routine_id'] as String? ?? '',
           routineName: row['routine_name'] as String? ?? 'Entrenamiento',
-          startedAt: DateTime.tryParse(row['started_at'] as String? ?? '') ??
-              DateTime.now(),
+          startedAt:
+              DateTime.tryParse(row['started_at'] as String? ?? '')?.toLocal() ??
+                  DateTime.now(),
           completedAt: row['completed_at'] != null
-              ? DateTime.tryParse(row['completed_at'] as String)
+              ? DateTime.tryParse(row['completed_at'] as String)?.toLocal()
               : null,
-          sets: setsBySession[id] ?? const [],
+          sets: preservedSets,
           notes: row['notes'] as String? ?? '',
           photoPath: row['photo_path'] as String? ?? '',
           privacy: privacy,
         ));
       }
 
-      final map = <String, WorkoutSession>{};
-      for (final s in local) {
-        map[s.id] = s;
-      }
+      final map = <String, WorkoutSession>{...localById};
       for (final s in remoteSessions) {
         map[s.id] = s;
       }
@@ -923,10 +979,14 @@ class SupabaseSyncService {
 
       final map = <String, CustomMeal>{};
       for (final m in local) {
-        map[m.id] = m;
+        if (m.id != 'seed-meal-1' && m.id != 'seed-meal-2') {
+          map[m.id] = m;
+        }
       }
       for (final m in remoteList) {
-        map[m.id] = m;
+        if (m.id != 'seed-meal-1' && m.id != 'seed-meal-2') {
+          map[m.id] = m;
+        }
       }
       return map.values.toList();
     } catch (_) {
@@ -968,7 +1028,8 @@ class SupabaseSyncService {
         return FoodLogEntry(
           id: row['id'] as String,
           product: product,
-          loggedAt: DateTime.tryParse(row['created_at'] as String? ?? '') ??
+          loggedAt: DateTime.tryParse(row['created_at'] as String? ?? '')
+                  ?.toLocal() ??
               DateTime.now(),
           mealType: mealType,
           quantityGrams: (row['grams'] as num?)?.toDouble() ?? 100,

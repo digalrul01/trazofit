@@ -281,7 +281,7 @@ void main() {
       expect(find.text('Mayor peso'), findsOneWidget);
       expect(find.text('120 kg'), findsOneWidget);
       expect(find.text('Mejor 1RM est.'), findsOneWidget);
-      expect(find.text('133.3 kg'), findsOneWidget);
+      expect(find.text('133,3 kg'), findsOneWidget);
       expect(find.text('Mejor vol. serie'), findsOneWidget);
       expect(find.text('1000 kg'), findsOneWidget);
       expect(find.text('Mejor vol. sesión'), findsOneWidget);
