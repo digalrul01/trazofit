@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -310,7 +311,7 @@ void main() {
     testWidgets(
       'HomePage displays monthly report popup, opens MonthlyReportPage, switches metrics, shares safely, and dismisses cleanly',
       (tester) async {
-        tester.view.physicalSize = const Size(960, 2000);
+        tester.view.physicalSize = const Size(720, 2000);
         tester.view.devicePixelRatio = 2.0;
         addTearDown(() => tester.view.resetPhysicalSize());
 
@@ -398,12 +399,26 @@ void main() {
         );
         expect(find.text('Ver informe'), findsOneWidget);
         expect(find.byTooltip('Descartar'), findsOneWidget);
+        expect(find.text('Tu informe de noviembre está listo'), findsOneWidget);
+        expect(
+          tester
+              .renderObject<RenderParagraph>(
+                find.byKey(const ValueKey('home_monthly_report_title')),
+              )
+              .didExceedMaxLines,
+          isFalse,
+        );
         expect(
           tester
               .getSize(find.byKey(const ValueKey('home_monthly_report_banner')))
               .height,
-          lessThan(72),
+          lessThan(90),
         );
+
+        // Keep the report-page assertions at the established wide test size;
+        // the narrow viewport above targets the Home banner specifically.
+        tester.view.physicalSize = const Size(960, 2000);
+        await tester.pumpAndSettle();
 
         // Tap Ver informe -> opens full MonthlyReportPage
         await tester.tap(find.text('Ver informe'));

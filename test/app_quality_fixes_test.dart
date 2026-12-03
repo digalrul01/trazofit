@@ -756,7 +756,12 @@ void main() {
             findsOneWidget,
           );
           expect(find.byType(GridView), findsNothing);
-          expect(find.text('Proteína'), findsNothing);
+          expect(find.text('Proteína'), findsOneWidget);
+          expect(find.text('Agua'), findsOneWidget);
+          expect(find.text('Entrenos semana'), findsOneWidget);
+          expect(find.text('Nutrición'), findsOneWidget);
+          expect(find.text('Semana'), findsOneWidget);
+          expect(find.text('75,4 kg'), findsOneWidget);
         },
       );
 

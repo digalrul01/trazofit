@@ -111,9 +111,6 @@ class HomePage extends ConsumerWidget {
         );
         return '$sign$deltaStr kg';
       }
-      if (latestWeight != null) {
-        return formatWeightKg(latestWeight, isEnglish: tr.isEnglish);
-      }
       return tr.isEnglish ? 'Log' : 'Registrar';
     }();
 
@@ -192,6 +189,12 @@ class HomePage extends ConsumerWidget {
             _HomeHeroCard(
               todayCalories: todayTotals.calories,
               targetCalories: state.nutritionGoal.calories,
+              todayProtein: todayTotals.proteinG,
+              targetProtein: state.nutritionGoal.proteinG,
+              todayWaterMl: controller.waterForDay(DateTime.now()),
+              targetWaterMl: state.nutritionGoal.waterMl,
+              weeklyWorkouts: state.weeklyWorkouts,
+              targetWorkouts: profile?.trainingDaysPerWeek ?? 4,
               tr: tr,
               actionTitle: state.activeSession != null
                   ? tr.resumeWorkout
@@ -217,14 +220,13 @@ class HomePage extends ConsumerWidget {
               },
             ),
             const SizedBox(height: AppSpacing.sm),
-            _HomeQuickStatusRow(
+            _HomeQuickAccessRow(
               weight: latestWeight,
               weightStatus: weightBadge,
-              weeklyWorkouts: state.weeklyWorkouts,
-              targetWorkouts: profile?.trainingDaysPerWeek ?? 4,
-              isEnglish: tr.isEnglish,
+              tr: tr,
+              onNutritionTap: () => context.go(AppRoutes.nutrition),
               onWeightTap: () => context.push(AppRoutes.history),
-              onWorkoutTap: () => context.push(AppRoutes.history),
+              onWeekTap: () => context.push(AppRoutes.history),
             ),
           ],
         ),
@@ -325,11 +327,16 @@ class _HomeHeader extends StatelessWidget {
   }
 }
 
-/// Tarjeta Hero Fitbit / Musemind: Anillo de calorías a la izquierda + 3 mini-métricas a la derecha
 class _HomeHeroCard extends StatelessWidget {
   const _HomeHeroCard({
     required this.todayCalories,
     required this.targetCalories,
+    required this.todayProtein,
+    required this.targetProtein,
+    required this.todayWaterMl,
+    required this.targetWaterMl,
+    required this.weeklyWorkouts,
+    required this.targetWorkouts,
     required this.actionTitle,
     required this.actionSubtitle,
     required this.onAction,
@@ -338,6 +345,12 @@ class _HomeHeroCard extends StatelessWidget {
 
   final double todayCalories;
   final int targetCalories;
+  final double todayProtein;
+  final int targetProtein;
+  final int todayWaterMl;
+  final int targetWaterMl;
+  final int weeklyWorkouts;
+  final int targetWorkouts;
   final String actionTitle;
   final String actionSubtitle;
   final VoidCallback onAction;
@@ -397,6 +410,29 @@ class _HomeHeroCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
+          _HomeProgressMetric(
+            label: tr.protein,
+            value:
+                '${formatLocaleDecimal(todayProtein, decimals: 0, isEnglish: tr.isEnglish)} / ${formatLocaleDecimal(targetProtein.toDouble(), decimals: 0, isEnglish: tr.isEnglish)} g',
+            progress: targetProtein <= 0 ? 0 : todayProtein / targetProtein,
+            color: theme.colorScheme.primary,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          _HomeProgressMetric(
+            label: tr.water,
+            value:
+                '${formatLocaleDecimal(todayWaterMl / 1000, decimals: 1, isEnglish: tr.isEnglish)} / ${formatLocaleDecimal(targetWaterMl / 1000, decimals: 1, isEnglish: tr.isEnglish)} L',
+            progress: targetWaterMl <= 0 ? 0 : todayWaterMl / targetWaterMl,
+            color: theme.colorScheme.secondary,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          _HomeProgressMetric(
+            label: tr.weeklyWorkouts,
+            value: '$weeklyWorkouts / $targetWorkouts',
+            progress: targetWorkouts <= 0 ? 0 : weeklyWorkouts / targetWorkouts,
+            color: theme.colorScheme.tertiary,
+          ),
+          const SizedBox(height: AppSpacing.md),
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
@@ -438,113 +474,168 @@ class _HomeHeroCard extends StatelessWidget {
   }
 }
 
-class _HomeQuickStatusRow extends StatelessWidget {
-  const _HomeQuickStatusRow({
+class _HomeProgressMetric extends StatelessWidget {
+  const _HomeProgressMetric({
+    required this.label,
+    required this.value,
+    required this.progress,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final double progress;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Text(
+              value,
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 5),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          child: LinearProgressIndicator(
+            value: progress.clamp(0, 1).toDouble(),
+            minHeight: 6,
+            backgroundColor: theme.colorScheme.surfaceContainerHighest,
+            valueColor: AlwaysStoppedAnimation<Color>(color),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HomeQuickAccessRow extends StatelessWidget {
+  const _HomeQuickAccessRow({
     required this.weight,
     required this.weightStatus,
-    required this.weeklyWorkouts,
-    required this.targetWorkouts,
-    required this.isEnglish,
+    required this.tr,
+    required this.onNutritionTap,
     required this.onWeightTap,
-    required this.onWorkoutTap,
+    required this.onWeekTap,
   });
 
   final double? weight;
   final String weightStatus;
-  final int weeklyWorkouts;
-  final int targetWorkouts;
-  final bool isEnglish;
+  final AppTranslations tr;
+  final VoidCallback onNutritionTap;
   final VoidCallback onWeightTap;
-  final VoidCallback onWorkoutTap;
+  final VoidCallback onWeekTap;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: _QuickStatusItem(
-          icon: Icons.monitor_weight_outlined,
-          label: isEnglish ? 'Body weight' : 'Peso corporal',
-          value: weight == null
-              ? '-- kg'
-              : formatWeightKg(weight!, isEnglish: isEnglish, trimWhole: false),
-          detail: weightStatus,
-          onTap: onWeightTap,
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: _HomeQuickAction(
+            icon: Icons.restaurant_outlined,
+            label: tr.nutritionTitle,
+            onTap: onNutritionTap,
+          ),
         ),
-      ),
-      const SizedBox(width: AppSpacing.sm),
-      Expanded(
-        child: _QuickStatusItem(
-          icon: Icons.bolt_rounded,
-          label: isEnglish ? 'This week' : 'Esta semana',
-          value: '$weeklyWorkouts/$targetWorkouts',
-          detail: isEnglish ? 'workouts' : 'entrenos',
-          onTap: onWorkoutTap,
+        const SizedBox(width: AppSpacing.xs),
+        Expanded(
+          child: _HomeQuickAction(
+            icon: Icons.monitor_weight_outlined,
+            label: weight == null
+                ? (tr.isEnglish ? 'Weight' : 'Peso')
+                : formatWeightKg(
+                    weight!,
+                    isEnglish: tr.isEnglish,
+                    trimWhole: false,
+                  ),
+            detail: weightStatus,
+            onTap: onWeightTap,
+          ),
         ),
-      ),
-    ],
-  );
+        const SizedBox(width: AppSpacing.xs),
+        Expanded(
+          child: _HomeQuickAction(
+            icon: Icons.calendar_view_week_outlined,
+            label: tr.isEnglish ? 'Week' : 'Semana',
+            onTap: onWeekTap,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
-class _QuickStatusItem extends StatelessWidget {
-  const _QuickStatusItem({
+class _HomeQuickAction extends StatelessWidget {
+  const _HomeQuickAction({
     required this.icon,
     required this.label,
-    required this.value,
-    required this.detail,
     required this.onTap,
+    this.detail,
   });
 
   final IconData icon;
   final String label;
-  final String value;
-  final String detail;
+  final String? detail;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return InkWell(
-      onTap: onTap,
+    return Material(
+      color: theme.colorScheme.surfaceContainerLow,
       borderRadius: BorderRadius.circular(AppRadius.md),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-        child: Row(
-          children: [
-            Icon(icon, size: 18, color: theme.colorScheme.primary),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                if (detail != null)
                   Text(
-                    label,
+                    detail!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  Text(
-                    detail,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -575,71 +666,109 @@ class _MonthlyReportPopupCard extends StatelessWidget {
     ];
     final summary = summaryParts.join(' · ');
 
-    return Container(
-      key: const ValueKey('home_monthly_report_banner'),
-      padding: const EdgeInsets.only(
-        left: AppSpacing.md,
-        right: 4,
-        top: 4,
-        bottom: 4,
+    final title = Text(
+      tr.monthlyReportReadyTitle(monthName),
+      key: const ValueKey('home_monthly_report_title'),
+      overflow: TextOverflow.visible,
+      style: theme.textTheme.labelLarge?.copyWith(
+        fontSize: 13,
+        height: 1.1,
+        fontWeight: FontWeight.w800,
       ),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: theme.colorScheme.outlineVariant, width: 1),
+    );
+    final summaryText = Text(
+      summary,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.labelSmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
       ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.assessment_outlined,
-            size: 19,
-            color: theme.colorScheme.primary,
+    );
+    final viewButton = TextButton.icon(
+      onPressed: onView,
+      style: TextButton.styleFrom(
+        minimumSize: const Size(40, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      icon: const Icon(Icons.bar_chart_rounded, size: 17),
+      label: Text(tr.viewReportAction, maxLines: 1, softWrap: false),
+    );
+    final dismissButton = IconButton(
+      tooltip: tr.dismissReportAction,
+      onPressed: onDismiss,
+      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+      padding: EdgeInsets.zero,
+      icon: const Icon(Icons.close_rounded, size: 18),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final narrow = constraints.maxWidth < 390;
+        return Container(
+          key: const ValueKey('home_monthly_report_banner'),
+          padding: const EdgeInsets.only(
+            left: AppSpacing.md,
+            right: 4,
+            top: 4,
+            bottom: 4,
           ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  tr.monthlyReportReadyTitle(monthName),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                if (summary.isNotEmpty)
-                  Text(
-                    summary,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(
+              color: theme.colorScheme.outlineVariant,
+              width: 1,
+            ),
+          ),
+          child: narrow
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.assessment_outlined,
+                          size: 19,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(child: title),
+                      ],
                     ),
-                  ),
-              ],
-            ),
-          ),
-          TextButton.icon(
-            onPressed: onView,
-            style: TextButton.styleFrom(
-              minimumSize: const Size(40, 40),
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            icon: const Icon(Icons.bar_chart_rounded, size: 17),
-            label: Text(tr.viewReportAction, maxLines: 1, softWrap: false),
-          ),
-          IconButton(
-            tooltip: tr.dismissReportAction,
-            onPressed: onDismiss,
-            constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-            padding: EdgeInsets.zero,
-            icon: const Icon(Icons.close_rounded, size: 18),
-          ),
-        ],
-      ),
+                    Row(
+                      children: [
+                        if (summary.isNotEmpty)
+                          Expanded(child: summaryText)
+                        else
+                          const Spacer(),
+                        viewButton,
+                        dismissButton,
+                      ],
+                    ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Icon(
+                      Icons.assessment_outlined,
+                      size: 19,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [title, if (summary.isNotEmpty) summaryText],
+                      ),
+                    ),
+                    viewButton,
+                    dismissButton,
+                  ],
+                ),
+        );
+      },
     );
   }
 }
