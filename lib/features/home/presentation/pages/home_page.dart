@@ -549,114 +549,76 @@ class _MonthlyReportPopupCard extends StatelessWidget {
     final tr = context.tr;
     final theme = Theme.of(context);
     final monthName = tr.fullMonthName(report.month.month);
-    final volumeLabel = formatVolumeCompact(
-      report.totalVolumeKg,
-      isEnglish: tr.isEnglish,
-    );
-    final parts = <String>[
+    final summaryParts = <String>[
       if (report.workoutsCount > 0)
         '${report.workoutsCount} ${tr.workoutsMetricLabel.toLowerCase()}',
-      if (report.totalVolumeKg > 0) volumeLabel,
       if (report.personalRecords.isNotEmpty)
         '${report.personalRecords.length} PR',
-      if (report.nutritionAndWeight.hasNutrition && report.workoutsCount == 0)
-        '${report.nutritionAndWeight.avgDailyCalories!.round()} kcal/d',
     ];
-    final summaryLine = parts.join(' · ');
+    final summary = summaryParts.join(' · ');
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
+      key: const ValueKey('home_monthly_report_banner'),
+      padding: const EdgeInsets.only(
+        left: AppSpacing.md,
+        right: 4,
+        top: 4,
+        bottom: 4,
       ),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: theme.colorScheme.outlineVariant, width: 1),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Icon(
-                Icons.assessment_outlined,
-                size: 19,
-                color: theme.colorScheme.primary,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tr.monthlyReportReadyTitle(monthName),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 15,
-                      ),
-                    ),
-                    if (summaryLine.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        summaryLine,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
+          Icon(
+            Icons.assessment_outlined,
+            size: 19,
+            color: theme.colorScheme.primary,
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: 40,
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 40),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                    ),
-                    onPressed: onDismiss,
-                    child: Text(
-                      tr.dismissReportAction,
-                      maxLines: 1,
-                      softWrap: false,
-                    ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  tr.monthlyReportReadyTitle(monthName),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                flex: 2,
-                child: SizedBox(
-                  height: 40,
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 40),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: AppColors.ink,
-                    ),
-                    onPressed: onView,
-                    icon: const Icon(Icons.bar_chart_rounded, size: 18),
-                    label: Text(
-                      tr.viewReportAction,
-                      maxLines: 1,
-                      softWrap: false,
+                if (summary.isNotEmpty)
+                  Text(
+                    summary,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                ),
-              ),
-            ],
+              ],
+            ),
+          ),
+          TextButton.icon(
+            onPressed: onView,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(40, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            icon: const Icon(Icons.bar_chart_rounded, size: 17),
+            label: Text(tr.viewReportAction, maxLines: 1, softWrap: false),
+          ),
+          IconButton(
+            tooltip: tr.dismissReportAction,
+            onPressed: onDismiss,
+            constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+            padding: EdgeInsets.zero,
+            icon: const Icon(Icons.close_rounded, size: 18),
           ),
         ],
       ),

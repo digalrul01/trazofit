@@ -85,9 +85,9 @@ class _RoutinesPageState extends ConsumerState<RoutinesPage> {
                       onPressed: () => _showRoutineTemplatesSheet(context, ref),
                       icon: const Icon(Icons.library_add_outlined, size: 18),
                       label: Text(
-                        tr.loadTemplateAction,
+                        tr.templatesTabLabel,
                         maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        softWrap: false,
                       ),
                     ),
                   ),
@@ -131,14 +131,9 @@ class _RoutinesPageState extends ConsumerState<RoutinesPage> {
                 ),
               )
             else if (filtered.isEmpty)
-              EmptyState(
-                title: tr.noResultsTitle,
-                message: tr.noResultsMsg,
-              )
+              EmptyState(title: tr.noResultsTitle, message: tr.noResultsMsg)
             else
-              ...filtered.map(
-                (routine) => _RoutineListCard(routine: routine),
-              ),
+              ...filtered.map((routine) => _RoutineListCard(routine: routine)),
           ],
         ),
       ),
@@ -156,6 +151,7 @@ class _RoutineListCard extends ConsumerWidget {
     final tr = context.tr;
     final theme = Theme.of(context);
     return Container(
+      key: ValueKey('routine_card_${routine.id}'),
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
       decoration: _premiumCardDecoration(context),
       child: Material(
@@ -211,15 +207,15 @@ class _RoutineListCard extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        tapTargetSize: MaterialTapTargetSize.padded,
+                    IconButton(
+                      tooltip: tr.editRoutineAction,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 48,
+                        height: 48,
                       ),
                       onPressed: () =>
                           _openRoutineEditor(context, routineId: routine.id),
-                      child: Text(tr.editRoutineAction),
+                      icon: const Icon(Icons.edit_outlined),
                     ),
                     Icon(
                       Icons.chevron_right_rounded,
@@ -285,11 +281,9 @@ void _openActiveWorkout(BuildContext context) {
   if (GoRouter.maybeOf(context) != null) {
     context.push(AppRoutes.activeWorkout);
   } else {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const ActiveWorkoutPage(),
-      ),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const ActiveWorkoutPage()));
   }
 }
 
@@ -299,12 +293,12 @@ Future<void> _showRoutineTemplatesSheet(
 ) async {
   final result =
       await showModalBottomSheet<({Routine routine, bool openEditor})>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (ctx) => const _RoutineTemplatesSheet(),
-  );
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (ctx) => const _RoutineTemplatesSheet(),
+      );
   if (result == null || !context.mounted) return;
   if (result.openEditor) {
     _openRoutineEditor(context, routineId: result.routine.id);
@@ -341,8 +335,8 @@ class _RoutineTemplatesSheetState
   Widget build(BuildContext context) {
     final tr = context.tr;
     final state = ref.watch(trazofitControllerProvider);
-    final language = state.profile?.exerciseLanguage.code ??
-        state.deviceLanguage.code;
+    final language =
+        state.profile?.exerciseLanguage.code ?? state.deviceLanguage.code;
     final theme = Theme.of(context);
 
     return FractionallySizedBox(
@@ -565,7 +559,9 @@ class RoutineDetailPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = ref.watch(appTranslationsProvider);
-    final language = ref.watch(trazofitControllerProvider).profile?.exerciseLanguage.code ?? 'es';
+    final language =
+        ref.watch(trazofitControllerProvider).profile?.exerciseLanguage.code ??
+        'es';
     final controller = ref.watch(trazofitControllerProvider.notifier);
     final routine = controller.routineById(routineId);
     if (routine == null) {
@@ -576,7 +572,9 @@ class RoutineDetailPage extends ConsumerWidget {
         ),
         body: EmptyState(
           title: tr.isEnglish ? 'Routine not found' : 'Rutina no encontrada',
-          message: tr.isEnglish ? 'This routine no longer exists.' : 'Esta rutina ya no existe.',
+          message: tr.isEnglish
+              ? 'This routine no longer exists.'
+              : 'Esta rutina ya no existe.',
         ),
       );
     }
@@ -641,7 +639,9 @@ class RoutineDetailPage extends ConsumerWidget {
                 }
               },
               icon: const Icon(Icons.play_arrow),
-              label: Text(tr.isEnglish ? 'Start workout' : 'Empezar entrenamiento'),
+              label: Text(
+                tr.isEnglish ? 'Start workout' : 'Empezar entrenamiento',
+              ),
             ),
             const SizedBox(height: AppSpacing.xl),
             AppSectionHeader(
@@ -652,7 +652,8 @@ class RoutineDetailPage extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.md),
             ...items.map((item) {
-              final exercise = controller.exerciseById(item.exerciseId) ??
+              final exercise =
+                  controller.exerciseById(item.exerciseId) ??
                   (item.exerciseId.startsWith('hevy_')
                       ? Exercise(
                           id: item.exerciseId,
@@ -831,10 +832,7 @@ class _SetsTable extends StatelessWidget {
       borderRadius: BorderRadius.circular(14),
       child: Column(
         children: [
-          const _TableRow(
-            cells: ['SET', 'KG', 'REPS'],
-            header: true,
-          ),
+          const _TableRow(cells: ['SET', 'KG', 'REPS'], header: true),
           for (var index = 0; index < totalSets; index++)
             _TableRow(
               cells: [
@@ -894,8 +892,10 @@ class _TableRow extends StatelessWidget {
       color: header
           ? theme.scaffoldBackgroundColor
           : shaded
-              ? (isDark ? AppColors.darkSurface : AppColors.lightProgressTrack.withValues(alpha: 0.45))
-              : theme.colorScheme.surface,
+          ? (isDark
+                ? AppColors.darkSurface
+                : AppColors.lightProgressTrack.withValues(alpha: 0.45))
+          : theme.colorScheme.surface,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
       child: Row(
         children: [
@@ -950,7 +950,9 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
     return Scaffold(
       appBar: AppBar(
         leading: _BackArrow(fallback: AppRoutes.routines),
-        title: Text(widget.routineId == null ? 'Crear rutina' : 'Editar rutina'),
+        title: Text(
+          widget.routineId == null ? 'Crear rutina' : 'Editar rutina',
+        ),
       ),
       body: SafeArea(
         child: ListView(
@@ -963,7 +965,11 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
           children: [
             AppTextField(controller: _name, label: 'Nombre de la rutina'),
             const SizedBox(height: AppSpacing.md),
-            AppTextField(controller: _notes, label: 'Notas (opcional)', maxLines: 2),
+            AppTextField(
+              controller: _notes,
+              label: 'Notas (opcional)',
+              maxLines: 2,
+            ),
             const SizedBox(height: AppSpacing.xl),
             AppSectionHeader(
               title: context.tr.routineExercisesTitle,
@@ -991,7 +997,10 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
                     const SizedBox(height: AppSpacing.md),
                     Text(
                       context.tr.noExercisesAdded,
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
@@ -1067,7 +1076,9 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
 
   Future<void> _openExercisePicker(BuildContext context) async {
     final exercises = ref.read(trazofitControllerProvider).exercises;
-    final language = ref.read(trazofitControllerProvider).profile?.exerciseLanguage.code ?? 'es';
+    final language =
+        ref.read(trazofitControllerProvider).profile?.exerciseLanguage.code ??
+        'es';
 
     await showModalBottomSheet<void>(
       context: context,
@@ -1141,8 +1152,8 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
     final existing = widget.routineId == null
         ? null
         : ref
-            .read(trazofitControllerProvider.notifier)
-            .routineById(widget.routineId!);
+              .read(trazofitControllerProvider.notifier)
+              .routineById(widget.routineId!);
     final routine = Routine(
       id: existing?.id ?? _uuid.v4(),
       name: _name.text.trim().isEmpty ? 'Rutina' : _name.text.trim(),
@@ -1180,7 +1191,8 @@ class _ExerciseSearchModal extends StatefulWidget {
     int repsMin,
     int repsMax,
     int restSeconds,
-  ) onSaveExercise;
+  )
+  onSaveExercise;
   final void Function(String exerciseId) onRemoveExercise;
 
   @override
@@ -1296,10 +1308,7 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
             ? '${exercise.nameForLanguage(widget.language)} ${context.tr.exerciseAdded}'
             : '${exercise.nameForLanguage(widget.language)}: ${context.tr.exerciseUpdated}';
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(msg),
-            duration: const Duration(seconds: 1),
-          ),
+          SnackBar(content: Text(msg), duration: const Duration(seconds: 1)),
         );
       }
     }
@@ -1320,12 +1329,13 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
       for (final group in MuscleGroup.values)
         if (widget.exercises.any((e) => e.muscleGroup == group)) group,
     ];
-    final availableEquipments = widget.exercises
-        .map((e) => e.equipment.trim())
-        .where((eq) => eq.isNotEmpty)
-        .toSet()
-        .toList()
-      ..sort();
+    final availableEquipments =
+        widget.exercises
+            .map((e) => e.equipment.trim())
+            .where((eq) => eq.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
 
     final filtered = widget.exercises.where((exercise) {
       if (_selectedGroup != null && exercise.muscleGroup != _selectedGroup) {
@@ -1358,14 +1368,8 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
         return Container(
           decoration: BoxDecoration(
             color: t.background,
-            borderRadius:
-                const BorderRadius.vertical(top: Radius.circular(24)),
-            border: Border(
-              top: BorderSide(
-                color: t.border,
-                width: 1.0,
-              ),
-            ),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border(top: BorderSide(color: t.border, width: 1.0)),
           ),
           child: Column(
             children: [
@@ -1461,7 +1465,9 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
                 const SizedBox(height: 6),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                  ),
                   child: Row(
                     children: [
                       Padding(
@@ -1480,8 +1486,9 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
                             label: Text(equipment),
                             selected: _selectedEquipment == equipment,
                             onSelected: (selected) => setState(
-                              () => _selectedEquipment =
-                                  selected ? equipment : null,
+                              () => _selectedEquipment = selected
+                                  ? equipment
+                                  : null,
                             ),
                           ),
                         ),
@@ -1510,8 +1517,9 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
                         itemBuilder: (context, index) {
                           final exercise = filtered[index];
                           final addedItem = _addedExercises[exercise.id];
-                          final isBatchSelected =
-                              _selectedBatchIds.contains(exercise.id);
+                          final isBatchSelected = _selectedBatchIds.contains(
+                            exercise.id,
+                          );
                           return _ExercisePickerTile(
                             exercise: exercise,
                             language: widget.language,
@@ -1535,15 +1543,12 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
                     MediaQuery.of(context).viewInsets.bottom > 0
                         ? AppSpacing.sm
                         : (MediaQuery.of(context).padding.bottom +
-                            AppSpacing.sm),
+                              AppSpacing.sm),
                   ),
                   decoration: BoxDecoration(
                     color: t.background,
                     border: Border(
-                      top: BorderSide(
-                        color: t.border,
-                        width: 1.0,
-                      ),
+                      top: BorderSide(color: t.border, width: 1.0),
                     ),
                   ),
                   child: _selectedBatchIds.isNotEmpty
@@ -1665,9 +1670,7 @@ class _ExercisePickerTile extends StatelessWidget {
                     ),
                     subtitle: Text(
                       '${exercise.muscleGroup.label} · ${exercise.equipment}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 13,
-                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(fontSize: 13),
                     ),
                     trailing: isAdded
                         ? InkWell(
@@ -1784,8 +1787,14 @@ class _ExerciseConfigSheetState extends State<_ExerciseConfigSheet> {
     _sets = (initial?.workingSets ?? 3).clamp(1, 12);
     _warmupSets = (initial?.warmupSets ?? 0).clamp(0, 6);
     _isRange = initial?.hasRepRange ?? false;
-    _repsMin = (initial?.targetRepsMin ?? initial?.targetReps ?? 10).clamp(1, 50);
-    _repsMax = (initial?.targetRepsMax ?? initial?.targetReps ?? 10).clamp(1, 50);
+    _repsMin = (initial?.targetRepsMin ?? initial?.targetReps ?? 10).clamp(
+      1,
+      50,
+    );
+    _repsMax = (initial?.targetRepsMax ?? initial?.targetReps ?? 10).clamp(
+      1,
+      50,
+    );
     if (_repsMin > _repsMax) {
       _repsMin = _repsMax;
     }
@@ -1797,18 +1806,16 @@ class _ExerciseConfigSheetState extends State<_ExerciseConfigSheet> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isEditing = widget.initialConfig != null;
-    final surfaceElevated =
-        isDark ? AppColors.darkSurfaceElevated : AppColors.lightProgressTrack;
-    final borderColor =
-        isDark ? AppColors.darkBorder : AppColors.ink;
+    final surfaceElevated = isDark
+        ? AppColors.darkSurfaceElevated
+        : AppColors.lightProgressTrack;
+    final borderColor = isDark ? AppColors.darkBorder : AppColors.ink;
 
     return Container(
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(
-          top: BorderSide(color: borderColor, width: 1.5),
-        ),
+        border: Border(top: BorderSide(color: borderColor, width: 1.5)),
       ),
       child: SafeArea(
         top: false,
@@ -1874,7 +1881,9 @@ class _ExerciseConfigSheetState extends State<_ExerciseConfigSheet> {
               // ── Selector de Series ──
               Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
                 decoration: BoxDecoration(
                   color: surfaceElevated,
                   borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -1940,7 +1949,9 @@ class _ExerciseConfigSheetState extends State<_ExerciseConfigSheet> {
               // ── Selector de Series de calentamiento ──
               Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
                 decoration: BoxDecoration(
                   color: surfaceElevated,
                   borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -2006,7 +2017,9 @@ class _ExerciseConfigSheetState extends State<_ExerciseConfigSheet> {
               // ── Selector de Repeticiones (Fijo o Rango Mín–Máx) ──
               Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
                 decoration: BoxDecoration(
                   color: surfaceElevated,
                   borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -2089,7 +2102,7 @@ class _ExerciseConfigSheetState extends State<_ExerciseConfigSheet> {
                                 style: theme.textTheme.headlineMedium?.copyWith(
                                   fontWeight: FontWeight.w900,
                                   fontFeatures: const [
-                                    FontFeature.tabularFigures()
+                                    FontFeature.tabularFigures(),
                                   ],
                                 ),
                               ),
@@ -2115,8 +2128,9 @@ class _ExerciseConfigSheetState extends State<_ExerciseConfigSheet> {
                           for (final chipVal in [8, 10, 12, 15]) ...[
                             Expanded(
                               child: Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 3),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 3,
+                                ),
                                 child: ChoiceChip(
                                   showCheckmark: false,
                                   label: Center(
@@ -2128,7 +2142,7 @@ class _ExerciseConfigSheetState extends State<_ExerciseConfigSheet> {
                                             : FontWeight.w600,
                                         fontSize: 13,
                                         fontFeatures: const [
-                                          FontFeature.tabularFigures()
+                                          FontFeature.tabularFigures(),
                                         ],
                                       ),
                                     ),
@@ -2192,11 +2206,16 @@ class _ExerciseConfigSheetState extends State<_ExerciseConfigSheet> {
                       const SizedBox(height: AppSpacing.xs),
                       Row(
                         children: [
-                          for (final pair in const [(6, 8), (8, 12), (10, 15)]) ...[
+                          for (final pair in const [
+                            (6, 8),
+                            (8, 12),
+                            (10, 15),
+                          ]) ...[
                             Expanded(
                               child: Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 3),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 3,
+                                ),
                                 child: ChoiceChip(
                                   showCheckmark: false,
                                   label: Center(
@@ -2204,17 +2223,19 @@ class _ExerciseConfigSheetState extends State<_ExerciseConfigSheet> {
                                       '${pair.$1}-${pair.$2}',
                                       style: TextStyle(
                                         fontSize: 12,
-                                        fontWeight: _repsMin == pair.$1 &&
+                                        fontWeight:
+                                            _repsMin == pair.$1 &&
                                                 _repsMax == pair.$2
                                             ? FontWeight.w800
                                             : FontWeight.w600,
                                         fontFeatures: const [
-                                          FontFeature.tabularFigures()
+                                          FontFeature.tabularFigures(),
                                         ],
                                       ),
                                     ),
                                   ),
-                                  selected: _repsMin == pair.$1 &&
+                                  selected:
+                                      _repsMin == pair.$1 &&
                                       _repsMax == pair.$2,
                                   onSelected: (_) {
                                     HapticFeedback.selectionClick();
@@ -2262,14 +2283,18 @@ class _ExerciseConfigSheetState extends State<_ExerciseConfigSheet> {
                             OutlinedButton(
                               style: OutlinedButton.styleFrom(
                                 minimumSize: const Size(0, 32),
-                                padding: const EdgeInsets.symmetric(horizontal: 10),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 visualDensity: VisualDensity.compact,
                               ),
                               onPressed: _rest >= 15
                                   ? () {
                                       HapticFeedback.selectionClick();
-                                      setState(() => _rest = max(0, _rest - 15));
+                                      setState(
+                                        () => _rest = max(0, _rest - 15),
+                                      );
                                     }
                                   : null,
                               child: const Text(
@@ -2281,14 +2306,16 @@ class _ExerciseConfigSheetState extends State<_ExerciseConfigSheet> {
                               ),
                             ),
                             Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
                               child: Text(
                                 _formatRest(_rest),
                                 style: TextStyle(
                                   fontWeight: FontWeight.w900,
                                   color: AppDecorations.accentInk(context),
                                   fontFeatures: const [
-                                    FontFeature.tabularFigures()
+                                    FontFeature.tabularFigures(),
                                   ],
                                 ),
                               ),
@@ -2296,14 +2323,18 @@ class _ExerciseConfigSheetState extends State<_ExerciseConfigSheet> {
                             OutlinedButton(
                               style: OutlinedButton.styleFrom(
                                 minimumSize: const Size(0, 32),
-                                padding: const EdgeInsets.symmetric(horizontal: 10),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 visualDensity: VisualDensity.compact,
                               ),
                               onPressed: _rest <= 585
                                   ? () {
                                       HapticFeedback.selectionClick();
-                                      setState(() => _rest = min(600, _rest + 15));
+                                      setState(
+                                        () => _rest = min(600, _rest + 15),
+                                      );
                                     }
                                   : null,
                               child: const Text(
@@ -2398,8 +2429,11 @@ class _ExerciseConfigSheetState extends State<_ExerciseConfigSheet> {
                       ),
                     );
                   },
-                  icon: const Icon(Icons.delete_outline,
-                      color: AppColors.error, size: 20),
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    color: AppColors.error,
+                    size: 20,
+                  ),
                   label: Text(
                     context.tr.removeFromRoutine,
                     style: const TextStyle(
@@ -2535,7 +2569,8 @@ class _RoutineEditorItem extends StatelessWidget {
             _RoutineStepper(
               label: 'Efectivas',
               value: item.workingSets,
-              onChanged: (value) => onChanged(item.copyWith(workingSets: value)),
+              onChanged: (value) =>
+                  onChanged(item.copyWith(workingSets: value)),
             ),
             _RepTargetEditor(item: item, onChanged: onChanged),
             _RoutineStepper(
@@ -2544,7 +2579,8 @@ class _RoutineEditorItem extends StatelessWidget {
               displayValue: _formatRest(item.restSeconds),
               step: 15,
               min: 30,
-              onChanged: (value) => onChanged(item.copyWith(restSeconds: value)),
+              onChanged: (value) =>
+                  onChanged(item.copyWith(restSeconds: value)),
             ),
           ],
         ),
@@ -2622,10 +2658,7 @@ class _RepTargetEditor extends StatelessWidget {
               onChanged: (value) {
                 final nextMax = max(value, item.targetRepsMin);
                 onChanged(
-                  item.copyWith(
-                    targetReps: nextMax,
-                    targetRepsMax: nextMax,
-                  ),
+                  item.copyWith(targetReps: nextMax, targetRepsMax: nextMax),
                 );
               },
             ),
