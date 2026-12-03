@@ -68,7 +68,7 @@ class _RoutinesPageState extends ConsumerState<RoutinesPage> {
             AppSpacing.lg,
             AppSpacing.sm,
             AppSpacing.lg,
-            AppSpacing.xl,
+            120,
           ),
           children: [
             _PremiumSearchField(
@@ -615,7 +615,7 @@ class RoutineDetailPage extends ConsumerWidget {
             AppSpacing.lg,
             AppSpacing.sm,
             AppSpacing.lg,
-            AppSpacing.xl,
+            120,
           ),
           children: [
             Text(
@@ -953,7 +953,7 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
             AppSpacing.lg,
             AppSpacing.sm,
             AppSpacing.lg,
-            AppSpacing.xl,
+            120,
           ),
           children: [
             AppTextField(controller: _name, label: 'Nombre de la rutina'),

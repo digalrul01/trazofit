@@ -284,6 +284,8 @@ void main() {
         250,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.text('Exportar datos (JSON / CSV)'));
+      await tester.pumpAndSettle();
       expect(find.text('Exportar datos (JSON / CSV)'), findsOneWidget);
       await tester.tap(find.text('Exportar datos (JSON / CSV)'));
       await tester.pumpAndSettle();

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
@@ -28,6 +29,15 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   TrainingLevel _level = TrainingLevel.intermediate;
   ActivityLevel _activityLevel = ActivityLevel.moderate;
   int _days = 4;
+
+  @override
+  void initState() {
+    super.initState();
+    final unit = ref.read(trazofitControllerProvider).weightUnit;
+    if (unit == WeightUnit.lbs) {
+      _weight.text = WeightUnit.lbs.fromKg(75).round().toString();
+    }
+  }
 
   @override
   void dispose() {
@@ -102,12 +112,52 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   }
 
   Widget _profileStep() {
+    final appState = ref.watch(trazofitControllerProvider);
+    final controller = ref.read(trazofitControllerProvider.notifier);
+    final tr = context.tr;
+    final weightUnit = appState.weightUnit;
+    final distanceUnit = appState.distanceUnit;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const AppSectionHeader(
           title: 'Tus datos base',
           subtitle: 'Solo lo necesario para calcular objetivos utiles.',
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Container(
+          key: const ValueKey('onboarding_units_selector'),
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: AppDecorations.primaryCard(context),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr.preferredUnitsTitle,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              UnitsSegmentedSelector(
+                compact: true,
+                weightUnit: weightUnit,
+                onWeightUnitChanged: (nextUnit) {
+                  if (nextUnit != weightUnit) {
+                    final parsed =
+                        double.tryParse(_weight.text.replaceAll(',', '.'));
+                    if (parsed != null && parsed > 0) {
+                      final canonicalKg = weightUnit.toKg(parsed);
+                      final converted = nextUnit.fromKg(canonicalKg);
+                      _weight.text = converted.toStringAsFixed(1);
+                    }
+                    controller.setWeightUnit(nextUnit);
+                  }
+                },
+                distanceUnit: distanceUnit,
+                onDistanceUnitChanged: controller.setDistanceUnit,
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: AppSpacing.lg),
         AppTextField(controller: _name, label: 'Nombre visible'),
@@ -143,8 +193,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         const SizedBox(height: AppSpacing.md),
         AppTextField(
           controller: _weight,
-          label: 'Peso kg',
-          keyboardType: TextInputType.number,
+          label: tr.weightFieldLabel(weightUnit),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
         ),
       ],
     );
@@ -229,12 +279,17 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   }
 
   Future<void> _finish() async {
+    final appState = ref.read(trazofitControllerProvider);
+    final weightUnit = appState.weightUnit;
+    final rawWeight = double.tryParse(_weight.text.replaceAll(',', '.'));
+    final weightKg =
+        rawWeight != null && rawWeight > 0 ? weightUnit.toKg(rawWeight) : 75.0;
     await ref.read(trazofitControllerProvider.notifier).completeOnboarding(
           displayName: _name.text,
           sex: _sex,
           age: int.tryParse(_age.text) ?? 28,
           heightCm: double.tryParse(_height.text.replaceAll(',', '.')) ?? 175,
-          weightKg: double.tryParse(_weight.text.replaceAll(',', '.')) ?? 75,
+          weightKg: weightKg,
           goal: _goal,
           goalPace: _goalPace,
           level: _level,
@@ -243,6 +298,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
           trainingTime: _trainingTime.text.trim().isEmpty
               ? '18:30'
               : _trainingTime.text.trim(),
+          weightUnit: weightUnit,
+          distanceUnit: appState.distanceUnit,
         );
     if (mounted) {
       context.go(AppRoutes.hevyImport, extra: const {'fromOnboarding': true});

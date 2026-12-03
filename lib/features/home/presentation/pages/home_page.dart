@@ -134,17 +134,19 @@ class HomePage extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: tr.tooltipExercises,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             onPressed: () => context.push(AppRoutes.exercises),
             icon: Icon(
-              Icons.fitness_center_rounded,
+              AppIcons.exercises,
               color: theme.colorScheme.onSurface,
             ),
           ),
           IconButton(
             tooltip: tr.tooltipProfile,
-            onPressed: () => context.push(AppRoutes.profile),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            onPressed: () => context.go(AppRoutes.profile),
             icon: Icon(
-              Icons.person_outline_rounded,
+              AppIcons.profile,
               color: theme.colorScheme.onSurface,
             ),
           ),
@@ -672,25 +674,39 @@ class _MiniMetricRow extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              children: [
-                Icon(icon, size: 14, color: iconColorOverride ?? color),
-                const SizedBox(width: 4),
-                Text(
-                  label,
+            Expanded(
+              child: Row(
+                children: [
+                  Icon(icon, size: 14, color: iconColorOverride ?? color),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 4),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  valueText,
+                  maxLines: 1,
                   style: const TextStyle(
                     fontSize: 11,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: [FontFeature.tabularFigures()],
                   ),
                 ),
-              ],
-            ),
-            Text(
-              valueText,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
           ],
@@ -772,26 +788,32 @@ class _BentoCard extends StatelessWidget {
                     ),
                     child: Icon(icon, color: iconColor, size: 20),
                   ),
-                  if (badge != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: AppDecorations.subtleBox(
-                        context,
-                        color: AppDecorations.progressTrack(context),
-                        radius: 8,
-                      ),
-                      child: Text(
-                        badge!,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: theme.colorScheme.onSurface,
+                  if (badge != null) ...[
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: AppDecorations.subtleBox(
+                          context,
+                          color: AppDecorations.progressTrack(context),
+                          radius: 8,
+                        ),
+                        child: Text(
+                          badge!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: theme.colorScheme.onSurface,
+                          ),
                         ),
                       ),
                     ),
+                  ],
                 ],
               ),
               Column(

@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/models/app_models.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 
 class WelcomePage extends ConsumerWidget {
@@ -15,6 +16,8 @@ class WelcomePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = context.tr;
+    final state = ref.watch(trazofitControllerProvider);
+    final weightUnit = state.weightUnit;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
@@ -26,7 +29,7 @@ class WelcomePage extends ConsumerWidget {
         body: Stack(
           fit: StackFit.expand,
           children: [
-            // ── 1. Imagen de fondo a pantalla completa con fallback ────────
+            // ── 1. Imagen de fondo oscura con Pepe como momento de impacto ──
             Image.asset(
               'assets/images/welcome_bg.jpg',
               fit: BoxFit.cover,
@@ -38,7 +41,7 @@ class WelcomePage extends ConsumerWidget {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        Color(0xFF0D0D0D),
+                        AppColors.darkBackground,
                         Color(0xFF000000),
                       ],
                     ),
@@ -54,28 +57,37 @@ class WelcomePage extends ConsumerWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Colors.transparent,
-                    Colors.black.withValues(alpha: 0.3),
-                    Colors.black.withValues(alpha: 0.95),
+                    Colors.black.withValues(alpha: 0.22),
+                    Colors.black.withValues(alpha: 0.34),
+                    Colors.black.withValues(alpha: 0.96),
                   ],
-                  stops: const [0.0, 0.55, 0.85],
+                  stops: const [0.0, 0.52, 0.85],
                 ),
               ),
             ),
 
-            // ── 3. Contenido (Bloque de acciones inferior) ─────────────────
+            // ── 3. Contenido (Selector rápido de unidades + Bloque de acciones inferior) ──
             SafeArea(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
                 child: Column(
                   children: [
+                    const SizedBox(height: AppSpacing.sm),
+                    Align(
+                      alignment: Alignment.topRight,
+                      child: _WelcomeUnitPillSelector(
+                        selected: weightUnit,
+                        onSelected: (unit) => ref
+                            .read(trazofitControllerProvider.notifier)
+                            .setWeightUnit(unit),
+                      ),
+                    ),
                     const Spacer(),
 
-                    // Bloque de acciones inferior
-                    // Botón principal blanco estilo píldora/redondeado
+                    // Botón principal blanco estilo píldora
                     SizedBox(
                       width: double.infinity,
-                      height: 50,
+                      height: 52,
                       child: ElevatedButton.icon(
                         onPressed: () {
                           context.push(
@@ -85,11 +97,10 @@ class WelcomePage extends ConsumerWidget {
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.white,
-                          foregroundColor: Colors.black,
+                          foregroundColor: AppColors.ink,
                           elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                          side: BorderSide.none,
+                          shape: const StadiumBorder(),
                           textStyle: GoogleFonts.plusJakartaSans(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
@@ -98,39 +109,39 @@ class WelcomePage extends ConsumerWidget {
                         icon: const Icon(
                           Icons.mail_outline_rounded,
                           size: 20,
-                          color: Colors.black,
+                          color: AppColors.ink,
                         ),
                         label: Text(tr.signUpWithEmail),
                       ),
                     ),
                     const SizedBox(height: 12),
 
-                    // Botón secundario estilo cristal/oscuro con borde sutil
+                    // Botón secundario oscuro translúcido con borde fino 1px
                     SizedBox(
                       width: double.infinity,
-                      height: 50,
+                      height: 52,
                       child: OutlinedButton(
                         onPressed: () {
                           ref
                               .read(trazofitControllerProvider.notifier)
                               .continueInOfflineMode();
-                          final state = ref.read(trazofitControllerProvider);
-                          if (!state.onboardingCompleted) {
+                          final nextState =
+                              ref.read(trazofitControllerProvider);
+                          if (!nextState.onboardingCompleted) {
                             context.go(AppRoutes.onboarding);
                           } else {
                             context.go(AppRoutes.home);
                           }
                         },
                         style: OutlinedButton.styleFrom(
-                          backgroundColor: const Color(0xFF1A1A1A).withValues(alpha: 0.85),
+                          backgroundColor:
+                              AppColors.darkSurface.withValues(alpha: 0.86),
                           foregroundColor: Colors.white,
                           side: const BorderSide(
-                            color: Color(0xFF2E2E2E),
-                            width: 1.5,
+                            color: AppColors.darkBorder,
+                            width: 1.0,
                           ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                          shape: const StadiumBorder(),
                           textStyle: GoogleFonts.plusJakartaSans(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
@@ -147,8 +158,8 @@ class WelcomePage extends ConsumerWidget {
                       children: [
                         Text(
                           tr.alreadyHaveAccount,
-                          style: GoogleFonts.plusJakartaSans(
-                            color: Color(0xFFA1A1AA),
+                          style: GoogleFonts.inter(
+                            color: AppColors.darkTextSecondary,
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
                           ),
@@ -160,24 +171,86 @@ class WelcomePage extends ConsumerWidget {
                               extra: {'register': false},
                             );
                           },
-                          child: Text(
-                            tr.logInAction,
-                            style: GoogleFonts.plusJakartaSans(
-                              color: AppColors.primary,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 8,
+                            ),
+                            child: Text(
+                              tr.logInAction,
+                              style: GoogleFonts.plusJakartaSans(
+                                color: AppColors.primary,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.lg),
+                    const SizedBox(height: AppSpacing.md),
                   ],
                 ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _WelcomeUnitPillSelector extends StatelessWidget {
+  const _WelcomeUnitPillSelector({
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final WeightUnit selected;
+  final ValueChanged<WeightUnit> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('welcome_units_selector'),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.darkSurface.withValues(alpha: 0.86),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(
+          color: AppColors.darkBorder,
+          width: 1.0,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: WeightUnit.values.map((unit) {
+          final isSelected = unit == selected;
+          return GestureDetector(
+            onTap: () => onSelected(unit),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              curve: Curves.easeOutCubic,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 36),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: isSelected ? AppColors.primary : Colors.transparent,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                unit.symbol,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12.5,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  color: isSelected
+                      ? AppColors.ink
+                      : AppColors.darkTextSecondary,
+                ),
+              ),
+            ),
+          );
+        }).toList(),
       ),
     );
   }

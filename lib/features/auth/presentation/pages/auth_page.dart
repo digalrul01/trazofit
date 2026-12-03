@@ -94,7 +94,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                     _registerMode ? tr.signUpSubtitle : tr.signInSubtitle,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: AppColors.textSecondary,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                   ),
                   const SizedBox(height: AppSpacing.xl),
@@ -136,8 +136,8 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                       ),
                       child: Text(
                         state.noticeMessage!,
-                        style: const TextStyle(
-                          color: AppColors.primaryDark,
+                        style: TextStyle(
+                          color: AppDecorations.accentGreenInk(context),
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -195,7 +195,9 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                           Text(
                             'Hemos enviado un enlace a ${state.pendingVerificationEmail ?? _emailController.text.trim()}. Ábrelo para activar tu cuenta.',
                             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: AppColors.textSecondary,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
                                 ),
                           ),
                           const SizedBox(height: AppSpacing.md),
@@ -226,12 +228,12 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                     child: FilledButton(
                       onPressed: _loading ? null : _submit,
                       child: _loading
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 22,
                               height: 22,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2.2,
-                                color: Colors.white,
+                                color: AppDecorations.onLime(context),
                               ),
                             )
                           : Text(_registerMode

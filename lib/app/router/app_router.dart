@@ -160,7 +160,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.profile,
-        builder: (context, state) => const ProfilePage(),
+        pageBuilder: (context, state) => NoTransitionPage<void>(
+          key: state.pageKey,
+          child: const AppShell(
+            currentIndex: 4,
+            child: ProfilePage(),
+          ),
+        ),
       ),
       GoRoute(
         path: AppRoutes.editProfile,

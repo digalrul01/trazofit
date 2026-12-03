@@ -58,7 +58,7 @@ void main() {
   }
 
   group('SplashPage', () {
-    testWidgets('renders light splash asset on #F7F4EB background in light mode',
+    testWidgets('renders light splash asset on #FFFFFF background in light mode',
         (tester) async {
       await tester.pumpWidget(
         buildTestApp(const SplashPage(), themeMode: ThemeMode.light),
@@ -66,7 +66,7 @@ void main() {
       await tester.pump();
 
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-      expect(scaffold.backgroundColor, equals(const Color(0xFFF7F4EB)));
+      expect(scaffold.backgroundColor, equals(const Color(0xFFFFFFFF)));
       final image = tester.widget<Image>(find.byType(Image));
       expect(
         image.image,
@@ -94,6 +94,9 @@ void main() {
       await tester.pump();
 
       expect(find.text('TRAZOFIT'), findsNothing);
+      expect(find.byKey(const ValueKey('welcome_units_selector')), findsOneWidget);
+      expect(find.text('kg'), findsOneWidget);
+      expect(find.text('lbs'), findsOneWidget);
       expect(find.text('Registrarse con correo'), findsOneWidget);
       expect(find.text('Continuar en modo local'), findsOneWidget);
       expect(find.text('¿Ya tienes cuenta? '), findsOneWidget);

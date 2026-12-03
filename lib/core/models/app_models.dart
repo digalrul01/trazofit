@@ -57,6 +57,36 @@ enum WorkoutPrivacy { privateOnly, friends, public }
 
 enum FoodScoringMode { normal, fitness }
 
+enum WeightUnit { kg, lbs }
+
+enum DistanceUnit { km, mi }
+
+extension WeightUnitX on WeightUnit {
+  static const double _lbsPerKg = 2.2046226218;
+
+  String get symbol => this == WeightUnit.lbs ? 'lbs' : 'kg';
+
+  double fromKg(double kg) =>
+      this == WeightUnit.lbs ? kg * _lbsPerKg : kg;
+
+  double toKg(double value) =>
+      this == WeightUnit.lbs ? value / _lbsPerKg : value;
+}
+
+extension DistanceUnitX on DistanceUnit {
+  static const double _milesPerKm = 0.6213711922;
+
+  String get symbol => this == DistanceUnit.mi ? 'mi' : 'km';
+
+  String get heightSymbol => this == DistanceUnit.mi ? 'in' : 'cm';
+
+  double fromKm(double km) =>
+      this == DistanceUnit.mi ? km * _milesPerKm : km;
+
+  double toKm(double value) =>
+      this == DistanceUnit.mi ? value / _milesPerKm : value;
+}
+
 extension SexLabel on Sex {
   String get label {
     return switch (this) {
@@ -269,6 +299,8 @@ class UserProfile {
     required this.isPrivate,
     required this.onboardingCompleted,
     this.exerciseLanguage = ExerciseCatalogLanguage.spanish,
+    this.weightUnit = WeightUnit.kg,
+    this.distanceUnit = DistanceUnit.km,
     this.updatedAt,
   });
 
@@ -291,6 +323,8 @@ class UserProfile {
   final bool isPrivate;
   final bool onboardingCompleted;
   final ExerciseCatalogLanguage exerciseLanguage;
+  final WeightUnit weightUnit;
+  final DistanceUnit distanceUnit;
   final DateTime? updatedAt;
 
   UserProfile copyWith({
@@ -313,6 +347,8 @@ class UserProfile {
     bool? isPrivate,
     bool? onboardingCompleted,
     ExerciseCatalogLanguage? exerciseLanguage,
+    WeightUnit? weightUnit,
+    DistanceUnit? distanceUnit,
     DateTime? updatedAt,
   }) {
     return UserProfile(
@@ -335,6 +371,8 @@ class UserProfile {
       isPrivate: isPrivate ?? this.isPrivate,
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
       exerciseLanguage: exerciseLanguage ?? this.exerciseLanguage,
+      weightUnit: weightUnit ?? this.weightUnit,
+      distanceUnit: distanceUnit ?? this.distanceUnit,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
@@ -360,6 +398,8 @@ class UserProfile {
       'isPrivate': isPrivate,
       'onboardingCompleted': onboardingCompleted,
       'exerciseLanguage': exerciseLanguage.name,
+      'weightUnit': weightUnit.name,
+      'distanceUnit': distanceUnit.name,
       if (updatedAt != null) 'updatedAt': updatedAt!.toUtc().toIso8601String(),
     };
   }
@@ -404,6 +444,16 @@ class UserProfile {
         ExerciseCatalogLanguage.values,
         json['exerciseLanguage'],
         ExerciseCatalogLanguage.spanish,
+      ),
+      weightUnit: enumFromName(
+        WeightUnit.values,
+        json['weightUnit'],
+        WeightUnit.kg,
+      ),
+      distanceUnit: enumFromName(
+        DistanceUnit.values,
+        json['distanceUnit'],
+        DistanceUnit.km,
       ),
       updatedAt: DateTime.tryParse(json['updatedAt']?.toString() ?? ''),
     );
@@ -2117,6 +2167,8 @@ class AppState {
     this.notificationSettings = const AppNotificationSettings(),
     this.foodScoringMode = FoodScoringMode.normal,
     this.deviceLanguage = ExerciseCatalogLanguage.spanish,
+    this.weightUnit = WeightUnit.kg,
+    this.distanceUnit = DistanceUnit.km,
     required this.foodLogs,
     required this.recentFoods,
     required this.favoriteFoods,
@@ -2149,6 +2201,8 @@ class AppState {
   final AppNotificationSettings notificationSettings;
   final FoodScoringMode foodScoringMode;
   final ExerciseCatalogLanguage deviceLanguage;
+  final WeightUnit weightUnit;
+  final DistanceUnit distanceUnit;
   final List<FoodLogEntry> foodLogs;
   final List<FoodProduct> recentFoods;
   final List<FoodProduct> favoriteFoods;
@@ -2203,6 +2257,8 @@ class AppState {
     AppNotificationSettings? notificationSettings,
     FoodScoringMode? foodScoringMode,
     ExerciseCatalogLanguage? deviceLanguage,
+    WeightUnit? weightUnit,
+    DistanceUnit? distanceUnit,
     List<FoodLogEntry>? foodLogs,
     List<FoodProduct>? recentFoods,
     List<FoodProduct>? favoriteFoods,
@@ -2242,6 +2298,8 @@ class AppState {
       notificationSettings: notificationSettings ?? this.notificationSettings,
       foodScoringMode: foodScoringMode ?? this.foodScoringMode,
       deviceLanguage: deviceLanguage ?? this.deviceLanguage,
+      weightUnit: weightUnit ?? this.weightUnit,
+      distanceUnit: distanceUnit ?? this.distanceUnit,
       foodLogs: foodLogs ?? this.foodLogs,
       recentFoods: recentFoods ?? this.recentFoods,
       favoriteFoods: favoriteFoods ?? this.favoriteFoods,
@@ -2284,6 +2342,8 @@ class AppState {
       'notificationSettings': notificationSettings.toJson(),
       'foodScoringMode': foodScoringMode.name,
       'deviceLanguage': deviceLanguage.name,
+      'weightUnit': weightUnit.name,
+      'distanceUnit': distanceUnit.name,
       'foodLogs': foodLogs.map((item) => item.toJson()).toList(),
       'recentFoods': recentFoods.map((item) => item.toJson()).toList(),
       'favoriteFoods': favoriteFoods.map((item) => item.toJson()).toList(),
@@ -2360,6 +2420,10 @@ class AppState {
           ExerciseCatalogLanguage.values,
           json['deviceLanguage'],
           ExerciseCatalogLanguage.spanish),
+      weightUnit: enumFromName(
+          WeightUnit.values, json['weightUnit'], WeightUnit.kg),
+      distanceUnit: enumFromName(
+          DistanceUnit.values, json['distanceUnit'], DistanceUnit.km),
       foodLogs: (json['foodLogs'] as List? ?? const [])
           .map((item) => FoodLogEntry.fromJson(Map<String, dynamic>.from(item)))
           .toList(),
@@ -2407,6 +2471,8 @@ class AppState {
     AppNotificationSettings? notificationSettings,
     FoodScoringMode? foodScoringMode,
     ExerciseCatalogLanguage? deviceLanguage,
+    WeightUnit? weightUnit,
+    DistanceUnit? distanceUnit,
   }) {
     return AppState(
       bootstrapped: true,
@@ -2431,6 +2497,8 @@ class AppState {
           notificationSettings ?? const AppNotificationSettings(),
       foodScoringMode: foodScoringMode ?? FoodScoringMode.normal,
       deviceLanguage: deviceLanguage ?? ExerciseCatalogLanguage.spanish,
+      weightUnit: weightUnit ?? WeightUnit.kg,
+      distanceUnit: distanceUnit ?? DistanceUnit.km,
       foodLogs: const [],
       recentFoods: const [],
       favoriteFoods: const [],

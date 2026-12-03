@@ -62,6 +62,7 @@ class AppTranslations {
   String get tabRoutines => isEnglish ? 'Routines' : 'Rutinas';
   String get tabNutrition => isEnglish ? 'Nutrition' : 'Nutrición';
   String get tabHistory => isEnglish ? 'History' : 'Historial';
+  String get tabProfile => isEnglish ? 'Profile' : 'Perfil';
   String get activeWorkoutMiniBar =>
       isEnglish ? 'Workout in progress' : 'Entreno en curso';
   String get resumeWorkout => isEnglish ? 'Resume workout' : 'Volver al entreno';
@@ -1317,4 +1318,24 @@ class AppTranslations {
         FoodScoringMode.normal => foodQualityModeNormal,
         FoodScoringMode.fitness => foodQualityModeFitness,
       };
+
+  // --- Units & Measurements ---
+  String get unitsSectionTitle => isEnglish ? 'Units' : 'Unidades';
+  String get unitsSectionSubtitle => isEnglish
+      ? 'Choose your preferred weight and distance units. You can change them anytime.'
+      : 'Elige tus unidades de peso y distancia. Puedes cambiarlas cuando quieras.';
+  String get weightUnitLabel => isEnglish ? 'Weight' : 'Peso';
+  String get distanceUnitLabel => isEnglish ? 'Distance' : 'Distancia';
+  String get weightUnitKgOption => 'kg';
+  String get weightUnitLbsOption => 'lbs';
+  String get distanceUnitKmOption => 'km';
+  String get distanceUnitMiOption => 'mi';
+  String get preferredUnitsTitle =>
+      isEnglish ? 'Preferred units (optional)' : 'Unidades preferidas (opcional)';
+  String weightFieldLabel(WeightUnit unit) => isEnglish
+      ? 'Weight (${unit.symbol})'
+      : 'Peso (${unit.symbol})';
+  String currentWeightFieldLabel(WeightUnit unit) => isEnglish
+      ? 'Current weight (${unit.symbol})'
+      : 'Peso actual (${unit.symbol})';
 }

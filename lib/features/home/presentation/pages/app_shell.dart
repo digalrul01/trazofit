@@ -29,6 +29,7 @@ class _AppShellState extends ConsumerState<AppShell>
     AppRoutes.routines,
     AppRoutes.nutrition,
     AppRoutes.history,
+    AppRoutes.profile,
   ];
 
   @override
@@ -56,123 +57,157 @@ class _AppShellState extends ConsumerState<AppShell>
     final child = widget.child;
     final activeSession = ref.watch(trazofitControllerProvider).activeSession;
     final tr = ref.watch(appTranslationsProvider);
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final activeFg = AppColors.ink;
-    final inactiveFg = isDark
-        ? AppColors.darkTextSecondary
-        : AppColors.ink.withValues(alpha: 0.60);
-    final activeBgColor = AppColors.primary;
-    final barBg = isDark ? const Color(0xFF141414) : AppColors.lightSurface;
-    final borderColor = isDark ? const Color(0xFF2A2A2A) : AppColors.ink;
+    final tokens = AppDecorations.tokens(context);
+    final isDark = AppDecorations.isDark(context);
 
     final navItems = [
       _NavItem(
-        icon: Icons.dashboard_outlined,
-        selectedIcon: Icons.dashboard,
+        icon: AppIcons.home,
+        selectedIcon: AppIcons.homeSelected,
         label: tr.tabHome,
       ),
       _NavItem(
-        icon: Icons.fitness_center_outlined,
-        selectedIcon: Icons.fitness_center,
+        icon: AppIcons.routines,
+        selectedIcon: AppIcons.routinesSelected,
         label: tr.tabRoutines,
       ),
       _NavItem(
-        icon: Icons.restaurant_outlined,
-        selectedIcon: Icons.restaurant,
+        icon: AppIcons.nutrition,
+        selectedIcon: AppIcons.nutritionSelected,
         label: tr.tabNutrition,
       ),
       _NavItem(
-        icon: Icons.insights_outlined,
-        selectedIcon: Icons.insights,
+        icon: AppIcons.history,
+        selectedIcon: AppIcons.historySelected,
         label: tr.tabHistory,
+      ),
+      _NavItem(
+        icon: AppIcons.profile,
+        selectedIcon: AppIcons.profileSelected,
+        label: tr.tabProfile,
       ),
     ];
 
     return Scaffold(
-      body: Column(
-        children: [
-          Expanded(child: child),
-          if (activeSession != null)
-            _ActiveWorkoutMiniBar(
-              routineName: activeSession.routineName,
-              progress: activeSession.effectiveProgress,
-              elapsedLabel: formatDuration(activeSession.elapsed),
-              onTap: () => context.push(AppRoutes.activeWorkout),
-            ),
-        ],
-      ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: barBg,
-          border: Border(
-            top: BorderSide(
-              color: borderColor,
-              width: 1.5,
-            ),
-          ),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: List.generate(navItems.length, (index) {
-                final isSelected = index == currentIndex;
-                final item = navItems[index];
-                return Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () => context.go(_routes[index]),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        curve: Curves.easeInOut,
-                        padding: const EdgeInsets.symmetric(vertical: 7),
-                        decoration: BoxDecoration(
-                          color: isSelected ? activeBgColor : Colors.transparent,
-                          borderRadius: BorderRadius.circular(14),
-                          border: isSelected
-                              ? Border.all(
-                                  color: isDark
-                                      ? const Color(0xFF000000)
-                                      : AppColors.ink,
-                                  width: 1.5,
-                                )
-                              : null,
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              isSelected ? item.selectedIcon : item.icon,
-                              color: isSelected ? activeFg : inactiveFg,
-                              size: 23,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              item.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: isSelected
-                                    ? FontWeight.w800
-                                    : FontWeight.w600,
-                                color: isSelected ? activeFg : inactiveFg,
+      extendBody: true,
+      body: child,
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (activeSession != null)
+              _ActiveWorkoutMiniBar(
+                routineName: activeSession.routineName,
+                progress: activeSession.effectiveProgress,
+                elapsedLabel: formatDuration(activeSession.elapsed),
+                onTap: () => context.push(AppRoutes.activeWorkout),
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.xs,
+                AppSpacing.md,
+                12,
+              ),
+              child: Container(
+                key: const ValueKey('floating_pill_nav_bar'),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                decoration: BoxDecoration(
+                  color: tokens.floatingBarBackground,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  border: Border.all(
+                    color: tokens.floatingBarBorder,
+                    width: 1.0,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: isDark ? 0.36 : 0.08),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: List.generate(navItems.length, (index) {
+                    final isSelected = index == currentIndex;
+                    final item = navItems[index];
+                    return Expanded(
+                      child: Semantics(
+                        selected: isSelected,
+                        button: true,
+                        label: item.label,
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            key: ValueKey('nav_tab_$index'),
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                            onTap: () {
+                              if (index != currentIndex) {
+                                context.go(_routes[index]);
+                              }
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              curve: Curves.easeOutCubic,
+                              constraints: const BoxConstraints(minHeight: 50),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? tokens.floatingBarSelectedBackground
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.pill,
+                                ),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    isSelected ? item.selectedIcon : item.icon,
+                                    color: isSelected
+                                        ? tokens.floatingBarSelectedForeground
+                                        : tokens.floatingBarUnselectedForeground,
+                                    size: 21,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      item.label,
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        height: 1.15,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w800
+                                            : FontWeight.w600,
+                                        color: isSelected
+                                            ? tokens
+                                                .floatingBarSelectedForeground
+                                            : tokens
+                                                .floatingBarUnselectedForeground,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                );
-              }),
+                    );
+                  }),
+                ),
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -206,64 +241,61 @@ class _ActiveWorkoutMiniBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          AppSpacing.sm,
-          AppSpacing.md,
-          0,
-        ),
-        child: Material(
-          color: AppColors.ink,
-          borderRadius: BorderRadius.circular(16),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Row(
-                children: [
-                  const PepeMark(size: 44),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          routineName,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w900,
-                          ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.xs,
+        AppSpacing.md,
+        AppSpacing.xs,
+      ),
+      child: Material(
+        color: AppColors.ink,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Row(
+              children: [
+                const PepeMark(size: 44),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        routineName,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '$elapsedLabel · ${(progress * 100).round()}% completado',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.72),
-                            fontWeight: FontWeight.w700,
-                          ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '$elapsedLabel · ${(progress * 100).round()}% completado',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.72),
+                          fontWeight: FontWeight.w600,
                         ),
-                        const SizedBox(height: 8),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(999),
-                          child: LinearProgressIndicator(
-                            minHeight: 6,
-                            value: progress,
-                            backgroundColor: Colors.white.withValues(alpha: 0.14),
-                            color: AppColors.primary,
-                          ),
+                      ),
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                        child: LinearProgressIndicator(
+                          minHeight: 6,
+                          value: progress,
+                          backgroundColor: Colors.white.withValues(alpha: 0.14),
+                          color: AppColors.primary,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  const Icon(Icons.open_in_new, color: Colors.white),
-                ],
-              ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                const Icon(Icons.open_in_new_rounded, color: Colors.white),
+              ],
             ),
           ),
         ),

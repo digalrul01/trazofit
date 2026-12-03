@@ -1,6 +1,25 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../core/localization/app_translations.dart';
+import '../../core/models/app_models.dart';
+
+/// Unified clean-stroke rounded icon set across navigation and core actions.
+abstract final class AppIcons {
+  static const home = Icons.home_outlined;
+  static const homeSelected = Icons.home_rounded;
+  static const routines = Icons.fitness_center_outlined;
+  static const routinesSelected = Icons.fitness_center_rounded;
+  static const nutrition = Icons.restaurant_outlined;
+  static const nutritionSelected = Icons.restaurant_rounded;
+  static const history = Icons.bar_chart_outlined;
+  static const historySelected = Icons.bar_chart_rounded;
+  static const profile = Icons.person_outline_rounded;
+  static const profileSelected = Icons.person_rounded;
+  static const exercises = Icons.fitness_center_rounded;
+  static const edit = Icons.edit_outlined;
+  static const units = Icons.straighten_rounded;
+}
 
 class PepeMark extends StatelessWidget {
   const PepeMark({
@@ -17,6 +36,7 @@ class PepeMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = AppDecorations.isDark(context);
+    final t = AppDecorations.tokens(context);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.92, end: 1),
       duration: const Duration(milliseconds: 650),
@@ -29,14 +49,12 @@ class PepeMark extends StatelessWidget {
         height: size,
         decoration: BoxDecoration(
           color: isDark
-              ? AppColors.primary.withValues(alpha: 0.12)
-              : AppColors.primary.withValues(alpha: 0.35),
+              ? t.limeFill.withValues(alpha: 0.14)
+              : t.limeFill.withValues(alpha: 0.28),
           shape: BoxShape.circle,
           border: Border.all(
-            color: isDark
-                ? AppColors.primary.withValues(alpha: 0.22)
-                : AppColors.ink,
-            width: isDark ? 1.0 : 1.5,
+            color: t.border,
+            width: 1.0,
           ),
         ),
         alignment: Alignment.center,
@@ -128,9 +146,12 @@ class MetricCard extends StatelessWidget {
             Row(
               children: [
                 Container(
-                  width: 34,
-                  height: 34,
-                  decoration: AppDecorations.limePill(context, radius: 10),
+                  width: 36,
+                  height: 36,
+                  decoration: AppDecorations.limePill(
+                    context,
+                    radius: AppRadius.md,
+                  ),
                   alignment: Alignment.center,
                   child: Icon(
                     icon,
@@ -141,7 +162,7 @@ class MetricCard extends StatelessWidget {
                 const Spacer(),
                 if (showEditIcon || onTap != null)
                   Icon(
-                    Icons.edit_outlined,
+                    AppIcons.edit,
                     size: 16,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -151,7 +172,7 @@ class MetricCard extends StatelessWidget {
             Text(
               value,
               style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w800,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -172,9 +193,135 @@ class MetricCard extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         child: content,
       ),
+    );
+  }
+}
+
+/// Reusable segmented unit preference selector (`kg`/`lbs` and optional `km`/`mi`).
+class UnitsSegmentedSelector extends StatelessWidget {
+  const UnitsSegmentedSelector({
+    super.key,
+    required this.weightUnit,
+    required this.onWeightUnitChanged,
+    this.distanceUnit,
+    this.onDistanceUnitChanged,
+    this.compact = false,
+  });
+
+  final WeightUnit weightUnit;
+  final ValueChanged<WeightUnit> onWeightUnitChanged;
+  final DistanceUnit? distanceUnit;
+  final ValueChanged<DistanceUnit>? onDistanceUnitChanged;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = context.tr;
+    final theme = Theme.of(context);
+    final showDistance = distanceUnit != null && onDistanceUnitChanged != null;
+
+    if (compact) {
+      return Row(
+        children: [
+          Expanded(
+            child: SegmentedButton<WeightUnit>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(
+                  value: WeightUnit.kg,
+                  label: Text(tr.weightUnitKgOption),
+                ),
+                ButtonSegment(
+                  value: WeightUnit.lbs,
+                  label: Text(tr.weightUnitLbsOption),
+                ),
+              ],
+              selected: {weightUnit},
+              onSelectionChanged: (sel) => onWeightUnitChanged(sel.first),
+            ),
+          ),
+          if (showDistance) ...[
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: SegmentedButton<DistanceUnit>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(
+                    value: DistanceUnit.km,
+                    label: Text(tr.distanceUnitKmOption),
+                  ),
+                  ButtonSegment(
+                    value: DistanceUnit.mi,
+                    label: Text(tr.distanceUnitMiOption),
+                  ),
+                ],
+                selected: {distanceUnit!},
+                onSelectionChanged: (sel) => onDistanceUnitChanged!(sel.first),
+              ),
+            ),
+          ],
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          tr.weightUnitLabel,
+          style: theme.textTheme.labelMedium,
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<WeightUnit>(
+            segments: [
+              ButtonSegment(
+                value: WeightUnit.kg,
+                icon: const Icon(Icons.monitor_weight_outlined, size: 16),
+                label: Text('${tr.weightUnitKgOption} · ${tr.isEnglish ? 'Kilograms' : 'Kilogramos'}'),
+              ),
+              ButtonSegment(
+                value: WeightUnit.lbs,
+                icon: const Icon(Icons.fitness_center_outlined, size: 16),
+                label: Text('${tr.weightUnitLbsOption} · ${tr.isEnglish ? 'Pounds' : 'Libras'}'),
+              ),
+            ],
+            selected: {weightUnit},
+            onSelectionChanged: (sel) => onWeightUnitChanged(sel.first),
+          ),
+        ),
+        if (showDistance) ...[
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            tr.distanceUnitLabel,
+            style: theme.textTheme.labelMedium,
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<DistanceUnit>(
+              segments: [
+                ButtonSegment(
+                  value: DistanceUnit.km,
+                  icon: const Icon(Icons.route_outlined, size: 16),
+                  label: Text('${tr.distanceUnitKmOption} · ${tr.isEnglish ? 'Kilometers' : 'Kilómetros'}'),
+                ),
+                ButtonSegment(
+                  value: DistanceUnit.mi,
+                  icon: const Icon(Icons.directions_run_outlined, size: 16),
+                  label: Text('${tr.distanceUnitMiOption} · ${tr.isEnglish ? 'Miles' : 'Millas'}'),
+                ),
+              ],
+              selected: {distanceUnit!},
+              onSelectionChanged: (sel) => onDistanceUnitChanged!(sel.first),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

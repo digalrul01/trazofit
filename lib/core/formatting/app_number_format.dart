@@ -1,5 +1,7 @@
 import 'package:intl/intl.dart';
 
+import '../models/app_models.dart';
+
 /// Shared locale-aware number, weight, volume, and hydration formatting backed
 /// by `package:intl` [NumberFormat].
 String formatLocaleDecimal(
@@ -68,6 +70,24 @@ String formatWeightKg(
     isEnglish: isEnglish,
   );
   return '$numStr kg';
+}
+
+/// Formats a canonical weight stored in kg using the user's preferred [WeightUnit].
+String formatWeightWithUnit(
+  double weightKg, {
+  WeightUnit unit = WeightUnit.kg,
+  bool isEnglish = false,
+  int decimals = 1,
+  bool trimWhole = true,
+}) {
+  final converted = unit.fromKg(weightKg);
+  final numStr = formatLocaleDecimal(
+    converted,
+    decimals: decimals,
+    trimTrailingZero: trimWhole,
+    isEnglish: isEnglish,
+  );
+  return '$numStr ${unit.symbol}';
 }
 
 /// Formats training volume consistently (`k kg` from 1,000 kg upward).

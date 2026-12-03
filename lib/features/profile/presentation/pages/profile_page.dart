@@ -57,7 +57,12 @@ class ProfilePage extends ConsumerWidget {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            120,
+          ),
           children: [
             Row(
               children: [
@@ -203,7 +208,11 @@ class ProfilePage extends ConsumerWidget {
                     _SettingRow(
                       icon: Icons.monitor_weight_outlined,
                       label: context.tr.currentWeight,
-                      value: '${formatLocaleDecimal(profile.weightKg, isEnglish: context.tr.isEnglish)} kg',
+                      value: formatWeightWithUnit(
+                        profile.weightKg,
+                        unit: state.weightUnit,
+                        isEnglish: context.tr.isEnglish,
+                      ),
                     ),
                     const Divider(height: 1),
                     _SettingRow(
@@ -247,6 +256,8 @@ class ProfilePage extends ConsumerWidget {
             const _SupportGuideSection(),
             const SizedBox(height: AppSpacing.xl),
             const _LanguagePreferencesSection(),
+            const SizedBox(height: AppSpacing.xl),
+            const _UnitsPreferencesSection(),
             const SizedBox(height: AppSpacing.xl),
             const _FoodQualitySection(),
             const SizedBox(height: AppSpacing.xl),
@@ -428,7 +439,12 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       appBar: AppBar(title: const Text('Editar perfil y objetivos')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            120,
+          ),
           children: [
             Center(
               child: Column(
@@ -1298,6 +1314,87 @@ class _LanguagePreferencesSection extends ConsumerWidget {
                           .setAppLanguage(newSelection.first);
                     },
                   ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _UnitsPreferencesSection extends ConsumerWidget {
+  const _UnitsPreferencesSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(trazofitControllerProvider);
+    final controller = ref.read(trazofitControllerProvider.notifier);
+    final tr = context.tr;
+    final secondaryColor = Theme.of(context).colorScheme.onSurfaceVariant;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppSectionHeader(
+          title: tr.unitsSectionTitle,
+          subtitle: tr.unitsSectionSubtitle,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Container(
+          key: const ValueKey('profile_units_selector'),
+          decoration: AppDecorations.primaryCard(context),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: AppDecorations.limePill(
+                        context,
+                        radius: AppRadius.md,
+                      ),
+                      child: Icon(
+                        AppIcons.units,
+                        color: AppDecorations.onLime(context),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr.unitsSectionTitle,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${tr.weightUnitLabel} (${state.weightUnit.symbol}) · ${tr.distanceUnitLabel} (${state.distanceUnit.symbol})',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: secondaryColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                UnitsSegmentedSelector(
+                  weightUnit: state.weightUnit,
+                  onWeightUnitChanged: controller.setWeightUnit,
+                  distanceUnit: state.distanceUnit,
+                  onDistanceUnitChanged: controller.setDistanceUnit,
                 ),
               ],
             ),

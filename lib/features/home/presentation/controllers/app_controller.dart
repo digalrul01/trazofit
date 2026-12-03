@@ -81,6 +81,8 @@ class TrazofitController extends StateNotifier<AppState> {
   Timer? _syncTimer;
 
   static const _deviceLanguagePrefKey = 'trazofit_app_language';
+  static const _weightUnitPrefKey = 'trazofit_weight_unit';
+  static const _distanceUnitPrefKey = 'trazofit_distance_unit';
 
   Future<ExerciseCatalogLanguage?> _loadDeviceLanguage() async {
     try {
@@ -103,20 +105,63 @@ class TrazofitController extends StateNotifier<AppState> {
     } catch (_) {}
   }
 
+  Future<WeightUnit?> _loadWeightUnit() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_weightUnitPrefKey);
+      if (raw == WeightUnit.lbs.name) return WeightUnit.lbs;
+      if (raw == WeightUnit.kg.name) return WeightUnit.kg;
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> _saveWeightUnit(WeightUnit unit) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_weightUnitPrefKey, unit.name);
+    } catch (_) {}
+  }
+
+  Future<DistanceUnit?> _loadDistanceUnit() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_distanceUnitPrefKey);
+      if (raw == DistanceUnit.mi.name) return DistanceUnit.mi;
+      if (raw == DistanceUnit.km.name) return DistanceUnit.km;
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> _saveDistanceUnit(DistanceUnit unit) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_distanceUnitPrefKey, unit.name);
+    } catch (_) {}
+  }
+
   AppState _cleanSignedOutSnapshot() {
     return AppState.cleanSignedOut(
       exercises: state.exercises,
       notificationSettings: state.notificationSettings,
       foodScoringMode: state.foodScoringMode,
       deviceLanguage: state.deviceLanguage,
+      weightUnit: state.weightUnit,
+      distanceUnit: state.distanceUnit,
     );
   }
 
   Future<void> load() async {
     final loaded = await _repository.load();
     final savedLang = await _loadDeviceLanguage();
+    final savedWeightUnit = await _loadWeightUnit();
+    final savedDistanceUnit = await _loadDistanceUnit();
     final effectiveLanguage =
         savedLang ?? loaded.profile?.exerciseLanguage ?? loaded.deviceLanguage;
+    final effectiveWeightUnit =
+        savedWeightUnit ?? loaded.profile?.weightUnit ?? loaded.weightUnit;
+    final effectiveDistanceUnit = savedDistanceUnit ??
+        loaded.profile?.distanceUnit ??
+        loaded.distanceUnit;
 
     AuthMode initialAuthMode;
     if (_supabaseClient != null) {
@@ -140,13 +185,19 @@ class TrazofitController extends StateNotifier<AppState> {
         notificationSettings: loaded.notificationSettings,
         foodScoringMode: loaded.foodScoringMode,
         deviceLanguage: effectiveLanguage,
+        weightUnit: effectiveWeightUnit,
+        distanceUnit: effectiveDistanceUnit,
       );
       return;
     }
 
     final profile = (loaded.profile ??
             _newProfile(email: 'user@trazofit.local', name: 'Atleta'))
-        .copyWith(exerciseLanguage: effectiveLanguage);
+        .copyWith(
+      exerciseLanguage: effectiveLanguage,
+      weightUnit: effectiveWeightUnit,
+      distanceUnit: effectiveDistanceUnit,
+    );
 
     final cleanedCustomMeals = loaded.customMeals
         .where((m) => m.id != 'seed-meal-1' && m.id != 'seed-meal-2')
@@ -158,6 +209,8 @@ class TrazofitController extends StateNotifier<AppState> {
       profile: profile,
       customMeals: cleanedCustomMeals,
       deviceLanguage: effectiveLanguage,
+      weightUnit: effectiveWeightUnit,
+      distanceUnit: effectiveDistanceUnit,
       clearPendingVerificationEmail:
           initialAuthMode != AuthMode.pendingVerification,
       clearError: true,
@@ -175,7 +228,11 @@ class TrazofitController extends StateNotifier<AppState> {
         state.routines.isNotEmpty ? state.routines : seedRoutines(catalog);
     final profile = (state.profile ??
             _newProfile(email: 'local@trazofit.local', name: 'Atleta'))
-        .copyWith(exerciseLanguage: state.deviceLanguage);
+        .copyWith(
+      exerciseLanguage: state.deviceLanguage,
+      weightUnit: state.weightUnit,
+      distanceUnit: state.distanceUnit,
+    );
     state = state.copyWith(
       authMode: AuthMode.signedIn,
       exercises: catalog,
@@ -449,7 +506,13 @@ class TrazofitController extends StateNotifier<AppState> {
     required ActivityLevel activityLevel,
     required int trainingDaysPerWeek,
     required String trainingTime,
+    WeightUnit? weightUnit,
+    DistanceUnit? distanceUnit,
   }) async {
+    final effectiveWeightUnit = weightUnit ?? state.weightUnit;
+    final effectiveDistanceUnit = distanceUnit ?? state.distanceUnit;
+    unawaited(_saveWeightUnit(effectiveWeightUnit));
+    unawaited(_saveDistanceUnit(effectiveDistanceUnit));
     final current = state.profile ??
         _newProfile(email: 'local@trazofit.app', name: displayName);
     final nowUtc = DateTime.now().toUtc();
@@ -466,6 +529,8 @@ class TrazofitController extends StateNotifier<AppState> {
       activityLevel: activityLevel,
       trainingDaysPerWeek: trainingDaysPerWeek,
       trainingTime: trainingTime,
+      weightUnit: effectiveWeightUnit,
+      distanceUnit: effectiveDistanceUnit,
       onboardingCompleted: true,
       updatedAt: nowUtc,
     );
@@ -475,6 +540,8 @@ class TrazofitController extends StateNotifier<AppState> {
       authMode: AuthMode.signedIn,
       profile: profile,
       nutritionGoal: nutritionGoal,
+      weightUnit: effectiveWeightUnit,
+      distanceUnit: effectiveDistanceUnit,
       bodyMetrics: [
         ...state.bodyMetrics.where((m) => m.day != today),
         BodyMetric(day: today, weightKg: weightKg),
@@ -550,6 +617,28 @@ class TrazofitController extends StateNotifier<AppState> {
 
   Future<void> setFoodScoringMode(FoodScoringMode mode) async {
     state = state.copyWith(foodScoringMode: mode);
+    await _persist();
+  }
+
+  Future<void> setWeightUnit(WeightUnit unit) async {
+    unawaited(_saveWeightUnit(unit));
+    final current = state.profile;
+    state = state.copyWith(
+      weightUnit: unit,
+      profile: current?.copyWith(weightUnit: unit),
+      clearError: true,
+    );
+    await _persist();
+  }
+
+  Future<void> setDistanceUnit(DistanceUnit unit) async {
+    unawaited(_saveDistanceUnit(unit));
+    final current = state.profile;
+    state = state.copyWith(
+      distanceUnit: unit,
+      profile: current?.copyWith(distanceUnit: unit),
+      clearError: true,
+    );
     await _persist();
   }
 
@@ -2053,6 +2142,9 @@ class TrazofitController extends StateNotifier<AppState> {
       trainingTime: '18:30',
       isPrivate: true,
       onboardingCompleted: false,
+      exerciseLanguage: state.deviceLanguage,
+      weightUnit: state.weightUnit,
+      distanceUnit: state.distanceUnit,
     );
   }
 
