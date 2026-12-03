@@ -122,7 +122,7 @@ class _MonthlyReportPageState extends ConsumerState<MonthlyReportPage> {
     }
     if (report.nutritionAndWeight.hasWeight) {
       buffer.writeln(
-        '• ${tr.bodyWeightTrendLabel}: ${report.nutritionAndWeight.endWeightKg!.toStringAsFixed(1)} kg',
+        '• ${tr.bodyWeightTrendLabel}: ${formatWeightKg(report.nutritionAndWeight.endWeightKg!, isEnglish: tr.isEnglish, trimWhole: false)}',
       );
     }
     return buffer.toString().trim();

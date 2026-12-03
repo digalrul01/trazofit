@@ -769,6 +769,7 @@ class _RoutineExerciseCard extends StatelessWidget {
                   warmupSets: item.warmupSets,
                   repsLabel: item.targetRepsLabel,
                   previousWeight: last?.weightKg,
+                  isEnglish: language == 'en',
                 ),
                 if (last != null || pr != null) ...[
                   const SizedBox(height: AppSpacing.md),
@@ -810,12 +811,14 @@ class _SetsTable extends StatelessWidget {
     required this.warmupSets,
     required this.repsLabel,
     required this.previousWeight,
+    this.isEnglish = false,
   });
 
   final int totalSets;
   final int warmupSets;
   final String repsLabel;
   final double? previousWeight;
+  final bool isEnglish;
 
   @override
   Widget build(BuildContext context) {
@@ -847,7 +850,11 @@ class _SetsTable extends StatelessWidget {
       return '-';
     }
     final planned = index < warmupSets ? weight * 0.55 : weight;
-    return planned.toStringAsFixed(planned % 1 == 0 ? 0 : 1);
+    return formatCompactLocaleNumber(
+      planned,
+      decimals: 1,
+      isEnglish: isEnglish,
+    );
   }
 }
 

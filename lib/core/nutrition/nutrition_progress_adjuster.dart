@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../formatting/app_number_format.dart';
 import '../models/app_models.dart';
 import 'nutrition_calculator.dart';
 import 'nutrition_recommendations.dart';
@@ -160,9 +161,9 @@ abstract final class NutritionProgressAdjuster {
     final String reasonEn;
     final weeksText = '${window.length}';
     final rateStr =
-        '${observedKgPerWeek >= 0 ? '+' : ''}${observedKgPerWeek.toStringAsFixed(2)} kg/sem';
+        '${observedKgPerWeek >= 0 ? '+' : ''}${formatLocaleDecimal(observedKgPerWeek, decimals: 2, isEnglish: false)} kg/sem';
     final rateStrEn =
-        '${observedKgPerWeek >= 0 ? '+' : ''}${observedKgPerWeek.toStringAsFixed(2)} kg/wk';
+        '${observedKgPerWeek >= 0 ? '+' : ''}${formatLocaleDecimal(observedKgPerWeek, decimals: 2, isEnglish: true)} kg/wk';
 
     if (observedKgPerWeek > range.maxKgPerWeek) {
       final excess = observedKgPerWeek - range.maxKgPerWeek;

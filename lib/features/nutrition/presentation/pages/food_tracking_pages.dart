@@ -13,6 +13,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/formatting/app_number_format.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../core/nutrition/barcode_cache_service.dart';
@@ -399,15 +400,15 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
                     ),
                     _MacroInfoItem(
                       label: context.tr.protein,
-                      value: '${product.proteinPer100g.toStringAsFixed(1)}g',
+                      value: '${formatLocaleDecimal(product.proteinPer100g, isEnglish: context.tr.isEnglish)}g',
                     ),
                     _MacroInfoItem(
                       label: context.tr.carbs,
-                      value: '${product.carbsPer100g.toStringAsFixed(1)}g',
+                      value: '${formatLocaleDecimal(product.carbsPer100g, isEnglish: context.tr.isEnglish)}g',
                     ),
                     _MacroInfoItem(
                       label: context.tr.fat,
-                      value: '${product.fatPer100g.toStringAsFixed(1)}g',
+                      value: '${formatLocaleDecimal(product.fatPer100g, isEnglish: context.tr.isEnglish)}g',
                     ),
                   ],
                 ),
@@ -678,7 +679,7 @@ class _FoodSearchPageState extends ConsumerState<FoodSearchPage> {
                   child: ListTile(
                     title: Text(category.label),
                     subtitle: Text(
-                      '${category.caloriesPer100g.round()} kcal · P ${category.proteinPer100g.toStringAsFixed(1)} · C ${category.carbsPer100g.toStringAsFixed(1)} · G ${category.fatPer100g.toStringAsFixed(1)} / 100 g',
+                      '${category.caloriesPer100g.round()} kcal · P ${formatLocaleDecimal(category.proteinPer100g, isEnglish: context.tr.isEnglish)} · C ${formatLocaleDecimal(category.carbsPer100g, isEnglish: context.tr.isEnglish)} · G ${formatLocaleDecimal(category.fatPer100g, isEnglish: context.tr.isEnglish)} / 100 g',
                     ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () {
@@ -1367,7 +1368,7 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                       ],
                       const SizedBox(height: 6),
                       Text(
-                        '${calPer100.round()} kcal · P ${protPer100.toStringAsFixed(1)} · C ${carbsPer100.toStringAsFixed(1)} · G ${fatPer100.toStringAsFixed(1)} / 100 g',
+                        '${calPer100.round()} kcal · P ${formatLocaleDecimal(protPer100, isEnglish: context.tr.isEnglish)} · C ${formatLocaleDecimal(carbsPer100, isEnglish: context.tr.isEnglish)} · G ${formatLocaleDecimal(fatPer100, isEnglish: context.tr.isEnglish)} / 100 g',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -2019,7 +2020,7 @@ class _FoodResultTile extends StatelessWidget {
         leading: _FoodImage(food: food, size: 48),
         title: Text(food.name),
         subtitle: Text(
-          '${food.caloriesPer100g.round()} kcal · P ${food.proteinPer100g.toStringAsFixed(1)} g · ${food.servingLabel}',
+          '${food.caloriesPer100g.round()} kcal · P ${formatLocaleDecimal(food.proteinPer100g, isEnglish: context.tr.isEnglish)} g · ${food.servingLabel}',
         ),
         trailing: const Icon(Icons.chevron_right),
       ),

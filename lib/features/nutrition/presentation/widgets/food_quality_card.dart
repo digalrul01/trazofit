@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/formatting/app_number_format.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
@@ -113,7 +114,7 @@ class _FoodQualityCardState extends ConsumerState<FoodQualityCard> {
       FoodQualityTier.unknown => '',
     };
 
-    final scoreStr = result.score?.toStringAsFixed(1) ?? '-';
+    final scoreStr = result.score == null ? '-' : formatLocaleDecimal(result.score!, isEnglish: context.tr.isEnglish);
 
     return Container(
       width: double.infinity,

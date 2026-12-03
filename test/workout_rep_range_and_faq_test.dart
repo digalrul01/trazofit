@@ -338,7 +338,7 @@ void main() {
         find.widgetWithText(TextField, 'reps').first,
       );
       expect(liveRepsField.decoration?.hintText, equals('5–8'));
-      expect(find.text('Sugerencia: +2.5 kg'), findsOneWidget);
+      expect(find.text('Sugerencia: +2,5 kg'), findsOneWidget);
       expect(controller.state.activeSession?.sets.first.completed, isTrue);
     });
 

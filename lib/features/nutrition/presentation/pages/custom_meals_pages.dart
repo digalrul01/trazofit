@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/formatting/app_number_format.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../core/nutrition/barcode_cache_service.dart';
@@ -584,7 +585,7 @@ class _MacroPill extends StatelessWidget {
         ),
         const SizedBox(width: 4),
         Text(
-          '$label: ${grams.toStringAsFixed(1)}g',
+          '$label: ${formatLocaleDecimal(grams, isEnglish: context.tr.isEnglish)}g',
           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
         ),
       ],
@@ -712,9 +713,9 @@ class _MealDetailSheet extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _StatItem(label: 'Calorías', value: '${meal.calories.round()} kcal'),
-                _StatItem(label: 'Proteína', value: '${meal.proteinG.toStringAsFixed(1)}g'),
-                _StatItem(label: 'Carbos', value: '${meal.carbsG.toStringAsFixed(1)}g'),
-                _StatItem(label: 'Grasas', value: '${meal.fatG.toStringAsFixed(1)}g'),
+                _StatItem(label: 'Proteína', value: '${formatLocaleDecimal(meal.proteinG, isEnglish: context.tr.isEnglish)}g'),
+                _StatItem(label: 'Carbos', value: '${formatLocaleDecimal(meal.carbsG, isEnglish: context.tr.isEnglish)}g'),
+                _StatItem(label: 'Grasas', value: '${formatLocaleDecimal(meal.fatG, isEnglish: context.tr.isEnglish)}g'),
               ],
             ),
           ),
@@ -733,7 +734,7 @@ class _MealDetailSheet extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 title: Text(ing.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: Text(
-                  '${ing.quantityGrams.round()}g · P ${ing.proteinG.toStringAsFixed(1)}g · C ${ing.carbsG.toStringAsFixed(1)}g · G ${ing.fatG.toStringAsFixed(1)}g',
+                  '${ing.quantityGrams.round()}g · P ${formatLocaleDecimal(ing.proteinG, isEnglish: context.tr.isEnglish)}g · C ${formatLocaleDecimal(ing.carbsG, isEnglish: context.tr.isEnglish)}g · G ${formatLocaleDecimal(ing.fatG, isEnglish: context.tr.isEnglish)}g',
                 ),
                 trailing: Text(
                   '${ing.calories.round()} kcal',
@@ -1081,7 +1082,7 @@ class _CustomMealEditorPageState extends ConsumerState<CustomMealEditorPage> {
                       title: Text(ing.name,
                           style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text(
-                        '${ing.quantityGrams.round()}g · ${ing.calories.round()} kcal · P ${ing.proteinG.toStringAsFixed(1)}g · C ${ing.carbsG.toStringAsFixed(1)}g · G ${ing.fatG.toStringAsFixed(1)}g',
+                        '${ing.quantityGrams.round()}g · ${ing.calories.round()} kcal · P ${formatLocaleDecimal(ing.proteinG, isEnglish: context.tr.isEnglish)}g · C ${formatLocaleDecimal(ing.carbsG, isEnglish: context.tr.isEnglish)}g · G ${formatLocaleDecimal(ing.fatG, isEnglish: context.tr.isEnglish)}g',
                       ),
                       trailing: IconButton(
                         icon: const Icon(Icons.remove_circle_outline,
@@ -1192,15 +1193,15 @@ class _CustomMealEditorPageState extends ConsumerState<CustomMealEditorPage> {
                       ),
                       _StatItem(
                         label: 'Proteína',
-                        value: '${_totalProtein.toStringAsFixed(1)}g',
+                        value: '${formatLocaleDecimal(_totalProtein, isEnglish: context.tr.isEnglish)}g',
                       ),
                       _StatItem(
                         label: 'Carbos',
-                        value: '${_totalCarbs.toStringAsFixed(1)}g',
+                        value: '${formatLocaleDecimal(_totalCarbs, isEnglish: context.tr.isEnglish)}g',
                       ),
                       _StatItem(
                         label: 'Grasas',
-                        value: '${_totalFat.toStringAsFixed(1)}g',
+                        value: '${formatLocaleDecimal(_totalFat, isEnglish: context.tr.isEnglish)}g',
                       ),
                     ],
                   ),

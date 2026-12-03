@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/export/data_export_sheet.dart';
+import '../../../../core/formatting/app_number_format.dart';
 import '../../../../core/help/faq_guide_page.dart';
 import '../../../../core/import/hevy_csv_importer.dart';
 import '../../../../core/import/import_file_service.dart';
@@ -202,13 +203,13 @@ class ProfilePage extends ConsumerWidget {
                     _SettingRow(
                       icon: Icons.monitor_weight_outlined,
                       label: context.tr.currentWeight,
-                      value: '${profile.weightKg.toStringAsFixed(1)} kg',
+                      value: '${formatLocaleDecimal(profile.weightKg, isEnglish: context.tr.isEnglish)} kg',
                     ),
                     const Divider(height: 1),
                     _SettingRow(
                       icon: Icons.height_outlined,
                       label: context.tr.height,
-                      value: '${profile.heightCm.toStringAsFixed(0)} cm',
+                      value: '${formatLocaleDecimal(profile.heightCm, decimals: 0, isEnglish: context.tr.isEnglish)} cm',
                     ),
                     const Divider(height: 1),
                     _SettingRow(
@@ -1899,7 +1900,7 @@ void _showHowNutritionCalculatedSheet(
                       const Divider(height: 16),
                       _CalculationInfoRow(
                         label: tr.activityFactorLabel,
-                        value: 'x${audit.activityFactor.toStringAsFixed(2)}',
+                        value: 'x${formatLocaleDecimal(audit.activityFactor, decimals: 2, isEnglish: tr.isEnglish)}',
                       ),
                       const Divider(height: 16),
                       _CalculationInfoRow(
@@ -1915,7 +1916,7 @@ void _showHowNutritionCalculatedSheet(
                       _CalculationInfoRow(
                         label: tr.targetProtein,
                         value:
-                            '${audit.proteinMultiplierGPerKg.toStringAsFixed(1)} g/kg (${audit.proteinReferenceWeightKg.toStringAsFixed(1)} kg)',
+                            '${formatLocaleDecimal(audit.proteinMultiplierGPerKg, isEnglish: tr.isEnglish)} g/kg (${formatLocaleDecimal(audit.proteinReferenceWeightKg, isEnglish: tr.isEnglish)} kg)',
                       ),
                     ],
                   ),
@@ -1949,7 +1950,7 @@ void _showHowNutritionCalculatedSheet(
                 Text(
                   '• Mifflin-St Jeor (1990) — MB\n'
                   '• NICE NG246 — Déficit energético y manejo ponderal\n'
-                  '• ISSN Position Stand — Proteína (${audit.proteinMultiplierGPerKg.toStringAsFixed(1)} g/kg)\n'
+                  '• ISSN Position Stand — Proteína (${formatLocaleDecimal(audit.proteinMultiplierGPerKg, isEnglish: tr.isEnglish)} g/kg)\n'
                   '• EFSA Dietary Reference Values — Grasas 25% (rango 20–35%)',
                   style: theme.textTheme.bodySmall,
                 ),

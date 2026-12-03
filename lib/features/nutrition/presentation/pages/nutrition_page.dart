@@ -9,6 +9,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/formatting/app_number_format.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../core/nutrition/nutrition_engine.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
@@ -1281,7 +1282,7 @@ class _MealDayBlockState extends State<_MealDayBlock> {
               child: Row(
                 children: [
                   Text(
-                    'P ${_totalProtein.toStringAsFixed(1)}g · C ${_totalCarbs.toStringAsFixed(1)}g · G ${_totalFat.toStringAsFixed(1)}g',
+                    'P ${formatLocaleDecimal(_totalProtein, isEnglish: context.tr.isEnglish)}g · C ${formatLocaleDecimal(_totalCarbs, isEnglish: context.tr.isEnglish)}g · G ${formatLocaleDecimal(_totalFat, isEnglish: context.tr.isEnglish)}g',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                       fontWeight: FontWeight.w700,
@@ -1360,7 +1361,7 @@ class _MealItemTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
-                  '${entry.quantityGrams.round()}g · ${entry.calories.round()} kcal · P ${entry.proteinG.toStringAsFixed(1)}g · C ${entry.carbsG.toStringAsFixed(1)}g · G ${entry.fatG.toStringAsFixed(1)}g',
+                  '${entry.quantityGrams.round()}g · ${entry.calories.round()} kcal · P ${formatLocaleDecimal(entry.proteinG, isEnglish: context.tr.isEnglish)}g · C ${formatLocaleDecimal(entry.carbsG, isEnglish: context.tr.isEnglish)}g · G ${formatLocaleDecimal(entry.fatG, isEnglish: context.tr.isEnglish)}g',
                   style: GoogleFonts.plusJakartaSans(
                     color: theme.colorScheme.onSurfaceVariant,
                     fontSize: 11,
@@ -1450,7 +1451,7 @@ class _WeeklyProgressAdjustmentCard extends StatelessWidget {
     final deltaText =
         '${suggestion.calorieDelta > 0 ? '+' : ''}${suggestion.calorieDelta} kcal';
     final rateText =
-        '${suggestion.observedKgPerWeek >= 0 ? '+' : ''}${suggestion.observedKgPerWeek.toStringAsFixed(2)} kg/${tr.isEnglish ? 'wk' : 'sem'}';
+        '${suggestion.observedKgPerWeek >= 0 ? '+' : ''}${formatLocaleDecimal(suggestion.observedKgPerWeek, decimals: 2, isEnglish: tr.isEnglish)} kg/${tr.isEnglish ? 'wk' : 'sem'}';
 
     return Container(
       decoration: AppDecorations.primaryCard(context),

@@ -796,10 +796,11 @@ class WeeklyMuscleHeatmapCard extends StatelessWidget {
                 spacing: AppSpacing.sm,
                 runSpacing: 6,
                 children: result.topGroups.map((summary) {
-                  final eqLabel = summary.equivalentSets.truncateToDouble() ==
-                          summary.equivalentSets
-                      ? summary.equivalentSets.toStringAsFixed(0)
-                      : summary.equivalentSets.toStringAsFixed(1);
+                  final eqLabel = formatCompactLocaleNumber(
+                    summary.equivalentSets,
+                    decimals: 1,
+                    isEnglish: tr.isEnglish,
+                  );
                   return Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
@@ -898,7 +899,15 @@ class _BodyWeightHistoryViewState
                 children: [
                   const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
                   const SizedBox(width: 8),
-                  Text(tr.scaleWeightSaved(weight.toStringAsFixed(1))),
+                  Text(
+                    tr.scaleWeightSaved(
+                      formatLocaleDecimal(
+                        weight,
+                        decimals: 1,
+                        isEnglish: tr.isEnglish,
+                      ),
+                    ),
+                  ),
                 ],
               ),
               backgroundColor: const Color(0xFF10B981),
@@ -1288,13 +1297,18 @@ class _BodyWeightHistoryViewState
                   );
 
                   if (ctx.mounted) {
+                    final formattedWeight = formatLocaleDecimal(
+                      weight,
+                      decimals: 1,
+                      isEnglish: context.tr.isEnglish,
+                    );
                     Navigator.of(ctx).pop();
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(
                           context.tr.isEnglish
-                              ? 'Weight of ${weight.toStringAsFixed(1)} kg saved.'
-                              : 'Peso de ${weight.toStringAsFixed(1)} kg registrado.',
+                              ? 'Weight of $formattedWeight kg saved.'
+                              : 'Peso de $formattedWeight kg registrado.',
                         ),
                       ),
                     );
@@ -1319,7 +1333,7 @@ class _BodyWeightHistoryViewState
       builder: (ctx) => AlertDialog(
         title: const Text('Eliminar registro'),
         content: Text(
-          '¿Eliminar el registro de ${metric.weightKg.toStringAsFixed(1)} kg del día ${metric.day}?',
+          '¿Eliminar el registro de ${formatWeightKg(metric.weightKg, isEnglish: context.tr.isEnglish, trimWhole: false)} del día ${metric.day}?',
         ),
         actions: [
           TextButton(
@@ -1566,8 +1580,13 @@ class _BleScaleBanner extends StatelessWidget {
       case OkokScaleStatus.measuring:
         statusColor = AppColors.warning;
         statusIcon = Icons.scale_rounded;
-        final weightStr =
-            bleState.currentReading?.weightKg.toStringAsFixed(1) ?? '--';
+        final weightStr = bleState.currentReading != null
+            ? formatLocaleDecimal(
+                bleState.currentReading!.weightKg,
+                decimals: 1,
+                isEnglish: context.tr.isEnglish,
+              )
+            : '--';
         statusTitle = context.tr.scaleMeasuring(weightStr);
         statusSubtitle = context.tr.isEnglish
             ? 'Hold still while measuring...'
@@ -1577,8 +1596,13 @@ class _BleScaleBanner extends StatelessWidget {
       case OkokScaleStatus.saved:
         statusColor = AppColors.successGreen;
         statusIcon = Icons.check_circle_rounded;
-        final weightStr =
-            bleState.currentReading?.weightKg.toStringAsFixed(1) ?? '--';
+        final weightStr = bleState.currentReading != null
+            ? formatLocaleDecimal(
+                bleState.currentReading!.weightKg,
+                decimals: 1,
+                isEnglish: context.tr.isEnglish,
+              )
+            : '--';
         statusTitle = context.tr.scaleWeightSaved(weightStr);
         statusSubtitle = bleState.currentReading?.impedance != null &&
                 bleState.currentReading!.impedance > 0
@@ -1731,7 +1755,11 @@ class _WeightLineChart extends StatelessWidget {
                   ),
                   children: [
                     TextSpan(
-                      text: '${spot.y.toStringAsFixed(1)} kg',
+                      text: formatWeightKg(
+                        spot.y,
+                        isEnglish: context.tr.isEnglish,
+                        trimWhole: false,
+                      ),
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w900,
@@ -1754,7 +1782,11 @@ class _WeightLineChart extends StatelessWidget {
               reservedSize: 38,
               getTitlesWidget: (val, meta) {
                 return Text(
-                  val.toStringAsFixed(1),
+                  formatLocaleDecimal(
+                    val,
+                    decimals: 1,
+                    isEnglish: context.tr.isEnglish,
+                  ),
                   style: const TextStyle(fontSize: 10, color: Colors.grey),
                 );
               },
@@ -1897,7 +1929,11 @@ class _WeightRecordTile extends StatelessWidget {
             ),
           ),
           Text(
-            '${metric.weightKg.toStringAsFixed(1)} kg',
+            formatWeightKg(
+              metric.weightKg,
+              isEnglish: context.tr.isEnglish,
+              trimWhole: false,
+            ),
             style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
           ),
           const SizedBox(width: 4),

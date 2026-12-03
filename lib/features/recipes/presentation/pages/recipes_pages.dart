@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/formatting/app_number_format.dart';
+import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
@@ -195,7 +197,7 @@ class RecipeDetailPage extends ConsumerWidget {
                       Expanded(
                         child: _MacroCard(
                           label: 'Proteína',
-                          value: '${recipe.macros.protein.toStringAsFixed(0)} g',
+                          value: '${formatLocaleDecimal(recipe.macros.protein, decimals: 0, isEnglish: context.tr.isEnglish)} g',
                         ),
                       ),
                     ],
@@ -206,21 +208,21 @@ class RecipeDetailPage extends ConsumerWidget {
                       Expanded(
                         child: _MacroCard(
                           label: 'Carbs',
-                          value: '${recipe.macros.carbs.toStringAsFixed(0)} g',
+                          value: '${formatLocaleDecimal(recipe.macros.carbs, decimals: 0, isEnglish: context.tr.isEnglish)} g',
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: _MacroCard(
                           label: 'Grasas',
-                          value: '${recipe.macros.fat.toStringAsFixed(0)} g',
+                          value: '${formatLocaleDecimal(recipe.macros.fat, decimals: 0, isEnglish: context.tr.isEnglish)} g',
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: _MacroCard(
                           label: 'Fibra',
-                          value: '${recipe.macros.fiber.toStringAsFixed(0)} g',
+                          value: '${formatLocaleDecimal(recipe.macros.fiber, decimals: 0, isEnglish: context.tr.isEnglish)} g',
                         ),
                       ),
                     ],
@@ -351,10 +353,10 @@ class _RecipeCard extends ConsumerWidget {
                     children: [
                       _InfoChip(label: '${recipe.macros.calories} kcal'),
                       _InfoChip(
-                        label: '${recipe.macros.protein.toStringAsFixed(0)} g proteína',
+                        label: '${formatLocaleDecimal(recipe.macros.protein, decimals: 0, isEnglish: context.tr.isEnglish)} g proteína',
                       ),
                       _InfoChip(
-                        label: '${recipe.macros.carbs.toStringAsFixed(0)} g carbs',
+                        label: '${formatLocaleDecimal(recipe.macros.carbs, decimals: 0, isEnglish: context.tr.isEnglish)} g carbs',
                       ),
                     ],
                   ),

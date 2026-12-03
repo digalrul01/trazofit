@@ -700,7 +700,7 @@ void main() {
 
       // Shows last-session compact reference + conservative progression hint.
       expect(find.text('Última vez: 80 kg × 8'), findsOneWidget);
-      expect(find.text('Sugerencia: +2.5 kg'), findsOneWidget);
+      expect(find.text('Sugerencia: +2,5 kg'), findsOneWidget);
 
       // Initially 1 set -> progress is 0/1 and delete icon is safely disabled.
       expect(find.text('0/1'), findsOneWidget);

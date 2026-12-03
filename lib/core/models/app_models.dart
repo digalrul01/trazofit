@@ -1,3 +1,4 @@
+import '../formatting/app_number_format.dart';
 import '../nutrition/nutrition_recommendations.dart';
 
 extension IterableFirstOrNull<T> on Iterable<T> {
@@ -4014,14 +4015,5 @@ NutritionGoal calculateNutritionGoal(UserProfile profile) {
 
 /// Formats a hydration volume stored in milliliters cleanly in liters (`0,0 L`, `1,25 L`, `3,6 L` in ES).
 String formatWaterLiters(int ml, {bool isEnglish = false}) {
-  final sep = isEnglish ? '.' : ',';
-  if (ml <= 0) return '0${sep}0 L';
-  var formatted = (ml / 1000.0).toStringAsFixed(2);
-  if (formatted.endsWith('0')) {
-    formatted = formatted.substring(0, formatted.length - 1);
-  }
-  if (!isEnglish) {
-    formatted = formatted.replaceAll('.', ',');
-  }
-  return '$formatted L';
+  return formatWaterLitersNumber(ml, isEnglish: isEnglish);
 }

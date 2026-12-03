@@ -243,7 +243,7 @@ void main() {
         tester.widget<Pepe3dViewport>(find.byType(Pepe3dViewport)).camera.preset,
         equals(Exercise3dCameraPreset.gripFocus),
       );
-      expect(find.textContaining('1.9×'), findsOneWidget);
+      expect(find.textContaining('2,0×'), findsOneWidget);
 
       // Drag viewport horizontally to rotate 360°
       final beforeDragAngle =

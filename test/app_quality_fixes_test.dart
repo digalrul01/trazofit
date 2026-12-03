@@ -877,5 +877,74 @@ void main() {
       );
       expect(hintRect.top, greaterThanOrEqualTo(canvasRect.bottom));
     });
+
+    test(
+        'computeWorkoutSummaryMetrics ignores completed 0-rep sets and NumberFormat formats ES/EN locales cleanly',
+        () {
+      final session = WorkoutSession(
+        id: 'sum_zero_reps',
+        routineId: 'r1',
+        routineName: 'Torso',
+        startedAt: DateTime(2026, 12, 1, 18),
+        completedAt: DateTime(2026, 12, 1, 18, 40),
+        notes: '',
+        sets: [
+          WorkoutSetEntry(
+            id: 'warm_zero',
+            exerciseId: 'bench_press',
+            exerciseName: 'Press de banca',
+            setNumber: 1,
+            isWarmup: true,
+            weightKg: 40,
+            reps: 0,
+            restSeconds: 60,
+            completed: true,
+            completedAt: DateTime(2026, 12, 1, 18, 5),
+          ),
+          WorkoutSetEntry(
+            id: 'work_zero',
+            exerciseId: 'bench_press',
+            exerciseName: 'Press de banca',
+            setNumber: 2,
+            isWarmup: false,
+            weightKg: 100,
+            reps: 0,
+            restSeconds: 90,
+            completed: true,
+            completedAt: DateTime(2026, 12, 1, 18, 10),
+          ),
+          WorkoutSetEntry(
+            id: 'work_valid',
+            exerciseId: 'bench_press',
+            exerciseName: 'Press de banca',
+            setNumber: 3,
+            isWarmup: false,
+            weightKg: 80,
+            reps: 8,
+            restSeconds: 90,
+            completed: true,
+            completedAt: DateTime(2026, 12, 1, 18, 15),
+          ),
+        ],
+      );
+
+      final summary = computeWorkoutSummaryMetrics(session);
+      expect(summary.completedSetsCount, equals(1));
+      expect(summary.exercisesCount, equals(1));
+      expect(summary.exercises.single.completedSets, equals(1));
+      expect(summary.totalVolumeKg, equals(640.0));
+
+      expect(formatLocaleDecimal(75.4), equals('75,4'));
+      expect(formatLocaleDecimal(75.4, isEnglish: true), equals('75.4'));
+      expect(formatCompactLocaleNumber(2.5), equals('2,5'));
+      expect(formatCompactLocaleNumber(2.5, isEnglish: true), equals('2.5'));
+      expect(formatCompactLocaleNumber(80.0), equals('80'));
+      expect(formatGroupedInt(12345), equals('12.345'));
+      expect(formatGroupedInt(12345, isEnglish: true), equals('12,345'));
+      expect(formatWeightKg(75.4), equals('75,4 kg'));
+      expect(formatWeightKg(75.4, isEnglish: true), equals('75.4 kg'));
+      expect(formatVolumeCompact(1250), equals('1,3k kg'));
+      expect(formatVolumeCompact(1250, isEnglish: true), equals('1.3k kg'));
+    });
   });
 }

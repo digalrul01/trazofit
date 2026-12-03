@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/formatting/app_number_format.dart';
 import '../../../core/models/app_models.dart';
 import '../../exercises/domain/exercise_records.dart';
 
@@ -272,9 +273,10 @@ int calculateWeeklyWorkoutStreak(
   return streak;
 }
 
-String _fmtKg(double value) {
-  if ((value - value.roundToDouble()).abs() < 0.05) {
-    return '${value.round()}';
-  }
-  return value.toStringAsFixed(1);
+String _fmtKg(double value, {bool isEnglish = false}) {
+  return formatCompactLocaleNumber(
+    value,
+    decimals: 1,
+    isEnglish: isEnglish,
+  );
 }

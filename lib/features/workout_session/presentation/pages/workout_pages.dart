@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/formatting/app_number_format.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../shared/widgets/app_components.dart';
@@ -706,7 +707,10 @@ class _ExerciseBlock extends ConsumerWidget {
                   children: [
                     Text(
                       tr.lastTimeReference(
-                        _formatKgLabel(lastHint.referenceWeightKg),
+                        _formatKgLabel(
+                          lastHint.referenceWeightKg,
+                          isEnglish: tr.isEnglish,
+                        ),
                         lastHint.referenceReps,
                       ),
                       style: TextStyle(
@@ -1354,8 +1358,15 @@ class _SetRowState extends ConsumerState<_SetRow> {
   @override
   void initState() {
     super.initState();
+    final isEn = ref.read(appTranslationsProvider).isEnglish;
     _weightController = TextEditingController(
-      text: widget.set.weightKg == 0 ? '' : widget.set.weightKg.toStringAsFixed(1),
+      text: widget.set.weightKg == 0
+          ? ''
+          : formatLocaleDecimal(
+              widget.set.weightKg,
+              decimals: 1,
+              isEnglish: isEn,
+            ),
     );
     _repsController = TextEditingController(
       text: widget.set.reps == 0 ? '' : '${widget.set.reps}',
@@ -1369,9 +1380,14 @@ class _SetRowState extends ConsumerState<_SetRow> {
       final parsed =
           double.tryParse(_weightController.text.replaceAll(',', '.')) ?? 0;
       if ((parsed - widget.set.weightKg).abs() > 0.001) {
+        final isEn = ref.read(appTranslationsProvider).isEnglish;
         _weightController.text = widget.set.weightKg == 0
             ? ''
-            : widget.set.weightKg.toStringAsFixed(1);
+            : formatLocaleDecimal(
+                widget.set.weightKg,
+                decimals: 1,
+                isEnglish: isEn,
+              );
       }
     }
     if (!_repsFocusNode.hasFocus && oldWidget.set.reps != widget.set.reps) {
@@ -1411,13 +1427,15 @@ class _SetRowState extends ConsumerState<_SetRow> {
     Widget? progressionBadge;
 
     if (previous != null) {
+      final isEn = context.tr.isEnglish;
       if (widget.isBodyweightOnly && previous.weightKg <= 0) {
         previousText = 'Anterior: ${context.tr.bodyweightBadge} × ${previous.reps}';
       } else {
-        final prevWeightStr =
-            previous.weightKg.truncateToDouble() == previous.weightKg
-                ? previous.weightKg.toStringAsFixed(0)
-                : previous.weightKg.toStringAsFixed(1);
+        final prevWeightStr = formatCompactLocaleNumber(
+          previous.weightKg,
+          decimals: 1,
+          isEnglish: isEn,
+        );
         previousText = 'Anterior: $prevWeightStr kg × ${previous.reps}';
       }
 
@@ -1429,9 +1447,11 @@ class _SetRowState extends ConsumerState<_SetRow> {
       if ((currentWeight > 0 || widget.isBodyweightOnly) && currentReps > 0) {
         if (currentWeight > previous.weightKg) {
           final diff = currentWeight - previous.weightKg;
-          final diffStr = diff.truncateToDouble() == diff
-              ? diff.toStringAsFixed(0)
-              : diff.toStringAsFixed(1);
+          final diffStr = formatCompactLocaleNumber(
+            diff,
+            decimals: 1,
+            isEnglish: isEn,
+          );
           progressionBadge = _ProgressionBadge(
             label: '▲ +$diffStr kg',
             color: AppColors.success,
@@ -2000,7 +2020,9 @@ class ExerciseBreakdownItem {
 
 /// Calcula volumen total, series completadas, ejercicios y mejor serie por ejercicio.
 WorkoutSummaryMetrics computeWorkoutSummaryMetrics(WorkoutSession session) {
-  final completedSets = session.sets.where((item) => item.completed).toList();
+  final completedSets = session.sets
+      .where((item) => item.completed && item.reps > 0)
+      .toList();
   final totalVolume = completedSets.fold<double>(
     0,
     (sum, item) => sum + item.volume,
@@ -2051,18 +2073,7 @@ WorkoutSummaryMetrics computeWorkoutSummaryMetrics(WorkoutSession session) {
 }
 
 String formatSummaryVolume(double volumeKg, {bool isEnglish = false}) {
-  final rounded = volumeKg.round();
-  final str = rounded.toString();
-  final sep = isEnglish ? ',' : '.';
-  final buffer = StringBuffer();
-  for (var i = 0; i < str.length; i++) {
-    final posFromRight = str.length - i;
-    if (i > 0 && posFromRight % 3 == 0) {
-      buffer.write(sep);
-    }
-    buffer.write(str[i]);
-  }
-  return '${buffer.toString()} kg';
+  return '${formatGroupedInt(volumeKg.round(), isEnglish: isEnglish)} kg';
 }
 
 String formatSummaryDuration(Duration duration) {
@@ -2080,15 +2091,20 @@ String formatSummaryDuration(Duration duration) {
   return '$hours h $minutes min';
 }
 
-String formatExerciseBestSet(ExerciseBreakdownItem item) {
+String formatExerciseBestSet(
+  ExerciseBreakdownItem item, {
+  bool isEnglish = false,
+}) {
   final reps = item.bestSet.reps;
   final weight = item.bestSet.weightKg;
   if (weight <= 0) {
     return '${item.completedSets}×$reps';
   }
-  final weightStr = weight == weight.roundToDouble()
-      ? '${weight.round()}'
-      : weight.toStringAsFixed(1);
+  final weightStr = formatCompactLocaleNumber(
+    weight,
+    decimals: 1,
+    isEnglish: isEnglish,
+  );
   return '${item.completedSets}×$reps ($weightStr kg)';
 }
 
@@ -2388,7 +2404,10 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                             .exerciseById(item.exerciseId)
                             ?.nameForLanguage(language) ??
                         item.exerciseName;
-                    final bestSetLabel = formatExerciseBestSet(item);
+                    final bestSetLabel = formatExerciseBestSet(
+                      item,
+                      isEnglish: tr.isEnglish,
+                    );
                     return Column(
                       children: [
                         if (idx > 0)
@@ -2824,7 +2843,12 @@ class _ProgressionHintChip extends StatelessWidget {
     final tr = context.tr;
     final label = switch (suggestion.kind) {
       ProgressionSuggestionKind.increaseWeight =>
-        tr.progressionSuggestionWeight(_formatKgLabel(suggestion.weightIncrementKg)),
+        tr.progressionSuggestionWeight(
+          _formatKgLabel(
+            suggestion.weightIncrementKg,
+            isEnglish: tr.isEnglish,
+          ),
+        ),
       ProgressionSuggestionKind.increaseReps =>
         tr.progressionSuggestionReps(suggestion.repIncrement),
     };
@@ -2855,11 +2879,12 @@ class _ProgressionHintChip extends StatelessWidget {
   }
 }
 
-String _formatKgLabel(double value) {
-  if (value.truncateToDouble() == value) {
-    return value.toStringAsFixed(0);
-  }
-  return value.toStringAsFixed(1);
+String _formatKgLabel(double value, {bool isEnglish = false}) {
+  return formatCompactLocaleNumber(
+    value,
+    decimals: 1,
+    isEnglish: isEnglish,
+  );
 }
 
 String _formatRest(int seconds) {

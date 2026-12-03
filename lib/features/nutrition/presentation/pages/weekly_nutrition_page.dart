@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/formatting/app_number_format.dart';
+import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 
@@ -148,7 +150,7 @@ class _WeeklyNutritionPageState extends ConsumerState<WeeklyNutritionPage> {
                 Expanded(
                   child: _MetricSummaryCard(
                     title: 'Media proteína',
-                    value: '${avgProtein.toStringAsFixed(1)} g',
+                    value: '${formatLocaleDecimal(avgProtein, isEnglish: context.tr.isEnglish)} g',
                     subtitle: recordedDays.isEmpty
                         ? 'Sin registros'
                         : 'Objetivo: ${goal.proteinG}g',
@@ -589,7 +591,7 @@ class _WeeklyBarChart extends StatelessWidget {
               getTitlesWidget: (val, meta) {
                 if (val == 0) return const SizedBox.shrink();
                 return Text(
-                  '${(val / 1000).toStringAsFixed(1)}k',
+                  '${formatLocaleDecimal(val / 1000, isEnglish: context.tr.isEnglish)}k',
                   style: const TextStyle(fontSize: 10, color: Colors.grey),
                 );
               },

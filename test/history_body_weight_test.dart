@@ -90,6 +90,6 @@ void main() {
     expect(find.text('1M'), findsOneWidget);
     expect(find.text('3M'), findsOneWidget);
     expect(find.text('Todo'), findsOneWidget);
-    expect(find.text('72.0'), findsAtLeastNWidgets(1));
+    expect(find.text('72,0'), findsAtLeastNWidgets(1));
   });
 }

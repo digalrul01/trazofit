@@ -1086,7 +1086,7 @@ class _FoodSearchResultTile extends StatelessWidget {
         onTap: onTap,
         title: Text(product.name, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(
-          '${product.caloriesPer100g.round()} kcal · P ${product.proteinPer100g.toStringAsFixed(1)}g / 100g',
+          '${product.caloriesPer100g.round()} kcal · P ${formatLocaleDecimal(product.proteinPer100g, isEnglish: context.tr.isEnglish)}g / 100g',
         ),
         trailing: const Icon(Icons.add_circle_outline, color: Color(0xFF6366F1)),
       ),

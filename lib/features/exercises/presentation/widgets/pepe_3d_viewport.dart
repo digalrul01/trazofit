@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/formatting/app_number_format.dart';
 import '../../domain/exercise_3d_pose.dart';
 
 /// Pure white (`#FFFFFF`) interactive 360º 3D viewport rendering Pepe and
@@ -109,7 +110,7 @@ class _Pepe3dViewportState extends State<Pepe3dViewport> {
                           ),
                           const SizedBox(width: 5),
                           Text(
-                            '${widget.camera.yawDegrees}° · ${widget.camera.zoom.toStringAsFixed(1)}×',
+                            '${widget.camera.yawDegrees}° · ${formatLocaleDecimal(widget.camera.zoom, decimals: 1, isEnglish: Localizations.localeOf(context).languageCode == 'en')}×',
                             style: const TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w800,

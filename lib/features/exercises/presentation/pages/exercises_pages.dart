@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/formatting/app_number_format.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../core/widgets/muscle_map_widget.dart';
@@ -833,10 +834,11 @@ class _ExerciseInstructionsTab extends StatelessWidget {
 }
 
 String _formatKg(double weight, {bool isEnglish = false}) {
-  final raw = weight % 1 == 0
-      ? weight.toStringAsFixed(0)
-      : weight.toStringAsFixed(1);
-  return isEnglish ? raw : raw.replaceAll('.', ',');
+  return formatCompactLocaleNumber(
+    weight,
+    decimals: 1,
+    isEnglish: isEnglish,
+  );
 }
 
 class _ExerciseThumb extends StatelessWidget {
