@@ -397,7 +397,7 @@ void main() {
           find.byKey(const ValueKey('home_monthly_report_banner')),
           findsOneWidget,
         );
-        expect(find.text('Ver informe'), findsOneWidget);
+        expect(find.byTooltip('Ver informe'), findsOneWidget);
         expect(find.byTooltip('Descartar'), findsOneWidget);
         expect(find.text('Tu informe de noviembre está listo'), findsOneWidget);
         expect(
@@ -412,7 +412,7 @@ void main() {
           tester
               .getSize(find.byKey(const ValueKey('home_monthly_report_banner')))
               .height,
-          lessThan(90),
+          lessThan(72),
         );
 
         // Keep the report-page assertions at the established wide test size;
@@ -421,7 +421,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Tap Ver informe -> opens full MonthlyReportPage
-        await tester.tap(find.text('Ver informe'));
+        await tester.tap(find.byTooltip('Ver informe'));
         await tester.pumpAndSettle();
 
         expect(find.byType(MonthlyReportPage), findsOneWidget);

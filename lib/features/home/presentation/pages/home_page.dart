@@ -10,6 +10,7 @@ import '../../../../core/models/app_models.dart';
 import '../../../../core/reports/monthly_report_logic.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../reports/presentation/pages/monthly_report_page.dart';
+import '../../../nutrition/presentation/widgets/add_meal_sheet.dart';
 import '../controllers/app_controller.dart';
 
 class HomePage extends ConsumerWidget {
@@ -92,7 +93,8 @@ class HomePage extends ConsumerWidget {
     final profile = state.profile;
     final nextRoutine = state.routines.isNotEmpty ? state.routines.first : null;
     final todayTotals = controller.foodTotalsForDay(DateTime.now());
-    final theme = Theme.of(context);
+    final todayFoodLogs = controller.foodLogsForDay(DateTime.now());
+    final weightUnit = state.weightUnit;
 
     final sortedMetrics = [...state.bodyMetrics]
       ..removeWhere((m) => m.weightKg <= 0)
@@ -100,44 +102,8 @@ class HomePage extends ConsumerWidget {
     final latestWeight = sortedMetrics.isNotEmpty
         ? sortedMetrics.first.weightKg
         : (profile != null && profile.weightKg > 0 ? profile.weightKg : null);
-    final weightBadge = () {
-      if (sortedMetrics.length >= 2) {
-        final delta = sortedMetrics.first.weightKg - sortedMetrics[1].weightKg;
-        final sign = delta > 0 ? '+' : '';
-        final deltaStr = formatLocaleDecimal(
-          delta,
-          decimals: 1,
-          isEnglish: tr.isEnglish,
-        );
-        return '$sign$deltaStr kg';
-      }
-      return tr.isEnglish ? 'Log' : 'Registrar';
-    }();
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          tr.appTitle.toUpperCase(),
-          style: const TextStyle(
-            fontWeight: FontWeight.w900,
-            letterSpacing: -0.4,
-          ),
-        ),
-        actions: [
-          IconButton(
-            tooltip: tr.tooltipExercises,
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            onPressed: () => context.push(AppRoutes.exercises),
-            icon: Icon(AppIcons.exercises, color: theme.colorScheme.onSurface),
-          ),
-          IconButton(
-            tooltip: tr.tooltipProfile,
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            onPressed: () => context.go(AppRoutes.profile),
-            icon: Icon(AppIcons.profile, color: theme.colorScheme.onSurface),
-          ),
-        ],
-      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
@@ -149,14 +115,13 @@ class HomePage extends ConsumerWidget {
           children: [
             // 1. Cabecera limpia y compacta
             _HomeHeader(
+              brand: tr.appTitle.toUpperCase(),
+              greetingPrefix: tr.isEnglish ? 'Hello' : 'Hola',
               displayName:
                   profile?.displayName ?? (tr.isEnglish ? 'Athlete' : 'Atleta'),
               formattedDate: _formatTodayDate(tr),
-              guidanceText: profile != null
-                  ? tr.fitnessGoalGuidance(profile.goal)
-                  : tr.defaultGuidance,
             ),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.md),
 
             // 2b. Pop-up neobrutalista de informe mensual disponible
             if (popupReport != null) ...[
@@ -182,7 +147,7 @@ class HomePage extends ConsumerWidget {
                     .read(dismissedMonthlyReportsProvider.notifier)
                     .dismiss(popupReport.monthKey),
               ),
-              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: AppSpacing.md),
             ],
 
             // 3. Un único resumen del día: calorías y acción principal.
@@ -196,16 +161,9 @@ class HomePage extends ConsumerWidget {
               weeklyWorkouts: state.weeklyWorkouts,
               targetWorkouts: profile?.trainingDaysPerWeek ?? 4,
               tr: tr,
-              actionTitle: state.activeSession != null
-                  ? tr.resumeWorkout
-                  : nextRoutine?.name ?? tr.createRoutine,
-              actionSubtitle: state.activeSession != null
-                  ? tr.isEnglish
-                        ? 'Continue your session'
-                        : 'Continúa tu sesión'
-                  : nextRoutine != null
-                  ? tr.quickStart
-                  : tr.createRoutine,
+              routineName: nextRoutine?.name,
+              routineExerciseCount: nextRoutine?.exercises.length ?? 0,
+              hasActiveSession: state.activeSession != null,
               onAction: () async {
                 if (state.activeSession != null) {
                   context.push(AppRoutes.activeWorkout);
@@ -219,14 +177,26 @@ class HomePage extends ConsumerWidget {
                 }
               },
             ),
-            const SizedBox(height: AppSpacing.sm),
-            _HomeQuickAccessRow(
-              weight: latestWeight,
-              weightStatus: weightBadge,
+            const SizedBox(height: AppSpacing.md),
+            _HomeSummaryCards(
+              todayFoodCount: todayFoodLogs.length,
+              latestWeight: latestWeight,
+              weightChange: sortedMetrics.length >= 2
+                  ? sortedMetrics.first.weightKg - sortedMetrics[1].weightKg
+                  : null,
+              weightUnit: weightUnit,
               tr: tr,
-              onNutritionTap: () => context.go(AppRoutes.nutrition),
-              onWeightTap: () => context.push(AppRoutes.history),
-              onWeekTap: () => context.push(AppRoutes.history),
+              onLogFood: () => AddMealBottomSheet.show(
+                context,
+                mealType: MealType.lunch,
+                date: DateTime.now(),
+              ),
+              onLogWeight: () => _showQuickWeightDialog(
+                context,
+                controller: controller,
+                unit: weightUnit,
+                tr: tr,
+              ),
             ),
           ],
         ),
@@ -235,17 +205,67 @@ class HomePage extends ConsumerWidget {
   }
 }
 
+Future<void> _showQuickWeightDialog(
+  BuildContext context, {
+  required TrazofitController controller,
+  required WeightUnit unit,
+  required AppTranslations tr,
+}) async {
+  final weightController = TextEditingController();
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(tr.bodyWeightDialogTitle),
+      content: TextField(
+        controller: weightController,
+        autofocus: true,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(
+          labelText: tr.currentWeightFieldLabel(unit),
+          hintText: tr.isEnglish ? '67.8' : '67,8',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: Text(tr.cancel),
+        ),
+        FilledButton(
+          onPressed: () async {
+            final entered = double.tryParse(
+              weightController.text.trim().replaceAll(',', '.'),
+            );
+            final weightKg = entered == null ? 0.0 : unit.toKg(entered);
+            if (weightKg < 20 || weightKg > 350) {
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(tr.invalidBodyWeight)));
+              return;
+            }
+            await controller.addBodyWeight(weightKg, date: DateTime.now());
+            if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+          },
+          child: Text(tr.saveAction),
+        ),
+      ],
+    ),
+  );
+  weightController.dispose();
+}
+
 /// Cabecera limpia con avatar, saludo y fecha
 class _HomeHeader extends StatelessWidget {
   const _HomeHeader({
+    required this.brand,
+    required this.greetingPrefix,
     required this.displayName,
     required this.formattedDate,
-    required this.guidanceText,
   });
 
+  final String brand;
+  final String greetingPrefix;
   final String displayName;
   final String formattedDate;
-  final String guidanceText;
 
   @override
   Widget build(BuildContext context) {
@@ -256,7 +276,7 @@ class _HomeHeader extends StatelessWidget {
         Stack(
           clipBehavior: Clip.none,
           children: [
-            const PepeMark(size: 48),
+            const PepeMark(key: ValueKey('home_pepe_avatar'), size: 48),
             Positioned(
               right: -3,
               bottom: -2,
@@ -270,7 +290,10 @@ class _HomeHeader extends StatelessWidget {
                     width: 1,
                   ),
                 ),
-                child: const TrazoMark(size: 16),
+                child: const TrazoMark(
+                  key: ValueKey('home_trazo_mark'),
+                  size: 16,
+                ),
               ),
             ),
           ],
@@ -281,7 +304,16 @@ class _HomeHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Hola, $displayName',
+                brand,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.1,
+                ),
+                maxLines: 1,
+              ),
+              Text(
+                '$greetingPrefix, $displayName',
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w900,
                   fontSize: 18,
@@ -337,8 +369,9 @@ class _HomeHeroCard extends StatelessWidget {
     required this.targetWaterMl,
     required this.weeklyWorkouts,
     required this.targetWorkouts,
-    required this.actionTitle,
-    required this.actionSubtitle,
+    required this.routineName,
+    required this.routineExerciseCount,
+    required this.hasActiveSession,
     required this.onAction,
     required this.tr,
   });
@@ -351,119 +384,168 @@ class _HomeHeroCard extends StatelessWidget {
   final int targetWaterMl;
   final int weeklyWorkouts;
   final int targetWorkouts;
-  final String actionTitle;
-  final String actionSubtitle;
+  final String? routineName;
+  final int routineExerciseCount;
+  final bool hasActiveSession;
   final VoidCallback onAction;
   final AppTranslations tr;
+
+  String get _actionLabel {
+    if (hasActiveSession) return tr.resumeWorkout;
+    if (routineName == null) return tr.createRoutine;
+    return '$routineName · ${tr.routineExerciseCount(routineExerciseCount)} · ${tr.quickStart}';
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isOverTarget = todayCalories > targetCalories;
-    final remainingKcal = isOverTarget
-        ? todayCalories - targetCalories
-        : targetCalories - todayCalories;
+    final consumed = todayCalories.round();
+    final target = targetCalories.clamp(0, 100000);
+    final remaining = targetCalories - todayCalories.round();
+    final calorieProgress = target <= 0
+        ? 0.0
+        : (todayCalories / target).clamp(0.0, 1.0).toDouble();
+    final calorieLabel = remaining >= 0
+        ? tr.isEnglish
+              ? 'left'
+              : 'restantes'
+        : tr.isEnglish
+        ? 'over'
+        : 'de más';
+
     return Container(
       key: const ValueKey('home_daily_summary'),
       decoration: AppDecorations.primaryCard(context),
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            tr.isEnglish ? 'Today' : 'Hoy',
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Text(
-                '${remainingKcal.round()}',
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w900,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+              SizedBox(
+                key: const ValueKey('home_calorie_ring'),
+                width: 120,
+                child: Column(
+                  children: [
+                    SizedBox(
+                      width: 106,
+                      height: 106,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          CircularProgressIndicator(
+                            value: calorieProgress,
+                            strokeWidth: 8,
+                            strokeCap: StrokeCap.round,
+                            backgroundColor:
+                                theme.colorScheme.surfaceContainerHighest,
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                              AppColors.primary,
+                            ),
+                          ),
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                formatLocaleDecimal(
+                                  remaining.abs().toDouble(),
+                                  decimals: 0,
+                                  isEnglish: tr.isEnglish,
+                                ),
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.w900,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                calorieLabel,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      '${formatLocaleDecimal(consumed.toDouble(), decimals: 0, isEnglish: tr.isEnglish)} / ${formatLocaleDecimal(targetCalories.toDouble(), decimals: 0, isEnglish: tr.isEnglish)} kcal',
+                      key: const ValueKey('home_calorie_consumed_target'),
+                      maxLines: 1,
+                      softWrap: false,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    Text(
+                      tr.isEnglish ? 'consumed' : 'consumidas',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 5),
-                  child: Text(
-                    isOverTarget
-                        ? (tr.isEnglish
-                              ? 'kcal over target'
-                              : 'kcal sobre el objetivo')
-                        : (tr.isEnglish ? 'kcal remaining' : 'kcal restantes'),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _HomeProgressMetric(
+                      label: tr.protein,
+                      value:
+                          '${formatLocaleDecimal(todayProtein, decimals: 0, isEnglish: tr.isEnglish)} / ${formatLocaleDecimal(targetProtein.toDouble(), decimals: 0, isEnglish: tr.isEnglish)} g',
+                      progress: targetProtein <= 0
+                          ? 0
+                          : todayProtein / targetProtein,
+                      color: const Color(0xFFFF6B6B),
                     ),
-                  ),
+                    const SizedBox(height: AppSpacing.md),
+                    _HomeProgressMetric(
+                      label: tr.water,
+                      value:
+                          '${formatLocaleDecimal(todayWaterMl / 1000, decimals: 1, isEnglish: tr.isEnglish)} / ${formatLocaleDecimal(targetWaterMl / 1000, decimals: 1, isEnglish: tr.isEnglish)} L',
+                      progress: targetWaterMl <= 0
+                          ? 0
+                          : todayWaterMl / targetWaterMl,
+                      color: const Color(0xFF4C8DFF),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    _HomeProgressMetric(
+                      label: tr.weeklyWorkouts,
+                      value: '$weeklyWorkouts / $targetWorkouts',
+                      progress: targetWorkouts <= 0
+                          ? 0
+                          : weeklyWorkouts / targetWorkouts,
+                      color: const Color(0xFFFFB020),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          _HomeProgressMetric(
-            label: tr.protein,
-            value:
-                '${formatLocaleDecimal(todayProtein, decimals: 0, isEnglish: tr.isEnglish)} / ${formatLocaleDecimal(targetProtein.toDouble(), decimals: 0, isEnglish: tr.isEnglish)} g',
-            progress: targetProtein <= 0 ? 0 : todayProtein / targetProtein,
-            color: theme.colorScheme.primary,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          _HomeProgressMetric(
-            label: tr.water,
-            value:
-                '${formatLocaleDecimal(todayWaterMl / 1000, decimals: 1, isEnglish: tr.isEnglish)} / ${formatLocaleDecimal(targetWaterMl / 1000, decimals: 1, isEnglish: tr.isEnglish)} L',
-            progress: targetWaterMl <= 0 ? 0 : todayWaterMl / targetWaterMl,
-            color: theme.colorScheme.secondary,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          _HomeProgressMetric(
-            label: tr.weeklyWorkouts,
-            value: '$weeklyWorkouts / $targetWorkouts',
-            progress: targetWorkouts <= 0 ? 0 : weeklyWorkouts / targetWorkouts,
-            color: theme.colorScheme.tertiary,
-          ),
-          const SizedBox(height: AppSpacing.md),
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
+              key: const ValueKey('home_start_workout_action'),
               onPressed: onAction,
-              icon: const Icon(Icons.fitness_center_rounded),
-              label: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    actionTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    actionSubtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: AppDecorations.onLime(
-                        context,
-                      ).withValues(alpha: .8),
-                    ),
-                  ),
-                ],
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: Text(
+                _actionLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
               style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.ink,
                 alignment: Alignment.centerLeft,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 minimumSize: const Size.fromHeight(52),
               ),
             ),
@@ -528,55 +610,57 @@ class _HomeProgressMetric extends StatelessWidget {
   }
 }
 
-class _HomeQuickAccessRow extends StatelessWidget {
-  const _HomeQuickAccessRow({
-    required this.weight,
-    required this.weightStatus,
+class _HomeSummaryCards extends StatelessWidget {
+  const _HomeSummaryCards({
+    required this.todayFoodCount,
+    required this.latestWeight,
+    required this.weightChange,
+    required this.weightUnit,
     required this.tr,
-    required this.onNutritionTap,
-    required this.onWeightTap,
-    required this.onWeekTap,
+    required this.onLogFood,
+    required this.onLogWeight,
   });
 
-  final double? weight;
-  final String weightStatus;
+  final int todayFoodCount;
+  final double? latestWeight;
+  final double? weightChange;
+  final WeightUnit weightUnit;
   final AppTranslations tr;
-  final VoidCallback onNutritionTap;
-  final VoidCallback onWeightTap;
-  final VoidCallback onWeekTap;
+  final VoidCallback onLogFood;
+  final VoidCallback onLogWeight;
 
   @override
   Widget build(BuildContext context) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: _HomeQuickAction(
+          child: _HomeInfoCard(
+            key: const ValueKey('home_nutrition_card'),
             icon: Icons.restaurant_outlined,
-            label: tr.nutritionTitle,
-            onTap: onNutritionTap,
+            title: tr.isEnglish ? 'Nutrition today' : 'Nutrición hoy',
+            value: '$todayFoodCount',
+            valueKey: const ValueKey('home_nutrition_food_count'),
+            detail: tr.foodEntriesLabel,
+            semanticLabel: tr.foodEntriesCount(todayFoodCount),
+            action: tr.logFoodAction,
+            onTap: onLogFood,
           ),
         ),
-        const SizedBox(width: AppSpacing.xs),
+        const SizedBox(width: AppSpacing.sm),
         Expanded(
-          child: _HomeQuickAction(
+          child: _HomeInfoCard(
+            key: const ValueKey('home_weight_card'),
             icon: Icons.monitor_weight_outlined,
-            label: weight == null
-                ? (tr.isEnglish ? 'Weight' : 'Peso')
-                : formatWeightKg(
-                    weight!,
-                    isEnglish: tr.isEnglish,
-                    trimWhole: false,
-                  ),
-            detail: weightStatus,
-            onTap: onWeightTap,
-          ),
-        ),
-        const SizedBox(width: AppSpacing.xs),
-        Expanded(
-          child: _HomeQuickAction(
-            icon: Icons.calendar_view_week_outlined,
-            label: tr.isEnglish ? 'Week' : 'Semana',
-            onTap: onWeekTap,
+            title: tr.tabBodyWeight,
+            value: latestWeight == null
+                ? '— ${weightUnit.symbol}'
+                : '${formatLocaleDecimal(weightUnit.fromKg(latestWeight!), decimals: 1, isEnglish: tr.isEnglish)} ${weightUnit.symbol}',
+            detail: weightChange == null
+                ? (tr.isEnglish ? 'No recent change' : 'Sin cambio reciente')
+                : '${weightChange! > 0 ? '+' : ''}${formatLocaleDecimal(weightUnit.fromKg(weightChange!), decimals: 1, isEnglish: tr.isEnglish)} ${weightUnit.symbol}',
+            action: tr.logBodyWeightAction,
+            onTap: onLogWeight,
           ),
         ),
       ],
@@ -584,56 +668,117 @@ class _HomeQuickAccessRow extends StatelessWidget {
   }
 }
 
-class _HomeQuickAction extends StatelessWidget {
-  const _HomeQuickAction({
+class _HomeInfoCard extends StatelessWidget {
+  const _HomeInfoCard({
+    super.key,
     required this.icon,
-    required this.label,
+    required this.title,
+    required this.value,
+    this.valueKey,
+    required this.detail,
+    required this.action,
     required this.onTap,
-    this.detail,
+    this.semanticLabel,
   });
 
   final IconData icon;
-  final String label;
-  final String? detail;
+  final String title;
+  final String value;
+  final Key? valueKey;
+  final String detail;
+  final String action;
   final VoidCallback onTap;
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Material(
-      color: theme.colorScheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 60),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
-                const SizedBox(height: 4),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+    return SizedBox(
+      height: 176,
+      child: Semantics(
+        label: semanticLabel,
+        child: Material(
+          color: theme.colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            child: Container(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: AppDecorations.primaryCard(context),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: AppDecorations.iconTile(context),
+                        child: Icon(
+                          icon,
+                          size: 18,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                if (detail != null)
+                  const SizedBox(height: AppSpacing.md),
                   Text(
-                    detail!,
+                    value,
+                    key: valueKey,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w900,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    detail,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
-              ],
+                  const Spacer(),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            action,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: AppDecorations.tokens(
+                                context,
+                              ).limeTextAccent,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -658,42 +803,7 @@ class _MonthlyReportPopupCard extends StatelessWidget {
     final tr = context.tr;
     final theme = Theme.of(context);
     final monthName = tr.fullMonthName(report.month.month);
-    final summaryParts = <String>[
-      if (report.workoutsCount > 0)
-        '${report.workoutsCount} ${tr.workoutsMetricLabel.toLowerCase()}',
-      if (report.personalRecords.isNotEmpty)
-        '${report.personalRecords.length} PR',
-    ];
-    final summary = summaryParts.join(' · ');
-
-    final title = Text(
-      tr.monthlyReportReadyTitle(monthName),
-      key: const ValueKey('home_monthly_report_title'),
-      overflow: TextOverflow.visible,
-      style: theme.textTheme.labelLarge?.copyWith(
-        fontSize: 13,
-        height: 1.1,
-        fontWeight: FontWeight.w800,
-      ),
-    );
-    final summaryText = Text(
-      summary,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.labelSmall?.copyWith(
-        color: theme.colorScheme.onSurfaceVariant,
-      ),
-    );
-    final viewButton = TextButton.icon(
-      onPressed: onView,
-      style: TextButton.styleFrom(
-        minimumSize: const Size(40, 40),
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      icon: const Icon(Icons.bar_chart_rounded, size: 17),
-      label: Text(tr.viewReportAction, maxLines: 1, softWrap: false),
-    );
+    final title = tr.monthlyReportReadyTitle(monthName);
     final dismissButton = IconButton(
       tooltip: tr.dismissReportAction,
       onPressed: onDismiss,
@@ -702,73 +812,51 @@ class _MonthlyReportPopupCard extends StatelessWidget {
       icon: const Icon(Icons.close_rounded, size: 18),
     );
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final narrow = constraints.maxWidth < 390;
-        return Container(
-          key: const ValueKey('home_monthly_report_banner'),
-          padding: const EdgeInsets.only(
-            left: AppSpacing.md,
-            right: 4,
-            top: 4,
-            bottom: 4,
-          ),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(
-              color: theme.colorScheme.outlineVariant,
-              width: 1,
+    return Container(
+      key: const ValueKey('home_monthly_report_banner'),
+      padding: const EdgeInsets.fromLTRB(10, 4, 2, 4),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: theme.colorScheme.outlineVariant, width: 1),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              button: true,
+              label: '$title. ${tr.viewReportAction}',
+              child: InkWell(
+                onTap: onView,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                child: FittedBox(
+                  key: const ValueKey('home_monthly_report_title_fit'),
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    title,
+                    key: const ValueKey('home_monthly_report_title'),
+                    maxLines: 1,
+                    softWrap: false,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
-          child: narrow
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.assessment_outlined,
-                          size: 19,
-                          color: theme.colorScheme.primary,
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(child: title),
-                      ],
-                    ),
-                    Row(
-                      children: [
-                        if (summary.isNotEmpty)
-                          Expanded(child: summaryText)
-                        else
-                          const Spacer(),
-                        viewButton,
-                        dismissButton,
-                      ],
-                    ),
-                  ],
-                )
-              : Row(
-                  children: [
-                    Icon(
-                      Icons.assessment_outlined,
-                      size: 19,
-                      color: theme.colorScheme.primary,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [title, if (summary.isNotEmpty) summaryText],
-                      ),
-                    ),
-                    viewButton,
-                    dismissButton,
-                  ],
-                ),
-        );
-      },
+          IconButton(
+            tooltip: tr.viewReportAction,
+            onPressed: onView,
+            constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+            padding: EdgeInsets.zero,
+            icon: const Icon(Icons.bar_chart_rounded, size: 18),
+          ),
+          dismissButton,
+        ],
+      ),
     );
   }
 }

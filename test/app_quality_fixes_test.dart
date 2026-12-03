@@ -755,13 +755,65 @@ void main() {
             find.byKey(const ValueKey('home_daily_summary')),
             findsOneWidget,
           );
+          expect(
+            find.byKey(const ValueKey('home_calorie_ring')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const ValueKey('home_calorie_consumed_target')),
+            findsOneWidget,
+          );
+          expect(find.byType(LinearProgressIndicator), findsNWidgets(3));
+          expect(
+            find.byKey(const ValueKey('home_start_workout_action')),
+            findsOneWidget,
+          );
+          expect(find.textContaining('ejerc.'), findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('home_nutrition_card')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const ValueKey('home_weight_card')),
+            findsOneWidget,
+          );
           expect(find.byType(GridView), findsNothing);
           expect(find.text('Proteína'), findsOneWidget);
           expect(find.text('Agua'), findsOneWidget);
           expect(find.text('Entrenos semana'), findsOneWidget);
-          expect(find.text('Nutrición'), findsOneWidget);
-          expect(find.text('Semana'), findsOneWidget);
           expect(find.text('75,4 kg'), findsOneWidget);
+          expect(find.text('-0,6 kg'), findsOneWidget);
+          expect(find.byType(AppBar), findsNothing);
+          expect(find.text('TRAZOFIT'), findsOneWidget);
+          expect(find.text('Hola, Atleta'), findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('home_pepe_avatar')),
+            findsOneWidget,
+          );
+          expect(find.byKey(const ValueKey('home_trazo_mark')), findsOneWidget);
+          expect(find.text('Nutrición hoy'), findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('home_nutrition_food_count')),
+            findsOneWidget,
+          );
+          expect(find.text('Registrar comida'), findsOneWidget);
+          expect(find.text('Registrar peso'), findsOneWidget);
+
+          await tester.ensureVisible(
+            find.byKey(const ValueKey('home_nutrition_card')),
+          );
+          await tester.tap(find.byKey(const ValueKey('home_nutrition_card')));
+          await tester.pumpAndSettle();
+          expect(find.byType(AddMealBottomSheet), findsOneWidget);
+
+          Navigator.of(
+            tester.element(find.byKey(const ValueKey('home_weight_card'))),
+            rootNavigator: true,
+          ).pop();
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const ValueKey('home_weight_card')));
+          await tester.pumpAndSettle();
+          expect(find.text('Registrar peso corporal'), findsOneWidget);
         },
       );
 
