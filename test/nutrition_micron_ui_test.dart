@@ -11,17 +11,22 @@ import 'package:trazofit/features/nutrition/presentation/pages/nutrition_page.da
 
 class FakeNutritionController extends StateNotifier<AppState>
     implements TrazofitController {
-  FakeNutritionController(super.initialState);
-
-  @override
-  FoodMacroTotals foodTotalsForDay(DateTime date) {
-    return const FoodMacroTotals(
+  FakeNutritionController(
+    super.initialState, {
+    this.totals = const FoodMacroTotals(
       calories: 1450,
       proteinG: 110,
       carbsG: 160,
       fatG: 45,
-    );
-  }
+    ),
+    this.waterMl = 1250,
+  });
+
+  final FoodMacroTotals totals;
+  final int waterMl;
+
+  @override
+  FoodMacroTotals foodTotalsForDay(DateTime date) => totals;
 
   @override
   List<FoodLogEntry> foodLogsForDay(DateTime date) {
@@ -29,9 +34,7 @@ class FakeNutritionController extends StateNotifier<AppState>
   }
 
   @override
-  int waterForDay(DateTime date) {
-    return 1250;
-  }
+  int waterForDay(DateTime date) => waterMl;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -44,7 +47,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('NutritionPage renders compact Foodvisor/FoodNoms header',
+  testWidgets('NutritionPage renders readable calorie, macro and water cards',
       (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
@@ -91,20 +94,159 @@ void main() {
     expect(find.text('750 kcal restantes'), findsOneWidget);
     expect(find.text('Déficit'), findsNothing);
 
-    // Verify 4 compact macro/water rings in a row
+    // Macros are labeled progress bars; water lives in a separate card.
     expect(find.text('Proteína'), findsOneWidget);
     expect(find.text('Carbos'), findsOneWidget);
     expect(find.text('Grasas'), findsOneWidget);
     expect(find.text('Agua'), findsOneWidget);
-    expect(find.text('110g'), findsOneWidget);
-    expect(find.text('160g'), findsOneWidget);
-    expect(find.text('45g'), findsOneWidget);
-    expect(find.text('1,25 L'), findsOneWidget);
+    expect(find.text('110 g'), findsOneWidget);
+    expect(find.text('160 g'), findsOneWidget);
+    expect(find.text('45 g'), findsOneWidget);
 
-    // Verify compact water quick buttons in liters (ES decimal comma)
+    expect(find.byKey(const ValueKey('water_intake_card')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('nutrition_macro_card')),
+        matching: find.byKey(const ValueKey('water_intake_card')),
+      ),
+      findsNothing,
+    );
+
+    // Verify water quick buttons in liters (ES decimal comma).
     expect(find.text('+0,25 L'), findsOneWidget);
     expect(find.text('+0,5 L'), findsOneWidget);
     expect(find.text('1,25 L / 2,5 L'), findsOneWidget);
+  });
+
+  testWidgets('zero calorie and macro values remain explicit without rings',
+      (tester) async {
+    tester.view.physicalSize = const Size(640, 1600);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final state = AppState.seeded().copyWith(
+      nutritionGoal: const NutritionGoal(
+        calories: 2200,
+        proteinG: 160,
+        carbsG: 220,
+        fatG: 70,
+        waterMl: 2500,
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          trazofitControllerProvider.overrideWith((ref) {
+            return FakeNutritionController(
+              state,
+              totals: const FoodMacroTotals(
+                calories: 0,
+                proteinG: 0,
+                carbsG: 0,
+                fatG: 0,
+              ),
+              waterMl: 0,
+            );
+          }),
+        ],
+        child: const MaterialApp(
+          locale: Locale('es'),
+          localizationsDelegates: [
+            AppTranslations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: [Locale('es'), Locale('en')],
+          home: NutritionPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final calories = tester.widget<RichText>(
+      find.byKey(const ValueKey('nutrition_calories_total')),
+    );
+    expect(calories.text.toPlainText(), '0 / 2.200 kcal');
+    expect(find.text('2.200 kcal restantes'), findsOneWidget);
+    expect(find.text('0 g'), findsNWidgets(3));
+    expect(find.byKey(const ValueKey('water_intake_card')), findsOneWidget);
+    expect(find.text('0,0 L / 2,5 L'), findsOneWidget);
+
+    for (final macro in ['protein', 'carbs', 'fat']) {
+      final row = find.byKey(ValueKey('macro_progress_$macro'));
+      expect(row, findsOneWidget);
+      expect(
+        tester.widget<LinearProgressIndicator>(
+          find.descendant(of: row, matching: find.byType(LinearProgressIndicator)),
+        ).value,
+        0,
+      );
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('nutrition action chips open the shared add food sheet on narrow screens',
+      (tester) async {
+    tester.view.physicalSize = const Size(640, 1600);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          trazofitControllerProvider.overrideWith((ref) {
+            return FakeNutritionController(AppState.seeded());
+          }),
+        ],
+        child: const MaterialApp(
+          locale: Locale('es'),
+          localizationsDelegates: [
+            AppTranslations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: [Locale('es'), Locale('en')],
+          home: NutritionPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('nutrition_action_scan')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('nutrition_action_scan')));
+    await tester.pumpAndSettle();
+    expect(find.text('Añadir a:'), findsOneWidget);
+    expect(find.byTooltip('Escanear código de barras'), findsOneWidget);
+    expect(find.byType(TabBar), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('nutrition_action_my_meals')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('nutrition_action_my_meals')));
+    await tester.pumpAndSettle();
+    expect(find.text('Añadir a:'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(TabBar),
+        matching: find.text('Mis Comidas'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('FoodLogEditorPage renders header stepper, grams badge and 3 Bento cards',

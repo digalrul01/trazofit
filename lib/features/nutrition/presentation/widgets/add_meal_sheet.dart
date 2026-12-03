@@ -422,14 +422,34 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
         final mealIndex = index - itemOffset;
         if (mealIndex == meals.length) {
           return Center(
-            child: TextButton.icon(
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const CustomMealEditorPage()),
-                );
-              },
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Crear nueva comida'),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: AppSpacing.sm,
+              children: [
+                TextButton.icon(
+                  key: const ValueKey('create_custom_meal_btn'),
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const CustomMealEditorPage(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.add, size: 18),
+                  label: Text(
+                    context.tr.isEnglish ? 'Create meal' : 'Crear comida',
+                  ),
+                ),
+                TextButton.icon(
+                  key: const ValueKey('manage_custom_meals_btn'),
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    context.push(AppRoutes.customMeals);
+                  },
+                  icon: const Icon(Icons.tune_rounded, size: 18),
+                  label: Text(context.tr.manageMyMealsAction),
+                ),
+              ],
             ),
           );
         }

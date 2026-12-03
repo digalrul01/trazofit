@@ -196,6 +196,8 @@ class AppTranslations {
   String get quickScan => isEnglish ? 'Scan' : 'Escanear';
   String get quickSearch => isEnglish ? 'Search' : 'Buscar';
   String get quickMyMeals => isEnglish ? 'My Meals' : 'Mis Comidas';
+  String get manageMyMealsAction =>
+      isEnglish ? 'Manage saved meals' : 'Gestionar comidas guardadas';
   String get quickAdd => isEnglish ? 'Quick Add' : 'Rápido';
   String get mealsToday => isEnglish ? 'Today\'s meals' : 'Comidas de hoy';
   String get noFoodsLogged =>
