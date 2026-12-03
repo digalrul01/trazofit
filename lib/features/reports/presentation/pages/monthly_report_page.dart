@@ -22,11 +22,7 @@ import '../../../home/presentation/controllers/app_controller.dart';
 /// Full-screen Hevy-style monthly report combining training KPIs, yearly trend,
 /// monthly calendar, PRs, top exercises, anatomical muscle map, nutrition & body weight.
 class MonthlyReportPage extends ConsumerStatefulWidget {
-  const MonthlyReportPage({
-    super.key,
-    this.initialMonth,
-    this.onImageShared,
-  });
+  const MonthlyReportPage({super.key, this.initialMonth, this.onImageShared});
 
   final DateTime? initialMonth;
   final void Function(Uint8List bytes)? onImageShared;
@@ -57,13 +53,17 @@ class _MonthlyReportPageState extends ConsumerState<MonthlyReportPage> {
     return '${_capitalize(tr.fullMonthName(month.month))} ${month.year}';
   }
 
-  Future<void> _shareReport(MonthlyReportData report, AppTranslations tr) async {
+  Future<void> _shareReport(
+    MonthlyReportData report,
+    AppTranslations tr,
+  ) async {
     if (_sharing) return;
     setState(() => _sharing = true);
     final summaryText = _buildShareSummaryText(report, tr);
     try {
-      final boundary = _shareKey.currentContext?.findRenderObject()
-          as RenderRepaintBoundary?;
+      final boundary =
+          _shareKey.currentContext?.findRenderObject()
+              as RenderRepaintBoundary?;
       if (boundary != null) {
         final image = await boundary.toImage(pixelRatio: 2.0);
         final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
@@ -85,17 +85,17 @@ class _MonthlyReportPageState extends ConsumerState<MonthlyReportPage> {
       }
       await Clipboard.setData(ClipboardData(text: summaryText));
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr.workoutSummaryCopied)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(tr.workoutSummaryCopied)));
       }
     } catch (_) {
       try {
         await Clipboard.setData(ClipboardData(text: summaryText));
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(tr.workoutSummaryCopied)),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(tr.workoutSummaryCopied)));
         }
       } catch (_) {}
     } finally {
@@ -134,8 +134,8 @@ class _MonthlyReportPageState extends ConsumerState<MonthlyReportPage> {
     final tr = ref.watch(appTranslationsProvider);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final languageCode = state.profile?.exerciseLanguage.code ??
-        state.deviceLanguage.code;
+    final languageCode =
+        state.profile?.exerciseLanguage.code ?? state.deviceLanguage.code;
 
     final availableMonths = availableMonthlyReportMonths(
       completedSessions: state.completedSessions,
@@ -200,7 +200,9 @@ class _MonthlyReportPageState extends ConsumerState<MonthlyReportPage> {
                 padding: const EdgeInsets.all(AppSpacing.md),
                 decoration: AppDecorations.primaryCard(
                   context,
-                  color: isDark ? AppColors.darkSurface : const Color(0xFFF7F4EB),
+                  color: isDark
+                      ? AppColors.darkSurface
+                      : const Color(0xFFF7F4EB),
                   radius: 20,
                 ),
                 child: Column(
@@ -376,8 +378,7 @@ class _MonthSwitcherBar extends StatelessWidget {
     final orderedMonths = [...availableMonths]..sort(compareReportMonthsDesc);
     final activeDropdownMonth = orderedMonths
         .where(
-          (m) =>
-              m.year == selectedMonth.year && m.month == selectedMonth.month,
+          (m) => m.year == selectedMonth.year && m.month == selectedMonth.month,
         )
         .firstOrNull;
 
@@ -460,8 +461,8 @@ class _ReportKpiTile extends StatelessWidget {
     final badgeBg = positive
         ? AppColors.primary
         : (negative
-            ? AppColors.error.withValues(alpha: 0.18)
-            : AppDecorations.progressTrack(context));
+              ? AppColors.error.withValues(alpha: 0.18)
+              : AppDecorations.progressTrack(context));
     final badgeText = positive
         ? AppColors.ink
         : (negative ? AppColors.error : theme.colorScheme.onSurfaceVariant);
@@ -513,7 +514,9 @@ class _ReportKpiTile extends StatelessWidget {
                   color: badgeBg,
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(
-                    color: isDark ? AppColors.darkBorder : const Color(0xFF424242),
+                    color: isDark
+                        ? AppColors.darkBorder
+                        : const Color(0xFF424242),
                   ),
                 ),
                 child: Text(
@@ -551,11 +554,23 @@ class _YearlyTrendCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tr = context.tr;
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final maxY = series.fold<double>(
       1,
       (curr, item) => max(curr, item.valueFor(selectedMetric)),
     );
+    final selectedPoint = series.cast<MonthlyTrendPoint?>().firstWhere(
+      (point) => point?.month.month == selectedMonth,
+      orElse: () => null,
+    );
+    final hasMetricData = series.any(
+      (point) => point.valueFor(selectedMetric) > 0,
+    );
+    final selectedValue = selectedPoint?.valueFor(selectedMetric) ?? 0;
+    final selectedValueLabel = selectedMetric == MonthlyReportTrendMetric.volume
+        ? formatVolumeCompact(selectedValue, isEnglish: tr.isEnglish)
+        : selectedMetric == MonthlyReportTrendMetric.duration
+        ? _formatDurationLabel(Duration(minutes: selectedValue.round()))
+        : '${selectedValue.round()} ${tr.workoutsMetricLabel.toLowerCase()}';
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -592,77 +607,115 @@ class _YearlyTrendCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          SizedBox(
-            height: 150,
-            child: BarChart(
-              BarChartData(
-                maxY: maxY * 1.18,
-                gridData: const FlGridData(show: false),
-                borderData: FlBorderData(show: false),
-                titlesData: FlTitlesData(
-                  topTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  leftTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  rightTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  bottomTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      reservedSize: 22,
-                      getTitlesWidget: (value, meta) {
-                        final idx = value.toInt();
-                        if (idx < 0 || idx >= 12) {
-                          return const SizedBox.shrink();
-                        }
-                        final isSelected = (idx + 1) == selectedMonth;
-                        return Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Text(
-                            tr.shortMonthInitial(idx + 1),
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: isSelected
-                                  ? FontWeight.w900
-                                  : FontWeight.w600,
-                              color: isSelected
-                                  ? AppDecorations.accentInk(context)
-                                  : theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
+          if (!hasMetricData)
+            Container(
+              key: const ValueKey('monthly_trend_empty'),
+              height: 150,
+              alignment: Alignment.center,
+              child: Text(
+                tr.isEnglish
+                    ? 'No data for this metric in the selected year.'
+                    : 'No hay datos de esta métrica en el año seleccionado.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
                 ),
-                barGroups: List.generate(series.length, (i) {
-                  final point = series[i];
-                  final isSelected = point.month.month == selectedMonth;
-                  return BarChartGroupData(
-                    x: i,
-                    barRods: [
-                      BarChartRodData(
-                        toY: point.valueFor(selectedMetric),
-                        width: 14,
-                        borderRadius: BorderRadius.circular(5),
-                        color: isSelected
-                            ? AppColors.primary
-                            : (isDark
-                                ? AppColors.darkSurfaceElevated
-                                : AppColors.lightProgressTrack),
-                        borderSide: isSelected
-                            ? const BorderSide(color: Color(0xFF424242), width: 1.5)
-                            : BorderSide.none,
-                      ),
-                    ],
-                  );
-                }),
+              ),
+            )
+          else ...[
+            Container(
+              key: const ValueKey('monthly_trend_selected_value'),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: AppDecorations.subtleBox(
+                context,
+                color: theme.colorScheme.surfaceContainerLow,
+                radius: 8,
+              ),
+              child: Text(
+                '${tr.fullMonthName(selectedMonth)} · $selectedValueLabel',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
-          ),
+            const SizedBox(height: AppSpacing.sm),
+            SizedBox(
+              height: 150,
+              child: BarChart(
+                BarChartData(
+                  maxY: maxY * 1.18,
+                  gridData: const FlGridData(show: false),
+                  borderData: FlBorderData(show: false),
+                  titlesData: FlTitlesData(
+                    topTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    leftTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    rightTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        reservedSize: 22,
+                        getTitlesWidget: (value, meta) {
+                          final idx = value.toInt();
+                          if (idx < 0 || idx >= 12) {
+                            return const SizedBox.shrink();
+                          }
+                          final isSelected = (idx + 1) == selectedMonth;
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(
+                              tr.shortMonthInitial(idx + 1),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: isSelected
+                                    ? FontWeight.w900
+                                    : FontWeight.w600,
+                                color: isSelected
+                                    ? AppDecorations.accentInk(context)
+                                    : theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  barGroups: List.generate(series.length, (i) {
+                    final point = series[i];
+                    final isSelected = point.month.month == selectedMonth;
+                    return BarChartGroupData(
+                      x: i,
+                      barRods: [
+                        BarChartRodData(
+                          toY: point.valueFor(selectedMetric),
+                          width: 14,
+                          borderRadius: BorderRadius.circular(5),
+                          color: isSelected
+                              ? AppColors.primary
+                              : theme.colorScheme.primary.withValues(
+                                  alpha: .38,
+                                ),
+                          borderSide: isSelected
+                              ? BorderSide(
+                                  color: AppDecorations.accentInk(context),
+                                  width: 1,
+                                )
+                              : BorderSide.none,
+                        ),
+                      ],
+                    );
+                  }),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -692,10 +745,7 @@ class _MetricChoice extends StatelessWidget {
 }
 
 class _MonthlyCalendarCard extends StatelessWidget {
-  const _MonthlyCalendarCard({
-    required this.report,
-    required this.monthTitle,
-  });
+  const _MonthlyCalendarCard({required this.report, required this.monthTitle});
 
   final MonthlyReportData report;
   final String monthTitle;
@@ -790,8 +840,8 @@ class _MonthlyCalendarCard extends StatelessWidget {
                   color: trained
                       ? AppColors.primary
                       : (isDark
-                          ? AppColors.darkSurfaceElevated
-                          : AppColors.lightProgressTrack),
+                            ? AppColors.darkSurfaceElevated
+                            : AppColors.lightProgressTrack),
                   borderRadius: BorderRadius.circular(8),
                   border: trained
                       ? Border.all(color: const Color(0xFF0D0D0D), width: 1.5)
@@ -882,11 +932,16 @@ class _MonthlyNutritionBodyCard extends StatelessWidget {
                 if (summary.hasWeight)
                   _CompactStatBox(
                     label: tr.bodyWeightTrendLabel,
-                    value: summary.startWeightKg != null &&
+                    value:
+                        summary.startWeightKg != null &&
                             summary.endWeightKg != null &&
                             summary.startWeightKg != summary.endWeightKg
                         ? '${formatLocaleDecimal(summary.startWeightKg!, decimals: 1, isEnglish: tr.isEnglish)} → ${formatWeightKg(summary.endWeightKg!, isEnglish: tr.isEnglish, trimWhole: false)}'
-                        : formatWeightKg(summary.endWeightKg!, isEnglish: tr.isEnglish, trimWhole: false),
+                        : formatWeightKg(
+                            summary.endWeightKg!,
+                            isEnglish: tr.isEnglish,
+                            trimWhole: false,
+                          ),
                     delta: summary.weightDeltaKg != null
                         ? '${summary.weightDeltaKg! >= 0 ? '+' : ''}${formatWeightKg(summary.weightDeltaKg!, isEnglish: tr.isEnglish, trimWhole: false)}'
                         : null,
@@ -921,9 +976,7 @@ class _CompactStatBox extends StatelessWidget {
       padding: const EdgeInsets.all(10),
       decoration: AppDecorations.subtleBox(
         context,
-        color: isDark
-            ? AppColors.darkSurfaceElevated
-            : const Color(0xFFF7F4EB),
+        color: isDark ? AppColors.darkSurfaceElevated : const Color(0xFFF7F4EB),
         radius: 12,
       ),
       child: Column(

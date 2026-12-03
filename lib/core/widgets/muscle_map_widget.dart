@@ -158,20 +158,11 @@ const Set<String> _chestIds = {
   'front-pectoralis-major-l',
 };
 
-const Set<String> _frontDeltsIds = {
-  'front-deltoid-r',
-  'front-deltoid-l',
-};
+const Set<String> _frontDeltsIds = {'front-deltoid-r', 'front-deltoid-l'};
 
-const Set<String> _rearDeltsIds = {
-  'back-deltoid-l',
-  'back-deltoid-r',
-};
+const Set<String> _rearDeltsIds = {'back-deltoid-l', 'back-deltoid-r'};
 
-const Set<String> _allDeltsIds = {
-  ..._frontDeltsIds,
-  ..._rearDeltsIds,
-};
+const Set<String> _allDeltsIds = {..._frontDeltsIds, ..._rearDeltsIds};
 
 const Set<String> _bicepsIds = {
   'front-biceps-brachii-r',
@@ -529,12 +520,7 @@ Set<String> mapSingleMuscleNameToSvgIds(String rawName) {
     return _ankleIds;
   }
   if (normalized.contains('leg') || normalized.contains('pierna')) {
-    return {
-      ..._quadsIds,
-      ..._hamstringsIds,
-      ..._glutesIds,
-      ..._calvesIds,
-    };
+    return {..._quadsIds, ..._hamstringsIds, ..._glutesIds, ..._calvesIds};
   }
   if (normalized.contains('full body')) {
     return {
@@ -556,24 +542,24 @@ Set<String> mapMuscleGroupToSvgIds(MuscleGroup group) {
     MuscleGroup.back => _genericBackIds,
     MuscleGroup.shoulders => _allDeltsIds,
     MuscleGroup.legs => {
-        ..._quadsIds,
-        ..._hamstringsIds,
-        ..._glutesIds,
-        ..._calvesIds,
-      },
+      ..._quadsIds,
+      ..._hamstringsIds,
+      ..._glutesIds,
+      ..._calvesIds,
+    },
     MuscleGroup.biceps => _bicepsIds,
     MuscleGroup.triceps => _tricepsIds,
     MuscleGroup.core => {..._absIds, ..._obliquesIds},
     MuscleGroup.calves => _calvesIds,
     MuscleGroup.arms => {..._bicepsIds, ..._tricepsIds, ..._forearmsIds},
     MuscleGroup.fullBody => {
-        ..._chestIds,
-        ..._latsIds,
-        ..._quadsIds,
-        ..._hamstringsIds,
-        ..._absIds,
-        ..._allDeltsIds,
-      },
+      ..._chestIds,
+      ..._latsIds,
+      ..._quadsIds,
+      ..._hamstringsIds,
+      ..._absIds,
+      ..._allDeltsIds,
+    },
   };
 }
 
@@ -733,14 +719,15 @@ class MuscleMapWidget extends StatefulWidget {
   /// Preloads and caches raw SVG templates in memory so subsequent renders and
   /// share-card captures stay instant without async flicker.
   static Future<({String front, String back})> loadTemplates() {
-    return _cachedTemplatesFuture ??= Future.wait([
-      rootBundle.loadString(frontAssetPath),
-      rootBundle.loadString(backAssetPath),
-    ]).then((values) {
-      final loaded = (front: values[0], back: values[1]);
-      _memoryTemplates = loaded;
-      return loaded;
-    });
+    return _cachedTemplatesFuture ??=
+        Future.wait([
+          rootBundle.loadString(frontAssetPath),
+          rootBundle.loadString(backAssetPath),
+        ]).then((values) {
+          final loaded = (front: values[0], back: values[1]);
+          _memoryTemplates = loaded;
+          return loaded;
+        });
   }
 
   @override
@@ -771,9 +758,7 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
 
     final templates = _templates;
     if (templates == null) {
-      return SizedBox(
-        height: widget.height + (widget.showLegend ? 32 : 0),
-      );
+      return SizedBox(height: widget.height + (widget.showLegend ? 32 : 0));
     }
 
     final heatmap = widget.heatmapLevels;
@@ -813,12 +798,15 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
       );
     }
 
-    final secondaryColor =
-        isDark ? const Color(0xFF4D6B14) : const Color(0xFFD9F99D);
-    final heatLowColor =
-        isDark ? const Color(0xFF3B5212) : const Color(0xFFE4FCAD);
-    final heatMediumColor =
-        isDark ? const Color(0xFF6FA31D) : const Color(0xFFCEFA6E);
+    final secondaryColor = isDark
+        ? const Color(0xFF4D6B14)
+        : const Color(0xFFD9F99D);
+    final heatLowColor = isDark
+        ? const Color(0xFF3B5212)
+        : const Color(0xFFE4FCAD);
+    final heatMediumColor = isDark
+        ? const Color(0xFF6FA31D)
+        : const Color(0xFFCEFA6E);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -831,9 +819,14 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
                 children: [
                   SizedBox(
                     height: widget.height,
-                    child: SvgPicture.string(
-                      frontSvg,
-                      fit: BoxFit.contain,
+                    child: Semantics(
+                      image: true,
+                      label: tr.muscleViewFront,
+                      child: SvgPicture.string(
+                        frontSvg,
+                        fit: BoxFit.contain,
+                        excludeFromSemantics: true,
+                      ),
                     ),
                   ),
                   if (widget.showViewLabels) ...[
@@ -857,9 +850,14 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
                 children: [
                   SizedBox(
                     height: widget.height,
-                    child: SvgPicture.string(
-                      backSvg,
-                      fit: BoxFit.contain,
+                    child: Semantics(
+                      image: true,
+                      label: tr.muscleViewBack,
+                      child: SvgPicture.string(
+                        backSvg,
+                        fit: BoxFit.contain,
+                        excludeFromSemantics: true,
+                      ),
                     ),
                   ),
                   if (widget.showViewLabels) ...[
@@ -987,10 +985,15 @@ class _LegendDot extends StatelessWidget {
               width: 12,
               height: 12,
               decoration: BoxDecoration(
-                color: isPrimaryRole == false ? color.withValues(alpha: 0.7) : color,
-                shape: isPrimaryRole == true ? BoxShape.rectangle : BoxShape.circle,
-                borderRadius:
-                    isPrimaryRole == true ? BorderRadius.circular(3) : null,
+                color: isPrimaryRole == false
+                    ? color.withValues(alpha: 0.7)
+                    : color,
+                shape: isPrimaryRole == true
+                    ? BoxShape.rectangle
+                    : BoxShape.circle,
+                borderRadius: isPrimaryRole == true
+                    ? BorderRadius.circular(3)
+                    : null,
                 border: Border.all(
                   color: outlineColor,
                   width: isPrimaryRole == true ? 1.5 : 1.2,
@@ -1023,8 +1026,9 @@ class _LegendDot extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest
-                  .withValues(alpha: 0.7),
+              color: theme.colorScheme.surfaceContainerHighest.withValues(
+                alpha: 0.7,
+              ),
               borderRadius: BorderRadius.circular(5),
             ),
             child: Text(

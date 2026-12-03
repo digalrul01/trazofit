@@ -699,6 +699,9 @@ void main() {
       expect(find.text('75,4 kg'), findsOneWidget);
       expect(find.text('-0,6 kg'), findsOneWidget);
       expect(find.text('Tendencia'), findsNothing);
+      expect(find.byKey(const ValueKey('home_daily_summary')), findsOneWidget);
+      expect(find.byType(GridView), findsNothing);
+      expect(find.text('Proteína'), findsNothing);
     });
 
     testWidgets(
@@ -868,6 +871,8 @@ void main() {
       expect(find.text('100%'), findsOneWidget);
       expect(find.text('Secundario'), findsOneWidget);
       expect(find.text('50%'), findsOneWidget);
+      expect(find.bySemanticsLabel('Frontal'), findsWidgets);
+      expect(find.bySemanticsLabel('Posterior'), findsWidgets);
 
       // Hint strip is placed strictly below the CustomPaint canvas (no overlap over feet).
       final canvasRect =
