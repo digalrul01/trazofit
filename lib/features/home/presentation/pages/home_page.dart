@@ -276,7 +276,11 @@ class _HomeHeader extends StatelessWidget {
         Stack(
           clipBehavior: Clip.none,
           children: [
-            const PepeMark(key: ValueKey('home_pepe_avatar'), size: 48),
+            InitialsAvatar(
+              key: const ValueKey('home_initials_avatar'),
+              name: displayName,
+              size: 48,
+            ),
             Positioned(
               right: -3,
               bottom: -2,

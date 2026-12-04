@@ -76,7 +76,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Center(child: PepeMark(size: 72)),
+                  const Center(child: TrazoFitWordmark(fontSize: 24)),
                   const SizedBox(height: AppSpacing.md),
                   Text(
                     _registerMode

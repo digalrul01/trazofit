@@ -160,7 +160,9 @@ class RecipeDetailPage extends ConsumerWidget {
                 errorBuilder: (_, _, _) => Container(
                   color: AppDecorations.progressTrack(context),
                   alignment: Alignment.center,
-                  child: const PepeMark(size: 86),
+                  child: Icon(Icons.restaurant_menu_rounded,
+                      size: 48,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               ),
             ),
@@ -311,7 +313,9 @@ class _RecipeCard extends ConsumerWidget {
                 errorBuilder: (_, _, _) => Container(
                   color: AppDecorations.progressTrack(context),
                   alignment: Alignment.center,
-                  child: const PepeMark(size: 74),
+                  child: Icon(Icons.restaurant_menu_rounded,
+                      size: 42,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               ),
             ),

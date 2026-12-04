@@ -654,7 +654,7 @@ class RoutineDetailPage extends ConsumerWidget {
                           instructions: const [],
                           commonMistakes: const [],
                           mediaLabel: '',
-                          imageAsset: 'assets/images/Pepe_flex.png',
+                          imageAsset: '',
                         )
                       : null);
               if (exercise == null) {

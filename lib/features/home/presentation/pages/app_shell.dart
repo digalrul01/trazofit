@@ -262,7 +262,8 @@ class _ActiveWorkoutMiniBar extends StatelessWidget {
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Row(
               children: [
-                const PepeMark(size: 44),
+                Icon(Icons.fitness_center_rounded,
+                    size: 36, color: tokens.textSecondary),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(

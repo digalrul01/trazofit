@@ -386,7 +386,7 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Row(
                 children: [
-                  const PepeMark(size: 54),
+                  const TrazoFitWordmark(fontSize: 16),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Column(

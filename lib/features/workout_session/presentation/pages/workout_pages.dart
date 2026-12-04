@@ -290,7 +290,8 @@ class _WorkoutHeroState extends State<_WorkoutHero> {
         children: [
           Row(
             children: [
-              const PepeMark(size: 38, asset: 'assets/images/Pepe_flex.png'),
+              Icon(Icons.fitness_center_rounded,
+                  size: 30, color: subtitleColor),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -1988,7 +1989,8 @@ class _RestBarState extends ConsumerState<_RestBar>
           children: [
             Row(
               children: [
-                const PepeMark(size: 38),
+                Icon(Icons.timer_outlined,
+                    size: 30, color: fgColor),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Column(

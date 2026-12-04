@@ -80,8 +80,8 @@ class AppTranslations {
   String helloAthlete(String name) =>
       isEnglish ? 'Hello, $name' : 'Hola, $name';
   String get defaultGuidance => isEnglish
-      ? 'Pepe is ready for your next workout.'
-      : 'Pepe está listo para tu siguiente entreno.';
+      ? 'Ready for your next workout.'
+      : 'Todo listo para tu siguiente entreno.';
   String get workoutInProgress =>
       isEnglish ? 'Workout in progress' : 'Entreno en curso';
   String startRoutine(String name) =>

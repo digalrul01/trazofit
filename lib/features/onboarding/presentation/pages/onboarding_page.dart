@@ -68,11 +68,11 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                 children: [
                   Row(
                     children: [
-                      const PepeMark(),
+                      const TrazoFitWordmark(fontSize: 17),
                       const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: Text(
-                          _pepeMessage(),
+                          _guidanceMessage(context.tr),
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ),
@@ -206,7 +206,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
       children: [
         const AppSectionHeader(
           title: 'Objetivo y nivel',
-          subtitle: 'Pepe ajustara macros y adherencia desde aqui.',
+          subtitle: 'Ajustaremos tus macros y hábitos desde aquí.',
         ),
         const SizedBox(height: AppSpacing.lg),
         DropdownButtonFormField<FitnessGoal>(
@@ -310,9 +310,11 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  String _pepeMessage() {
+  String _guidanceMessage(AppTranslations tr) {
     return switch (_step) {
-      0 => 'Pepe necesita tus datos base para no inventar objetivos.',
+      0 => tr.isEnglish
+          ? 'Your basic details help us set useful targets.'
+          : 'Tus datos básicos nos ayudan a definir objetivos útiles.',
       _ => _goal.guidance,
     };
   }

@@ -66,7 +66,11 @@ class ProfilePage extends ConsumerWidget {
           children: [
             Row(
               children: [
-                _ProfileAvatar(imagePathOrUrl: profile.photoUrl, size: 76),
+                _ProfileAvatar(
+                  imagePathOrUrl: profile.photoUrl,
+                  displayName: profile.displayName,
+                  size: 76,
+                ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
@@ -546,7 +550,11 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             Center(
               child: Column(
                 children: [
-                  _ProfileAvatar(imagePathOrUrl: _photoPath, size: 96),
+                  _ProfileAvatar(
+                    imagePathOrUrl: _photoPath,
+                    displayName: profile?.displayName ?? '',
+                    size: 96,
+                  ),
                   const SizedBox(height: AppSpacing.md),
                   Wrap(
                     spacing: AppSpacing.sm,
@@ -869,9 +877,14 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
 }
 
 class _ProfileAvatar extends StatelessWidget {
-  const _ProfileAvatar({required this.imagePathOrUrl, required this.size});
+  const _ProfileAvatar({
+    required this.imagePathOrUrl,
+    required this.displayName,
+    required this.size,
+  });
 
   final String imagePathOrUrl;
+  final String displayName;
   final double size;
 
   @override
@@ -880,7 +893,7 @@ class _ProfileAvatar extends StatelessWidget {
     final borderRadius = BorderRadius.circular(size / 2);
 
     if (image.isEmpty) {
-      return PepeMark(size: size);
+      return InitialsAvatar(name: displayName, size: size);
     }
 
     if (image.startsWith('http')) {
@@ -891,7 +904,7 @@ class _ProfileAvatar extends StatelessWidget {
           width: size,
           height: size,
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => PepeMark(size: size),
+          errorBuilder: (_, _, _) => InitialsAvatar(name: displayName, size: size),
         ),
       );
     }
@@ -905,12 +918,12 @@ class _ProfileAvatar extends StatelessWidget {
           width: size,
           height: size,
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => PepeMark(size: size),
+          errorBuilder: (_, _, _) => InitialsAvatar(name: displayName, size: size),
         ),
       );
     }
 
-    return PepeMark(size: size);
+    return InitialsAvatar(name: displayName, size: size);
   }
 }
 

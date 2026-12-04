@@ -787,9 +787,11 @@ void main() {
           expect(find.text('TRAZOFIT'), findsOneWidget);
           expect(find.text('Hola, Atleta'), findsOneWidget);
           expect(
-            find.byKey(const ValueKey('home_pepe_avatar')),
+            find.byKey(const ValueKey('home_initials_avatar')),
             findsOneWidget,
           );
+          expect(find.text('A'), findsOneWidget);
+          expect(find.byType(PepeMark), findsNothing);
           expect(find.byKey(const ValueKey('home_trazo_mark')), findsOneWidget);
           expect(find.text('Nutrición hoy'), findsOneWidget);
           expect(
