@@ -288,14 +288,14 @@ void main() {
     await tester.pumpAndSettle();
 
     final tabBar = tester.widget<TabBar>(find.byType(TabBar));
-    expect(tabBar.labelColor, AppColors.ink);
+    expect(tabBar.labelColor, AppColors.onPrimary);
     expect(find.text('Mis Comidas'), findsOneWidget);
     expect(find.text('Buscador'), findsOneWidget);
     expect(find.text('Rápido'), findsOneWidget);
 
     // Meal dropdown closed label uses high contrast ink instead of lime
     final dropdownText = tester.widgetList<Text>(find.text('Desayuno')).first;
-    expect(dropdownText.style?.color, AppColors.ink);
+    expect(dropdownText.style?.color, AppColors.onPrimary);
 
     // Quick log tab shows Carbs (g)
     await tester.tap(find.text('Rápido'));

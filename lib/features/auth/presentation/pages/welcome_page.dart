@@ -109,8 +109,9 @@ class WelcomePage extends ConsumerWidget {
                           ref
                               .read(trazofitControllerProvider.notifier)
                               .continueInOfflineMode();
-                          final nextState =
-                              ref.read(trazofitControllerProvider);
+                          final nextState = ref.read(
+                            trazofitControllerProvider,
+                          );
                           if (!nextState.onboardingCompleted) {
                             context.go(AppRoutes.onboarding);
                           } else {
@@ -118,8 +119,9 @@ class WelcomePage extends ConsumerWidget {
                           }
                         },
                         style: OutlinedButton.styleFrom(
-                          backgroundColor:
-                              AppColors.darkSurface.withValues(alpha: 0.86),
+                          backgroundColor: AppColors.darkSurface.withValues(
+                            alpha: 0.86,
+                          ),
                           foregroundColor: Colors.white,
                           side: const BorderSide(
                             color: AppColors.darkBorder,
@@ -163,7 +165,7 @@ class WelcomePage extends ConsumerWidget {
                             child: Text(
                               tr.logInAction,
                               style: GoogleFonts.plusJakartaSans(
-                                color: AppColors.primary,
+                                color: AppDecorations.accentInk(context),
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -201,10 +203,7 @@ class _WelcomeUnitPillSelector extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.darkSurface.withValues(alpha: 0.86),
         borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(
-          color: AppColors.darkBorder,
-          width: 1.0,
-        ),
+        border: Border.all(color: AppColors.darkBorder, width: 1.0),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -218,7 +217,9 @@ class _WelcomeUnitPillSelector extends StatelessWidget {
               constraints: const BoxConstraints(minWidth: 48, minHeight: 36),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: isSelected ? AppColors.primary : Colors.transparent,
+                color: isSelected
+                    ? AppDecorations.accentInk(context)
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(AppRadius.pill),
               ),
               alignment: Alignment.center,

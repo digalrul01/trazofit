@@ -11,11 +11,7 @@ import '../../data/food_quality_scoring_service.dart';
 /// Tarjeta compacta y reutilizable que muestra la valoración nutricional (1–10)
 /// con selector rápido Normal/Fitness y etiquetas inteligentes.
 class FoodQualityCard extends ConsumerStatefulWidget {
-  const FoodQualityCard({
-    super.key,
-    required this.product,
-    this.initialMode,
-  });
+  const FoodQualityCard({super.key, required this.product, this.initialMode});
 
   final FoodProduct product;
   final FoodScoringMode? initialMode;
@@ -50,7 +46,7 @@ class _FoodQualityCardState extends ConsumerState<FoodQualityCard> {
           vertical: AppSpacing.sm + 2,
         ),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E2230) : Colors.grey.shade50,
+          color: isDark ? AppColors.darkSurface : Colors.grey.shade50,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
@@ -114,13 +110,15 @@ class _FoodQualityCardState extends ConsumerState<FoodQualityCard> {
       FoodQualityTier.unknown => '',
     };
 
-    final scoreStr = result.score == null ? '-' : formatLocaleDecimal(result.score!, isEnglish: context.tr.isEnglish);
+    final scoreStr = result.score == null
+        ? '-'
+        : formatLocaleDecimal(result.score!, isEnglish: context.tr.isEnglish);
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2230) : Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: tierColor.withValues(alpha: 0.35),
@@ -242,11 +240,18 @@ class _FoodQualityCardState extends ConsumerState<FoodQualityCard> {
               runSpacing: 6,
               children: result.tags.map((tag) {
                 final isNova = tag.contains('NOVA');
-                final isUltra = tag.contains('NOVA 4') || tag.toLowerCase().contains('ultra');
-                final isReal = tag.contains('NOVA 1') || tag.toLowerCase().contains('real');
-                final isProtein = tag.toLowerCase().contains('protein') || tag.toLowerCase().contains('proteína');
+                final isUltra =
+                    tag.contains('NOVA 4') ||
+                    tag.toLowerCase().contains('ultra');
+                final isReal =
+                    tag.contains('NOVA 1') ||
+                    tag.toLowerCase().contains('real');
+                final isProtein =
+                    tag.toLowerCase().contains('protein') ||
+                    tag.toLowerCase().contains('proteína');
 
-                Color tagBg = theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6);
+                Color tagBg = theme.colorScheme.surfaceContainerHighest
+                    .withValues(alpha: 0.6);
                 Color tagTextColor = theme.colorScheme.onSurface;
 
                 if (isUltra) {
@@ -256,19 +261,26 @@ class _FoodQualityCardState extends ConsumerState<FoodQualityCard> {
                   tagBg = AppColors.success.withValues(alpha: 0.12);
                   tagTextColor = AppColors.success;
                 } else if (isProtein) {
-                  tagBg = const Color(0xFF6366F1).withValues(alpha: 0.12);
-                  tagTextColor = const Color(0xFF6366F1);
+                  tagBg = AppDecorations.tokens(
+                    context,
+                  ).protein.withValues(alpha: 0.12);
+                  tagTextColor = AppDecorations.tokens(context).protein;
                 }
 
                 return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: tagBg,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: isNova || isProtein
                           ? tagTextColor.withValues(alpha: 0.3)
-                          : theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
+                          : theme.colorScheme.outlineVariant.withValues(
+                              alpha: 0.3,
+                            ),
                       width: 0.8,
                     ),
                   ),
@@ -307,7 +319,7 @@ class _MiniScoringModeToggle extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF262A3B) : Colors.grey.shade100,
+        color: isDark ? AppColors.darkBorder : Colors.grey.shade100,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
@@ -377,7 +389,9 @@ class _MiniToggleButton extends StatelessWidget {
               Icon(
                 icon,
                 size: 11,
-                color: isSelected ? Colors.white : theme.colorScheme.onSurfaceVariant,
+                color: isSelected
+                    ? Colors.white
+                    : theme.colorScheme.onSurfaceVariant,
               ),
               const SizedBox(width: 3),
             ],
@@ -386,7 +400,9 @@ class _MiniToggleButton extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                color: isSelected ? Colors.white : theme.colorScheme.onSurfaceVariant,
+                color: isSelected
+                    ? Colors.white
+                    : theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ],

@@ -105,10 +105,7 @@ class _Exercise3dViewerPageState extends ConsumerState<Exercise3dViewerPage>
       ),
       body: SafeArea(
         child: modelType == null
-            ? _Unavailable3dFallback(
-                exerciseTitle: exerciseTitle,
-                tr: tr,
-              )
+            ? _Unavailable3dFallback(exerciseTitle: exerciseTitle, tr: tr)
             : ListView(
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 children: [
@@ -174,8 +171,12 @@ class _Exercise3dViewerPageState extends ConsumerState<Exercise3dViewerPage>
                                 key: const ValueKey('viewer_3d_play_pause'),
                                 onPressed: _togglePlayPause,
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFFB4F72E),
-                                  foregroundColor: const Color(0xFF0D0D0D),
+                                  backgroundColor: AppDecorations.accentInk(
+                                    context,
+                                  ),
+                                  foregroundColor: AppDecorations.onLime(
+                                    context,
+                                  ),
                                   minimumSize: const Size(0, 44),
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 10,
@@ -230,7 +231,8 @@ class _Exercise3dViewerPageState extends ConsumerState<Exercise3dViewerPage>
                               key: const ValueKey('preset_overview'),
                               label: tr.presetOverview3d,
                               icon: Icons.threesixty_rounded,
-                              selected: _camera.preset ==
+                              selected:
+                                  _camera.preset ==
                                   Exercise3dCameraPreset.overview,
                               onTap: () => _selectPreset(
                                 Exercise3dCameraPreset.overview,
@@ -240,7 +242,8 @@ class _Exercise3dViewerPageState extends ConsumerState<Exercise3dViewerPage>
                               key: const ValueKey('preset_grip_focus'),
                               label: tr.presetGripFocus3d,
                               icon: Icons.pan_tool_alt_outlined,
-                              selected: _camera.preset ==
+                              selected:
+                                  _camera.preset ==
                                   Exercise3dCameraPreset.gripFocus,
                               onTap: () => _selectPreset(
                                 Exercise3dCameraPreset.gripFocus,
@@ -250,7 +253,8 @@ class _Exercise3dViewerPageState extends ConsumerState<Exercise3dViewerPage>
                               key: const ValueKey('preset_side_profile'),
                               label: tr.presetSideProfile3d,
                               icon: Icons.straighten_rounded,
-                              selected: _camera.preset ==
+                              selected:
+                                  _camera.preset ==
                                   Exercise3dCameraPreset.sideProfile,
                               onTap: () => _selectPreset(
                                 Exercise3dCameraPreset.sideProfile,
@@ -296,16 +300,13 @@ class _Exercise3dViewerPageState extends ConsumerState<Exercise3dViewerPage>
                           ],
                         ),
                         const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          switch (modelType) {
-                            Exercise3dType.flatBenchPress =>
-                              tr.viewer3dFlatBenchCue,
-                            Exercise3dType.inclineBenchPress =>
-                              tr.viewer3dInclineCue,
-                            Exercise3dType.barbellSquat => tr.viewer3dSquatCue,
-                          },
-                          style: theme.textTheme.bodyMedium,
-                        ),
+                        Text(switch (modelType) {
+                          Exercise3dType.flatBenchPress =>
+                            tr.viewer3dFlatBenchCue,
+                          Exercise3dType.inclineBenchPress =>
+                            tr.viewer3dInclineCue,
+                          Exercise3dType.barbellSquat => tr.viewer3dSquatCue,
+                        }, style: theme.textTheme.bodyMedium),
                       ],
                     ),
                   ),
@@ -340,7 +341,7 @@ class _CameraPresetChip extends StatelessWidget {
         icon,
         size: 16,
         color: selected
-            ? AppColors.ink
+            ? AppDecorations.onLime(context)
             : Theme.of(context).colorScheme.onSurface,
       ),
       label: Text(
@@ -348,20 +349,17 @@ class _CameraPresetChip extends StatelessWidget {
         style: TextStyle(
           fontWeight: FontWeight.w800,
           color: selected
-              ? AppColors.ink
+              ? AppDecorations.onLime(context)
               : Theme.of(context).colorScheme.onSurface,
         ),
       ),
-      selectedColor: AppColors.primary,
+      selectedColor: AppDecorations.accentInk(context),
     );
   }
 }
 
 class _Unavailable3dFallback extends StatelessWidget {
-  const _Unavailable3dFallback({
-    required this.exerciseTitle,
-    required this.tr,
-  });
+  const _Unavailable3dFallback({required this.exerciseTitle, required this.tr});
 
   final String exerciseTitle;
   final AppTranslations tr;

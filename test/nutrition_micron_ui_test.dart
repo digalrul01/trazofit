@@ -87,9 +87,16 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    // Verify protagonist calories & remaining label (2200 - 1450 = 750 kcal restantes)
+    // Verify protagonist calories and remaining amount (2200 - 1450 = 750).
     expect(find.text('Calorías'), findsWidgets);
-    expect(find.text('750 kcal restantes'), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('nutrition_calorie_delta')))
+          .data,
+      '750',
+    );
+    expect(find.text('kcal restantes'), findsOneWidget);
+    expect(tester.widget<AppBar>(find.byType(AppBar)).actions ?? [], isEmpty);
     expect(find.text('Déficit'), findsNothing);
 
     // Macros are labeled progress bars; water lives in a separate card.
@@ -170,7 +177,13 @@ void main() {
       find.byKey(const ValueKey('nutrition_calories_total')),
     );
     expect(calories.text.toPlainText(), '0 / 2.200 kcal');
-    expect(find.text('2.200 kcal restantes'), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('nutrition_calorie_delta')))
+          .data,
+      '2.200',
+    );
+    expect(find.text('kcal restantes'), findsOneWidget);
     expect(find.text('0 g'), findsNWidgets(3));
     expect(find.byKey(const ValueKey('water_intake_card')), findsOneWidget);
     expect(find.text('0,0 L / 2,5 L'), findsOneWidget);
@@ -226,8 +239,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      await tester.ensureVisible(
+      await tester.scrollUntilVisible(
         find.byKey(const ValueKey('nutrition_action_scan')),
+        300,
+        scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('nutrition_action_scan')));
@@ -238,8 +253,10 @@ void main() {
 
       await tester.tap(find.byIcon(Icons.close).last);
       await tester.pumpAndSettle();
-      await tester.ensureVisible(
+      await tester.scrollUntilVisible(
         find.byKey(const ValueKey('nutrition_action_my_meals')),
+        300,
+        scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('nutrition_action_my_meals')));

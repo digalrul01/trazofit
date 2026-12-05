@@ -333,7 +333,7 @@ class _HomeHeader extends StatelessWidget {
                     width: 8,
                     height: 8,
                     decoration: BoxDecoration(
-                      color: AppColors.primary,
+                      color: AppDecorations.accentInk(context),
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: AppDecorations.tokens(context).border,
@@ -443,8 +443,8 @@ class _HomeHeroCard extends StatelessWidget {
                             strokeCap: StrokeCap.round,
                             backgroundColor:
                                 theme.colorScheme.surfaceContainerHighest,
-                            valueColor: const AlwaysStoppedAnimation<Color>(
-                              AppColors.primary,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              AppDecorations.accentInk(context),
                             ),
                           ),
                           Column(
@@ -507,7 +507,7 @@ class _HomeHeroCard extends StatelessWidget {
                       progress: targetProtein <= 0
                           ? 0
                           : todayProtein / targetProtein,
-                      color: const Color(0xFFFF6B6B),
+                      color: AppDecorations.tokens(context).protein,
                     ),
                     const SizedBox(height: AppSpacing.md),
                     _HomeProgressMetric(
@@ -517,7 +517,7 @@ class _HomeHeroCard extends StatelessWidget {
                       progress: targetWaterMl <= 0
                           ? 0
                           : todayWaterMl / targetWaterMl,
-                      color: const Color(0xFF4C8DFF),
+                      color: AppDecorations.tokens(context).fat,
                     ),
                     const SizedBox(height: AppSpacing.md),
                     _HomeProgressMetric(
@@ -526,7 +526,7 @@ class _HomeHeroCard extends StatelessWidget {
                       progress: targetWorkouts <= 0
                           ? 0
                           : weeklyWorkouts / targetWorkouts,
-                      color: const Color(0xFFFFB020),
+                      color: AppDecorations.tokens(context).carbs,
                     ),
                   ],
                 ),
@@ -546,8 +546,8 @@ class _HomeHeroCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: AppColors.ink,
+                backgroundColor: AppDecorations.accentInk(context),
+                foregroundColor: AppDecorations.onLime(context),
                 alignment: Alignment.centerLeft,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 minimumSize: const Size.fromHeight(52),

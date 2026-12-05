@@ -71,7 +71,8 @@ class _WorkoutCelebrationPageState
     final isDark = theme.brightness == Brightness.dark;
     final language = state.profile?.exerciseLanguage.code ?? 'es';
 
-    final session = state.completedSessions
+    final session =
+        state.completedSessions
             .where((item) => item.id == widget.sessionId)
             .firstOrNull ??
         widget.fallbackSession;
@@ -99,8 +100,10 @@ class _WorkoutCelebrationPageState
       state.completedSessions.isNotEmpty ? state.completedSessions : [session],
     );
     final equivalence = volumeEquivalenceFor(metrics.totalVolumeKg);
-    final volumeText =
-        formatSummaryVolume(metrics.totalVolumeKg, isEnglish: tr.isEnglish);
+    final volumeText = formatSummaryVolume(
+      metrics.totalVolumeKg,
+      isEnglish: tr.isEnglish,
+    );
     final elapsedText = formatSummaryDuration(session.elapsed);
     final rawUsername = state.profile?.username.trim() ?? '';
     final usernameHandle = rawUsername.isEmpty ? '@atleta' : '@$rawUsername';
@@ -151,10 +154,7 @@ class _WorkoutCelebrationPageState
         usernameHandle: usernameHandle,
       ),
       for (final pr in prs)
-        _CelebrationRecordCard(
-          record: pr,
-          usernameHandle: usernameHandle,
-        ),
+        _CelebrationRecordCard(record: pr, usernameHandle: usernameHandle),
     ];
 
     return Scaffold(
@@ -256,10 +256,10 @@ class _WorkoutCelebrationPageState
                   height: 8,
                   decoration: BoxDecoration(
                     color: active
-                        ? AppColors.primary
+                        ? AppDecorations.accentInk(context)
                         : (isDark
-                            ? AppColors.darkSurfaceElevated
-                            : AppColors.lightProgressTrack),
+                              ? AppColors.darkSurfaceElevated
+                              : AppColors.lightProgressTrack),
                     borderRadius: BorderRadius.circular(999),
                     border: Border.all(
                       color: isDark ? AppColors.darkBorder : AppColors.ink,
@@ -355,9 +355,7 @@ class _WorkoutCelebrationPageState
           if (clean.isNotEmpty) result.add(clean);
         }
       } else {
-        result.add(
-          isEnglish ? ex.muscleGroup.name : ex.muscleGroup.label,
-        );
+        result.add(isEnglish ? ex.muscleGroup.name : ex.muscleGroup.label);
       }
     }
     return result.toList();
@@ -388,9 +386,9 @@ class _WorkoutCelebrationPageState
     setState(() => _exportingImage = true);
     final tr = context.tr;
     try {
-      final boundary = _keyForIndex(_currentPage)
-          .currentContext
-          ?.findRenderObject() as RenderRepaintBoundary?;
+      final boundary =
+          _keyForIndex(_currentPage).currentContext?.findRenderObject()
+              as RenderRepaintBoundary?;
       if (boundary == null) {
         throw StateError('Card boundary not rendered');
       }
@@ -409,10 +407,9 @@ class _WorkoutCelebrationPageState
       await file.writeAsBytes(bytes);
 
       try {
-        await Share.shareXFiles(
-          [XFile(file.path)],
-          text: '$sessionTitle — TRAZOFIT',
-        );
+        await Share.shareXFiles([
+          XFile(file.path),
+        ], text: '$sessionTitle — TRAZOFIT');
       } on MissingPluginException {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -422,9 +419,9 @@ class _WorkoutCelebrationPageState
       }
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr.shareImageError)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(tr.shareImageError)));
     } finally {
       if (mounted) {
         setState(() => _exportingImage = false);
@@ -443,8 +440,12 @@ class _WorkoutCelebrationPageState
   }) async {
     final buffer = StringBuffer()
       ..writeln('${session.routineName} — TRAZOFIT')
-      ..writeln('⏱ $durationText · 🏋️ $volumeText · ${metrics.exercisesCount} ${tr.exUnit}')
-      ..writeln('🔥 ${tr.weeklyStreakTitle}: $streakWeeks ${tr.consecutiveWeeksLabel(streakWeeks)}');
+      ..writeln(
+        '⏱ $durationText · 🏋️ $volumeText · ${metrics.exercisesCount} ${tr.exUnit}',
+      )
+      ..writeln(
+        '🔥 ${tr.weeklyStreakTitle}: $streakWeeks ${tr.consecutiveWeeksLabel(streakWeeks)}',
+      );
     if (prs.isNotEmpty) {
       buffer.writeln('🏆 ${prs.length} PR:');
       for (final pr in prs) {
@@ -453,9 +454,9 @@ class _WorkoutCelebrationPageState
     }
     await Clipboard.setData(ClipboardData(text: buffer.toString().trim()));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(tr.workoutSummaryCopied)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(tr.workoutSummaryCopied)));
   }
 }
 
@@ -505,7 +506,9 @@ class _NeobrutalShareCardFrame extends StatelessWidget {
           Expanded(child: child),
           const SizedBox(height: 14),
           Divider(
-            color: isDark ? AppColors.darkBorder : AppColors.ink.withValues(alpha: 0.2),
+            color: isDark
+                ? AppColors.darkBorder
+                : AppColors.ink.withValues(alpha: 0.2),
             height: 1,
           ),
           const SizedBox(height: 10),
@@ -679,8 +682,10 @@ class _CelebrationMuscleMapCard extends StatelessWidget {
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final mapHeight =
-                    (constraints.maxHeight - 36).clamp(90.0, 230.0);
+                final mapHeight = (constraints.maxHeight - 36).clamp(
+                  90.0,
+                  230.0,
+                );
                 return Center(
                   child: MuscleMapWidget(
                     primaryMuscles: primaryMuscles,
@@ -784,7 +789,8 @@ class _CelebrationBreakdownCard extends StatelessWidget {
               separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (context, idx) {
                 final item = metrics.exercises[idx];
-                final name = controller
+                final name =
+                    controller
                         .exerciseById(item.exerciseId)
                         ?.nameForLanguage(language) ??
                     item.exerciseName;
@@ -971,8 +977,7 @@ class _CelebrationRecordCard extends StatelessWidget {
       'weight' => tr.isEnglish ? 'Heaviest weight' : 'Mayor peso',
       'estimated_1rm' =>
         tr.isEnglish ? 'Best estimated 1RM' : 'Mejor 1RM estimado',
-      'volume' =>
-        tr.isEnglish ? 'Best set volume' : 'Mejor volumen de serie',
+      'volume' => tr.isEnglish ? 'Best set volume' : 'Mejor volumen de serie',
       _ => record.highlight,
     };
 

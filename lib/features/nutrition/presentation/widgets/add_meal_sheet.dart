@@ -982,7 +982,7 @@ class _QuickAddMealTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2230) : Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
@@ -1069,10 +1069,10 @@ class _QuickAddMealTile extends StatelessWidget {
 
   Widget _buildSmallAvatar(BuildContext context) {
     final colors = [
-      const Color(0xFF6366F1),
-      const Color(0xFFF59E0B),
-      const Color(0xFF10B981),
-      const Color(0xFFEC4899),
+      AppDecorations.tokens(context).protein,
+      AppDecorations.tokens(context).carbs,
+      AppDecorations.tokens(context).carbs,
+      AppDecorations.tokens(context).fat,
     ];
     final color = colors[meal.name.hashCode.abs() % colors.length];
 
@@ -1104,9 +1104,8 @@ class _QuickPortionChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final tokens = AppDecorations.tokens(context);
-    final foreground = isDark ? AppColors.primary : AppColors.primaryDark;
+    final foreground = AppDecorations.accentInk(context);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
@@ -1115,10 +1114,14 @@ class _QuickPortionChip extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
-            color: isPrimary ? AppColors.primary : tokens.surfaceElevated,
+            color: isPrimary
+                ? AppDecorations.accentInk(context)
+                : tokens.surfaceElevated,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: isPrimary ? AppColors.primaryDark : tokens.border,
+              color: isPrimary
+                  ? AppDecorations.accentInk(context)
+                  : tokens.border,
             ),
           ),
           child: Column(
@@ -1166,9 +1169,9 @@ class _FoodSearchResultTile extends StatelessWidget {
         subtitle: Text(
           '${product.caloriesPer100g.round()} kcal · P ${formatLocaleDecimal(product.proteinPer100g, isEnglish: context.tr.isEnglish)}g / 100g',
         ),
-        trailing: const Icon(
+        trailing: Icon(
           Icons.add_circle_outline,
-          color: Color(0xFF6366F1),
+          color: AppDecorations.tokens(context).protein,
         ),
       ),
     );

@@ -904,7 +904,8 @@ class _ProfileAvatar extends StatelessWidget {
           width: size,
           height: size,
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => InitialsAvatar(name: displayName, size: size),
+          errorBuilder: (_, _, _) =>
+              InitialsAvatar(name: displayName, size: size),
         ),
       );
     }
@@ -918,7 +919,8 @@ class _ProfileAvatar extends StatelessWidget {
           width: size,
           height: size,
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => InitialsAvatar(name: displayName, size: size),
+          errorBuilder: (_, _, _) =>
+              InitialsAvatar(name: displayName, size: size),
         ),
       );
     }
@@ -2196,7 +2198,9 @@ void _showHowNutritionCalculatedSheet(
                     padding: const EdgeInsets.all(10),
                     decoration: AppDecorations.subtleBox(
                       context,
-                      color: AppColors.primary.withValues(alpha: 0.14),
+                      color: AppDecorations.accentInk(
+                        context,
+                      ).withValues(alpha: 0.14),
                       radius: 12,
                     ),
                     child: Text(

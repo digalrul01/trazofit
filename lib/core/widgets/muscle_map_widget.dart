@@ -594,6 +594,11 @@ String _normalizeMuscleToken(String value) {
 
 String _svgTokenSuffix(String id) => id.toUpperCase().replaceAll('-', '_');
 
+String _svgColorHex(Color color) {
+  final hex = color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2);
+  return '#${hex.toUpperCase()}';
+}
+
 /// Replaces `#SILHOUETTE_FILL`, `#SILHOUETTE_STROKE`, `#MUSCLE_STROKE`, every
 /// `#M_<UPPER_SNAKE_ID>`, and every `#S_<UPPER_SNAKE_ID>` token in [svgTemplate]
 /// according to primary/secondary highlight sets and [isDark] theme palette.
@@ -603,12 +608,20 @@ String applyMuscleMapColors({
   required Set<String> secondaryIds,
   required bool isDark,
 }) {
-  const primaryHex = '#B4F72E';
-  final secondaryHex = isDark ? '#4D6B14' : '#D9F99D';
-  final inactiveHex = isDark ? '#242424' : '#E5E2D9';
-  final silhouetteFill = isDark ? '#141414' : '#F7F4EB';
-  final silhouetteStroke = isDark ? '#424242' : '#111111';
-  final muscleStroke = isDark ? '#424242' : '#111111';
+  final primaryHex = _svgColorHex(AppColors.dataLime);
+  final secondaryHex = _svgColorHex(
+    isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+  );
+  final inactiveHex = _svgColorHex(
+    isDark ? AppColors.darkSurfaceElevated : AppColors.lightSurfaceElevated,
+  );
+  final silhouetteFill = _svgColorHex(
+    isDark ? AppColors.darkSurface : AppColors.lightSurface,
+  );
+  final silhouetteStroke = _svgColorHex(
+    isDark ? AppColors.darkBorder : AppColors.lightBorder,
+  );
+  final muscleStroke = silhouetteStroke;
 
   var svg = svgTemplate
       .replaceAll('#SILHOUETTE_FILL', silhouetteFill)
@@ -651,13 +664,21 @@ String applyMuscleHeatmapColors({
   required Map<String, MuscleHeatLevel> heatmapLevels,
   required bool isDark,
 }) {
-  final lowHex = isDark ? '#3B5212' : '#E4FCAD';
-  final mediumHex = isDark ? '#6FA31D' : '#CEFA6E';
-  const highHex = '#B4F72E';
-  final inactiveHex = isDark ? '#242424' : '#E5E2D9';
-  final silhouetteFill = isDark ? '#141414' : '#F7F4EB';
-  final silhouetteStroke = isDark ? '#424242' : '#111111';
-  final muscleStroke = isDark ? '#424242' : '#111111';
+  final lowHex = _svgColorHex(
+    isDark ? AppColors.darkSurfaceElevated : AppColors.lightSurfaceElevated,
+  );
+  final mediumHex = _svgColorHex(
+    isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+  );
+  final highHex = _svgColorHex(AppColors.dataLime);
+  final inactiveHex = _svgColorHex(
+    isDark ? AppColors.darkSurface : AppColors.lightSurface,
+  );
+  final silhouetteFill = inactiveHex;
+  final silhouetteStroke = _svgColorHex(
+    isDark ? AppColors.darkBorder : AppColors.lightBorder,
+  );
+  final muscleStroke = silhouetteStroke;
 
   var svg = svgTemplate
       .replaceAll('#SILHOUETTE_FILL', silhouetteFill)
@@ -799,14 +820,14 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
     }
 
     final secondaryColor = isDark
-        ? const Color(0xFF4D6B14)
-        : const Color(0xFFD9F99D);
+        ? AppColors.darkTextSecondary
+        : AppColors.lightTextSecondary;
     final heatLowColor = isDark
-        ? const Color(0xFF3B5212)
-        : const Color(0xFFE4FCAD);
+        ? AppColors.darkSurfaceElevated
+        : AppColors.lightSurfaceElevated;
     final heatMediumColor = isDark
-        ? const Color(0xFF6FA31D)
-        : const Color(0xFFCEFA6E);
+        ? AppColors.darkTextSecondary
+        : AppColors.lightTextSecondary;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -899,7 +920,7 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
                       isDark: isDark,
                     ),
                     _LegendDot(
-                      color: AppColors.primary,
+                      color: AppColors.dataLime,
                       label: tr.muscleHeatHigh,
                       detailLabel: '≥10',
                       intensityBars: 3,
@@ -908,7 +929,7 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
                   ]
                 : [
                     _LegendDot(
-                      color: AppColors.primary,
+                      color: AppColors.dataLime,
                       label: tr.muscleLegendPrimary,
                       detailLabel: '100%',
                       isPrimaryRole: true,

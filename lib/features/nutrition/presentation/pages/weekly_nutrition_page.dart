@@ -24,16 +24,22 @@ class _WeeklyNutritionPageState extends ConsumerState<WeeklyNutritionPage> {
 
   DateTime get _monday {
     final d = _referenceDate;
-    return DateTime(d.year, d.month, d.day)
-        .subtract(Duration(days: d.weekday - 1));
+    return DateTime(
+      d.year,
+      d.month,
+      d.day,
+    ).subtract(Duration(days: d.weekday - 1));
   }
 
   DateTime get _sunday => _monday.add(const Duration(days: 6));
 
   bool get _isCurrentWeek {
     final now = DateTime.now();
-    final thisMonday = DateTime(now.year, now.month, now.day)
-        .subtract(Duration(days: now.weekday - 1));
+    final thisMonday = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).subtract(Duration(days: now.weekday - 1));
     return _monday.year == thisMonday.year &&
         _monday.month == thisMonday.month &&
         _monday.day == thisMonday.day;
@@ -61,8 +67,18 @@ class _WeeklyNutritionPageState extends ConsumerState<WeeklyNutritionPage> {
     final m = _monday;
     final s = _sunday;
     final monthNames = [
-      'ene', 'feb', 'mar', 'abr', 'may', 'jun',
-      'jul', 'ago', 'sep', 'oct', 'nov', 'dic'
+      'ene',
+      'feb',
+      'mar',
+      'abr',
+      'may',
+      'jun',
+      'jul',
+      'ago',
+      'sep',
+      'oct',
+      'nov',
+      'dic',
     ];
     if (m.month == s.month) {
       return '${m.day} - ${s.day} ${monthNames[m.month - 1]}';
@@ -86,17 +102,29 @@ class _WeeklyNutritionPageState extends ConsumerState<WeeklyNutritionPage> {
       return _DayNutritionData(
         date: date,
         dayLetter: ['L', 'M', 'X', 'J', 'V', 'S', 'D'][i],
-        dayName: ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'][i],
+        dayName: [
+          'Lunes',
+          'Martes',
+          'Miércoles',
+          'Jueves',
+          'Viernes',
+          'Sábado',
+          'Domingo',
+        ][i],
         hasRecords: logs.isNotEmpty,
         totals: totals,
       );
     });
 
     final recordedDays = daysData.where((d) => d.hasRecords).toList();
-    final double sumCalories =
-        recordedDays.fold(0, (sum, d) => sum + d.totals.calories);
-    final double sumProtein =
-        recordedDays.fold(0, (sum, d) => sum + d.totals.proteinG);
+    final double sumCalories = recordedDays.fold(
+      0,
+      (sum, d) => sum + d.totals.calories,
+    );
+    final double sumProtein = recordedDays.fold(
+      0,
+      (sum, d) => sum + d.totals.proteinG,
+    );
 
     // Medias calculadas SOLO sobre días con registros para no distorsionar
     final double avgCalories = recordedDays.isEmpty
@@ -113,9 +141,7 @@ class _WeeklyNutritionPageState extends ConsumerState<WeeklyNutritionPage> {
     }).length;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Resumen Semanal'),
-      ),
+      appBar: AppBar(title: const Text('Resumen Semanal')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.lg),
@@ -142,7 +168,7 @@ class _WeeklyNutritionPageState extends ConsumerState<WeeklyNutritionPage> {
                         ? 'Sin registros'
                         : 'Sobre ${recordedDays.length} día${recordedDays.length == 1 ? '' : 's'} reg.',
                     icon: Icons.local_fire_department_outlined,
-                    color: const Color(0xFF6366F1),
+                    color: AppDecorations.tokens(context).protein,
                     isDark: isDark,
                   ),
                 ),
@@ -150,12 +176,13 @@ class _WeeklyNutritionPageState extends ConsumerState<WeeklyNutritionPage> {
                 Expanded(
                   child: _MetricSummaryCard(
                     title: 'Media proteína',
-                    value: '${formatLocaleDecimal(avgProtein, isEnglish: context.tr.isEnglish)} g',
+                    value:
+                        '${formatLocaleDecimal(avgProtein, isEnglish: context.tr.isEnglish)} g',
                     subtitle: recordedDays.isEmpty
                         ? 'Sin registros'
                         : 'Objetivo: ${goal.proteinG}g',
                     icon: Icons.fitness_center_outlined,
-                    color: const Color(0xFF10B981),
+                    color: AppDecorations.tokens(context).carbs,
                     isDark: isDark,
                   ),
                 ),
@@ -188,10 +215,12 @@ class _WeeklyNutritionPageState extends ConsumerState<WeeklyNutritionPage> {
 
             Container(
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E2230) : Colors.white,
+                color: isDark ? AppColors.darkSurface : Colors.white,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+                  color: theme.colorScheme.outlineVariant.withValues(
+                    alpha: 0.5,
+                  ),
                 ),
                 boxShadow: [
                   BoxShadow(
@@ -220,11 +249,13 @@ class _WeeklyNutritionPageState extends ConsumerState<WeeklyNutritionPage> {
             ),
             const SizedBox(height: AppSpacing.sm),
 
-            ...daysData.map((d) => _DayDetailTile(
-                  data: d,
-                  goalCalories: goal.calories,
-                  isDark: isDark,
-                )),
+            ...daysData.map(
+              (d) => _DayDetailTile(
+                data: d,
+                goalCalories: goal.calories,
+                isDark: isDark,
+              ),
+            ),
           ],
         ),
       ),
@@ -280,7 +311,7 @@ class _WeekSelectorHeader extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E2230) : Colors.white,
+            color: isDark ? AppColors.darkSurface : Colors.white,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: isCurrentWeek
@@ -368,7 +399,7 @@ class _MetricSummaryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2230) : Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
@@ -451,7 +482,7 @@ class _DaysOnTargetCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2230) : Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
@@ -476,12 +507,14 @@ class _DaysOnTargetCard extends StatelessWidget {
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
+                      color: AppDecorations.tokens(
+                        context,
+                      ).carbs.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.check_circle_outline,
-                      color: Color(0xFFF59E0B),
+                      color: AppDecorations.tokens(context).carbs,
                       size: 18,
                     ),
                   ),
@@ -494,7 +527,10 @@ class _DaysOnTargetCard extends StatelessWidget {
               ),
               Text(
                 '$daysOnTarget / 7 días',
-                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 15,
+                ),
               ),
             ],
           ),
@@ -504,8 +540,9 @@ class _DaysOnTargetCard extends StatelessWidget {
             child: LinearProgressIndicator(
               value: ratio,
               minHeight: 8,
-              backgroundColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-              color: const Color(0xFF10B981),
+              backgroundColor: theme.colorScheme.surfaceContainerHighest
+                  .withValues(alpha: 0.5),
+              color: AppDecorations.tokens(context).carbs,
             ),
           ),
           const SizedBox(height: 6),
@@ -563,17 +600,15 @@ class _WeeklyBarChart extends StatelessWidget {
                   TextSpan(
                     text: '${day.totals.calories.round()} kcal\n',
                     style: const TextStyle(
-                      color: Color(0xFF60A5FA),
+                      color: AppColors.lightTextSecondary,
                       fontWeight: FontWeight.w900,
                       fontSize: 13,
                     ),
                   ),
                   TextSpan(
-                    text: 'P: ${day.totals.proteinG.round()}g · C: ${day.totals.carbsG.round()}g · G: ${day.totals.fatG.round()}g',
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 10,
-                    ),
+                    text:
+                        'P: ${day.totals.proteinG.round()}g · C: ${day.totals.carbsG.round()}g · G: ${day.totals.fatG.round()}g',
+                    style: const TextStyle(color: Colors.white70, fontSize: 10),
                   ),
                 ],
               );
@@ -582,8 +617,12 @@ class _WeeklyBarChart extends StatelessWidget {
         ),
         titlesData: FlTitlesData(
           show: true,
-          rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          rightTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          topTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
@@ -637,17 +676,19 @@ class _WeeklyBarChart extends StatelessWidget {
           horizontalLines: [
             HorizontalLine(
               y: targetCalories,
-              color: const Color(0xFF6366F1).withValues(alpha: 0.8),
+              color: AppDecorations.tokens(
+                context,
+              ).protein.withValues(alpha: 0.8),
               strokeWidth: 1.5,
               dashArray: [6, 4],
               label: HorizontalLineLabel(
                 show: true,
                 alignment: Alignment.topRight,
                 padding: const EdgeInsets.only(right: 6, bottom: 2),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 9,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF6366F1),
+                  color: AppDecorations.tokens(context).protein,
                 ),
                 labelResolver: (_) => 'Obj',
               ),
@@ -660,13 +701,17 @@ class _WeeklyBarChart extends StatelessWidget {
 
           Color barColor;
           if (!d.hasRecords) {
-            barColor = isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.06);
+            barColor = isDark
+                ? Colors.white10
+                : Colors.black.withValues(alpha: 0.06);
           } else if (d.totals.calories > targetCalories + 150) {
-            barColor = const Color(0xFFEF4444); // Excede
+            barColor = AppColors.error; // Excede
           } else if (d.totals.calories >= targetCalories - 200) {
-            barColor = const Color(0xFF10B981); // Objetivo cumplido
+            barColor = AppDecorations.tokens(
+              context,
+            ).carbs; // Objetivo cumplido
           } else {
-            barColor = const Color(0xFF6366F1); // Bajo objetivo
+            barColor = AppDecorations.tokens(context).protein; // Bajo objetivo
           }
 
           final rodValue = d.hasRecords ? d.totals.calories : 60.0;
@@ -678,7 +723,9 @@ class _WeeklyBarChart extends StatelessWidget {
                 toY: rodValue,
                 color: barColor,
                 width: 18,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(6),
+                ),
               ),
             ],
           );
@@ -703,16 +750,29 @@ class _DayDetailTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final monthNames = [
-      'ene', 'feb', 'mar', 'abr', 'may', 'jun',
-      'jul', 'ago', 'sep', 'oct', 'nov', 'dic'
+      'ene',
+      'feb',
+      'mar',
+      'abr',
+      'may',
+      'jun',
+      'jul',
+      'ago',
+      'sep',
+      'oct',
+      'nov',
+      'dic',
     ];
     final dateStr = '${data.date.day} ${monthNames[data.date.month - 1]}';
 
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.xs),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 10),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: 10,
+      ),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2230) : Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
@@ -726,7 +786,9 @@ class _DayDetailTile extends StatelessWidget {
             decoration: BoxDecoration(
               color: data.hasRecords
                   ? theme.colorScheme.primary.withValues(alpha: 0.12)
-                  : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                  : theme.colorScheme.surfaceContainerHighest.withValues(
+                      alpha: 0.4,
+                    ),
               shape: BoxShape.circle,
             ),
             child: Center(
@@ -749,7 +811,10 @@ class _DayDetailTile extends StatelessWidget {
               children: [
                 Text(
                   '${data.dayName}, $dateStr',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
                 ),
                 if (data.hasRecords)
                   Text(
@@ -763,7 +828,9 @@ class _DayDetailTile extends StatelessWidget {
                   Text(
                     'Sin registros',
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.6,
+                      ),
                       fontSize: 11,
                     ),
                   ),
@@ -777,8 +844,8 @@ class _DayDetailTile extends StatelessWidget {
               fontSize: 14,
               color: data.hasRecords
                   ? (data.totals.calories > goalCalories + 150
-                      ? const Color(0xFFEF4444)
-                      : theme.colorScheme.onSurface)
+                        ? AppColors.error
+                        : theme.colorScheme.onSurface)
                   : Colors.grey,
             ),
           ),

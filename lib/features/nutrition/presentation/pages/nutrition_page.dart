@@ -71,12 +71,32 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
     final difference = target.difference(today).inDays;
 
     final monthNamesEs = [
-      'ene', 'feb', 'mar', 'abr', 'may', 'jun',
-      'jul', 'ago', 'sep', 'oct', 'nov', 'dic'
+      'ene',
+      'feb',
+      'mar',
+      'abr',
+      'may',
+      'jun',
+      'jul',
+      'ago',
+      'sep',
+      'oct',
+      'nov',
+      'dic',
     ];
     final monthNamesEn = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     final monthNames = tr.isEnglish ? monthNamesEn : monthNamesEs;
     final dayMonth = '${date.day} ${monthNames[date.month - 1]}';
@@ -107,44 +127,15 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
       profile: state.profile,
       goal: goal,
     );
-    final showWeeklySuggestion = suggestion != null &&
+    final showWeeklySuggestion =
+        suggestion != null &&
         state.dismissedNutritionSuggestionKey != suggestion.latestWeekKey;
 
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(tr.nutritionTitle),
-        actions: [
-          IconButton(
-            tooltip: tr.weeklySummary,
-            icon: const Icon(Icons.bar_chart_rounded),
-            onPressed: () => context.push(AppRoutes.weeklyNutrition),
-          ),
-          IconButton(
-            tooltip: tr.myMeals,
-            icon: const Icon(Icons.bookmark_border_rounded),
-            onPressed: () => AddMealBottomSheet.show(
-              context,
-              mealType: MealType.lunch,
-              date: _selectedDate,
-              onAdded: () => setState(() {}),
-            ),
-          ),
-          IconButton(
-            tooltip: tr.searchFoods,
-            icon: const Icon(Icons.search),
-            onPressed: () => AddMealBottomSheet.show(
-              context,
-              mealType: MealType.lunch,
-              date: _selectedDate,
-              initialTab: 1,
-              onAdded: () => setState(() {}),
-            ),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: Text(tr.nutritionTitle)),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
@@ -283,13 +274,15 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
                           );
                         },
                   onSaveEntryAsTemplate: (entry) async {
-                    final saved =
-                        await controller.saveFoodLogAsCustomMeal(entry);
+                    final saved = await controller.saveFoodLogAsCustomMeal(
+                      entry,
+                    );
                     if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content:
-                            Text(context.tr.savedToMyMealsSnack(saved.name)),
+                        content: Text(
+                          context.tr.savedToMyMealsSnack(saved.name),
+                        ),
                         duration: const Duration(seconds: 2),
                       ),
                     );
@@ -455,20 +448,8 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
       goalCal.round(),
       isEnglish: tr.isEnglish,
     );
-    final formattedDelta = formatGroupedInt(
-      absDelta,
-      isEnglish: tr.isEnglish,
-    );
-    final calorieDeltaLabel = isOver
-        ? '$formattedDelta kcal ${tr.isEnglish ? 'over' : 'de más'}'
-        : '$formattedDelta kcal ${tr.isEnglish ? 'remaining' : 'restantes'}';
-
-    final badgeBg = isOver
-        ? AppColors.error.withValues(alpha: isDark ? 0.22 : 0.14)
-        : AppColors.primary;
-    final badgeFg = isOver
-        ? (isDark ? const Color(0xFFFDA4AF) : AppColors.ink)
-        : AppColors.ink;
+    final formattedDelta = formatGroupedInt(absDelta, isEnglish: tr.isEnglish);
+    final calorieDeltaLabel = isOver ? tr.kcalOver : tr.kcalLeft;
 
     return Container(
       key: const ValueKey('nutrition_macro_card'),
@@ -484,15 +465,11 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
               Container(
                 width: 34,
                 height: 34,
-                decoration: AppDecorations.subtleBox(
-                  context,
-                  color: const Color(0xFFF97316).withValues(alpha: 0.18),
-                  radius: 10,
-                ),
+                decoration: AppDecorations.subtleBox(context, radius: 10),
                 alignment: Alignment.center,
-                child: const Icon(
+                child: Icon(
                   Icons.local_fire_department_rounded,
-                  color: Color(0xFFF97316),
+                  color: AppDecorations.accentInk(context),
                   size: 18,
                 ),
               ),
@@ -521,7 +498,9 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w800,
-                                fontFeatures: const [FontFeature.tabularFigures()],
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
                                 color: theme.colorScheme.onSurface,
                               ),
                             ),
@@ -530,7 +509,9 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                fontFeatures: const [FontFeature.tabularFigures()],
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
@@ -552,10 +533,7 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
                     child: Container(
                       width: 30,
                       height: 30,
-                      decoration: AppDecorations.subtleBox(
-                        context,
-                        radius: 10,
-                      ),
+                      decoration: AppDecorations.subtleBox(context, radius: 10),
                       alignment: Alignment.center,
                       child: Icon(
                         Icons.edit_outlined,
@@ -567,29 +545,32 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: badgeBg,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: AppDecorations.tokens(context).border,
-                      width: 1,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    formattedDelta,
+                    key: const ValueKey('nutrition_calorie_delta'),
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: isOver
+                          ? AppColors.error
+                          : theme.colorScheme.onSurface,
                     ),
                   ),
-                  child: Text(
+                  Text(
                     calorieDeltaLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      color: badgeFg,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                ),
+                ],
               ),
             ],
           ),
@@ -611,7 +592,7 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 widthFactor: calRatio,
                 child: Container(
-                  color: isOver ? AppColors.error : const Color(0xFFF97316),
+                  color: isOver ? AppColors.error : theme.colorScheme.primary,
                 ),
               ),
             ),
@@ -624,7 +605,7 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
             label: tr.protein,
             value: totals.proteinG,
             target: goal.proteinG,
-            color: AppColors.protein,
+            color: AppDecorations.tokens(context).protein,
             isEnglish: tr.isEnglish,
           ),
           const SizedBox(height: 12),
@@ -633,7 +614,7 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
             label: tr.carbs,
             value: totals.carbsG,
             target: goal.carbsG,
-            color: AppColors.carbs,
+            color: AppDecorations.tokens(context).carbs,
             isEnglish: tr.isEnglish,
           ),
           const SizedBox(height: 12),
@@ -642,7 +623,7 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
             label: tr.fat,
             value: totals.fatG,
             target: goal.fatG,
-            color: AppColors.fat,
+            color: AppDecorations.tokens(context).fat,
             isEnglish: tr.isEnglish,
           ),
         ],
@@ -673,8 +654,10 @@ class _MacroProgressRow extends StatelessWidget {
     final remaining = (target - value).clamp(0.0, target.toDouble());
     final progress = target > 0 ? (value / target).clamp(0.0, 1.0) : 0.0;
     final currentText = formatCompactLocaleNumber(value, isEnglish: isEnglish);
-    final remainingText =
-        formatCompactLocaleNumber(remaining, isEnglish: isEnglish);
+    final remainingText = formatCompactLocaleNumber(
+      remaining,
+      isEnglish: isEnglish,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -782,7 +765,11 @@ class _WaterIntakeCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.water_drop_rounded, color: AppColors.water, size: 20),
+              const Icon(
+                Icons.water_drop_rounded,
+                color: AppColors.water,
+                size: 20,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -865,9 +852,9 @@ class _WaterQuickAddButton extends StatelessWidget {
       label: Text(
         label,
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+          fontWeight: FontWeight.w800,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
       ),
       backgroundColor: AppDecorations.tokens(context).surface,
       side: BorderSide(color: AppDecorations.tokens(context).border),
@@ -989,7 +976,9 @@ class _ActionPill extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: AppDecorations.subtleBox(
             context,
-            color: isDark ? AppColors.darkSurfaceElevated : AppColors.lightSurface,
+            color: isDark
+                ? AppColors.darkSurfaceElevated
+                : AppColors.lightSurface,
             radius: 14,
           ),
           child: Row(
@@ -999,7 +988,10 @@ class _ActionPill extends StatelessWidget {
               const SizedBox(width: 6),
               Text(
                 label,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ],
           ),
@@ -1038,8 +1030,10 @@ class _MealDayBlock extends StatefulWidget {
 class _MealDayBlockState extends State<_MealDayBlock> {
   bool _isExpanded = false;
 
-  double get _totalCalories => widget.entries.fold(0, (sum, e) => sum + e.calories);
-  double get _totalProtein => widget.entries.fold(0, (sum, e) => sum + e.proteinG);
+  double get _totalCalories =>
+      widget.entries.fold(0, (sum, e) => sum + e.calories);
+  double get _totalProtein =>
+      widget.entries.fold(0, (sum, e) => sum + e.proteinG);
   double get _totalCarbs => widget.entries.fold(0, (sum, e) => sum + e.carbsG);
   double get _totalFat => widget.entries.fold(0, (sum, e) => sum + e.fatG);
 
@@ -1053,23 +1047,26 @@ class _MealDayBlockState extends State<_MealDayBlock> {
 
   /// Emoji realista de comida según la categoría
   String get _mealEmoji => switch (widget.mealType) {
-        MealType.breakfast => '🥣',
-        MealType.lunch => '🍝',
-        MealType.snacks => '🍎',
-        MealType.dinner => '🥗',
-        MealType.extra => '🥜',
-      };
+    MealType.breakfast => '🥣',
+    MealType.lunch => '🍝',
+    MealType.snacks => '🍎',
+    MealType.dinner => '🥗',
+    MealType.extra => '🥜',
+  };
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final avatarBg = isDark ? AppColors.darkSurfaceElevated : AppColors.lightProgressTrack;
+    final avatarBg = isDark
+        ? AppColors.darkSurfaceElevated
+        : AppColors.lightProgressTrack;
     final neutralRing = AppDecorations.progressTrack(context);
 
     final target = _estimatedMealTarget;
-    final progress =
-        target > 0 ? (_totalCalories / target).clamp(0.0, 1.0) : 0.0;
+    final progress = target > 0
+        ? (_totalCalories / target).clamp(0.0, 1.0)
+        : 0.0;
 
     return Container(
       decoration: AppDecorations.primaryCard(context),
@@ -1157,7 +1154,9 @@ class _MealDayBlockState extends State<_MealDayBlock> {
                         if (widget.entries.isNotEmpty) ...[
                           const SizedBox(height: 2),
                           Text(
-                            widget.entries.map((e) => e.product.name).join(', '),
+                            widget.entries
+                                .map((e) => e.product.name)
+                                .join(', '),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.plusJakartaSans(
@@ -1178,7 +1177,7 @@ class _MealDayBlockState extends State<_MealDayBlock> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Material(
-                        color: AppColors.primary,
+                        color: AppDecorations.accentInk(context),
                         shape: CircleBorder(
                           side: BorderSide(
                             color: AppDecorations.tokens(context).border,
@@ -1508,5 +1507,3 @@ class _WeeklyProgressAdjustmentCard extends StatelessWidget {
     );
   }
 }
-
-

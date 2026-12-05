@@ -290,8 +290,11 @@ class _WorkoutHeroState extends State<_WorkoutHero> {
         children: [
           Row(
             children: [
-              Icon(Icons.fitness_center_rounded,
-                  size: 30, color: subtitleColor),
+              Icon(
+                Icons.fitness_center_rounded,
+                size: 30,
+                color: subtitleColor,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -363,7 +366,7 @@ class _WorkoutHeroState extends State<_WorkoutHero> {
               minHeight: 5,
               value: session.effectiveProgress,
               backgroundColor: AppDecorations.progressTrack(context),
-              color: AppColors.primary,
+              color: AppDecorations.accentInk(context),
             ),
           ),
         ],
@@ -1388,8 +1391,8 @@ class _ExerciseBlock extends ConsumerWidget {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.error,
-              foregroundColor: Colors.white,
+              backgroundColor: Theme.of(ctx).colorScheme.primary,
+              foregroundColor: Theme.of(ctx).colorScheme.onPrimary,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(tr.removeExerciseAction),
@@ -1490,10 +1493,10 @@ class _SetRowState extends ConsumerState<_SetRow> {
     final t = AppDecorations.tokens(context);
     final set = widget.set;
     final rowColor = set.completed
-        ? t.limeFill.withValues(alpha: isDark ? 0.14 : 0.18)
+        ? AppColors.dataLime.withValues(alpha: isDark ? 0.14 : 0.18)
         : (isDark ? t.surfaceElevated : t.background);
     final borderColor = set.completed
-        ? t.limeFill.withValues(alpha: isDark ? 0.48 : 0.85)
+        ? AppColors.dataLime.withValues(alpha: isDark ? 0.48 : 0.85)
         : t.border;
 
     final controller = ref.read(trazofitControllerProvider.notifier);
@@ -1721,13 +1724,17 @@ class _SetRowState extends ConsumerState<_SetRow> {
                     borderRadius: BorderRadius.circular(14),
                     side: BorderSide(
                       color: set.completed
-                          ? t.limeTextAccent.withValues(alpha: 0.35)
+                          ? AppColors.dataLime.withValues(alpha: 0.35)
                           : t.border,
                       width: 1.0,
                     ),
                   ),
-                  backgroundColor: set.completed ? t.limeFill : t.surface,
-                  foregroundColor: set.completed ? t.onLime : t.textSecondary,
+                  backgroundColor: set.completed
+                      ? AppColors.dataLime
+                      : t.surface,
+                  foregroundColor: set.completed
+                      ? AppColors.ink
+                      : t.textSecondary,
                 ),
                 onPressed: () async {
                   if (_isCompletingSet) return;
@@ -1793,7 +1800,7 @@ class _SetRowState extends ConsumerState<_SetRow> {
                 icon: Icon(
                   set.completed ? Icons.check : Icons.check_circle_outline,
                   size: 20,
-                  color: set.completed ? t.onLime : t.textSecondary,
+                  color: set.completed ? AppColors.ink : t.textSecondary,
                 ),
               ),
               const SizedBox(width: 2),
@@ -1907,7 +1914,7 @@ class _ProgressionBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final foreground = isDark ? AppColors.primary : AppColors.primaryDark;
+    final foreground = AppDecorations.accentInk(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
@@ -1989,8 +1996,7 @@ class _RestBarState extends ConsumerState<_RestBar>
           children: [
             Row(
               children: [
-                Icon(Icons.timer_outlined,
-                    size: 30, color: fgColor),
+                Icon(Icons.timer_outlined, size: 30, color: fgColor),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Column(
@@ -2015,7 +2021,7 @@ class _RestBarState extends ConsumerState<_RestBar>
                           backgroundColor: AppDecorations.progressTrack(
                             context,
                           ),
-                          color: AppColors.primary,
+                          color: AppDecorations.accentInk(context),
                         ),
                       ),
                     ],
@@ -2457,10 +2463,10 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                       metrics.totalVolumeKg,
                       isEnglish: tr.isEnglish,
                     ),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.fitness_center_rounded,
                       size: 16,
-                      color: Color(0xFFF97316),
+                      color: AppDecorations.accentInk(context),
                     ),
                     isDark: isDark,
                   ),
@@ -2470,10 +2476,10 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                   child: _SummaryKeyMetricCard(
                     label: tr.completedSetsLabel,
                     value: '${metrics.completedSetsCount} ${tr.setsUnit}',
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.check_circle_outline_rounded,
                       size: 16,
-                      color: Color(0xFF22C55E),
+                      color: AppDecorations.tokens(context).fat,
                     ),
                     isDark: isDark,
                   ),
@@ -2486,7 +2492,7 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                     icon: const Icon(
                       Icons.view_list_rounded,
                       size: 16,
-                      color: Color(0xFF38BDF8),
+                      color: AppColors.water,
                     ),
                     isDark: isDark,
                   ),
@@ -2534,7 +2540,7 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                               decoration: BoxDecoration(
                                 color: isDark
                                     ? AppColors.darkSurfaceElevated
-                                    : const Color(0xFFF1F5F9),
+                                    : AppColors.lightSurface,
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               alignment: Alignment.center,
@@ -2703,9 +2709,9 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                     icon: const Icon(Icons.delete_outline_rounded, size: 18),
                     label: Text(tr.discardWorkoutBtn),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.error,
-                      side: const BorderSide(
-                        color: AppColors.error,
+                      foregroundColor: Theme.of(context).colorScheme.primary,
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.primary,
                         width: 1.5,
                       ),
                     ),
@@ -2732,7 +2738,9 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
             child: Text(tr.keepTraining),
           ),
           TextButton(
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(ctx).colorScheme.primary,
+            ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(tr.discardWorkoutBtn),
           ),

@@ -57,7 +57,8 @@ class _RecipesPageState extends ConsumerState<RecipesPage> {
           children: [
             const AppSectionHeader(
               title: 'Recetas fitness',
-              subtitle: 'Comida útil, macros claros y registro rápido en tu día.',
+              subtitle:
+                  'Comida útil, macros claros y registro rápido en tu día.',
             ),
             const SizedBox(height: AppSpacing.md),
             TextField(
@@ -79,7 +80,8 @@ class _RecipesPageState extends ConsumerState<RecipesPage> {
                     child: ChoiceChip(
                       label: const Text('Todas'),
                       selected: _selectedCategory == null,
-                      onSelected: (_) => setState(() => _selectedCategory = null),
+                      onSelected: (_) =>
+                          setState(() => _selectedCategory = null),
                     ),
                   ),
                   for (final category in RecipeCategory.values)
@@ -88,7 +90,8 @@ class _RecipesPageState extends ConsumerState<RecipesPage> {
                       child: ChoiceChip(
                         label: Text(category.label),
                         selected: _selectedCategory == category,
-                        onSelected: (_) => setState(() => _selectedCategory = category),
+                        onSelected: (_) =>
+                            setState(() => _selectedCategory = category),
                       ),
                     ),
                 ],
@@ -141,9 +144,7 @@ class RecipeDetailPage extends ConsumerWidget {
             onPressed: () => controller.toggleFavoriteRecipe(recipe.id),
             icon: Icon(
               isFavorite ? Icons.favorite : Icons.favorite_border,
-              color: isFavorite
-                  ? Colors.redAccent
-                  : Theme.of(context).colorScheme.onSurface,
+              color: AppDecorations.accentInk(context),
             ),
           ),
         ],
@@ -160,9 +161,11 @@ class RecipeDetailPage extends ConsumerWidget {
                 errorBuilder: (_, _, _) => Container(
                   color: AppDecorations.progressTrack(context),
                   alignment: Alignment.center,
-                  child: Icon(Icons.restaurant_menu_rounded,
-                      size: 48,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  child: Icon(
+                    Icons.restaurant_menu_rounded,
+                    size: 48,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),
@@ -199,7 +202,8 @@ class RecipeDetailPage extends ConsumerWidget {
                       Expanded(
                         child: _MacroCard(
                           label: 'Proteína',
-                          value: '${formatLocaleDecimal(recipe.macros.protein, decimals: 0, isEnglish: context.tr.isEnglish)} g',
+                          value:
+                              '${formatLocaleDecimal(recipe.macros.protein, decimals: 0, isEnglish: context.tr.isEnglish)} g',
                         ),
                       ),
                     ],
@@ -210,21 +214,24 @@ class RecipeDetailPage extends ConsumerWidget {
                       Expanded(
                         child: _MacroCard(
                           label: 'Carbs',
-                          value: '${formatLocaleDecimal(recipe.macros.carbs, decimals: 0, isEnglish: context.tr.isEnglish)} g',
+                          value:
+                              '${formatLocaleDecimal(recipe.macros.carbs, decimals: 0, isEnglish: context.tr.isEnglish)} g',
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: _MacroCard(
                           label: 'Grasas',
-                          value: '${formatLocaleDecimal(recipe.macros.fat, decimals: 0, isEnglish: context.tr.isEnglish)} g',
+                          value:
+                              '${formatLocaleDecimal(recipe.macros.fat, decimals: 0, isEnglish: context.tr.isEnglish)} g',
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: _MacroCard(
                           label: 'Fibra',
-                          value: '${formatLocaleDecimal(recipe.macros.fiber, decimals: 0, isEnglish: context.tr.isEnglish)} g',
+                          value:
+                              '${formatLocaleDecimal(recipe.macros.fiber, decimals: 0, isEnglish: context.tr.isEnglish)} g',
                         ),
                       ),
                     ],
@@ -252,7 +259,10 @@ class RecipeDetailPage extends ConsumerWidget {
                           Container(
                             width: 28,
                             height: 28,
-                            decoration: AppDecorations.limePill(context, radius: 999),
+                            decoration: AppDecorations.limePill(
+                              context,
+                              radius: 999,
+                            ),
                             alignment: Alignment.center,
                             child: Text(
                               '${entry.key + 1}',
@@ -275,7 +285,9 @@ class RecipeDetailPage extends ConsumerWidget {
                       extra: recipe.toFoodProduct(),
                     ),
                     icon: const Icon(Icons.add_circle_outline),
-                    label: Text('Añadir a ${recipe.category.mealType.label.toLowerCase()}'),
+                    label: Text(
+                      'Añadir a ${recipe.category.mealType.label.toLowerCase()}',
+                    ),
                   ),
                 ],
               ),
@@ -313,9 +325,11 @@ class _RecipeCard extends ConsumerWidget {
                 errorBuilder: (_, _, _) => Container(
                   color: AppDecorations.progressTrack(context),
                   alignment: Alignment.center,
-                  child: Icon(Icons.restaurant_menu_rounded,
-                      size: 42,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  child: Icon(
+                    Icons.restaurant_menu_rounded,
+                    size: 42,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),
@@ -339,9 +353,7 @@ class _RecipeCard extends ConsumerWidget {
                             .toggleFavoriteRecipe(recipe.id),
                         icon: Icon(
                           isFavorite ? Icons.favorite : Icons.favorite_border,
-                          color: isFavorite
-                              ? Colors.redAccent
-                              : Theme.of(context).colorScheme.onSurfaceVariant,
+                          color: AppDecorations.accentInk(context),
                         ),
                       ),
                     ],
@@ -357,10 +369,12 @@ class _RecipeCard extends ConsumerWidget {
                     children: [
                       _InfoChip(label: '${recipe.macros.calories} kcal'),
                       _InfoChip(
-                        label: '${formatLocaleDecimal(recipe.macros.protein, decimals: 0, isEnglish: context.tr.isEnglish)} g proteína',
+                        label:
+                            '${formatLocaleDecimal(recipe.macros.protein, decimals: 0, isEnglish: context.tr.isEnglish)} g proteína',
                       ),
                       _InfoChip(
-                        label: '${formatLocaleDecimal(recipe.macros.carbs, decimals: 0, isEnglish: context.tr.isEnglish)} g carbs',
+                        label:
+                            '${formatLocaleDecimal(recipe.macros.carbs, decimals: 0, isEnglish: context.tr.isEnglish)} g carbs',
                       ),
                     ],
                   ),

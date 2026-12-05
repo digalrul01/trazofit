@@ -82,14 +82,14 @@ class TrazoFitWordmark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(
-        'TRAZOFIT',
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontSize: fontSize,
-              color: color,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 1.4,
-            ),
-      );
+    'TRAZOFIT',
+    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+      fontSize: fontSize,
+      color: color,
+      fontWeight: FontWeight.w900,
+      letterSpacing: 1.4,
+    ),
+  );
 }
 
 class InitialsAvatar extends StatelessWidget {
@@ -101,7 +101,10 @@ class InitialsAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppDecorations.tokens(context);
-    final parts = name.trim().split(RegExp(r'\s+')).where((part) => part.isNotEmpty);
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty);
     final initials = parts.take(2).map((part) => part.characters.first).join();
     return Semantics(
       label: name.trim().isEmpty ? 'Profile' : name,
@@ -136,9 +139,7 @@ class TrazoMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = AppDecorations.isDark(context)
-        ? AppColors.primary
-        : AppColors.primaryDark;
+    final color = AppDecorations.accentInk(context);
     return Semantics(
       label: 'TrazoFit',
       image: true,
@@ -488,8 +489,11 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.fitness_center_rounded, size: 56,
-                color: Theme.of(context).colorScheme.onSurfaceVariant),
+            Icon(
+              Icons.fitness_center_rounded,
+              size: 56,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
             const SizedBox(height: AppSpacing.lg),
             Text(title, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: AppSpacing.sm),

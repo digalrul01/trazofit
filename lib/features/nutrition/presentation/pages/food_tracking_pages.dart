@@ -164,7 +164,9 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(
-                  color: _isHandlingBarcode ? AppColors.primary : Colors.white,
+                  color: _isHandlingBarcode
+                      ? AppDecorations.accentInk(context)
+                      : Colors.white,
                   width: 3,
                 ),
               ),
@@ -735,13 +737,16 @@ class _OfflineSearchNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: AppColors.primary.withValues(alpha: 0.08),
+      color: AppDecorations.accentInk(context).withValues(alpha: 0.08),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.wifi_off_outlined, color: AppColors.primaryDark),
+            Icon(
+              Icons.wifi_off_outlined,
+              color: AppDecorations.accentInk(context),
+            ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Column(
@@ -1067,9 +1072,9 @@ class _PhotoCaptureCard extends StatelessWidget {
             : Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.add_a_photo_outlined,
-                    color: AppColors.primary,
+                    color: AppDecorations.accentInk(context),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Text(
@@ -1685,12 +1690,12 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                             strokeWidth: 5,
                             strokeCap: StrokeCap.round,
                             backgroundColor: trackBg,
-                            color: const Color(0xFFF97316),
+                            color: AppDecorations.accentInk(context),
                           ),
                         ),
-                        const Icon(
+                        Icon(
                           Icons.local_fire_department_rounded,
-                          color: Color(0xFFF97316),
+                          color: AppDecorations.accentInk(context),
                           size: 22,
                         ),
                       ],
@@ -1709,7 +1714,7 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                     title: context.tr.protein,
                     amountG: protein,
                     ratio: protRatio,
-                    color: const Color(0xFF3B82F6),
+                    color: AppDecorations.tokens(context).carbs,
                     isDark: isDark,
                   ),
                 ),
@@ -1719,7 +1724,7 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                     title: context.tr.carbohydrates,
                     amountG: carbs,
                     ratio: carbsRatio,
-                    color: const Color(0xFF22C55E),
+                    color: AppDecorations.tokens(context).fat,
                     isDark: isDark,
                   ),
                 ),
@@ -1729,7 +1734,7 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                     title: context.tr.fat,
                     amountG: fat,
                     ratio: fatRatio,
-                    color: const Color(0xFFF59E0B),
+                    color: AppDecorations.tokens(context).carbs,
                     isDark: isDark,
                   ),
                 ),
@@ -1746,7 +1751,7 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                       '⚠️ Datos incompletos en Open Food Facts. Ajusta los valores:',
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.orange,
+                        color: AppColors.warning,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -1772,19 +1777,19 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                 decoration: BoxDecoration(
                   color: isDark
                       ? AppColors.darkSurface
-                      : const Color(0xFFF7F4EB),
+                      : AppColors.lightSurface,
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
                     color: isDark
                         ? AppColors.darkBorder
-                        : const Color(0xFF424242),
+                        : AppColors.lightBorder,
                     width: 1.5,
                   ),
                   boxShadow: isDark
                       ? const []
                       : const [
                           BoxShadow(
-                            color: Color(0xFF424242),
+                            color: AppColors.lightBorder,
                             offset: Offset(2, 2),
                           ),
                         ],
@@ -1898,13 +1903,13 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                           label: Text(context.tr.updateBarcodeCacheAction),
                           style: OutlinedButton.styleFrom(
                             backgroundColor: _hasPendingCacheEdits
-                                ? const Color(0xFFB4F72E)
+                                ? AppDecorations.accentInk(context)
                                 : null,
                             foregroundColor: _hasPendingCacheEdits
-                                ? const Color(0xFF0D0D0D)
+                                ? AppDecorations.onLime(context)
                                 : null,
                             side: const BorderSide(
-                              color: Color(0xFF424242),
+                              color: AppColors.lightBorder,
                               width: 1.5,
                             ),
                             shape: RoundedRectangleBorder(
@@ -2159,12 +2164,9 @@ class _BarcodeCacheSourceBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(0xFFB4F72E),
+        color: AppDecorations.tokens(context).surfaceElevated,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFF424242), width: 1.3),
-        boxShadow: const [
-          BoxShadow(color: Color(0xFF424242), offset: Offset(1.5, 1.5)),
-        ],
+        border: Border.all(color: AppColors.lightBorder, width: 1.3),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -2176,7 +2178,7 @@ class _BarcodeCacheSourceBadge extends StatelessWidget {
                       ? Icons.offline_bolt_outlined
                       : Icons.bolt_rounded),
             size: 13,
-            color: const Color(0xFF0D0D0D),
+            color: Theme.of(context).colorScheme.onSurface,
           ),
           const SizedBox(width: 4),
           Text(
@@ -2184,7 +2186,7 @@ class _BarcodeCacheSourceBadge extends StatelessWidget {
             style: GoogleFonts.plusJakartaSans(
               fontSize: 11,
               fontWeight: FontWeight.w800,
-              color: const Color(0xFF0D0D0D),
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
         ],
@@ -2228,7 +2230,7 @@ class _FoodImage extends StatelessWidget {
               width: size,
               height: size,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => _fallback(),
+              errorBuilder: (_, _, _) => _fallback(context),
             )
           : food.hasImage
           ? Image.network(
@@ -2236,18 +2238,18 @@ class _FoodImage extends StatelessWidget {
               width: size,
               height: size,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => _fallback(),
+              errorBuilder: (_, _, _) => _fallback(context),
             )
-          : _fallback(),
+          : _fallback(context),
     );
   }
 
-  Widget _fallback() {
+  Widget _fallback(BuildContext context) {
     return Container(
       width: size,
       height: size,
-      color: AppColors.primary.withValues(alpha: 0.1),
-      child: const Icon(Icons.restaurant, color: AppColors.primaryDark),
+      color: AppDecorations.accentInk(context).withValues(alpha: 0.1),
+      child: Icon(Icons.restaurant, color: AppDecorations.accentInk(context)),
     );
   }
 }
