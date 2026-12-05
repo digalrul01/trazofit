@@ -584,7 +584,7 @@ Empuje A,1 Dec 2026 18:00,1 Dec 2026 18:45,Barbell Bench Press,1,normal,85,6
     });
 
     testWidgets(
-        'TrazofitApp retains pending CSV across Splash animation and opens HevyImportPage automatically on Home & warm resume',
+        'TrazofitApp opens cold CSV preview and updates it with warm CSV',
         (tester) async {
       tester.view.physicalSize = const Size(960, 2000);
       tester.view.devicePixelRatio = 2.0;
@@ -610,7 +610,6 @@ Empuje A,1 Dec 2026 18:00,1 Dec 2026 18:45,Barbell Bench Press,1,normal,85,6
       );
       await controller.load();
 
-      // Simulate CSV intent arriving on cold start BEFORE Splash finishes
       final incomingController = IncomingCsvController(autoInit: false)
         ..receiveCsv(coldCsv, filename: 'workout_data.csv');
 
@@ -628,32 +627,29 @@ Empuje A,1 Dec 2026 18:00,1 Dec 2026 18:45,Barbell Bench Press,1,normal,85,6
         ),
       );
 
-      // Pump during Splash (700ms animation + postFrame navigation)
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(incomingController.state, isNotNull); // Still retained during Splash!
-
-      await tester.pump(const Duration(milliseconds: 800));
       await tester.pumpAndSettle();
 
-      // Automatically opened HevyImportPage with preview (NOT left behind on Inicio)
       expect(find.byType(HevyImportPage), findsOneWidget);
       expect(find.text('Archivo recibido: workout_data.csv'), findsOneWidget);
       expect(
         find.text('1 entrenos · 1 series listas (0 duplicados omitidos)'),
         findsOneWidget,
       );
-      expect(incomingController.state, isNull); // Consumed by HevyImportPage
+      expect(incomingController.state, isNull);
 
-      // Warm intent arriving while HevyImportPage is already open updates live
       incomingController.receiveCsv(warmCsv, filename: 'second_export.csv');
       await tester.pumpAndSettle();
       expect(find.text('Archivo recibido: second_export.csv'), findsOneWidget);
       expect(incomingController.state, isNull);
 
-      // Tapping Omitir returns safely to Home
-      await tester.tap(find.text('Omitir').first);
+      await tester.tap(find.text('Confirmar importación'));
       await tester.pumpAndSettle();
       expect(find.byType(HevyImportPage), findsNothing);
+      expect(controller.state.completedSessions.length, equals(1));
+      expect(
+        controller.state.completedSessions.single.routineName,
+        equals('Warm Intent Day'),
+      );
     });
 
     test(

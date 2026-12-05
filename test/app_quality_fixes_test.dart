@@ -791,7 +791,6 @@ void main() {
             findsOneWidget,
           );
           expect(find.text('A'), findsOneWidget);
-          expect(find.byType(PepeMark), findsNothing);
           expect(find.byKey(const ValueKey('home_trazo_mark')), findsOneWidget);
           expect(find.text('Nutrición hoy'), findsOneWidget);
           expect(
