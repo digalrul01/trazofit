@@ -191,6 +191,17 @@ void main() {
           expect(blockedRest, isNull);
           expect(controller.state.activeSession!.sets.first.completed, isFalse);
 
+          await controller.updateWorkoutSet(
+            setId: active.sets.first.id,
+            weightKg: 0,
+            reps: 10,
+          );
+          final blockedMissingWeightRest = await controller.toggleSetCompleted(
+            active.sets.first.id,
+          );
+          expect(blockedMissingWeightRest, isNull);
+          expect(controller.state.activeSession!.sets.first.completed, isFalse);
+
           // Working set counter stays invariant when adding and removing warmup sets.
           expect(controller.state.activeSession!.totalWorkingSets, equals(2));
           await controller.addWorkoutSet(

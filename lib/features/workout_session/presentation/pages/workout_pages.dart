@@ -1739,9 +1739,25 @@ class _SetRowState extends ConsumerState<_SetRow> {
                 onPressed: () async {
                   if (_isCompletingSet) return;
                   final currentSet = widget.set;
+                  final parsedWeight =
+                      double.tryParse(
+                        _weightController.text.trim().replaceAll(',', '.'),
+                      ) ??
+                      0;
+                  if (!currentSet.completed &&
+                      !widget.isBodyweightOnly &&
+                      parsedWeight <= 0) {
+                    _weightFocusNode.requestFocus();
+                    unawaited(HapticFeedback.heavyImpact());
+                    final messenger = ScaffoldMessenger.maybeOf(context);
+                    messenger?.hideCurrentSnackBar();
+                    messenger?.showSnackBar(
+                      SnackBar(content: Text(context.tr.enterValidWeightError)),
+                    );
+                    return;
+                  }
                   final parsedReps =
-                      int.tryParse(_repsController.text.trim()) ??
-                      currentSet.reps;
+                      int.tryParse(_repsController.text.trim()) ?? 0;
                   if (!currentSet.completed && parsedReps <= 0) {
                     _repsFocusNode.requestFocus();
                     unawaited(HapticFeedback.heavyImpact());

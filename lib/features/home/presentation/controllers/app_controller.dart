@@ -820,9 +820,20 @@ class TrazofitController extends StateNotifier<AppState> {
     if (targetSet == null) {
       return null;
     }
-    // Block marking a set as completed when reps are 0 or empty.
-    if (!targetSet.completed && targetSet.reps <= 0) {
-      return null;
+    if (!targetSet.completed) {
+      if (targetSet.reps <= 0) {
+        return null;
+      }
+      final exercise = exerciseById(targetSet.exerciseId);
+      final isBodyweightOnly = exercise?.isBodyweight == true &&
+          !session.weightedExerciseIds.contains(targetSet.exerciseId) &&
+          !session.sets.any(
+            (set) =>
+                set.exerciseId == targetSet.exerciseId && set.weightKg > 0,
+          );
+      if (!isBodyweightOnly && targetSet.weightKg <= 0) {
+        return null;
+      }
     }
     int? restSeconds;
     final sets = session.sets.map((set) {

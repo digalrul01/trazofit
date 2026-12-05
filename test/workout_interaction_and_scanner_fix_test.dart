@@ -112,6 +112,148 @@ void main() {
   );
 
   group('Workout set single-tap & bodyweight UI fixes', () {
+    testWidgets(
+      'first working set completes after entering weight and reps with keyboard open',
+      (tester) async {
+        tester.view.physicalSize = const Size(720, 1600);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        const firstSet = WorkoutSetEntry(
+          id: 'first_working_set',
+          exerciseId: 'ex_bench',
+          exerciseName: 'Press de banca con barra',
+          setNumber: 1,
+          isWarmup: false,
+          weightKg: 0,
+          reps: 0,
+          restSeconds: 90,
+          completed: false,
+          completedAt: null,
+        );
+        final session = WorkoutSession(
+          id: 'first_set_repro',
+          routineId: 'r_bench',
+          routineName: 'Torso',
+          startedAt: DateTime.now().subtract(const Duration(minutes: 1)),
+          completedAt: null,
+          notes: '',
+          sets: const [
+            firstSet,
+            WorkoutSetEntry(
+              id: 'missing_weight_set',
+              exerciseId: 'ex_bench',
+              exerciseName: 'Press de banca con barra',
+              setNumber: 2,
+              isWarmup: false,
+              weightKg: 0,
+              reps: 0,
+              restSeconds: 90,
+              completed: false,
+              completedAt: null,
+            ),
+          ],
+        );
+        final controller = TrazofitController(
+          repository: _InMemoryRepo(
+            AppState.seeded(exercises: const [benchExercise])
+                .copyWith(activeSession: session),
+          ),
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => controller),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const ActiveWorkoutPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final row = find.byKey(const ValueKey('first_working_set'));
+        final fields = find.descendant(
+          of: row,
+          matching: find.byType(TextField),
+        );
+        expect(fields, findsNWidgets(2));
+
+        final weightField = fields.first;
+        await tester.tap(weightField);
+        await tester.enterText(weightField, '40');
+        await tester.pump();
+
+        final repsField = fields.last;
+        await tester.tap(repsField);
+        await tester.enterText(repsField, '8');
+        await tester.pump();
+        expect(
+          tester.widget<EditableText>(
+            find.descendant(
+              of: repsField,
+              matching: find.byType(EditableText),
+            ),
+          ).focusNode.hasFocus,
+          isTrue,
+        );
+
+        final check = find.byKey(
+          const ValueKey('toggle_set_first_working_set'),
+        );
+        final checkSize = tester.getSize(check);
+        expect(checkSize.width, greaterThanOrEqualTo(48));
+        expect(checkSize.height, greaterThanOrEqualTo(48));
+
+        await tester.tap(check);
+        await tester.pumpAndSettle();
+
+        final completedSet = controller.state.activeSession!.sets
+            .firstWhere((set) => set.id == firstSet.id);
+        expect(completedSet.completed, isTrue);
+        expect(completedSet.weightKg, 40);
+        expect(completedSet.reps, 8);
+
+        await controller.updateWorkoutSet(
+          setId: 'missing_weight_set',
+          reps: 8,
+        );
+        await tester.pumpAndSettle();
+        final missingWeightCheck =
+            find.byKey(const ValueKey('toggle_set_missing_weight_set'));
+        await tester.ensureVisible(missingWeightCheck);
+        await tester.tap(missingWeightCheck);
+        await tester.pumpAndSettle();
+
+        final missingWeightSet = controller.state.activeSession!.sets
+            .firstWhere((set) => set.id == 'missing_weight_set');
+        expect(missingWeightSet.completed, isFalse);
+        expect(
+          find.text(
+            'Introduce un peso válido (> 0 kg) antes de completar la serie.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
     test('Exercise.isBodyweight detects bodyweight types and equipment strings',
         () {
       expect(pullUpExercise.isBodyweight, isTrue);

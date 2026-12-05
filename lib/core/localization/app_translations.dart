@@ -1341,6 +1341,9 @@ class AppTranslations {
   String enterValidRepsWithTargetError(String targetLabel) => isEnglish
       ? 'Enter reps (> 0) before completing. Target: $targetLabel'
       : 'Introduce repeticiones (> 0) antes de completar. Objetivo: $targetLabel';
+  String get enterValidWeightError => isEnglish
+      ? 'Enter a valid weight (> 0 kg) before completing the set.'
+      : 'Introduce un peso válido (> 0 kg) antes de completar la serie.';
   String useTargetRepsAction(int reps) =>
       isEnglish ? 'Use $reps reps' : 'Usar $reps reps';
   String get effectiveSetsHeroLabel => isEnglish ? 'Effective' : 'Efectivas';

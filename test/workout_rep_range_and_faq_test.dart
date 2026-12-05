@@ -474,10 +474,18 @@ void main() {
 
       final setToggle =
           find.byKey(ValueKey('toggle_set_${started.sets.first.id}'));
-      final rowFinder = find.ancestor(
+      final setRow = find.ancestor(
         of: setToggle,
         matching: find.byType(AnimatedContainer),
       ).first;
+      final firstWeightField = find.descendant(
+        of: setRow,
+        matching: find.byType(TextField),
+      ).first;
+      await tester.enterText(firstWeightField, '40');
+      await tester.pump();
+
+      final rowFinder = setRow;
       Color? rowColor() =>
           (tester.widget<AnimatedContainer>(rowFinder).decoration
                   as BoxDecoration)
@@ -490,8 +498,12 @@ void main() {
       expect(controller.state.activeSession!.sets.first.completed, isFalse);
       expect(controller.state.activeSession!.sets.first.reps, equals(0));
 
-      // Enter actual completed reps on set 1 and mark it completed.
-      await tester.enterText(find.byWidget(benchRepsFields.first), '11');
+      // Enter valid weight and reps on set 1 before marking it completed.
+      final firstRepsField = find.descendant(
+        of: setRow,
+        matching: find.byType(TextField),
+      ).last;
+      await tester.enterText(firstRepsField, '11');
       await tester.pump();
       await tester.tap(setToggle);
       await tester.pump();
