@@ -31,29 +31,31 @@ final notificationServiceProvider = Provider<NotificationService>((ref) {
 
 final trazofitControllerProvider =
     StateNotifierProvider<TrazofitController, AppState>((ref) {
-  final controller = TrazofitController(
-    repository: ref.watch(appRepositoryProvider),
-    notifications: ref.watch(notificationServiceProvider),
-    supabaseClient: ref.watch(supabaseClientProvider),
-    authRedirectUrl: ref.watch(appConfigProvider).authRedirectUrl,
-  );
-  unawaited(controller.load());
-  return controller;
-});
+      final controller = TrazofitController(
+        repository: ref.watch(appRepositoryProvider),
+        notifications: ref.watch(notificationServiceProvider),
+        supabaseClient: ref.watch(supabaseClientProvider),
+        authRedirectUrl: ref.watch(appConfigProvider).authRedirectUrl,
+      );
+      unawaited(controller.load());
+      return controller;
+    });
 
 /// Wall-clock provider used by [RestTimerController] so elapsed rest time is
 /// always computed against real time and remains deterministic in tests.
-final restTimerClockProvider =
-    Provider<DateTime Function()>((ref) => () => clock.now());
+final restTimerClockProvider = Provider<DateTime Function()>(
+  (ref) =>
+      () => clock.now(),
+);
 
 final restTimerProvider =
     StateNotifierProvider<RestTimerController, RestTimerState>((ref) {
-  return RestTimerController(
-    ref.watch(notificationServiceProvider),
-    ref,
-    now: ref.watch(restTimerClockProvider),
-  );
-});
+      return RestTimerController(
+        ref.watch(notificationServiceProvider),
+        ref,
+        now: ref.watch(restTimerClockProvider),
+      );
+    });
 
 class TrazofitController extends StateNotifier<AppState> {
   TrazofitController({
@@ -62,15 +64,16 @@ class TrazofitController extends StateNotifier<AppState> {
     required SupabaseClient? supabaseClient,
     required String authRedirectUrl,
     SupabaseSyncService? syncService,
-  })  : _repository = repository,
-        _notifications = notifications,
-        _supabaseClient = supabaseClient,
-        _syncService = syncService ??
-            (supabaseClient != null
-                ? SupabaseSyncService(supabaseClient)
-                : null),
-        _authRedirectUrl = authRedirectUrl,
-        super(AppState.loading());
+  }) : _repository = repository,
+       _notifications = notifications,
+       _supabaseClient = supabaseClient,
+       _syncService =
+           syncService ??
+           (supabaseClient != null
+               ? SupabaseSyncService(supabaseClient)
+               : null),
+       _authRedirectUrl = authRedirectUrl,
+       super(AppState.loading());
 
   final AppRepository _repository;
   final NotificationService _notifications;
@@ -159,7 +162,8 @@ class TrazofitController extends StateNotifier<AppState> {
         savedLang ?? loaded.profile?.exerciseLanguage ?? loaded.deviceLanguage;
     final effectiveWeightUnit =
         savedWeightUnit ?? loaded.profile?.weightUnit ?? loaded.weightUnit;
-    final effectiveDistanceUnit = savedDistanceUnit ??
+    final effectiveDistanceUnit =
+        savedDistanceUnit ??
         loaded.profile?.distanceUnit ??
         loaded.distanceUnit;
 
@@ -191,13 +195,14 @@ class TrazofitController extends StateNotifier<AppState> {
       return;
     }
 
-    final profile = (loaded.profile ??
-            _newProfile(email: 'user@trazofit.local', name: 'Atleta'))
-        .copyWith(
-      exerciseLanguage: effectiveLanguage,
-      weightUnit: effectiveWeightUnit,
-      distanceUnit: effectiveDistanceUnit,
-    );
+    final profile =
+        (loaded.profile ??
+                _newProfile(email: 'user@trazofit.local', name: 'Atleta'))
+            .copyWith(
+              exerciseLanguage: effectiveLanguage,
+              weightUnit: effectiveWeightUnit,
+              distanceUnit: effectiveDistanceUnit,
+            );
 
     final cleanedCustomMeals = loaded.customMeals
         .where((m) => m.id != 'seed-meal-1' && m.id != 'seed-meal-2')
@@ -222,17 +227,20 @@ class TrazofitController extends StateNotifier<AppState> {
   }
 
   void continueInOfflineMode() {
-    final catalog =
-        state.exercises.isNotEmpty ? state.exercises : seedExercises();
-    final starterRoutines =
-        state.routines.isNotEmpty ? state.routines : seedRoutines(catalog);
-    final profile = (state.profile ??
-            _newProfile(email: 'local@trazofit.local', name: 'Atleta'))
-        .copyWith(
-      exerciseLanguage: state.deviceLanguage,
-      weightUnit: state.weightUnit,
-      distanceUnit: state.distanceUnit,
-    );
+    final catalog = state.exercises.isNotEmpty
+        ? state.exercises
+        : seedExercises();
+    final starterRoutines = state.routines.isNotEmpty
+        ? state.routines
+        : seedRoutines(catalog);
+    final profile =
+        (state.profile ??
+                _newProfile(email: 'local@trazofit.local', name: 'Atleta'))
+            .copyWith(
+              exerciseLanguage: state.deviceLanguage,
+              weightUnit: state.weightUnit,
+              distanceUnit: state.distanceUnit,
+            );
     state = state.copyWith(
       authMode: AuthMode.signedIn,
       exercises: catalog,
@@ -330,13 +338,14 @@ class TrazofitController extends StateNotifier<AppState> {
 
       await _repository.clear();
       final cleanBase = _cleanSignedOutSnapshot();
-      final profile = _newProfile(
-        email: normalizedEmail,
-        name: normalizedEmail.split('@').first,
-      ).copyWith(
-        id: signedUpUser?.id ?? _uuid.v4(),
-        exerciseLanguage: state.deviceLanguage,
-      );
+      final profile =
+          _newProfile(
+            email: normalizedEmail,
+            name: normalizedEmail.split('@').first,
+          ).copyWith(
+            id: signedUpUser?.id ?? _uuid.v4(),
+            exerciseLanguage: state.deviceLanguage,
+          );
       final nutritionGoal = calculateNutritionGoal(profile);
 
       state = cleanBase.copyWith(
@@ -373,8 +382,7 @@ class TrazofitController extends StateNotifier<AppState> {
       state = state.copyWith(
         authMode: AuthMode.pendingVerification,
         pendingVerificationEmail: email,
-        noticeMessage:
-            'Te hemos reenviado el correo de verificación a $email.',
+        noticeMessage: 'Te hemos reenviado el correo de verificación a $email.',
         clearError: true,
       );
       await _persist();
@@ -387,7 +395,8 @@ class TrazofitController extends StateNotifier<AppState> {
     }
     final user = _supabaseClient.auth.currentUser;
     if (user != null && _isSupabaseEmailVerified(user)) {
-      final email = user.email ?? state.pendingVerificationEmail ?? 'user@trazofit.local';
+      final email =
+          user.email ?? state.pendingVerificationEmail ?? 'user@trazofit.local';
       await _repository.clear();
       state = _cleanSignedOutSnapshot().copyWith(
         authMode: AuthMode.signedIn,
@@ -398,8 +407,10 @@ class TrazofitController extends StateNotifier<AppState> {
       await syncWithSupabase();
       if (state.profile == null) {
         state = state.copyWith(
-          profile: _newProfile(email: email, name: email.split('@').first)
-              .copyWith(exerciseLanguage: state.deviceLanguage),
+          profile: _newProfile(
+            email: email,
+            name: email.split('@').first,
+          ).copyWith(exerciseLanguage: state.deviceLanguage),
         );
         await _repository.save(state);
       }
@@ -414,7 +425,8 @@ class TrazofitController extends StateNotifier<AppState> {
       }
       state = state.copyWith(
         authMode: AuthMode.signedIn,
-        profile: state.profile ??
+        profile:
+            state.profile ??
             _newProfile(email: 'google@trazofit.local', name: 'Google user'),
         clearError: true,
       );
@@ -430,7 +442,8 @@ class TrazofitController extends StateNotifier<AppState> {
       }
       state = state.copyWith(
         authMode: AuthMode.signedIn,
-        profile: state.profile ??
+        profile:
+            state.profile ??
             _newProfile(email: 'apple@trazofit.local', name: 'Apple user'),
         clearError: true,
       );
@@ -484,8 +497,9 @@ class TrazofitController extends StateNotifier<AppState> {
           .toList();
       if (matchingSets.isEmpty) continue;
 
-      final match =
-          matchingSets.where((s) => s.setNumber == setNumber).firstOrNull;
+      final match = matchingSets
+          .where((s) => s.setNumber == setNumber)
+          .firstOrNull;
       if (match != null) {
         return match;
       }
@@ -513,12 +527,15 @@ class TrazofitController extends StateNotifier<AppState> {
     final effectiveDistanceUnit = distanceUnit ?? state.distanceUnit;
     unawaited(_saveWeightUnit(effectiveWeightUnit));
     unawaited(_saveDistanceUnit(effectiveDistanceUnit));
-    final current = state.profile ??
+    final current =
+        state.profile ??
         _newProfile(email: 'local@trazofit.app', name: displayName);
     final nowUtc = DateTime.now().toUtc();
     final profile = current.copyWith(
       displayName: displayName.trim().isEmpty ? 'Atleta' : displayName.trim(),
-      username: _usernameFrom(displayName.trim().isEmpty ? 'atleta' : displayName),
+      username: _usernameFrom(
+        displayName.trim().isEmpty ? 'atleta' : displayName,
+      ),
       sex: sex,
       age: age,
       heightCm: heightCm,
@@ -551,10 +568,7 @@ class TrazofitController extends StateNotifier<AppState> {
     await _persist();
     if (_syncService != null && state.isAuthenticated) {
       _syncTimer?.cancel();
-      await _syncService.pushSingleBodyWeight(
-        weightKg: weightKg,
-        day: today,
-      );
+      await _syncService.pushSingleBodyWeight(weightKg: weightKg, day: today);
       await _syncService.pushProfile(profile, nutritionGoal);
     }
   }
@@ -565,13 +579,15 @@ class TrazofitController extends StateNotifier<AppState> {
   }) async {
     final nowUtc = DateTime.now().toUtc();
     final stampedProfile = profile.copyWith(updatedAt: nowUtc);
-    final nextGoal = nutritionGoal ??
+    final nextGoal =
+        nutritionGoal ??
         (state.nutritionGoal.isCustom
             ? state.nutritionGoal
             : calculateNutritionGoal(stampedProfile));
 
     final previousWeight = state.profile?.weightKg;
-    final weightChanged = stampedProfile.weightKg > 0 &&
+    final weightChanged =
+        stampedProfile.weightKg > 0 &&
         (previousWeight == null ||
             (stampedProfile.weightKg - previousWeight).abs() > 0.01);
     final today = dateKey(DateTime.now());
@@ -654,8 +670,8 @@ class TrazofitController extends StateNotifier<AppState> {
     final exists = state.routines.any((item) => item.id == routine.id);
     final next = exists
         ? state.routines
-            .map((item) => item.id == routine.id ? routine : item)
-            .toList()
+              .map((item) => item.id == routine.id ? routine : item)
+              .toList()
         : [...state.routines, routine];
     state = state.copyWith(routines: next, clearError: true);
     await _persist();
@@ -664,7 +680,9 @@ class TrazofitController extends StateNotifier<AppState> {
   Future<void> deleteRoutine(String routineId) async {
     _syncService?.softDelete('tf_routines', routineId);
     state = state.copyWith(
-      routines: state.routines.where((routine) => routine.id != routineId).toList(),
+      routines: state.routines
+          .where((routine) => routine.id != routineId)
+          .toList(),
     );
     await _persist();
   }
@@ -691,7 +709,7 @@ class TrazofitController extends StateNotifier<AppState> {
   ) async {
     final isEnglish =
         (state.profile?.exerciseLanguage ?? state.deviceLanguage) ==
-            ExerciseCatalogLanguage.english;
+        ExerciseCatalogLanguage.english;
     final routine = buildRoutineFromTemplate(
       template: template,
       exercises: state.exercises,
@@ -706,7 +724,7 @@ class TrazofitController extends StateNotifier<AppState> {
   Future<Routine?> importStructuredRoutine(String rawText) async {
     final isEnglish =
         (state.profile?.exerciseLanguage ?? state.deviceLanguage) ==
-            ExerciseCatalogLanguage.english;
+        ExerciseCatalogLanguage.english;
     final routine = parseStructuredRoutineImport(
       rawText: rawText,
       exercises: state.exercises,
@@ -732,7 +750,8 @@ class TrazofitController extends StateNotifier<AppState> {
     final orderedExercises = [...routine.exercises]
       ..sort((a, b) => a.order.compareTo(b.order));
     for (final item in orderedExercises) {
-      final exercise = exerciseById(item.exerciseId) ??
+      final exercise =
+          exerciseById(item.exerciseId) ??
           (item.exerciseId.startsWith('hevy_')
               ? Exercise(
                   id: item.exerciseId,
@@ -803,9 +822,11 @@ class TrazofitController extends StateNotifier<AppState> {
       return;
     }
     final sets = session.sets
-        .map((set) => set.id == setId
-            ? set.copyWith(weightKg: weightKg, reps: reps)
-            : set)
+        .map(
+          (set) => set.id == setId
+              ? set.copyWith(weightKg: weightKg, reps: reps)
+              : set,
+        )
         .toList();
     state = state.copyWith(activeSession: session.copyWith(sets: sets));
     await _persist();
@@ -825,11 +846,11 @@ class TrazofitController extends StateNotifier<AppState> {
         return null;
       }
       final exercise = exerciseById(targetSet.exerciseId);
-      final isBodyweightOnly = exercise?.isBodyweight == true &&
+      final isBodyweightOnly =
+          exercise?.isBodyweight == true &&
           !session.weightedExerciseIds.contains(targetSet.exerciseId) &&
           !session.sets.any(
-            (set) =>
-                set.exerciseId == targetSet.exerciseId && set.weightKg > 0,
+            (set) => set.exerciseId == targetSet.exerciseId && set.weightKg > 0,
           );
       if (!isBodyweightOnly && targetSet.weightKg <= 0) {
         return null;
@@ -905,12 +926,14 @@ class TrazofitController extends StateNotifier<AppState> {
   }) async {
     final session = state.activeSession;
     if (session == null) return;
-    final matching =
-        session.sets.where((s) => s.exerciseId == exerciseId).toList();
+    final matching = session.sets
+        .where((s) => s.exerciseId == exerciseId)
+        .toList();
     final exercise = exerciseById(exerciseId);
     final exerciseLanguage =
         state.profile?.exerciseLanguage.code ?? state.deviceLanguage.code;
-    final exerciseName = matching.firstOrNull?.exerciseName ??
+    final exerciseName =
+        matching.firstOrNull?.exerciseName ??
         exercise?.nameForLanguage(exerciseLanguage);
     if (exerciseName == null) return;
 
@@ -930,13 +953,15 @@ class TrazofitController extends StateNotifier<AppState> {
     final double weightKg;
     final int reps;
     if (isWarmup) {
-      final refWeight = lastWarmup?.weightKg ??
+      final refWeight =
+          lastWarmup?.weightKg ??
           ((lastWorking?.weightKg ?? lastCompleted?.weightKg ?? 0) * 0.55);
       weightKg = max<double>(0, refWeight);
       reps = lastWarmup?.reps ?? max(5, fallbackReps);
     } else {
       weightKg = lastWorking?.weightKg ?? lastCompleted?.weightKg ?? 0;
-      reps = lastWorking?.reps ??
+      reps =
+          lastWorking?.reps ??
           lastCompleted?.reps ??
           (hasRange ? 0 : fallbackReps);
     }
@@ -950,14 +975,15 @@ class TrazofitController extends StateNotifier<AppState> {
       weightKg: weightKg,
       reps: reps,
       restSeconds:
-          matching.firstOrNull?.restSeconds ?? routineExercise?.restSeconds ?? 90,
+          matching.firstOrNull?.restSeconds ??
+          routineExercise?.restSeconds ??
+          90,
       completed: false,
       completedAt: null,
     );
 
     final updated = [...session.sets];
-    final lastIndex =
-        updated.lastIndexWhere((s) => s.exerciseId == exerciseId);
+    final lastIndex = updated.lastIndexWhere((s) => s.exerciseId == exerciseId);
     if (lastIndex >= 0) {
       updated.insert(lastIndex + 1, newSet);
     } else {
@@ -969,16 +995,73 @@ class TrazofitController extends StateNotifier<AppState> {
     await _persist();
   }
 
+  Future<void> addWorkoutExercise(Exercise exercise) async {
+    final session = state.activeSession;
+    if (session == null ||
+        session.sets.any((set) => set.exerciseId == exercise.id)) {
+      return;
+    }
+
+    final language =
+        state.profile?.exerciseLanguage.code ?? state.deviceLanguage.code;
+    final previous = lastCompletedSetForExercise(exercise.id);
+    const defaultWorkingSets = 3;
+    const defaultReps = 10;
+    const defaultRestSeconds = 90;
+    final newSets = List.generate(
+      defaultWorkingSets,
+      (index) => WorkoutSetEntry(
+        id: _uuid.v4(),
+        exerciseId: exercise.id,
+        exerciseName: exercise.nameForLanguage(language),
+        setNumber: index + 1,
+        isWarmup: false,
+        weightKg: previous?.weightKg ?? 0,
+        reps: previous?.reps ?? defaultReps,
+        restSeconds: defaultRestSeconds,
+        completed: false,
+        completedAt: null,
+      ),
+    );
+    final ranges = {
+      ...session.exerciseRepRanges,
+      exercise.id: const WorkoutRepRange(min: defaultReps, max: defaultReps),
+    };
+    state = state.copyWith(
+      activeSession: session.copyWith(
+        sets: [...session.sets, ...newSets],
+        exerciseRepRanges: ranges,
+      ),
+    );
+    await _persist();
+  }
+
   Future<void> removeWorkoutSet(String setId) async {
     final session = state.activeSession;
     if (session == null) return;
     final target = session.sets.where((s) => s.id == setId).firstOrNull;
     if (target == null) return;
-    final exerciseSetsCount =
-        session.sets.where((s) => s.exerciseId == target.exerciseId).length;
+    final exerciseSetsCount = session.sets
+        .where((s) => s.exerciseId == target.exerciseId)
+        .length;
     if (exerciseSetsCount <= 1) return;
     final remaining = session.sets.where((s) => s.id != setId).toList();
     final renumbered = _renumberExerciseSets(remaining, target.exerciseId);
+    state = state.copyWith(activeSession: session.copyWith(sets: renumbered));
+    await _persist();
+  }
+
+  Future<void> restoreWorkoutSet(
+    WorkoutSetEntry set, {
+    required int originalIndex,
+  }) async {
+    final session = state.activeSession;
+    if (session == null || session.sets.any((item) => item.id == set.id)) {
+      return;
+    }
+    final sets = [...session.sets];
+    sets.insert(originalIndex.clamp(0, sets.length).toInt(), set);
+    final renumbered = _renumberExerciseSets(sets, set.exerciseId);
     state = state.copyWith(activeSession: session.copyWith(sets: renumbered));
     await _persist();
   }
@@ -991,9 +1074,11 @@ class TrazofitController extends StateNotifier<AppState> {
     if (session == null) return;
     final clamped = restSeconds.clamp(0, 600);
     final updated = session.sets
-        .map((set) => set.exerciseId == exerciseId
-            ? set.copyWith(restSeconds: clamped)
-            : set)
+        .map(
+          (set) => set.exerciseId == exerciseId
+              ? set.copyWith(restSeconds: clamped)
+              : set,
+        )
         .toList();
     state = state.copyWith(activeSession: session.copyWith(sets: updated));
     await _persist();
@@ -1032,9 +1117,8 @@ class TrazofitController extends StateNotifier<AppState> {
       nextWeighted.remove(exerciseId);
       nextSets = session.sets
           .map(
-            (set) => set.exerciseId == exerciseId
-                ? set.copyWith(weightKg: 0)
-                : set,
+            (set) =>
+                set.exerciseId == exerciseId ? set.copyWith(weightKg: 0) : set,
           )
           .toList();
     }
@@ -1069,8 +1153,9 @@ class TrazofitController extends StateNotifier<AppState> {
   }) async {
     final session = state.activeSession;
     if (session == null || oldExerciseId == newExercise.id) return;
-    final oldSets =
-        session.sets.where((s) => s.exerciseId == oldExerciseId).toList();
+    final oldSets = session.sets
+        .where((s) => s.exerciseId == oldExerciseId)
+        .toList();
     if (oldSets.isEmpty) return;
 
     final exerciseLanguage =
@@ -1115,8 +1200,9 @@ class TrazofitController extends StateNotifier<AppState> {
   Future<void> removeWorkoutExercise(String exerciseId) async {
     final session = state.activeSession;
     if (session == null) return;
-    final remaining =
-        session.sets.where((s) => s.exerciseId != exerciseId).toList();
+    final remaining = session.sets
+        .where((s) => s.exerciseId != exerciseId)
+        .toList();
     state = state.copyWith(activeSession: session.copyWith(sets: remaining));
     await _persist();
   }
@@ -1136,8 +1222,8 @@ class TrazofitController extends StateNotifier<AppState> {
     }
     final normalizedTitle =
         (routineName != null && routineName.trim().isNotEmpty)
-            ? routineName.trim()
-            : session.routineName;
+        ? routineName.trim()
+        : session.routineName;
     final titledSession = session.copyWith(routineName: normalizedTitle);
     final completed = titledSession.copyWith(
       completedAt: DateTime.now(),
@@ -1186,10 +1272,7 @@ class TrazofitController extends StateNotifier<AppState> {
     if (syncSharePost && updatedSession != null) {
       posts = _syncWorkoutPost(posts, updatedSession!);
     }
-    state = state.copyWith(
-      completedSessions: sessions,
-      workoutPosts: posts,
-    );
+    state = state.copyWith(completedSessions: sessions, workoutPosts: posts);
     await _persist();
   }
 
@@ -1208,8 +1291,11 @@ class TrazofitController extends StateNotifier<AppState> {
     }
     final workingSets = completedSets.where((set) => !set.isWarmup).toList();
     final pool = workingSets.isNotEmpty ? workingSets : completedSets;
-    pool.sort((a, b) => (b.completedAt ?? DateTime(0))
-        .compareTo(a.completedAt ?? DateTime(0)));
+    pool.sort(
+      (a, b) => (b.completedAt ?? DateTime(0)).compareTo(
+        a.completedAt ?? DateTime(0),
+      ),
+    );
     return pool.first;
   }
 
@@ -1242,7 +1328,9 @@ class TrazofitController extends StateNotifier<AppState> {
     final today = dateKey(DateTime.now());
     final habit = state.habits.where((item) => item.kind == kind).firstOrNull;
     final logs = [...state.habitLogs];
-    final index = logs.indexWhere((log) => log.kind == kind && log.day == today);
+    final index = logs.indexWhere(
+      (log) => log.kind == kind && log.day == today,
+    );
     var safeValue = max(0, value);
     if (habit != null && kind != HabitKind.weightCheck) {
       safeValue = min(safeValue, habit.target);
@@ -1259,7 +1347,10 @@ class TrazofitController extends StateNotifier<AppState> {
   Future<void> toggleHabitEnabled(HabitKind kind, bool enabled) async {
     state = state.copyWith(
       habits: state.habits
-          .map((habit) => habit.kind == kind ? habit.copyWith(enabled: enabled) : habit)
+          .map(
+            (habit) =>
+                habit.kind == kind ? habit.copyWith(enabled: enabled) : habit,
+          )
           .toList(),
     );
     await _persist();
@@ -1290,7 +1381,8 @@ class TrazofitController extends StateNotifier<AppState> {
     final parts = time.split(':');
     final hour = int.tryParse(parts.first) ?? 9;
     final minute = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
-    final lang = state.profile?.exerciseLanguage ?? ExerciseCatalogLanguage.spanish;
+    final lang =
+        state.profile?.exerciseLanguage ?? ExerciseCatalogLanguage.spanish;
     final tr = AppTranslations(lang);
     final body = habit.reminderMessage.trim().isEmpty
         ? tr.habitReminderDefaultBody(habit.title)
@@ -1298,8 +1390,9 @@ class TrazofitController extends StateNotifier<AppState> {
     await _notifications.cancel(7000 + kind.index);
     await _notifications.cancelReminderSeries(baseId: 7000 + kind.index * 10);
     if (enabled) {
-      final selectedDays =
-          habit.reminderDays.isEmpty ? const [1, 2, 3, 4, 5, 6, 7] : habit.reminderDays;
+      final selectedDays = habit.reminderDays.isEmpty
+          ? const [1, 2, 3, 4, 5, 6, 7]
+          : habit.reminderDays;
       if (selectedDays.length == 7) {
         await _notifications.scheduleDailyReminder(
           id: 7000 + kind.index * 10,
@@ -1335,16 +1428,20 @@ class TrazofitController extends StateNotifier<AppState> {
   int habitValueThisWeek(HabitKind kind) {
     final now = DateTime.now();
     final weekStart = now.subtract(Duration(days: now.weekday - 1));
-    return state.habitLogs.where((log) {
-      if (log.kind != kind) {
-        return false;
-      }
-      final day = DateTime.tryParse(log.day);
-      if (day == null) {
-        return false;
-      }
-      return !day.isBefore(DateTime(weekStart.year, weekStart.month, weekStart.day));
-    }).fold<int>(0, (sum, log) => sum + log.value);
+    return state.habitLogs
+        .where((log) {
+          if (log.kind != kind) {
+            return false;
+          }
+          final day = DateTime.tryParse(log.day);
+          if (day == null) {
+            return false;
+          }
+          return !day.isBefore(
+            DateTime(weekStart.year, weekStart.month, weekStart.day),
+          );
+        })
+        .fold<int>(0, (sum, log) => sum + log.value);
   }
 
   double habitAdherenceLast7Days() {
@@ -1358,7 +1455,8 @@ class TrazofitController extends StateNotifier<AppState> {
       final day = dateKey(DateTime.now().subtract(Duration(days: offset)));
       for (final habit in enabled.where((habit) => !habit.weekly)) {
         possible++;
-        final value = state.habitLogs
+        final value =
+            state.habitLogs
                 .where((log) => log.kind == habit.kind && log.day == day)
                 .firstOrNull
                 ?.value ??
@@ -1429,7 +1527,8 @@ class TrazofitController extends StateNotifier<AppState> {
     state = state.copyWith(notificationSettings: next);
     await _persist();
 
-    final lang = state.profile?.exerciseLanguage ?? ExerciseCatalogLanguage.spanish;
+    final lang =
+        state.profile?.exerciseLanguage ?? ExerciseCatalogLanguage.spanish;
     final tr = AppTranslations(lang);
 
     // 1. Fin de descanso
@@ -1482,10 +1581,12 @@ class TrazofitController extends StateNotifier<AppState> {
   }
 
   Future<void> addWater(String day, int deltaMl) async {
-    final current = state.waterLogs
-        .where((entry) => entry.day == day)
-        .firstOrNull
-        ?.amountMl ?? 0;
+    final current =
+        state.waterLogs
+            .where((entry) => entry.day == day)
+            .firstOrNull
+            ?.amountMl ??
+        0;
     final nextAmount = (current + deltaMl).clamp(0, 20000);
     final now = DateTime.now();
     final newEntry = WaterLogEntry(
@@ -1498,19 +1599,20 @@ class TrazofitController extends StateNotifier<AppState> {
       newEntry,
     ]..sort((a, b) => a.day.compareTo(b.day));
 
-    final waterHabit = state.habits.where((h) => h.kind == HabitKind.water).firstOrNull;
+    final waterHabit = state.habits
+        .where((h) => h.kind == HabitKind.water)
+        .firstOrNull;
     var updatedHabitLogs = state.habitLogs;
     if (waterHabit != null) {
       updatedHabitLogs = [
-        ...state.habitLogs.where((log) => !(log.kind == HabitKind.water && log.day == day)),
+        ...state.habitLogs.where(
+          (log) => !(log.kind == HabitKind.water && log.day == day),
+        ),
         HabitLog(kind: HabitKind.water, day: day, value: nextAmount),
       ];
     }
 
-    state = state.copyWith(
-      waterLogs: updatedLogs,
-      habitLogs: updatedHabitLogs,
-    );
+    state = state.copyWith(waterLogs: updatedLogs, habitLogs: updatedHabitLogs);
     await _persist();
   }
 
@@ -1522,18 +1624,17 @@ class TrazofitController extends StateNotifier<AppState> {
     final targetDay = dateKey(date ?? DateTime.now());
     final metrics = [
       ...state.bodyMetrics.where((metric) => metric.day != targetDay),
-      BodyMetric(
-        day: targetDay,
-        weightKg: weightKg,
-        notes: notes.trim(),
-      ),
+      BodyMetric(day: targetDay, weightKg: weightKg, notes: notes.trim()),
     ]..sort((a, b) => a.day.compareTo(b.day));
 
     final latestWeight = metrics.isNotEmpty ? metrics.last.weightKg : weightKg;
-    final profile = (state.profile ?? _newProfile(email: 'user@trazofit.local', name: 'Atleta')).copyWith(
-      weightKg: latestWeight,
-      updatedAt: DateTime.now().toUtc(),
-    );
+    final profile =
+        (state.profile ??
+                _newProfile(email: 'user@trazofit.local', name: 'Atleta'))
+            .copyWith(
+              weightKg: latestWeight,
+              updatedAt: DateTime.now().toUtc(),
+            );
     final nutritionGoal = state.nutritionGoal.isCustom
         ? state.nutritionGoal
         : calculateNutritionGoal(profile);
@@ -1545,7 +1646,9 @@ class TrazofitController extends StateNotifier<AppState> {
     );
     await _persist();
     final syncService = _syncService;
-    final hasUser = syncService != null && (state.isAuthenticated || syncService.hasActiveUser);
+    final hasUser =
+        syncService != null &&
+        (state.isAuthenticated || syncService.hasActiveUser);
     if (hasUser) {
       await syncService.pushSingleBodyWeight(
         weightKg: weightKg,
@@ -1579,7 +1682,9 @@ class TrazofitController extends StateNotifier<AppState> {
     );
     await _persist();
     final syncService = _syncService;
-    final hasUser = syncService != null && (state.isAuthenticated || syncService.hasActiveUser);
+    final hasUser =
+        syncService != null &&
+        (state.isAuthenticated || syncService.hasActiveUser);
     if (hasUser && profile != null) {
       unawaited(syncService.pushProfile(profile, nutritionGoal));
     }
@@ -1594,10 +1699,7 @@ class TrazofitController extends StateNotifier<AppState> {
       final decoded = jsonDecode(rawJson);
       if (decoded is! Map<String, dynamic>) return false;
       final parsed = AppState.fromJson(decoded);
-      state = parsed.copyWith(
-        exercises: state.exercises,
-        bootstrapped: true,
-      );
+      state = parsed.copyWith(exercises: state.exercises, bootstrapped: true);
       await _persist();
       return true;
     } catch (_) {
@@ -1863,7 +1965,8 @@ class TrazofitController extends StateNotifier<AppState> {
           ),
         )
         .map((candidate) {
-          final looksLikeHevy = candidate.routineId == 'hevy_import' ||
+          final looksLikeHevy =
+              candidate.routineId == 'hevy_import' ||
               candidate.id.startsWith('hevy_') ||
               candidate.sets.any((s) => s.exerciseId.startsWith('hevy_'));
           if (looksLikeHevy && !candidate.id.startsWith('hevy_')) {
@@ -1878,7 +1981,7 @@ class TrazofitController extends StateNotifier<AppState> {
 
     final isEnglish =
         (state.profile?.exerciseLanguage ?? state.deviceLanguage) ==
-            ExerciseCatalogLanguage.english;
+        ExerciseCatalogLanguage.english;
     final routineMerge = buildRoutinesFromImportedSessions(
       importedSessions: toAdd,
       existingRoutines: state.routines,
@@ -1911,8 +2014,9 @@ class TrazofitController extends StateNotifier<AppState> {
 
     final merged = [...routineMerge.updatedSessions, ...state.completedSessions]
       ..sort(
-        (a, b) => (b.completedAt ?? b.startedAt)
-            .compareTo(a.completedAt ?? a.startedAt),
+        (a, b) => (b.completedAt ?? b.startedAt).compareTo(
+          a.completedAt ?? a.startedAt,
+        ),
       );
     state = state.copyWith(
       completedSessions: merged,
@@ -1960,8 +2064,9 @@ class TrazofitController extends StateNotifier<AppState> {
       return false;
     }
     unawaited(_syncService?.softDelete('tf_workout_sessions', sessionId));
-    final remaining =
-        state.completedSessions.where((s) => s.id != sessionId).toList();
+    final remaining = state.completedSessions
+        .where((s) => s.id != sessionId)
+        .toList();
     state = state.copyWith(completedSessions: remaining, clearError: true);
     await _persist();
     return true;
@@ -2053,8 +2158,7 @@ class TrazofitController extends StateNotifier<AppState> {
         return true;
       }
       return false;
-    }).toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    }).toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return posts;
   }
 
@@ -2288,8 +2392,9 @@ class RestTimerState {
       totalSeconds: totalSeconds ?? this.totalSeconds,
       remainingSeconds: remainingSeconds ?? this.remainingSeconds,
       running: running ?? this.running,
-      targetEndTime:
-          clearTargetEndTime ? null : (targetEndTime ?? this.targetEndTime),
+      targetEndTime: clearTargetEndTime
+          ? null
+          : (targetEndTime ?? this.targetEndTime),
       pausedRemaining: clearPausedRemaining
           ? null
           : (pausedRemaining ?? this.pausedRemaining),
@@ -2308,8 +2413,8 @@ class RestTimerController extends StateNotifier<RestTimerState> {
     this._notifications,
     this._ref, {
     DateTime Function()? now,
-  })  : _now = now ?? (() => clock.now()),
-        super(RestTimerState.idle);
+  }) : _now = now ?? (() => clock.now()),
+       super(RestTimerState.idle);
 
   final NotificationService _notifications;
   final Ref _ref;
@@ -2537,9 +2642,7 @@ List<FoodLogEntry> findPreviousMealEntriesForType(
   );
   final yesterdayKey = dateKey(yesterday);
   final matching = foodLogs
-      .where(
-        (entry) => entry.mealType == mealType && entry.day == yesterdayKey,
-      )
+      .where((entry) => entry.mealType == mealType && entry.day == yesterdayKey)
       .toList();
   if (matching.isEmpty) {
     return const [];

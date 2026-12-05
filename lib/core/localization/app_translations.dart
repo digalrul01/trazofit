@@ -589,7 +589,7 @@ class AppTranslations {
   String get discardSession =>
       isEnglish ? 'Discard session' : 'Descartar sesión';
   String get discardWorkoutBtn =>
-      isEnglish ? 'Discard workout' : 'Descartar entreno';
+      isEnglish ? 'Discard workout' : 'Descartar entrenamiento';
   String get discardWorkoutConfirmTitle =>
       isEnglish ? 'Discard this workout?' : '¿Descartar este entrenamiento?';
   String get discardWorkoutConfirmMsg => isEnglish
@@ -636,7 +636,13 @@ class AppTranslations {
   String get muscleViewBack => isEnglish ? 'Back' : 'Posterior';
   String get muscleLegendPrimary => isEnglish ? 'Primary' : 'Principal';
   String get muscleLegendSecondary => isEnglish ? 'Secondary' : 'Secundario';
+  String get muscleDistributionTitle =>
+      isEnglish ? 'Muscle distribution' : 'Distribución muscular';
+  String get muscleDistributionEmpty => isEnglish
+      ? 'Complete a set to see muscle distribution.'
+      : 'Completa una serie para ver la distribución muscular.';
   String get finishAction => isEnglish ? 'Finish' : 'Finalizar';
+  String get finishWorkoutAction => isEnglish ? 'Finish' : 'Terminar';
   String get finishWorkoutBtn =>
       isEnglish ? 'Finish workout' : 'Finalizar entrenamiento';
 
@@ -811,6 +817,22 @@ class AppTranslations {
       isEnglish ? 'Pre-created as W1, W2...' : 'Pre-creadas como C1, C2...';
   String get activeWorkoutTitle =>
       isEnglish ? 'Active workout' : 'Entrenamiento activo';
+  String get minimizeWorkoutAction =>
+      isEnglish ? 'Minimize workout' : 'Minimizar entrenamiento';
+  String get restSettingsTitle =>
+      isEnglish ? 'Rest settings' : 'Ajustes de descanso';
+  String get restSettingsDescription => isEnglish
+      ? 'Apply this rest time to every exercise in the workout.'
+      : 'Aplica este descanso a todos los ejercicios del entrenamiento.';
+  String get skipRestAction => isEnglish ? 'Skip' : 'Omitir';
+  String get searchExerciseAction =>
+      isEnglish ? 'Search exercise' : 'Buscar ejercicio';
+  String get previousColumnLabel => isEnglish ? 'PREVIOUS' : 'ANTERIOR';
+  String get setColumnLabel => isEnglish ? 'SET' : 'SERIE';
+  String get addExerciseToWorkout =>
+      isEnglish ? 'Add exercise' : 'Añadir ejercicio';
+  String get seriesDeleted => isEnglish ? 'Set deleted' : 'Serie eliminada';
+  String get undoAction => isEnglish ? 'Undo' : 'Deshacer';
   String get setTypeSheetTitle =>
       isEnglish ? 'Set options' : 'Opciones de la serie';
   String get switchToNormalSet =>
