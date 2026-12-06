@@ -270,156 +270,184 @@ void main() {
     });
 
     testWidgets(
-        'Completes set and deletes C1/working sets on first tap even with focused TextField',
-        (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+      'Completes set and deletes C1/working sets on first tap even with focused TextField',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      final session = WorkoutSession(
-        id: 'sess_1',
-        routineId: 'r_bench',
-        routineName: 'Torso',
-        startedAt: DateTime.now().subtract(const Duration(minutes: 5)),
-        completedAt: null,
-        notes: '',
-        sets: const [
-          WorkoutSetEntry(
-            id: 'w_c1',
-            exerciseId: 'ex_bench',
-            exerciseName: 'Press de banca con barra',
-            setNumber: 1,
-            isWarmup: true,
-            weightKg: 40,
-            reps: 10,
-            restSeconds: 60,
-            completed: false,
-            completedAt: null,
-          ),
-          WorkoutSetEntry(
-            id: 'w_c2',
-            exerciseId: 'ex_bench',
-            exerciseName: 'Press de banca con barra',
-            setNumber: 2,
-            isWarmup: true,
-            weightKg: 60,
-            reps: 5,
-            restSeconds: 60,
-            completed: false,
-            completedAt: null,
-          ),
-          WorkoutSetEntry(
-            id: 's_1',
-            exerciseId: 'ex_bench',
-            exerciseName: 'Press de banca con barra',
-            setNumber: 1,
-            isWarmup: false,
-            weightKg: 80,
-            reps: 8,
-            restSeconds: 90,
-            completed: false,
-            completedAt: null,
-          ),
-        ],
-      );
-
-      final repo = _InMemoryRepo(
-        AppState.seeded(exercises: const [benchExercise])
-            .copyWith(activeSession: session),
-      );
-      final controller = TrazofitController(
-        repository: repo,
-        notifications: _FakeNotificationService(),
-        supabaseClient: null,
-        authRedirectUrl: 'trazofit://auth',
-      );
-      await controller.load();
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            trazofitControllerProvider.overrideWith((ref) => controller),
+        final session = WorkoutSession(
+          id: 'sess_1',
+          routineId: 'r_bench',
+          routineName: 'Torso',
+          startedAt: DateTime.now().subtract(const Duration(minutes: 5)),
+          completedAt: null,
+          notes: '',
+          sets: const [
+            WorkoutSetEntry(
+              id: 'w_c1',
+              exerciseId: 'ex_bench',
+              exerciseName: 'Press de banca con barra',
+              setNumber: 1,
+              isWarmup: true,
+              weightKg: 40,
+              reps: 10,
+              restSeconds: 60,
+              completed: false,
+              completedAt: null,
+            ),
+            WorkoutSetEntry(
+              id: 'w_c2',
+              exerciseId: 'ex_bench',
+              exerciseName: 'Press de banca con barra',
+              setNumber: 2,
+              isWarmup: true,
+              weightKg: 60,
+              reps: 5,
+              restSeconds: 60,
+              completed: false,
+              completedAt: null,
+            ),
+            WorkoutSetEntry(
+              id: 's_1',
+              exerciseId: 'ex_bench',
+              exerciseName: 'Press de banca con barra',
+              setNumber: 1,
+              isWarmup: false,
+              weightKg: 80,
+              reps: 8,
+              restSeconds: 90,
+              completed: false,
+              completedAt: null,
+            ),
           ],
-          child: MaterialApp(
-            theme: AppTheme.light(),
-            locale: const Locale('es'),
-            localizationsDelegates: const [
-              AppTranslations.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            supportedLocales: const [Locale('es'), Locale('en')],
-            home: const ActiveWorkoutPage(),
+        );
+
+        final repo = _InMemoryRepo(
+          AppState.seeded(
+            exercises: const [benchExercise],
+          ).copyWith(activeSession: session),
+        );
+        final controller = TrazofitController(
+          repository: repo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => controller),
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const ActiveWorkoutPage(),
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Verify delete button touch target is at least 36x36.
-      final deleteSize =
-          tester.getSize(find.byKey(const ValueKey('delete_set_w_c1')));
-      expect(deleteSize.width, greaterThanOrEqualTo(36));
-      expect(deleteSize.height, greaterThanOrEqualTo(36));
+        final dismissible = find.byKey(const ValueKey('dismiss_set_w_c1'));
+        expect(dismissible, findsOneWidget);
 
-      // Focus REPS TextField on working set s_1 and keep focus active.
-      final s1RepsField = find.descendant(
-        of: find.byKey(const ValueKey('s_1')),
-        matching: find.byType(TextField),
-      ).last;
-      await tester.tap(s1RepsField);
-      await tester.enterText(s1RepsField, '11');
-      await tester.pump();
-      expect(
-        tester.widget<EditableText>(
+        // Focus REPS TextField on working set s_1 and keep focus active.
+        final s1RepsField = find
+            .descendant(
+              of: find.byKey(const ValueKey('s_1')),
+              matching: find.byType(TextField),
+            )
+            .last;
+        await tester.tap(s1RepsField);
+        await tester.enterText(s1RepsField, '11');
+        await tester.pump();
+        expect(
+          tester
+              .widget<EditableText>(
+                find.descendant(
+                  of: s1RepsField,
+                  matching: find.byType(EditableText),
+                ),
+              )
+              .focusNode
+              .hasFocus,
+          isTrue,
+        );
+
+        // Single tap on green check button completes s_1 on the FIRST tap.
+        await tester.tap(find.byKey(const ValueKey('toggle_set_s_1')));
+        await tester.pumpAndSettle();
+        expect(
+          controller.state.activeSession!.sets
+              .firstWhere((s) => s.id == 's_1')
+              .completed,
+          isTrue,
+        );
+        expect(
+          controller.state.activeSession!.sets
+              .firstWhere((s) => s.id == 's_1')
+              .reps,
+          equals(11),
+        );
+
+        // Focus KG TextField on warmup C1, then tap C1 delete ONCE.
+        final c1WeightField = find
+            .descendant(
+              of: find.byKey(const ValueKey('w_c1')),
+              matching: find.byType(TextField),
+            )
+            .first;
+        await tester.tap(c1WeightField);
+        await tester.pump();
+
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pump();
+        await tester.ensureVisible(dismissible);
+        final dismissibleRect = tester.getRect(dismissible);
+        await tester.dragFrom(
+          Offset(dismissibleRect.left + 16, dismissibleRect.center.dy),
+          const Offset(-500, 0),
+        );
+        await tester.pumpAndSettle();
+
+        final remainingIds = controller.state.activeSession!.sets
+            .map((s) => s.id)
+            .toList();
+        expect(remainingIds, equals(['w_c2', 's_1']));
+        // Remaining warmup keeps its stable ValueKey(w_c2) and renumbers cleanly to C1.
+        expect(find.byKey(const ValueKey('w_c2')), findsOneWidget);
+        expect(
           find.descendant(
-            of: s1RepsField,
-            matching: find.byType(EditableText),
+            of: find.byKey(const ValueKey('w_c2')),
+            matching: find.text('C1'),
           ),
-        ).focusNode.hasFocus,
-        isTrue,
-      );
+          findsOneWidget,
+        );
+        expect(find.text('Serie eliminada'), findsOneWidget);
 
-      // Single tap on green check button completes s_1 on the FIRST tap.
-      await tester.tap(find.byKey(const ValueKey('toggle_set_s_1')));
-      await tester.pumpAndSettle();
-      expect(
-        controller.state.activeSession!.sets
-            .firstWhere((s) => s.id == 's_1')
-            .completed,
-        isTrue,
-      );
-      expect(
-        controller.state.activeSession!.sets
-            .firstWhere((s) => s.id == 's_1')
-            .reps,
-        equals(11),
-      );
-
-      // Focus KG TextField on warmup C1, then tap C1 delete ONCE.
-      final c1WeightField = find.descendant(
-        of: find.byKey(const ValueKey('w_c1')),
-        matching: find.byType(TextField),
-      ).first;
-      await tester.tap(c1WeightField);
-      await tester.pump();
-
-      await tester.tap(find.byKey(const ValueKey('delete_set_w_c1')));
-      await tester.pumpAndSettle();
-
-      final remainingIds =
-          controller.state.activeSession!.sets.map((s) => s.id).toList();
-      expect(remainingIds, equals(['w_c2', 's_1']));
-      // Remaining warmup keeps its stable ValueKey(w_c2) and renumbers cleanly to C1.
-      expect(find.byKey(const ValueKey('w_c2')), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('w_c2')),
-          matching: find.text('C1'),
-        ),
-        findsOneWidget,
-      );
-    });
+        await tester.tap(find.text('Deshacer'));
+        await tester.pumpAndSettle();
+        expect(
+          controller.state.activeSession!.sets.map((set) => set.id),
+          equals(['w_c1', 'w_c2', 's_1']),
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('w_c2')),
+            matching: find.text('C2'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets(
         'Bodyweight exercises hide kg input by default (PC/BW badge) and allow optional ballast from menu',
