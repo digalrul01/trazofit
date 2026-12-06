@@ -744,6 +744,11 @@ class TrazofitController extends StateNotifier<AppState> {
     if (routine == null) {
       return null;
     }
+    try {
+      await _notifications.requestWorkoutNotificationPermission();
+    } catch (error) {
+      debugPrint('Could not request workout notification permission: $error');
+    }
     final sets = <WorkoutSetEntry>[];
     final exerciseRepRanges = <String, WorkoutRepRange>{};
     final exerciseLanguage = state.profile?.exerciseLanguage.code ?? 'es';
@@ -2492,8 +2497,14 @@ class RestTimerController extends StateNotifier<RestTimerState> {
     _timer?.cancel();
     _timer = null;
     state = RestTimerState.idle;
+    unawaited(syncActiveWorkoutNotification());
     unawaited(_safeCancelRestNotification());
-    final appState = _ref.read(trazofitControllerProvider);
+    final AppState appState;
+    try {
+      appState = _ref.read(trazofitControllerProvider);
+    } on UnimplementedError {
+      return;
+    }
     if (appState.notificationSettings.restTimerEnabled) {
       final tr = _ref.read(appTranslationsProvider);
       unawaited(
@@ -2541,6 +2552,61 @@ class RestTimerController extends StateNotifier<RestTimerState> {
     }
   }
 
+  Future<void> syncActiveWorkoutNotification() async {
+    final WorkoutSession? session;
+    try {
+      session = _ref.read(trazofitControllerProvider).activeSession;
+    } on UnimplementedError {
+      return;
+    }
+    if (session == null) {
+      try {
+        await _notifications.cancelActiveWorkout();
+      } catch (error) {
+        debugPrint('Could not cancel active workout notification: $error');
+      }
+      return;
+    }
+
+    final lastCompletedIndex = session.sets.lastIndexWhere(
+      (set) => set.completed,
+    );
+    final nextSet =
+        session.sets
+            .skip(lastCompletedIndex + 1)
+            .where((set) => !set.completed)
+            .firstOrNull ??
+        session.sets.where((set) => !set.completed).firstOrNull ??
+        session.sets.lastOrNull;
+    if (nextSet == null) {
+      await _notifications.cancelActiveWorkout();
+      return;
+    }
+
+    final totalExerciseSets = session.sets
+        .where((set) => set.exerciseId == nextSet.exerciseId)
+        .length;
+    final AppTranslations tr;
+    try {
+      tr = _ref.read(appTranslationsProvider);
+    } on UnimplementedError {
+      return;
+    }
+    final weight = nextSet.weightKg > 0
+        ? '${nextSet.weightKg == nextSet.weightKg.roundToDouble() ? nextSet.weightKg.toInt() : nextSet.weightKg.toStringAsFixed(1)} kg'
+        : tr.bodyweightBadge;
+    try {
+      await _notifications.showActiveWorkout(
+        title: nextSet.exerciseName,
+        body:
+            '${tr.workoutSetProgress(nextSet.setNumber, totalExerciseSets)} ($weight x ${nextSet.reps})',
+        targetEndTime: state.running ? state.targetEndTime : null,
+      );
+    } catch (error) {
+      debugPrint('Could not update active workout notification: $error');
+    }
+  }
+
   /// Recomputes remaining seconds from wall-clock elapsed time against
   /// [RestTimerState.targetEndTime], avoiding timer tick drift.
   void syncWithClock() {
@@ -2571,6 +2637,7 @@ class RestTimerController extends StateNotifier<RestTimerState> {
     unawaited(_safeCancelRestNotification());
     if (seconds <= 0) {
       state = RestTimerState.idle;
+      unawaited(syncActiveWorkoutNotification());
       return;
     }
     final targetEnd = _now().add(Duration(seconds: seconds));
@@ -2582,6 +2649,7 @@ class RestTimerController extends StateNotifier<RestTimerState> {
     );
     _startRefreshTicker();
     unawaited(_safeScheduleRestNotification(targetEnd));
+    unawaited(syncActiveWorkoutNotification());
   }
 
   void pause() {
@@ -2604,6 +2672,7 @@ class RestTimerController extends StateNotifier<RestTimerState> {
       running: false,
       pausedRemaining: remaining,
     );
+    unawaited(syncActiveWorkoutNotification());
   }
 
   void resume() {
@@ -2625,6 +2694,7 @@ class RestTimerController extends StateNotifier<RestTimerState> {
     );
     _startRefreshTicker();
     unawaited(_safeScheduleRestNotification(targetEnd));
+    unawaited(syncActiveWorkoutNotification());
   }
 
   void reset() {
@@ -2638,6 +2708,7 @@ class RestTimerController extends StateNotifier<RestTimerState> {
     _timer = null;
     state = RestTimerState.idle;
     unawaited(_safeCancelRestNotification());
+    unawaited(syncActiveWorkoutNotification());
   }
 
   void addSeconds(int delta) {
@@ -2663,6 +2734,7 @@ class RestTimerController extends StateNotifier<RestTimerState> {
         targetEndTime: targetEnd,
       );
       unawaited(_safeScheduleRestNotification(targetEnd));
+      unawaited(syncActiveWorkoutNotification());
     } else {
       state = RestTimerState(
         totalSeconds: nextTotal,
@@ -2670,6 +2742,7 @@ class RestTimerController extends StateNotifier<RestTimerState> {
         running: false,
         pausedRemaining: nextDuration,
       );
+      unawaited(syncActiveWorkoutNotification());
     }
   }
 

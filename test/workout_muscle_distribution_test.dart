@@ -185,4 +185,112 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'active workout discard asks for confirmation with keep-training emphasized',
+    (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const exercise = Exercise(
+        id: 'bench',
+        name: 'Bench Press',
+        nameTranslations: {'es': 'Press banca', 'en': 'Bench Press'},
+        muscleGroup: MuscleGroup.chest,
+        type: ExerciseType.strength,
+        description: '',
+        equipment: 'Barra',
+        instructions: [],
+        commonMistakes: [],
+        mediaLabel: '',
+        imageAsset: 'assets/images/Pepe_press_banca.png',
+      );
+      final startedAt = DateTime.now().subtract(const Duration(minutes: 5));
+      final controller = TrazofitController(
+        repository: _InMemoryRepo(
+          AppState.seeded(exercises: const [exercise]).copyWith(
+            activeSession: WorkoutSession(
+              id: 'active',
+              routineId: 'routine',
+              routineName: 'Push',
+              startedAt: startedAt,
+              completedAt: null,
+              notes: '',
+              sets: [
+                WorkoutSetEntry(
+                  id: 'set_1',
+                  exerciseId: exercise.id,
+                  exerciseName: 'Bench Press',
+                  setNumber: 1,
+                  isWarmup: false,
+                  weightKg: 50,
+                  reps: 10,
+                  restSeconds: 90,
+                  completed: false,
+                  completedAt: null,
+                ),
+              ],
+            ),
+          ),
+        ),
+        notifications: _FakeNotificationService(),
+        supabaseClient: null,
+        authRedirectUrl: 'trazofit://auth',
+      );
+      await controller.load();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            trazofitControllerProvider.overrideWith((ref) => controller),
+            notificationServiceProvider.overrideWithValue(
+              _FakeNotificationService(),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            locale: const Locale('es'),
+            localizationsDelegates: const [
+              AppTranslations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('es'), Locale('en')],
+            home: const ActiveWorkoutPage(),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final discardAction = find.byKey(
+        const ValueKey('discard_workout_action'),
+      );
+      await tester.ensureVisible(discardAction);
+      await tester.tap(discardAction);
+      await _pumpWorkoutAnimations(tester);
+
+      expect(
+        find.widgetWithText(FilledButton, 'Seguir entrenando'),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.widgetWithText(
+            TextButton,
+            'Descartar entrenamiento',
+          ),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Seguir entrenando'),
+      );
+      await _pumpWorkoutAnimations(tester);
+      expect(controller.state.activeSession, isNotNull);
+    },
+  );
 }

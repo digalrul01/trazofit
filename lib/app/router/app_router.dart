@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/models/app_models.dart';
 import '../../core/nutrition/barcode_cache_service.dart';
+import '../../core/notifications/notification_service.dart';
 import '../../features/auth/presentation/pages/auth_page.dart';
 import '../../features/auth/presentation/pages/welcome_page.dart';
 import '../../features/exercises/presentation/pages/exercises_pages.dart';
@@ -21,7 +22,6 @@ import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/recipes/presentation/pages/recipes_pages.dart';
 import '../../features/reports/presentation/pages/monthly_report_page.dart';
 import '../../features/routines/presentation/pages/routines_pages.dart';
-import '../../features/workout_session/presentation/pages/workout_celebration_page.dart';
 import '../../features/workout_session/presentation/pages/workout_pages.dart';
 
 abstract final class AppRoutes {
@@ -38,7 +38,6 @@ abstract final class AppRoutes {
   static const exercises = '/exercises';
   static const newRoutine = '/routines/new';
   static const activeWorkout = '/workout/active';
-  static const workoutCelebration = '/workout/celebration';
   static const foodScanner = '/nutrition/scan';
   static const foodSearch = '/nutrition/search';
   static const foodLog = '/nutrition/log';
@@ -65,7 +64,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   });
   ref.onDispose(refreshNotifier.dispose);
 
-  return GoRouter(
+  final router = GoRouter(
     initialLocation: AppRoutes.home,
     refreshListenable: refreshNotifier,
     redirect: (context, goState) {
@@ -213,13 +212,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
-        path: '${AppRoutes.workoutCelebration}/:sessionId',
-        builder: (context, state) => WorkoutCelebrationPage(
-          sessionId: state.pathParameters['sessionId'] ?? '',
-          fallbackSession: state.extra as WorkoutSession?,
-        ),
-      ),
-      GoRoute(
         path: AppRoutes.foodScanner,
         builder: (context, state) {
           final extra = state.extra;
@@ -287,4 +279,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+  NotificationService.setActiveWorkoutTapHandler(
+    () => router.go(AppRoutes.activeWorkout),
+  );
+  return router;
 });

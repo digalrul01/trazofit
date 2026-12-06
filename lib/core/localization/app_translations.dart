@@ -624,6 +624,21 @@ class AppTranslations {
   String get workoutSummaryCopied => isEnglish
       ? 'Workout summary copied to clipboard.'
       : 'Resumen copiado al portapapeles.';
+  String get workoutSavedNotice => isEnglish
+      ? 'Workout saved to history.'
+      : 'Entrenamiento guardado en el historial.';
+  String get recordsLabel => isEnglish ? 'Records' : 'Récords';
+  String get firstTimeLabel => isEnglish ? 'First time' : 'Primera vez';
+  String get noRecordsLabel =>
+      isEnglish ? 'No records for this workout yet.' : 'Aún no hay récords.';
+  String recordMetricLabel(String type) => switch (type) {
+    'weight' => isEnglish ? 'Weight' : 'Peso',
+    'estimated_1rm' => isEnglish ? 'Estimated 1RM' : '1RM estimado',
+    'volume' => isEnglish ? 'Set volume' : 'Volumen de serie',
+    _ => isEnglish ? 'Record' : 'Récord',
+  };
+  String workoutSetProgress(int current, int total) =>
+      isEnglish ? 'Set $current of $total' : 'Serie $current de $total';
   String shareImageSaved(String path) => isEnglish
       ? 'Card image saved to $path'
       : 'Imagen de la tarjeta guardada en $path';

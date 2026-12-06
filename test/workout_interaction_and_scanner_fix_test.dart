@@ -174,6 +174,9 @@ void main() {
           ProviderScope(
             overrides: [
               trazofitControllerProvider.overrideWith((ref) => controller),
+              notificationServiceProvider.overrideWithValue(
+                _FakeNotificationService(),
+              ),
             ],
             child: MaterialApp(
               theme: AppTheme.light(),
@@ -262,12 +265,14 @@ void main() {
       },
     );
 
-    test('Exercise.isBodyweight detects bodyweight types and equipment strings',
-        () {
-      expect(pullUpExercise.isBodyweight, isTrue);
-      expect(pushUpEquipmentOnlyExercise.isBodyweight, isTrue);
-      expect(benchExercise.isBodyweight, isFalse);
-    });
+    test(
+      'Exercise.isBodyweight detects bodyweight types and equipment strings',
+      () {
+        expect(pullUpExercise.isBodyweight, isTrue);
+        expect(pushUpEquipmentOnlyExercise.isBodyweight, isTrue);
+        expect(benchExercise.isBodyweight, isFalse);
+      },
+    );
 
     testWidgets(
       'Completes set and deletes C1/working sets on first tap even with focused TextField',
@@ -340,6 +345,9 @@ void main() {
           ProviderScope(
             overrides: [
               trazofitControllerProvider.overrideWith((ref) => controller),
+              notificationServiceProvider.overrideWithValue(
+                _FakeNotificationService(),
+              ),
             ],
             child: MaterialApp(
               theme: AppTheme.light(),
@@ -451,311 +459,333 @@ void main() {
     );
 
     testWidgets(
-        'Bodyweight exercises hide kg input by default (PC/BW badge) and allow optional ballast from menu',
-        (tester) async {
-      final session = WorkoutSession(
-        id: 'sess_bw',
-        routineId: 'r_bw',
-        routineName: 'Calistenia',
-        startedAt: DateTime.now().subtract(const Duration(minutes: 2)),
-        completedAt: null,
-        notes: '',
-        sets: const [
-          WorkoutSetEntry(
-            id: 'bw_1',
-            exerciseId: 'ex_pullups',
-            exerciseName: 'Dominadas',
-            setNumber: 1,
-            isWarmup: false,
-            weightKg: 0,
-            reps: 10,
-            restSeconds: 90,
-            completed: false,
-            completedAt: null,
-          ),
-          WorkoutSetEntry(
-            id: 'bw_2',
-            exerciseId: 'ex_pullups',
-            exerciseName: 'Dominadas',
-            setNumber: 2,
-            isWarmup: false,
-            weightKg: 0,
-            reps: 9,
-            restSeconds: 90,
-            completed: false,
-            completedAt: null,
-          ),
-        ],
-      );
-
-      final repo = _InMemoryRepo(
-        AppState.seeded(exercises: const [pullUpExercise])
-            .copyWith(activeSession: session),
-      );
-      final controller = TrazofitController(
-        repository: repo,
-        notifications: _FakeNotificationService(),
-        supabaseClient: null,
-        authRedirectUrl: 'trazofit://auth',
-      );
-      await controller.load();
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            trazofitControllerProvider.overrideWith((ref) => controller),
+      'Bodyweight exercises hide kg input by default (PC/BW badge) and allow optional ballast from menu',
+      (tester) async {
+        final session = WorkoutSession(
+          id: 'sess_bw',
+          routineId: 'r_bw',
+          routineName: 'Calistenia',
+          startedAt: DateTime.now().subtract(const Duration(minutes: 2)),
+          completedAt: null,
+          notes: '',
+          sets: const [
+            WorkoutSetEntry(
+              id: 'bw_1',
+              exerciseId: 'ex_pullups',
+              exerciseName: 'Dominadas',
+              setNumber: 1,
+              isWarmup: false,
+              weightKg: 0,
+              reps: 10,
+              restSeconds: 90,
+              completed: false,
+              completedAt: null,
+            ),
+            WorkoutSetEntry(
+              id: 'bw_2',
+              exerciseId: 'ex_pullups',
+              exerciseName: 'Dominadas',
+              setNumber: 2,
+              isWarmup: false,
+              weightKg: 0,
+              reps: 9,
+              restSeconds: 90,
+              completed: false,
+              completedAt: null,
+            ),
           ],
-          child: MaterialApp(
-            theme: AppTheme.light(),
-            locale: const Locale('es'),
-            localizationsDelegates: const [
-              AppTranslations.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
+        );
+
+        final repo = _InMemoryRepo(
+          AppState.seeded(
+            exercises: const [pullUpExercise],
+          ).copyWith(activeSession: session),
+        );
+        final controller = TrazofitController(
+          repository: repo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => controller),
+              notificationServiceProvider.overrideWithValue(
+                _FakeNotificationService(),
+              ),
             ],
-            supportedLocales: const [Locale('es'), Locale('en')],
-            home: const ActiveWorkoutPage(),
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const ActiveWorkoutPage(),
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Default bodyweight UI: PC badge visible, no kg TextField, 1 TextField (reps) per row.
-      expect(find.byKey(const ValueKey('bodyweight_badge_bw_1')), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('bw_1')),
-          matching: find.byType(TextField),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('bw_1')),
-          matching: find.byType(TextField),
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('PC'), findsAtLeastNWidgets(2));
+        // Default bodyweight UI: PC badge visible, no kg TextField, 1 TextField (reps) per row.
+        expect(
+          find.byKey(const ValueKey('bodyweight_badge_bw_1')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('bw_1')),
+            matching: find.byType(TextField),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('bw_1')),
+            matching: find.byType(TextField),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('PC'), findsAtLeastNWidgets(2));
 
-      // Enable optional added weight ("Añadir lastre (kg)") from ⋮ menu.
-      await tester.tap(find.byIcon(Icons.more_vert));
-      await tester.pumpAndSettle();
-      expect(find.text('Añadir lastre (kg)'), findsOneWidget);
-      await tester.tap(find.text('Añadir lastre (kg)'));
-      await tester.pumpAndSettle();
+        // Enable optional added weight ("Añadir lastre (kg)") from ⋮ menu.
+        await tester.tap(find.byIcon(Icons.more_vert));
+        await tester.pumpAndSettle();
+        expect(find.text('Añadir lastre (kg)'), findsOneWidget);
+        await tester.tap(find.text('Añadir lastre (kg)'));
+        await tester.pumpAndSettle();
 
-      expect(
-        controller.state.activeSession!.weightedExerciseIds,
-        contains('ex_pullups'),
-      );
-      expect(find.text('KG'), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('bw_1')),
-          matching: find.byType(TextField),
-        ),
-        findsNWidgets(2),
-      );
-      expect(find.byKey(const ValueKey('bodyweight_badge_bw_1')), findsNothing);
+        expect(
+          controller.state.activeSession!.weightedExerciseIds,
+          contains('ex_pullups'),
+        );
+        expect(find.text('KG'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('bw_1')),
+            matching: find.byType(TextField),
+          ),
+          findsNWidgets(2),
+        );
+        expect(
+          find.byKey(const ValueKey('bodyweight_badge_bw_1')),
+          findsNothing,
+        );
 
-      // Revert back to bodyweight only.
-      await tester.tap(find.byIcon(Icons.more_vert));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Usar solo peso corporal'));
-      await tester.pumpAndSettle();
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('bw_1')),
-          matching: find.byType(TextField),
-        ),
-        findsOneWidget,
-      );
-      expect(find.byKey(const ValueKey('bodyweight_badge_bw_1')), findsOneWidget);
-    });
+        // Revert back to bodyweight only.
+        await tester.tap(find.byIcon(Icons.more_vert));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Usar solo peso corporal'));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('bw_1')),
+            matching: find.byType(TextField),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('bodyweight_badge_bw_1')),
+          findsOneWidget,
+        );
+      },
+    );
   });
 
   group('FoodScannerPage barcode detection fixes', () {
     test(
-        'createFoodScannerController enables noDuplicates and standard food barcode formats',
-        () {
-      final scanner = createFoodScannerController();
-      addTearDown(scanner.dispose);
-      expect(scanner.detectionSpeed, equals(DetectionSpeed.noDuplicates));
-      expect(
-        scanner.formats,
-        containsAll(const [
-          BarcodeFormat.ean13,
-          BarcodeFormat.ean8,
-          BarcodeFormat.upcA,
-          BarcodeFormat.upcE,
-          BarcodeFormat.code128,
-        ]),
-      );
-    });
+      'createFoodScannerController enables noDuplicates and standard food barcode formats',
+      () {
+        final scanner = createFoodScannerController();
+        addTearDown(scanner.dispose);
+        expect(scanner.detectionSpeed, equals(DetectionSpeed.noDuplicates));
+        expect(
+          scanner.formats,
+          containsAll(const [
+            BarcodeFormat.ean13,
+            BarcodeFormat.ean8,
+            BarcodeFormat.upcA,
+            BarcodeFormat.upcE,
+            BarcodeFormat.code128,
+          ]),
+        );
+      },
+    );
 
     testWidgets(
-        'FoodScannerPage resets handling state after not-found/duplicate scans and navigates/pops reliably',
-        (tester) async {
-      const cachedProduct = FoodProduct(
-        id: 'off_8412345678901',
-        barcode: '8412345678901',
-        name: 'Yogur Proteico',
-        brand: 'TrazoDairy',
-        imageUrl: '',
-        caloriesPer100g: 62,
-        proteinPer100g: 10.2,
-        carbsPer100g: 3.8,
-        fatPer100g: 0.2,
-        servingQuantityG: 125,
-        servingLabel: '1 envase',
-      );
-      final remoteCache = _FakeRemoteBarcodeCache(
-        entries: const {
-          '8412345678901': BarcodeCacheEntry(
+      'FoodScannerPage resets handling state after not-found/duplicate scans and navigates/pops reliably',
+      (tester) async {
+        const cachedProduct = FoodProduct(
+          id: 'off_8412345678901',
+          barcode: '8412345678901',
+          name: 'Yogur Proteico',
+          brand: 'TrazoDairy',
+          imageUrl: '',
+          caloriesPer100g: 62,
+          proteinPer100g: 10.2,
+          carbsPer100g: 3.8,
+          fatPer100g: 0.2,
+          servingQuantityG: 125,
+          servingLabel: '1 envase',
+        );
+        final remoteCache = _FakeRemoteBarcodeCache(
+          entries: const {
+            '8412345678901': BarcodeCacheEntry(
+              product: cachedProduct,
+              source: 'openfoodfacts',
+            ),
+          },
+        );
+        final lookupCompleter = Completer<BarcodeCacheEntry?>();
+        var useDelayedRemote = false;
+
+        final offService = OpenFoodFactsService(
+          client: MockClient((request) async {
+            return http.Response(jsonEncode({'status': 0}), 200);
+          }),
+        );
+        final cacheService = BarcodeCacheService(
+          openFoodFacts: offService,
+          remoteCache: _DelayedRemoteAdapter(
+            inner: remoteCache,
+            pendingLookup: () =>
+                useDelayedRemote ? lookupCompleter.future : null,
+          ),
+        );
+
+        final repo = _InMemoryRepo(AppState.seeded());
+        final appController = TrazofitController(
+          repository: repo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await appController.load();
+
+        Future<void> Function(BarcodeCapture)? triggerDetect;
+        BarcodeLookupResult? navigatedExtra;
+
+        final router = GoRouter(
+          initialLocation: '/scan',
+          routes: [
+            GoRoute(
+              path: '/scan',
+              builder: (_, _) => FoodScannerPage(
+                scannerBuilder: (context, controller, onDetect) {
+                  triggerDetect = onDetect;
+                  return const SizedBox.expand(
+                    child: ColoredBox(color: Colors.black),
+                  );
+                },
+              ),
+            ),
+            GoRoute(
+              path: AppRoutes.foodLog,
+              builder: (context, state) {
+                navigatedExtra = state.extra as BarcodeLookupResult?;
+                return Scaffold(
+                  body: Center(
+                    child: TextButton(
+                      onPressed: () => context.pop(),
+                      child: const Text('BACK_FROM_FOOD_LOG'),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => appController),
+              notificationServiceProvider.overrideWithValue(
+                _FakeNotificationService(),
+              ),
+              barcodeCacheServiceProvider.overrideWithValue(cacheService),
+            ],
+            child: MaterialApp.router(
+              routerConfig: router,
+              theme: AppTheme.light(),
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1) Empty rawValue is ignored cleanly.
+        await triggerDetect!(
+          const BarcodeCapture(barcodes: [Barcode(rawValue: '   ')]),
+        );
+        await tester.pump();
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+        expect(remoteCache.lookupCount, equals(0));
+
+        // 2) Unknown barcode recovers cleanly so user can scan again without deadlock.
+        await triggerDetect!(
+          const BarcodeCapture(barcodes: [Barcode(rawValue: '9999999999999')]),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('No hemos encontrado 9999999999999'),
+          findsAtLeastNWidgets(1),
+        );
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+
+        // 3) Duplicate concurrent detection while lookup is in progress does not double-query.
+        useDelayedRemote = true;
+        final inFlight = triggerDetect!(
+          const BarcodeCapture(barcodes: [Barcode(rawValue: '8412345678901')]),
+        );
+        await tester.pump();
+        expect(find.byType(LinearProgressIndicator), findsOneWidget);
+        await triggerDetect!(
+          const BarcodeCapture(barcodes: [Barcode(rawValue: '8412345678901')]),
+        );
+        expect(
+          remoteCache.lookupCount,
+          equals(2),
+        ); // 1 from not-found + 1 in-flight (duplicate ignored)
+        lookupCompleter.complete(
+          const BarcodeCacheEntry(
             product: cachedProduct,
             source: 'openfoodfacts',
           ),
-        },
-      );
-      final lookupCompleter = Completer<BarcodeCacheEntry?>();
-      var useDelayedRemote = false;
+        );
+        await tester.pumpAndSettle();
 
-      final offService = OpenFoodFactsService(
-        client: MockClient((request) async {
-          return http.Response(jsonEncode({'status': 0}), 200);
-        }),
-      );
-      final cacheService = BarcodeCacheService(
-        openFoodFacts: offService,
-        remoteCache: _DelayedRemoteAdapter(
-          inner: remoteCache,
-          pendingLookup: () => useDelayedRemote ? lookupCompleter.future : null,
-        ),
-      );
+        // Navigated cleanly to FoodLogPage with resolved product.
+        expect(navigatedExtra?.product.barcode, equals('8412345678901'));
+        expect(find.text('BACK_FROM_FOOD_LOG'), findsOneWidget);
 
-      final repo = _InMemoryRepo(AppState.seeded());
-      final appController = TrazofitController(
-        repository: repo,
-        notifications: _FakeNotificationService(),
-        supabaseClient: null,
-        authRedirectUrl: 'trazofit://auth',
-      );
-      await appController.load();
-
-      Future<void> Function(BarcodeCapture)? triggerDetect;
-      BarcodeLookupResult? navigatedExtra;
-
-      final router = GoRouter(
-        initialLocation: '/scan',
-        routes: [
-          GoRoute(
-            path: '/scan',
-            builder: (_, _) => FoodScannerPage(
-              scannerBuilder: (context, controller, onDetect) {
-                triggerDetect = onDetect;
-                return const SizedBox.expand(child: ColoredBox(color: Colors.black));
-              },
-            ),
-          ),
-          GoRoute(
-            path: AppRoutes.foodLog,
-            builder: (context, state) {
-              navigatedExtra = state.extra as BarcodeLookupResult?;
-              return Scaffold(
-                body: Center(
-                  child: TextButton(
-                    onPressed: () => context.pop(),
-                    child: const Text('BACK_FROM_FOOD_LOG'),
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
-      );
-      addTearDown(router.dispose);
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            trazofitControllerProvider.overrideWith((ref) => appController),
-            barcodeCacheServiceProvider.overrideWithValue(cacheService),
-          ],
-          child: MaterialApp.router(
-            routerConfig: router,
-            theme: AppTheme.light(),
-            locale: const Locale('es'),
-            localizationsDelegates: const [
-              AppTranslations.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            supportedLocales: const [Locale('es'), Locale('en')],
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // 1) Empty rawValue is ignored cleanly.
-      await triggerDetect!(
-        const BarcodeCapture(barcodes: [Barcode(rawValue: '   ')]),
-      );
-      await tester.pump();
-      expect(find.byType(LinearProgressIndicator), findsNothing);
-      expect(remoteCache.lookupCount, equals(0));
-
-      // 2) Unknown barcode recovers cleanly so user can scan again without deadlock.
-      await triggerDetect!(
-        const BarcodeCapture(barcodes: [Barcode(rawValue: '9999999999999')]),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.textContaining('No hemos encontrado 9999999999999'),
-        findsAtLeastNWidgets(1),
-      );
-      expect(find.byType(LinearProgressIndicator), findsNothing);
-
-      // 3) Duplicate concurrent detection while lookup is in progress does not double-query.
-      useDelayedRemote = true;
-      final inFlight = triggerDetect!(
-        const BarcodeCapture(barcodes: [Barcode(rawValue: '8412345678901')]),
-      );
-      await tester.pump();
-      expect(find.byType(LinearProgressIndicator), findsOneWidget);
-      await triggerDetect!(
-        const BarcodeCapture(barcodes: [Barcode(rawValue: '8412345678901')]),
-      );
-      expect(remoteCache.lookupCount, equals(2)); // 1 from not-found + 1 in-flight (duplicate ignored)
-      lookupCompleter.complete(
-        const BarcodeCacheEntry(
-          product: cachedProduct,
-          source: 'openfoodfacts',
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // Navigated cleanly to FoodLogPage with resolved product.
-      expect(navigatedExtra?.product.barcode, equals('8412345678901'));
-      expect(find.text('BACK_FROM_FOOD_LOG'), findsOneWidget);
-
-      // Returning back completes the pushed future and resets scanner state cleanly.
-      await tester.tap(find.text('BACK_FROM_FOOD_LOG'));
-      await inFlight;
-      await tester.pumpAndSettle();
-      expect(find.byType(FoodScannerPage), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsNothing);
-    });
+        // Returning back completes the pushed future and resets scanner state cleanly.
+        await tester.tap(find.text('BACK_FROM_FOOD_LOG'));
+        await inFlight;
+        await tester.pumpAndSettle();
+        expect(find.byType(FoodScannerPage), findsOneWidget);
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+      },
+    );
   });
 }
 
 class _DelayedRemoteAdapter implements RemoteBarcodeCache {
-  _DelayedRemoteAdapter({
-    required this.inner,
-    required this.pendingLookup,
-  });
+  _DelayedRemoteAdapter({required this.inner, required this.pendingLookup});
 
   final _FakeRemoteBarcodeCache inner;
   final Future<BarcodeCacheEntry?>? Function() pendingLookup;

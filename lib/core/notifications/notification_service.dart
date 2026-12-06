@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -10,6 +12,17 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
 
   bool _initialized = false;
+  String? _activeWorkoutSignature;
+  static bool _pendingWorkoutTap = false;
+  static void Function()? _activeWorkoutTapHandler;
+
+  static void setActiveWorkoutTapHandler(void Function()? handler) {
+    _activeWorkoutTapHandler = handler;
+    if (_pendingWorkoutTap && handler != null) {
+      _pendingWorkoutTap = false;
+      handler();
+    }
+  }
 
   Future<void> initialize() async {
     if (_initialized || kIsWeb) {
@@ -32,15 +45,84 @@ class NotificationService {
       windows: windows,
     );
 
-    await _plugin.initialize(settings: settings);
-    await _plugin
-        .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
-        ?.requestNotificationsPermission();
+    await _plugin.initialize(
+      settings: settings,
+      onDidReceiveNotificationResponse: _handleNotificationResponse,
+    );
+    final launchDetails = await _plugin.getNotificationAppLaunchDetails();
+    if (launchDetails?.didNotificationLaunchApp == true &&
+        launchDetails?.notificationResponse?.payload == 'active_workout') {
+      _handleNotificationResponse(launchDetails!.notificationResponse!);
+    }
     _initialized = true;
   }
 
   static const int workoutRestNotificationId = 9001;
+  static const int activeWorkoutNotificationId = 9002;
+
+  void _handleNotificationResponse(NotificationResponse response) {
+    if (response.payload != 'active_workout') return;
+    final handler = _activeWorkoutTapHandler;
+    if (handler == null) {
+      _pendingWorkoutTap = true;
+      return;
+    }
+    handler();
+  }
+
+  Future<void> requestWorkoutNotificationPermission() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    await initialize();
+    final preferences = await SharedPreferences.getInstance();
+    const requestKey = 'workout_notification_permission_requested';
+    if (preferences.getBool(requestKey) ?? false) return;
+    final status = await Permission.notification.status;
+    if (!status.isGranted) {
+      await Permission.notification.request();
+    }
+    await preferences.setBool(requestKey, true);
+  }
+
+  Future<void> showActiveWorkout({
+    required String title,
+    required String body,
+    DateTime? targetEndTime,
+  }) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    final signature = '$title\u0000$body\u0000${targetEndTime?.millisecondsSinceEpoch}';
+    if (signature == _activeWorkoutSignature) return;
+    await initialize();
+    await _plugin.show(
+      id: activeWorkoutNotificationId,
+      title: title,
+      body: body,
+      payload: 'active_workout',
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          'workout_active',
+          'Entrenamiento activo',
+          channelDescription: 'Estado del entrenamiento en curso',
+          importance: Importance.low,
+          priority: Priority.low,
+          ongoing: true,
+          autoCancel: false,
+          onlyAlertOnce: true,
+          usesChronometer: targetEndTime != null,
+          chronometerCountDown: targetEndTime != null,
+          showWhen: targetEndTime != null,
+          when: targetEndTime?.millisecondsSinceEpoch,
+        ),
+      ),
+    );
+    _activeWorkoutSignature = signature;
+  }
+
+  Future<void> cancelActiveWorkout() async {
+    if (kIsWeb) return;
+    await initialize();
+    await _plugin.cancel(id: activeWorkoutNotificationId);
+    _activeWorkoutSignature = null;
+  }
 
   NotificationDetails _workoutRestDetails() {
     return const NotificationDetails(

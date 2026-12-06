@@ -10,7 +10,6 @@ import 'package:trazofit/core/localization/app_translations.dart';
 import 'package:trazofit/core/models/app_models.dart';
 import 'package:trazofit/features/history/presentation/pages/history_page.dart';
 import 'package:trazofit/features/home/presentation/controllers/app_controller.dart';
-import 'package:trazofit/features/workout_session/presentation/pages/workout_celebration_page.dart';
 import 'package:trazofit/features/workout_session/presentation/pages/workout_pages.dart';
 
 class FakeWorkoutSummaryController extends StateNotifier<AppState>
@@ -230,13 +229,6 @@ void main() {
               ),
             ),
             GoRoute(
-              path: '${AppRoutes.workoutCelebration}/:sessionId',
-              builder: (context, state) => WorkoutCelebrationPage(
-                sessionId: state.pathParameters['sessionId'] ?? '',
-                fallbackSession: state.extra as WorkoutSession?,
-              ),
-            ),
-            GoRoute(
               path: AppRoutes.home,
               builder: (context, state) =>
                   const Scaffold(body: Center(child: Text('Home Destination'))),
@@ -277,9 +269,12 @@ void main() {
         expect(find.text('2 series'), findsOneWidget);
         expect(find.text('1 ej.'), findsOneWidget);
         expect(find.text('Series'), findsOneWidget);
-        expect(find.text('Descartar entreno'), findsOneWidget);
+        expect(find.text('Descartar entrenamiento'), findsOneWidget);
         expect(find.text('Press banca'), findsOneWidget);
         expect(find.text('2×8 (70 kg)'), findsOneWidget);
+        expect(find.text('Récords'), findsOneWidget);
+        expect(find.text('Primera vez'), findsOneWidget);
+        expect(find.text('Mapa muscular'), findsOneWidget);
 
         final saveButton = find.text('Guardar y finalizar');
         expect(saveButton, findsOneWidget);
@@ -288,11 +283,11 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(fakeController.finishCalled, isTrue);
-        expect(find.text('¡Bien hecho!'), findsOneWidget);
-
-        await tester.tap(find.text('Listo'));
-        await tester.pumpAndSettle();
-        expect(find.text('Home Destination'), findsOneWidget);
+        expect(find.text('History Destination'), findsOneWidget);
+        expect(
+          find.text('Entrenamiento guardado en el historial.'),
+          findsOneWidget,
+        );
       },
     );
   });

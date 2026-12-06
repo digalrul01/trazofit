@@ -1,26 +1,28 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/formatting/app_number_format.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
+import '../../../../core/workout/muscle_heatmap_logic.dart';
 import '../../../../core/widgets/muscle_map_widget.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/exercise_media_image.dart';
-import '../../../exercises/presentation/pages/exercises_pages.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
-import '../../domain/exercise_progression.dart';
 import '../../domain/workout_celebration_logic.dart';
 
 class StartWorkoutPage extends ConsumerStatefulWidget {
@@ -63,6 +65,11 @@ class ActiveWorkoutPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen<AppState>(trazofitControllerProvider, (_, _) {
+      unawaited(
+        ref.read(restTimerProvider.notifier).syncActiveWorkoutNotification(),
+      );
+    });
     final state = ref.watch(trazofitControllerProvider);
     final controller = ref.read(trazofitControllerProvider.notifier);
     final session = state.activeSession;
@@ -75,12 +82,21 @@ class ActiveWorkoutPage extends ConsumerWidget {
           title: 'No hay entrenamiento activo',
           message: 'Inicia una rutina para registrar tus series.',
           action: FilledButton(
-            onPressed: () => context.go(AppRoutes.routines),
+            onPressed: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go(AppRoutes.routines);
+              }
+            },
             child: const Text('Ir a rutinas'),
           ),
         ),
       );
     }
+    unawaited(
+      ref.read(restTimerProvider.notifier).syncActiveWorkoutNotification(),
+    );
 
     final exerciseIds = <String>[];
     for (final set in session.sets) {
@@ -1770,14 +1786,15 @@ class _SetRowState extends ConsumerState<_SetRow> {
                     key: ValueKey('bodyweight_badge_${set.id}'),
                     width: 44,
                     height: 44,
-                    alignment: Alignment.center,
-                    child: Text(
-                      context.tr.bodyweightBadge,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13,
-                        color: theme.colorScheme.onSurface,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                    child: Center(
+                      child: Text(
+                        context.tr.bodyweightBadge,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                          color: theme.colorScheme.onSurface,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ),
                   )
@@ -2233,6 +2250,88 @@ String formatExerciseBestSet(
   return '${item.completedSets}×$reps ($weightStr kg)';
 }
 
+class _WorkoutSummaryRecord {
+  const _WorkoutSummaryRecord({
+    required this.exerciseName,
+    required this.metric,
+    required this.value,
+  });
+
+  final String exerciseName;
+  final String metric;
+  final String value;
+}
+
+List<_WorkoutSummaryRecord> _buildWorkoutSummaryRecords({
+  required WorkoutSession session,
+  required List<WorkoutSession> sessions,
+  required List<PersonalRecord> records,
+  required AppTranslations tr,
+}) {
+  final targetTime = session.completedAt ?? session.startedAt;
+  final previousSessions = sessions.where((other) {
+    if (other.id == session.id) return false;
+    final otherTime = other.completedAt ?? other.startedAt;
+    return otherTime.isBefore(targetTime) ||
+        (otherTime.isAtSameMomentAs(targetTime) &&
+            other.startedAt.isBefore(session.startedAt));
+  });
+  final workingSets = session.sets
+      .where((set) => set.completed && !set.isWarmup && set.reps > 0)
+      .toList();
+  final groupedSets = <String, List<WorkoutSetEntry>>{};
+  for (final set in workingSets) {
+    final key = set.exerciseId.isNotEmpty ? set.exerciseId : set.exerciseName;
+    groupedSets.putIfAbsent(key, () => []).add(set);
+  }
+
+  final rows = <_WorkoutSummaryRecord>[];
+  for (final entry in groupedSets.entries) {
+    final exerciseName = entry.value.first.exerciseName;
+    final hasPreviousHistory = previousSessions.any(
+      (previous) => previous.sets.any(
+        (set) =>
+            set.completed &&
+            !set.isWarmup &&
+            set.reps > 0 &&
+            (set.exerciseId.isNotEmpty ? set.exerciseId : set.exerciseName) ==
+                entry.key,
+      ),
+    );
+    if (!hasPreviousHistory) {
+      final bestSet = entry.value.reduce((best, current) {
+        return current.volume > best.volume ? current : best;
+      });
+      rows.add(
+        _WorkoutSummaryRecord(
+          exerciseName: exerciseName,
+          metric: tr.firstTimeLabel,
+          value: bestSet.weightKg > 0
+              ? '${formatCompactLocaleNumber(bestSet.weightKg, decimals: 1, isEnglish: tr.isEnglish)} kg × ${bestSet.reps}'
+              : tr.repRangeChipLabel('${bestSet.reps}'),
+        ),
+      );
+      continue;
+    }
+
+    for (final record in records.where((item) {
+      return (item.exerciseId.isNotEmpty
+              ? item.exerciseId
+              : item.exerciseName) ==
+          entry.key;
+    })) {
+      rows.add(
+        _WorkoutSummaryRecord(
+          exerciseName: exerciseName,
+          metric: tr.recordMetricLabel(record.type),
+          value: record.value,
+        ),
+      );
+    }
+  }
+  return rows;
+}
+
 class WorkoutSummaryPage extends ConsumerStatefulWidget {
   const WorkoutSummaryPage({super.key, required this.sessionId});
 
@@ -2243,12 +2342,14 @@ class WorkoutSummaryPage extends ConsumerStatefulWidget {
 }
 
 class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
+  final GlobalKey _shareCardKey = GlobalKey();
   final _picker = ImagePicker();
   late final TextEditingController _titleController;
   late final TextEditingController _commentController;
   late final DateTime _frozenEndAt;
   String _photoPath = '';
   bool _isSaving = false;
+  bool _isSharing = false;
 
   bool get _isPendingSave => widget.sessionId == 'active';
 
@@ -2306,6 +2407,20 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
     final sessionPrs = _isPendingSave
         ? calculateSessionPersonalRecords(session, state.completedSessions)
         : sessionPersonalRecordsFor(session, state.completedSessions);
+    final muscleDistribution = _workoutMuscleDistribution(session, controller);
+    final summaryRecords = _buildWorkoutSummaryRecords(
+      session: session,
+      sessions: state.completedSessions,
+      records: sessionPrs,
+      tr: tr,
+    );
+    final streakSessions = _isPendingSave
+        ? [
+            ...state.completedSessions,
+            session.copyWith(completedAt: _frozenEndAt),
+          ]
+        : state.completedSessions;
+    final streakWeeks = calculateWeeklyWorkoutStreak(streakSessions);
     final cardBorder = isDark
         ? AppColors.darkBorder
         : AppColors.ink.withValues(alpha: 0.14);
@@ -2324,193 +2439,305 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
             AppSpacing.xl,
           ),
           children: [
-            // 1. Cabecera celebratoria limpia
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: AppDecorations.primaryCard(context),
+            RepaintBoundary(
+              key: _shareCardKey,
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: AppDecorations.limePill(
-                          context,
-                          radius: 999,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
+                  // Compact summary content is also the single share image.
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: AppDecorations.primaryCard(context),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
                           children: [
-                            Icon(
-                              Icons.emoji_events_rounded,
-                              size: 15,
-                              color: onLimeColor,
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: AppDecorations.limePill(
+                                context,
+                                radius: 999,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.emoji_events_rounded,
+                                    size: 15,
+                                    color: onLimeColor,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    tr.workoutCompletedBadge,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: onLimeColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                            const SizedBox(width: 6),
-                            Text(
-                              tr.workoutCompletedBadge,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: onLimeColor,
+                            const Spacer(),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: AppDecorations.subtleBox(
+                                context,
+                                radius: 999,
+                              ),
+                              child: Text(
+                                '${sessionPrs.length} PR',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w900,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                  color: theme.colorScheme.onSurface,
+                                ),
                               ),
                             ),
                           ],
                         ),
-                      ),
-                      const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: AppDecorations.subtleBox(
-                          context,
-                          radius: 999,
-                        ),
-                        child: Text(
-                          '${sessionPrs.length} PR',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w900,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                            color: theme.colorScheme.onSurface,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  if (_isPendingSave)
-                    TextField(
-                      controller: _titleController,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.4,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: tr.workoutTitleFieldLabel,
-                        suffixIcon: const Icon(Icons.edit_outlined, size: 18),
-                      ),
-                    )
-                  else
-                    Text(
-                      session.routineName,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.4,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 14,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.calendar_today_rounded,
-                            size: 14,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            dateText,
+                        const SizedBox(height: 12),
+                        if (_isPendingSave)
+                          TextField(
+                            controller: _titleController,
                             style: GoogleFonts.plusJakartaSans(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                              color: theme.colorScheme.onSurfaceVariant,
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.4,
+                              color: theme.colorScheme.onSurface,
                             ),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.timer_outlined,
-                            size: 15,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 5),
+                            decoration: InputDecoration(
+                              labelText: tr.workoutTitleFieldLabel,
+                              suffixIcon: const Icon(
+                                Icons.edit_outlined,
+                                size: 18,
+                              ),
+                            ),
+                          )
+                        else
                           Text(
-                            formatSummaryDuration(elapsed),
+                            session.routineName,
                             style: GoogleFonts.plusJakartaSans(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.4,
                               color: theme.colorScheme.onSurface,
                             ),
                           ),
-                        ],
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 14,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.calendar_today_rounded,
+                                  size: 14,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  dateText,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.timer_outlined,
+                                  size: 15,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  formatSummaryDuration(elapsed),
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                    color: theme.colorScheme.onSurface,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _SummaryKeyMetricCard(
+                          label: tr.totalVolumeLabel,
+                          value: formatSummaryVolume(
+                            metrics.totalVolumeKg,
+                            isEnglish: tr.isEnglish,
+                          ),
+                          icon: Icon(
+                            Icons.fitness_center_rounded,
+                            size: 16,
+                            color: AppDecorations.accentInk(context),
+                          ),
+                          isDark: isDark,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _SummaryKeyMetricCard(
+                          label: tr.completedSetsLabel,
+                          value: '${metrics.completedSetsCount} ${tr.setsUnit}',
+                          icon: Icon(
+                            Icons.check_circle_outline_rounded,
+                            size: 16,
+                            color: AppDecorations.tokens(context).fat,
+                          ),
+                          isDark: isDark,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _SummaryKeyMetricCard(
+                          label: tr.exercisesCountLabel,
+                          value: '${metrics.exercisesCount} ${tr.exUnit}',
+                          icon: const Icon(
+                            Icons.view_list_rounded,
+                            size: 16,
+                            color: AppColors.water,
+                          ),
+                          isDark: isDark,
+                        ),
                       ),
                     ],
                   ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    '${tr.weeklyStreakTitle}: $streakWeeks ${tr.consecutiveWeeksLabel(streakWeeks)}',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: AppDecorations.primaryCard(context),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr.muscleMapTitle,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        MuscleMapWidget(
+                          heatmapLevels: muscleDistribution.regionLevels,
+                          height: 118,
+                          showLegend: false,
+                          showViewLabels: true,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: AppDecorations.primaryCard(context),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr.recordsLabel,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        if (summaryRecords.isEmpty)
+                          Text(
+                            tr.noRecordsLabel,
+                            style: TextStyle(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          )
+                        else
+                          ...summaryRecords.asMap().entries.map((entry) {
+                            final index = entry.key;
+                            final record = entry.value;
+                            return Column(
+                              children: [
+                                if (index > 0)
+                                  Divider(color: cardBorder, height: 14),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      flex: 5,
+                                      child: Text(
+                                        record.exerciseName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      flex: 4,
+                                      child: Text(
+                                        record.metric,
+                                        textAlign: TextAlign.center,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    Expanded(
+                                      flex: 4,
+                                      child: Text(
+                                        record.value,
+                                        textAlign: TextAlign.end,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            );
+                          }),
+                      ],
+                    ),
+                  ),
                 ],
               ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-
-            // 2. Bloque de métricas clave (3 tarjetas compactas en Row)
-            Row(
-              children: [
-                Expanded(
-                  child: _SummaryKeyMetricCard(
-                    label: tr.totalVolumeLabel,
-                    value: formatSummaryVolume(
-                      metrics.totalVolumeKg,
-                      isEnglish: tr.isEnglish,
-                    ),
-                    icon: Icon(
-                      Icons.fitness_center_rounded,
-                      size: 16,
-                      color: AppDecorations.accentInk(context),
-                    ),
-                    isDark: isDark,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _SummaryKeyMetricCard(
-                    label: tr.completedSetsLabel,
-                    value: '${metrics.completedSetsCount} ${tr.setsUnit}',
-                    icon: Icon(
-                      Icons.check_circle_outline_rounded,
-                      size: 16,
-                      color: AppDecorations.tokens(context).fat,
-                    ),
-                    isDark: isDark,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _SummaryKeyMetricCard(
-                    label: tr.exercisesCountLabel,
-                    value: '${metrics.exercisesCount} ${tr.exUnit}',
-                    icon: const Icon(
-                      Icons.view_list_rounded,
-                      size: 16,
-                      color: AppColors.water,
-                    ),
-                    isDark: isDark,
-                  ),
-                ),
-              ],
             ),
             const SizedBox(height: AppSpacing.lg),
 
@@ -2695,6 +2922,41 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _isSharing
+                          ? null
+                          : () => _shareSummaryImage(session.routineName),
+                      icon: _isSharing
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.image_outlined, size: 18),
+                      label: Text(tr.shareImageBtn),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _copySummaryText(
+                        session: session,
+                        elapsed: elapsed,
+                        metrics: metrics,
+                        records: summaryRecords,
+                        streakWeeks: streakWeeks,
+                        tr: tr,
+                      ),
+                      icon: const Icon(Icons.copy_rounded, size: 18),
+                      label: Text(tr.copyTextBtn),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
@@ -2722,11 +2984,8 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                     icon: const Icon(Icons.delete_outline_rounded, size: 18),
                     label: Text(tr.discardWorkoutBtn),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Theme.of(context).colorScheme.primary,
-                      side: BorderSide(
-                        color: Theme.of(context).colorScheme.primary,
-                        width: 1.5,
-                      ),
+                      foregroundColor: AppColors.error,
+                      side: BorderSide(color: AppColors.error, width: 1.5),
                     ),
                   ),
                 ),
@@ -2792,6 +3051,74 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
     setState(() => _photoPath = target.path);
   }
 
+  Future<void> _shareSummaryImage(String sessionTitle) async {
+    if (_isSharing) return;
+    setState(() => _isSharing = true);
+    final tr = context.tr;
+    try {
+      final boundary =
+          _shareCardKey.currentContext?.findRenderObject()
+              as RenderRepaintBoundary?;
+      if (boundary == null) {
+        throw StateError('Workout summary image is not rendered.');
+      }
+      final image = await boundary.toImage(pixelRatio: 2.5);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      if (data == null) {
+        throw StateError('Failed to encode workout summary image.');
+      }
+      final directory = await getTemporaryDirectory();
+      final file = File(
+        '${directory.path}/trazofit_workout_${widget.sessionId}_summary.png',
+      );
+      await file.writeAsBytes(data.buffer.asUint8List());
+      await Share.shareXFiles([
+        XFile(file.path),
+      ], text: '$sessionTitle — TRAZOFIT');
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('${tr.shareImageError} ($error)')));
+    } finally {
+      if (mounted) setState(() => _isSharing = false);
+    }
+  }
+
+  Future<void> _copySummaryText({
+    required WorkoutSession session,
+    required Duration elapsed,
+    required WorkoutSummaryMetrics metrics,
+    required List<_WorkoutSummaryRecord> records,
+    required int streakWeeks,
+    required AppTranslations tr,
+  }) async {
+    final text = StringBuffer()
+      ..writeln('${session.routineName} — TRAZOFIT')
+      ..writeln(
+        '${formatSummaryDuration(elapsed)} · ${formatSummaryVolume(metrics.totalVolumeKg, isEnglish: tr.isEnglish)} · ${metrics.completedSetsCount} ${tr.setsUnit}',
+      )
+      ..writeln(
+        '${tr.weeklyStreakTitle}: $streakWeeks ${tr.consecutiveWeeksLabel(streakWeeks)}',
+      )
+      ..writeln('${tr.recordsLabel}:');
+    if (records.isEmpty) {
+      text.writeln(tr.noRecordsLabel);
+    } else {
+      for (final record in records) {
+        text.writeln(
+          '• ${record.exerciseName} — ${record.metric} — ${record.value}',
+        );
+      }
+    }
+    await Clipboard.setData(ClipboardData(text: text.toString().trim()));
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(tr.workoutSummaryCopied)));
+  }
+
   Future<void> _saveSummary(WorkoutSession session) async {
     setState(() => _isSaving = true);
     try {
@@ -2806,13 +3133,11 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
         ref.read(restTimerProvider.notifier).skip();
         if (mounted) {
           if (savedSession != null) {
-            context.go(
-              '${AppRoutes.workoutCelebration}/${savedSession.id}',
-              extra: savedSession,
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(context.tr.workoutSavedNotice)),
             );
-          } else {
-            context.go(AppRoutes.history);
           }
+          context.go(AppRoutes.history);
         }
       } else {
         await controller.updateCompletedWorkoutDetails(
@@ -2972,54 +3297,6 @@ class _RepStepperBox extends StatelessWidget {
       ),
     );
   }
-}
-
-class _ProgressionHintChip extends StatelessWidget {
-  const _ProgressionHintChip({required this.suggestion});
-
-  final ExerciseProgressionSuggestion suggestion;
-
-  @override
-  Widget build(BuildContext context) {
-    final tr = context.tr;
-    final label = switch (suggestion.kind) {
-      ProgressionSuggestionKind.increaseWeight =>
-        tr.progressionSuggestionWeight(
-          _formatKgLabel(suggestion.weightIncrementKg, isEnglish: tr.isEnglish),
-        ),
-      ProgressionSuggestionKind.increaseReps => tr.progressionSuggestionReps(
-        suggestion.repIncrement,
-      ),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: AppDecorations.iconTile(context, radius: 8),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.trending_up_rounded,
-            size: 13,
-            color: AppDecorations.accentGreenInk(context),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w900,
-              color: AppDecorations.accentGreenInk(context),
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-String _formatKgLabel(double value, {bool isEnglish = false}) {
-  return formatCompactLocaleNumber(value, decimals: 1, isEnglish: isEnglish);
 }
 
 String _formatRest(int seconds) {
