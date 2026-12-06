@@ -130,7 +130,7 @@ void main() {
           isWarmup: false,
           weightKg: 0,
           reps: 0,
-          restSeconds: 90,
+          restSeconds: 0,
           completed: false,
           completedAt: null,
         );
@@ -157,11 +157,13 @@ void main() {
             ),
           ],
         );
+        final repository = _InMemoryRepo(
+          AppState.seeded(
+            exercises: const [benchExercise],
+          ).copyWith(activeSession: session),
+        );
         final controller = TrazofitController(
-          repository: _InMemoryRepo(
-            AppState.seeded(exercises: const [benchExercise])
-                .copyWith(activeSession: session),
-          ),
+          repository: repository,
           notifications: _FakeNotificationService(),
           supabaseClient: null,
           authRedirectUrl: 'trazofit://auth',
@@ -199,19 +201,20 @@ void main() {
         final weightField = fields.first;
         await tester.tap(weightField);
         await tester.enterText(weightField, '40');
-        await tester.pump();
 
         final repsField = fields.last;
         await tester.tap(repsField);
         await tester.enterText(repsField, '8');
-        await tester.pump();
         expect(
-          tester.widget<EditableText>(
-            find.descendant(
-              of: repsField,
-              matching: find.byType(EditableText),
-            ),
-          ).focusNode.hasFocus,
+          tester
+              .widget<EditableText>(
+                find.descendant(
+                  of: repsField,
+                  matching: find.byType(EditableText),
+                ),
+              )
+              .focusNode
+              .hasFocus,
           isTrue,
         );
 
@@ -223,21 +226,26 @@ void main() {
         expect(checkSize.height, greaterThanOrEqualTo(48));
 
         await tester.tap(check);
-        await tester.pumpAndSettle();
+        await tester.pump();
 
-        final completedSet = controller.state.activeSession!.sets
-            .firstWhere((set) => set.id == firstSet.id);
+        final completedSet = controller.state.activeSession!.sets.firstWhere(
+          (set) => set.id == firstSet.id,
+        );
         expect(completedSet.completed, isTrue);
         expect(completedSet.weightKg, 40);
         expect(completedSet.reps, 8);
-
-        await controller.updateWorkoutSet(
-          setId: 'missing_weight_set',
-          reps: 8,
+        final persistedSet = repository.stored.activeSession!.sets.firstWhere(
+          (set) => set.id == firstSet.id,
         );
+        expect(persistedSet.completed, isTrue);
+        expect(persistedSet.weightKg, 40);
+        expect(persistedSet.reps, 8);
+
+        await controller.updateWorkoutSet(setId: 'missing_weight_set', reps: 8);
         await tester.pumpAndSettle();
-        final missingWeightCheck =
-            find.byKey(const ValueKey('toggle_set_missing_weight_set'));
+        final missingWeightCheck = find.byKey(
+          const ValueKey('toggle_set_missing_weight_set'),
+        );
         await tester.ensureVisible(missingWeightCheck);
         await tester.tap(missingWeightCheck);
         await tester.pumpAndSettle();

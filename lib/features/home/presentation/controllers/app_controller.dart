@@ -832,6 +832,65 @@ class TrazofitController extends StateNotifier<AppState> {
     await _persist();
   }
 
+  bool _canCompleteWorkoutSet({
+    required WorkoutSession session,
+    required WorkoutSetEntry targetSet,
+    required double weightKg,
+    required int reps,
+  }) {
+    if (reps <= 0) {
+      return false;
+    }
+    final exercise = exerciseById(targetSet.exerciseId);
+    final isBodyweightOnly =
+        exercise?.isBodyweight == true &&
+        !session.weightedExerciseIds.contains(targetSet.exerciseId) &&
+        !session.sets.any(
+          (set) =>
+              set.exerciseId == targetSet.exerciseId && set.weightKg > 0,
+        );
+    return isBodyweightOnly || weightKg > 0;
+  }
+
+  Future<int?> completeWorkoutSet(
+    String setId,
+    double weightKg,
+    int reps,
+  ) async {
+    final session = state.activeSession;
+    if (session == null) {
+      return null;
+    }
+    final targetSet = session.sets.where((set) => set.id == setId).firstOrNull;
+    if (targetSet == null ||
+        targetSet.completed ||
+        !_canCompleteWorkoutSet(
+          session: session,
+          targetSet: targetSet,
+          weightKg: weightKg,
+          reps: reps,
+        )) {
+      return null;
+    }
+
+    final completedAt = DateTime.now();
+    final sets = session.sets
+        .map(
+          (set) => set.id == setId
+              ? set.copyWith(
+                  weightKg: weightKg,
+                  reps: reps,
+                  completed: true,
+                  completedAt: completedAt,
+                )
+              : set,
+        )
+        .toList();
+    state = state.copyWith(activeSession: session.copyWith(sets: sets));
+    await _persist();
+    return targetSet.restSeconds;
+  }
+
   Future<int?> toggleSetCompleted(String setId) async {
     final session = state.activeSession;
     if (session == null) {
@@ -841,20 +900,14 @@ class TrazofitController extends StateNotifier<AppState> {
     if (targetSet == null) {
       return null;
     }
-    if (!targetSet.completed) {
-      if (targetSet.reps <= 0) {
-        return null;
-      }
-      final exercise = exerciseById(targetSet.exerciseId);
-      final isBodyweightOnly =
-          exercise?.isBodyweight == true &&
-          !session.weightedExerciseIds.contains(targetSet.exerciseId) &&
-          !session.sets.any(
-            (set) => set.exerciseId == targetSet.exerciseId && set.weightKg > 0,
-          );
-      if (!isBodyweightOnly && targetSet.weightKg <= 0) {
-        return null;
-      }
+    if (!targetSet.completed &&
+        !_canCompleteWorkoutSet(
+          session: session,
+          targetSet: targetSet,
+          weightKg: targetSet.weightKg,
+          reps: targetSet.reps,
+        )) {
+      return null;
     }
     int? restSeconds;
     final sets = session.sets.map((set) {

@@ -1611,6 +1611,16 @@ class _SetRowState extends ConsumerState<_SetRow> {
     super.dispose();
   }
 
+  void _showCompletionRejected() {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(context.tr.completeSetFailedError)),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1916,20 +1926,20 @@ class _SetRowState extends ConsumerState<_SetRow> {
                                     targetRange.max,
                                   ),
                                   onPressed: () async {
-                                    await ref
-                                        .read(
-                                          trazofitControllerProvider.notifier,
-                                        )
-                                        .updateWorkoutSet(
-                                          setId: currentSet.id,
-                                          reps: targetRange.max,
-                                        );
                                     final rest = await ref
                                         .read(
                                           trazofitControllerProvider.notifier,
                                         )
-                                        .toggleSetCompleted(currentSet.id);
-                                    if (rest != null && mounted) {
+                                        .completeWorkoutSet(
+                                          currentSet.id,
+                                          parsedWeight,
+                                          targetRange.max,
+                                        );
+                                    if (rest == null) {
+                                      _showCompletionRejected();
+                                      return;
+                                    }
+                                    if (mounted) {
                                       ref
                                           .read(restTimerProvider.notifier)
                                           .start(rest);
@@ -1946,9 +1956,21 @@ class _SetRowState extends ConsumerState<_SetRow> {
                       FocusManager.instance.primaryFocus?.unfocus();
                       unawaited(HapticFeedback.selectionClick());
                       final wasCompleted = currentSet.completed;
-                      final rest = await ref
-                          .read(trazofitControllerProvider.notifier)
-                          .toggleSetCompleted(currentSet.id);
+                      final rest = wasCompleted
+                          ? await ref
+                                .read(trazofitControllerProvider.notifier)
+                                .toggleSetCompleted(currentSet.id)
+                          : await ref
+                                .read(trazofitControllerProvider.notifier)
+                                .completeWorkoutSet(
+                                  currentSet.id,
+                                  parsedWeight,
+                                  parsedReps,
+                                );
+                      if (!wasCompleted && rest == null) {
+                        _showCompletionRejected();
+                        return;
+                      }
                       if (!wasCompleted && rest != null && mounted) {
                         ref.read(restTimerProvider.notifier).start(rest);
                       }

@@ -1366,6 +1366,9 @@ class AppTranslations {
   String get enterValidWeightError => isEnglish
       ? 'Enter a valid weight (> 0 kg) before completing the set.'
       : 'Introduce un peso válido (> 0 kg) antes de completar la serie.';
+  String get completeSetFailedError => isEnglish
+      ? 'Could not complete the set. Check the values and try again.'
+      : 'No se pudo completar la serie. Revisa los datos e inténtalo de nuevo.';
   String useTargetRepsAction(int reps) =>
       isEnglish ? 'Use $reps reps' : 'Usar $reps reps';
   String get effectiveSetsHeroLabel => isEnglish ? 'Effective' : 'Efectivas';
