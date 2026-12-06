@@ -340,6 +340,7 @@ void main() {
           ProviderScope(
             overrides: [
               trazofitControllerProvider.overrideWith((ref) => controller),
+            ],
             child: MaterialApp(
               theme: AppTheme.light(),
               locale: const Locale('es'),
