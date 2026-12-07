@@ -3264,11 +3264,19 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.xs),
+              const SizedBox(height: AppSpacing.sm),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
+                  key: const ValueKey('summary_save_workout_button'),
                   onPressed: _isSaving ? null : () => _saveSummary(session),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                    textStyle: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                   icon: _isSaving
                       ? const SizedBox(
                           width: 18,
@@ -3282,21 +3290,24 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                 ),
               ),
               if (_isPendingSave) ...[
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _isSaving
-                        ? null
-                        : () => _confirmDiscardWorkout(context),
-                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                    label: Text(tr.discardWorkoutBtn),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppDecorations.destructiveInk(context),
-                      side: BorderSide(
-                        color: AppDecorations.destructiveInk(context),
-                        width: 1.5,
-                      ),
+                const SizedBox(height: 12),
+                TextButton.icon(
+                  key: const ValueKey('summary_discard_workout_button'),
+                  onPressed: _isSaving
+                      ? null
+                      : () => _confirmDiscardWorkout(context),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                  label: Text(tr.discardWorkoutBtn),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppDecorations.destructiveInk(context),
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),

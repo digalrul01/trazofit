@@ -276,35 +276,11 @@ class _HomeHeader extends StatelessWidget {
 
     return Row(
       children: [
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            ProfileAvatar(
-              key: const ValueKey('home_initials_avatar'),
-              imagePathOrUrl: photoUrl,
-              displayName: displayName,
-              size: 48,
-            ),
-            Positioned(
-              right: -3,
-              bottom: -2,
-              child: Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surface,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: AppDecorations.tokens(context).border,
-                    width: 1,
-                  ),
-                ),
-                child: const TrazoMark(
-                  key: ValueKey('home_trazo_mark'),
-                  size: 16,
-                ),
-              ),
-            ),
-          ],
+        ProfileAvatar(
+          key: const ValueKey('home_initials_avatar'),
+          imagePathOrUrl: photoUrl,
+          displayName: displayName,
+          size: 48,
         ),
         const SizedBox(width: AppSpacing.md),
         Expanded(

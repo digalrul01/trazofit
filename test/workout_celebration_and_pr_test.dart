@@ -321,7 +321,10 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.widgetWithText(TextButton, 'Descartar entrenamiento'),
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.widgetWithText(TextButton, 'Descartar entrenamiento'),
+        ),
         findsOneWidget,
       );
       final keepButton = tester.widget<FilledButton>(

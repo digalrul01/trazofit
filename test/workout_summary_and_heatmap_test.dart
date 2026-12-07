@@ -279,6 +279,22 @@ void main() {
         final saveButton = find.text('Guardar y finalizar');
         expect(saveButton, findsOneWidget);
 
+        // Save button dominates as FilledButton; discard is a subdued red TextButton below with clear gap
+        final saveBox = tester.getRect(
+          find.byKey(const ValueKey('summary_save_workout_button')),
+        );
+        final discardFinder = find.byKey(
+          const ValueKey('summary_discard_workout_button'),
+        );
+        final discardBtn = tester.widget<TextButton>(discardFinder);
+        final discardBox = tester.getRect(discardFinder);
+        expect(saveBox.width, greaterThan(discardBox.width));
+        expect(discardBox.top - saveBox.bottom, greaterThanOrEqualTo(10));
+        expect(
+          discardBtn.style?.foregroundColor?.resolve({}),
+          AppColors.destructive,
+        );
+
         await tester.tap(saveButton);
         await tester.pumpAndSettle();
 
