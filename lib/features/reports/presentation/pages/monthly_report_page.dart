@@ -633,7 +633,7 @@ class _YearlyTrendCard extends StatelessWidget {
                 radius: 8,
               ),
               child: Text(
-                '${tr.fullMonthName(selectedMonth)} · $selectedValueLabel',
+                '${_capitalizeMonthName(tr.fullMonthName(selectedMonth))} · $selectedValueLabel',
                 style: theme.textTheme.labelLarge?.copyWith(
                   fontWeight: FontWeight.w800,
                   fontFeatures: const [FontFeature.tabularFigures()],
@@ -1260,6 +1260,11 @@ class _TopExercisesCard extends StatelessWidget {
 String _signedInt(int value) {
   if (value > 0) return '+$value';
   return '$value';
+}
+
+String _capitalizeMonthName(String value) {
+  if (value.isEmpty) return value;
+  return value[0].toUpperCase() + value.substring(1);
 }
 
 String _formatDurationLabel(Duration duration) {

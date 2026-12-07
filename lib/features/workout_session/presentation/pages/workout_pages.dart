@@ -1048,7 +1048,7 @@ class _ExerciseBlock extends ConsumerWidget {
             child: Row(
               children: [
                 SizedBox(
-                  width: 34,
+                  width: 32,
                   child: Text(
                     tr.setColumnLabel,
                     maxLines: 1,
@@ -1060,16 +1060,21 @@ class _ExerciseBlock extends ConsumerWidget {
                 ),
                 const SizedBox(width: 4),
                 SizedBox(
-                  width: 40,
-                  child: Text(
-                    tr.previousColumnLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.clip,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.labelSmall?.copyWith(fontSize: 8),
+                  width: 58,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.center,
+                    child: Text(
+                      tr.previousColumnLabel,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelSmall?.copyWith(fontSize: 9),
+                    ),
                   ),
                 ),
+                const SizedBox(width: 4),
                 const Expanded(
                   flex: 3,
                   child: Text('KG', style: TextStyle(fontSize: 11)),
@@ -1078,7 +1083,7 @@ class _ExerciseBlock extends ConsumerWidget {
                   flex: 3,
                   child: Text('REPS', style: TextStyle(fontSize: 11)),
                 ),
-                const SizedBox(width: 48),
+                const SizedBox(width: 54),
               ],
             ),
           ),
@@ -1766,18 +1771,22 @@ class _SetRowState extends ConsumerState<_SetRow> {
                 ),
                 const SizedBox(width: 4),
                 SizedBox(
-                  width: 40,
-                  child: Text(
-                    previousLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.clip,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      fontSize: 9,
-                      color: theme.colorScheme.onSurfaceVariant.withValues(
-                        alpha: 0.65,
+                  width: 58,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.center,
+                    child: Text(
+                      previousLabel,
+                      maxLines: 1,
+                      softWrap: false,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontSize: 9,
+                        color: theme.colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.65,
+                        ),
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
-                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),

@@ -428,6 +428,7 @@ void main() {
         expect(find.text('Informe mensual'), findsOneWidget);
         expect(find.text('Compartir'), findsOneWidget);
         expect(find.text('Evolución mensual'), findsOneWidget);
+        expect(find.textContaining('Noviembre · '), findsOneWidget);
 
         // Switch metric chip to Volumen
         await tester.tap(find.text('Volumen').last);
@@ -565,6 +566,42 @@ void main() {
             '2025-09',
             '2025-07',
           ]),
+        );
+      },
+    );
+
+    test(
+      'AppState weeklyWorkoutsAt & weeklyVolumeAt align with rolling 7-day heatmap including same-day sessions',
+      () {
+        // Monday Dec 7, 2026 at 21:20
+        final refNow = DateTime(2026, 12, 7, 21, 20);
+        final todayMorning = buildCompletedSession(
+          id: 'dec_7_am',
+          start: DateTime(2026, 12, 7, 9, 0),
+          durationMinutes: 45,
+          benchKg: 80,
+        );
+        final prevDec = buildCompletedSession(
+          id: 'dec_4',
+          start: DateTime(2026, 12, 4, 18, 0),
+          durationMinutes: 50,
+          benchKg: 85,
+        );
+        final olderNov = buildCompletedSession(
+          id: 'nov_25',
+          start: DateTime(2026, 11, 25, 18, 0),
+          durationMinutes: 40,
+          benchKg: 70,
+        );
+
+        final state = AppState.seeded(
+          exercises: const [bench],
+        ).copyWith(completedSessions: [todayMorning, prevDec, olderNov]);
+
+        expect(state.weeklyWorkoutsAt(referenceDate: refNow), equals(2));
+        expect(
+          state.weeklyVolumeAt(referenceDate: refNow),
+          equals(todayMorning.totalVolume + prevDec.totalVolume),
         );
       },
     );

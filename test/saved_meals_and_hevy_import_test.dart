@@ -1440,5 +1440,30 @@ Hevy Legs,2 Dec 2026 18:00,2 Dec 2026 18:50,Barbell Bench Press,0,normal,90,6
       await tester.pumpAndSettle();
       expect(controller.state.completedSessions, isEmpty);
     });
+
+    test(
+      'parseHevyWorkoutsCsv handles decimal reps, unit-suffixed weights and accented headers',
+      () {
+        const csv =
+            'title,start_time,end_time,exercise_title,set_index,set_type,Peso (kg),Repetición\n'
+            'Torso A,2026-11-15 18:00,2026-11-15 18:50,Barbell Bench Press,1,normal,"80,5 kg",10.0\n'
+            'Torso A,2026-11-15 18:00,2026-11-15 18:50,Barbell Bench Press,2,normal,80,8\n';
+
+        var seq = 0;
+        final preview = parseHevyWorkoutsCsv(
+          rawCsv: csv,
+          exercises: const [benchExercise],
+          existingSessions: const [],
+          generateId: () => 'id_${++seq}',
+        );
+
+        expect(preview.newSessions.length, equals(1));
+        final session = preview.newSessions.single;
+        expect(session.sets.length, equals(2));
+        expect(session.sets[0].weightKg, equals(80.5));
+        expect(session.sets[0].reps, equals(10));
+        expect(session.totalVolume, equals(80.5 * 10 + 80 * 8));
+      },
+    );
   });
 }

@@ -172,7 +172,7 @@ HevyImportPreview parseHevyWorkoutsCsv({
   final setTypeCol = findCol(['set_type', 'is_warmup', 'tipo_serie']);
   final weightKgCol = findCol(['weight_kg', 'weight', 'peso_kg', 'peso']);
   final weightLbsCol = findCol(['weight_lbs', 'lbs']);
-  final repsCol = findCol(['reps', 'repeticiones']);
+  final repsCol = findCol(['reps', 'repeticiones', 'repeticion', 'rep']);
   final notesCol = findCol(['description', 'comment', 'workout_notes', 'notas']);
 
   if (exerciseCol == null) {
@@ -209,16 +209,12 @@ HevyImportPreview parseHevyWorkoutsCsv({
     final title = rawTitle.isEmpty ? 'Hevy Workout' : rawTitle;
     final notes = cellAt(row, notesCol);
 
-    final rawWeightKg = double.tryParse(
-      cellAt(row, weightKgCol).replaceAll(',', '.'),
-    );
-    final rawWeightLbs = double.tryParse(
-      cellAt(row, weightLbsCol).replaceAll(',', '.'),
-    );
+    final rawWeightKg = _parseCsvDouble(cellAt(row, weightKgCol));
+    final rawWeightLbs = _parseCsvDouble(cellAt(row, weightLbsCol));
     final weightKg = rawWeightKg ??
         (rawWeightLbs != null ? (rawWeightLbs * 0.45359237) : 0.0);
 
-    final reps = int.tryParse(cellAt(row, repsCol)) ?? 0;
+    final reps = _parseCsvInt(cellAt(row, repsCol)) ?? 0;
     final rawSetType = cellAt(row, setTypeCol).toLowerCase();
     final isWarmup = rawSetType == 'true' ||
         rawSetType == '1' ||
@@ -668,12 +664,41 @@ String _resolveHevyExerciseId(List<Exercise> exercises, String exerciseName) {
 }
 
 String _normalizeHeader(String raw) {
-  return raw
-      .trim()
-      .toLowerCase()
+  var lower = raw.trim().toLowerCase();
+  const accents = {
+    'á': 'a',
+    'é': 'e',
+    'í': 'i',
+    'ó': 'o',
+    'ú': 'u',
+    'ñ': 'n',
+  };
+  accents.forEach((k, v) => lower = lower.replaceAll(k, v));
+  return lower
       .replaceAll(' ', '_')
       .replaceAll('(', '')
-      .replaceAll(')', '');
+      .replaceAll(')', '')
+      .replaceAll('.', '')
+      .replaceAll('-', '_');
+}
+
+double? _parseCsvDouble(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return null;
+  final normalized = trimmed
+      .replaceAll(',', '.')
+      .replaceAll(RegExp(r'\s*(kg|lbs?|reps?)\b', caseSensitive: false), '')
+      .trim();
+  return double.tryParse(normalized);
+}
+
+int? _parseCsvInt(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return null;
+  final direct = int.tryParse(trimmed);
+  if (direct != null) return direct;
+  final asDouble = _parseCsvDouble(trimmed);
+  return asDouble?.round();
 }
 
 String _normalizeToken(String raw) {

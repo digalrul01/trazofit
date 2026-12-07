@@ -388,7 +388,19 @@ void main() {
           final setHeader = tester.widget<Text>(find.text('SERIE'));
           expect(setHeader.maxLines, 1);
           expect(setHeader.softWrap, isFalse);
-          expect(find.text('ANTERIOR'), findsOneWidget);
+          final prevHeaderFinder = find.text('ANTERIOR');
+          final prevHeader = tester.widget<Text>(prevHeaderFinder);
+          expect(prevHeader.maxLines, 1);
+          expect(prevHeader.softWrap, isFalse);
+          final prevBox = tester.getSize(
+            find
+                .ancestor(
+                  of: prevHeaderFinder,
+                  matching: find.byType(SizedBox),
+                )
+                .first,
+          );
+          expect(prevBox.width, greaterThanOrEqualTo(58));
           expect(find.text('KG'), findsOneWidget);
           expect(find.text('REPS'), findsOneWidget);
           expect(find.text('kg'), findsNothing);

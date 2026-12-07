@@ -761,21 +761,23 @@ class MuscleMapWidget extends StatefulWidget {
   static const String frontAssetPath = 'assets/svg/regions-front.svg';
   static const String backAssetPath = 'assets/svg/regions-back.svg';
 
-  static Future<({String front, String back})>? _cachedTemplatesFuture;
   static ({String front, String back})? _memoryTemplates;
 
   /// Preloads and caches raw SVG templates in memory so subsequent renders and
   /// share-card captures stay instant without async flicker.
   static Future<({String front, String back})> loadTemplates() {
-    return _cachedTemplatesFuture ??=
-        Future.wait([
-          rootBundle.loadString(frontAssetPath),
-          rootBundle.loadString(backAssetPath),
-        ]).then((values) {
-          final loaded = (front: values[0], back: values[1]);
-          _memoryTemplates = loaded;
-          return loaded;
-        });
+    final cached = _memoryTemplates;
+    if (cached != null) {
+      return Future.value(cached);
+    }
+    return Future.wait([
+      rootBundle.loadString(frontAssetPath),
+      rootBundle.loadString(backAssetPath),
+    ]).then((values) {
+      final loaded = (front: values[0], back: values[1]);
+      _memoryTemplates = loaded;
+      return loaded;
+    });
   }
 
   @override
