@@ -99,7 +99,8 @@ void main() {
     expect(tester.widget<AppBar>(find.byType(AppBar)).actions ?? [], isEmpty);
     expect(find.text('Déficit'), findsNothing);
 
-    // Macros are labeled progress bars; water lives in a separate card.
+    // Macros use compact circular rings; water lives in a separate card.
+    expect(find.byKey(const ValueKey('nutrition_calorie_ring')), findsOneWidget);
     expect(find.text('Proteína'), findsOneWidget);
     expect(find.text('Carbos'), findsOneWidget);
     expect(find.text('Grasas'), findsOneWidget);
@@ -123,7 +124,7 @@ void main() {
     expect(find.text('1,25 L / 2,5 L'), findsOneWidget);
   });
 
-  testWidgets('zero calorie and macro values remain explicit without rings', (
+  testWidgets('zero calorie and macro values remain explicit inside circular rings', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(640, 1600);
@@ -188,15 +189,29 @@ void main() {
     expect(find.byKey(const ValueKey('water_intake_card')), findsOneWidget);
     expect(find.text('0,0 L / 2,5 L'), findsOneWidget);
 
+    final calorieRing = find.byKey(const ValueKey('nutrition_calorie_ring'));
+    expect(calorieRing, findsOneWidget);
+    expect(
+      tester
+          .widget<CircularProgressIndicator>(
+            find.descendant(
+              of: calorieRing,
+              matching: find.byType(CircularProgressIndicator),
+            ),
+          )
+          .value,
+      0,
+    );
+
     for (final macro in ['protein', 'carbs', 'fat']) {
-      final row = find.byKey(ValueKey('macro_progress_$macro'));
-      expect(row, findsOneWidget);
+      final ring = find.byKey(ValueKey('macro_progress_$macro'));
+      expect(ring, findsOneWidget);
       expect(
         tester
-            .widget<LinearProgressIndicator>(
+            .widget<CircularProgressIndicator>(
               find.descendant(
-                of: row,
-                matching: find.byType(LinearProgressIndicator),
+                of: ring,
+                matching: find.byType(CircularProgressIndicator),
               ),
             )
             .value,

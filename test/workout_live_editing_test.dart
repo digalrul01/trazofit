@@ -12,6 +12,7 @@ import 'package:trazofit/core/widgets/muscle_map_widget.dart';
 import 'package:trazofit/features/home/presentation/controllers/app_controller.dart';
 import 'package:trazofit/features/workout_session/domain/exercise_progression.dart';
 import 'package:trazofit/features/workout_session/presentation/pages/workout_pages.dart';
+import 'package:trazofit/shared/widgets/exercise_media_image.dart';
 
 class _InMemoryRepo implements AppRepository {
   _InMemoryRepo(this.stored);
@@ -993,6 +994,125 @@ void main() {
             .map((s) => s.exerciseId)
             .toList();
         expect(finalOrder, equals(['ex_3', 'ex_2', 'ex_1']));
+      },
+    );
+
+    testWidgets(
+      'ActiveWorkoutPage opens exercise animation modal on header tap without blocking menu and styles discard actions in red',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final active = WorkoutSession(
+          id: 'ws_anim_discard',
+          routineId: 'r_1',
+          routineName: 'Torso 1',
+          startedAt: DateTime(2026, 12, 1, 10, 0),
+          completedAt: null,
+          notes: '',
+          sets: const [
+            WorkoutSetEntry(
+              id: 's1',
+              exerciseId: 'ex_1',
+              exerciseName: 'Press banca',
+              setNumber: 1,
+              isWarmup: false,
+              weightKg: 60,
+              reps: 10,
+              restSeconds: 90,
+              completed: false,
+              completedAt: null,
+            ),
+          ],
+        );
+
+        final repo = _InMemoryRepo(
+          AppState.seeded(exercises: const [ex1]).copyWith(
+            activeSession: active,
+          ),
+        );
+        final controller = TrazofitController(
+          repository: repo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => controller),
+              notificationServiceProvider.overrideWithValue(
+                _FakeNotificationService(),
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const ActiveWorkoutPage(),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        // 1. Tap exercise header/thumbnail -> opens animation modal
+        await tester.tap(
+          find.byKey(const ValueKey('workout_exercise_animation_tap_ex_1')),
+        );
+        await _pumpWorkoutAnimations(tester);
+
+        expect(find.text('Animación del ejercicio · Barra'), findsOneWidget);
+        final media = tester.widget<ExerciseMediaImage>(
+          find.byKey(const ValueKey('exercise_animation_media_ex_1')),
+        );
+        expect(media.showAnimation, isTrue);
+
+        // Close modal
+        await tester.tap(
+          find.byKey(const ValueKey('close_exercise_animation_sheet')),
+        );
+        await _pumpWorkoutAnimations(tester);
+        expect(find.text('Animación del ejercicio · Barra'), findsNothing);
+
+        // 2. Three-dot menu still works independently
+        await tester.tap(find.byKey(const ValueKey('exercise_menu_ex_1')));
+        await _pumpWorkoutAnimations(tester);
+        expect(find.text('Descanso del ejercicio'), findsOneWidget);
+        await tester.tapAt(const Offset(10, 10));
+        await _pumpWorkoutAnimations(tester);
+
+        // 3. Discard button & confirmation dialog use destructive red
+        final discardFinder = find.byKey(
+          const ValueKey('discard_workout_action'),
+        );
+        await tester.ensureVisible(discardFinder);
+        await _pumpWorkoutAnimations(tester);
+
+        final discardBtn = tester.widget<TextButton>(discardFinder);
+        expect(
+          discardBtn.style?.foregroundColor?.resolve({}),
+          AppColors.destructive,
+        );
+
+        await tester.tap(discardFinder);
+        await _pumpWorkoutAnimations(tester);
+
+        final confirmDiscardBtn = tester.widget<TextButton>(
+          find.byKey(const ValueKey('confirm_discard_active_workout_button')),
+        );
+        expect(
+          confirmDiscardBtn.style?.foregroundColor?.resolve({}),
+          AppColors.destructive,
+        );
       },
     );
   });

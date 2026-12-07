@@ -941,6 +941,11 @@ class AppTranslations {
       : 'Debe quedar al menos una serie';
   String get viewExerciseInfoTooltip =>
       isEnglish ? 'Exercise details & records' : 'Ver ficha y récords';
+  String get viewExerciseAnimationTooltip =>
+      isEnglish ? 'View exercise animation' : 'Ver animación del ejercicio';
+  String get exerciseAnimationLabel =>
+      isEnglish ? 'Exercise animation' : 'Animación del ejercicio';
+  String get closeAction => isEnglish ? 'Close' : 'Cerrar';
   String lastTimeReference(String weightKgLabel, int reps) => isEnglish
       ? 'Last time: $weightKgLabel kg × $reps'
       : 'Última vez: $weightKgLabel kg × $reps';

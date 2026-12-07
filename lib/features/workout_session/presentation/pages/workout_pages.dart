@@ -212,6 +212,11 @@ class ActiveWorkoutPage extends ConsumerWidget {
               child: Text(tr.keepTraining),
             ),
             FilledButton(
+              key: const ValueKey('confirm_discard_empty_session_button'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppDecorations.destructiveFill(ctx),
+                foregroundColor: Colors.white,
+              ),
               onPressed: () => Navigator.of(ctx).pop(true),
               child: Text(tr.discardSession),
             ),
@@ -303,7 +308,9 @@ class _WorkoutExerciseFooter extends StatelessWidget {
           TextButton.icon(
             key: const ValueKey('discard_workout_action'),
             onPressed: onDiscard,
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            style: TextButton.styleFrom(
+              foregroundColor: AppDecorations.destructiveInk(context),
+            ),
             icon: const Icon(Icons.delete_outline_rounded, size: 18),
             label: Text(tr.discardWorkoutBtn),
           ),
@@ -517,7 +524,11 @@ Future<void> _confirmDiscardActiveWorkout(
       content: Text(tr.discardWorkoutConfirmMsg),
       actions: [
         TextButton(
-          style: TextButton.styleFrom(foregroundColor: AppColors.error),
+          key: const ValueKey('confirm_discard_active_workout_button'),
+          style: TextButton.styleFrom(
+            foregroundColor: AppDecorations.destructiveInk(ctx),
+            textStyle: const TextStyle(fontWeight: FontWeight.w700),
+          ),
           onPressed: () => Navigator.of(ctx).pop(true),
           child: Text(tr.discardWorkoutBtn),
         ),
@@ -950,15 +961,40 @@ class _ExerciseBlock extends ConsumerWidget {
         children: [
           Row(
             children: [
-              _ExerciseThumb(exercise: exercise),
-              const SizedBox(width: AppSpacing.sm),
               Expanded(
-                child: Text(
-                  exercise.nameForLanguage(language),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    key: ValueKey(
+                      'workout_exercise_animation_tap_${exercise.id}',
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => _showExerciseAnimationSheet(
+                      context,
+                      exercise: exercise,
+                      language: language,
+                    ),
+                    child: Tooltip(
+                      message: tr.viewExerciseAnimationTooltip,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(
+                          children: [
+                            _ExerciseThumb(exercise: exercise),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                exercise.nameForLanguage(language),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -1115,6 +1151,155 @@ class _ExerciseBlock extends ConsumerWidget {
           const Divider(height: AppSpacing.lg),
         ],
       ),
+    );
+  }
+
+  Future<void> _showExerciseAnimationSheet(
+    BuildContext context, {
+    required Exercise exercise,
+    required String language,
+  }) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        final tr = ctx.tr;
+        final primaryMuscles = exercise.primaryMuscles
+            .where((m) => m.trim().isNotEmpty)
+            .toList();
+        final instructions = exercise.instructionsForLanguage(language);
+
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.xs,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            exercise.nameForLanguage(language),
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            exercise.equipment.trim().isNotEmpty
+                                ? '${tr.exerciseAnimationLabel} · ${exercise.equipment}'
+                                : tr.exerciseAnimationLabel,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('close_exercise_animation_sheet'),
+                      tooltip: tr.closeAction,
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Container(
+                  height: 230,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: AppDecorations.tokens(ctx).border,
+                    ),
+                  ),
+                  child: ExerciseMediaImage(
+                    key: ValueKey('exercise_animation_media_${exercise.id}'),
+                    exercise: exercise,
+                    width: double.infinity,
+                    height: 230,
+                    fit: BoxFit.contain,
+                    showAnimation: true,
+                    borderRadius: 15,
+                  ),
+                ),
+                if (primaryMuscles.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
+                    children: primaryMuscles
+                        .map(
+                          (muscle) => Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: AppDecorations.limePill(
+                              ctx,
+                              radius: 10,
+                            ),
+                            child: Text(
+                              muscle,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: AppDecorations.onLime(ctx),
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ],
+                if (instructions.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  ...instructions.take(4).map(
+                        (step) => Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '• ',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  step,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -2994,8 +3179,11 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                     icon: const Icon(Icons.delete_outline_rounded, size: 18),
                     label: Text(tr.discardWorkoutBtn),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.error,
-                      side: BorderSide(color: AppColors.error, width: 1.5),
+                      foregroundColor: AppDecorations.destructiveInk(context),
+                      side: BorderSide(
+                        color: AppDecorations.destructiveInk(context),
+                        width: 1.5,
+                      ),
                     ),
                   ),
                 ),
@@ -3020,8 +3208,10 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
             child: Text(tr.keepTraining),
           ),
           TextButton(
+            key: const ValueKey('confirm_discard_summary_workout_button'),
             style: TextButton.styleFrom(
-              foregroundColor: Theme.of(ctx).colorScheme.primary,
+              foregroundColor: AppDecorations.destructiveInk(ctx),
+              textStyle: const TextStyle(fontWeight: FontWeight.w700),
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(tr.discardWorkoutBtn),

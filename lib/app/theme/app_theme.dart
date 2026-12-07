@@ -33,6 +33,8 @@ abstract final class AppColors {
   static const water = Color(0xFF57534E);
   static const warning = Color(0xFF57534E);
   static const error = Color(0xFF57534E);
+  static const destructive = Color(0xFFDC2626);
+  static const destructiveDark = Color(0xFFF87171);
   static const errorSurface = Color(0xFFF5F5F4);
   static const success = primary;
   static const successGreen = primaryDark;
@@ -297,6 +299,16 @@ abstract final class AppDecorations {
   static Color accentGreenInk(BuildContext context) {
     return Theme.of(context).colorScheme.primary;
   }
+
+  /// High-contrast destructive red for text and outlined discard actions.
+  static Color destructiveInk(BuildContext context) {
+    return isDark(context)
+        ? AppColors.destructiveDark
+        : AppColors.destructive;
+  }
+
+  /// High-contrast destructive red fill for confirm discard buttons (white text).
+  static Color destructiveFill(BuildContext context) => AppColors.destructive;
 
   /// Foreground color for primary actions and selected states.
   static Color onLime(BuildContext context) =>
