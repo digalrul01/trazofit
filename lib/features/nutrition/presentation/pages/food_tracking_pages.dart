@@ -45,6 +45,7 @@ class FoodScannerPage extends ConsumerStatefulWidget {
     this.returnProduct = false,
     this.scannerController,
     this.scannerBuilder,
+    this.pickGalleryImageOverride,
   });
 
   final bool rateOnly;
@@ -56,6 +57,7 @@ class FoodScannerPage extends ConsumerStatefulWidget {
     Future<void> Function(BarcodeCapture) onDetect,
   )?
   scannerBuilder;
+  final Future<String?> Function()? pickGalleryImageOverride;
 
   @override
   ConsumerState<FoodScannerPage> createState() => _FoodScannerPageState();
@@ -136,6 +138,14 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
               ? tr.rateProduct
               : (tr.isEnglish ? 'Scan food' : 'Escanear alimento'),
         ),
+        actions: [
+          IconButton(
+            key: const ValueKey('scan_from_gallery_appbar_button'),
+            tooltip: tr.scanFromGalleryTooltip,
+            onPressed: _isHandlingBarcode ? null : _scanFromGallery,
+            icon: const Icon(Icons.photo_library_outlined),
+          ),
+        ],
       ),
       body: Stack(
         children: [
@@ -218,20 +228,33 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
                     const LinearProgressIndicator(),
                   ],
                   const SizedBox(height: AppSpacing.sm),
-                  TextButton.icon(
-                    onPressed: () async {
-                      await context.push(AppRoutes.newFoodProduct);
-                      if (mounted) {
-                        setState(() {
-                          _isHandlingBarcode = false;
-                          _lastLookupFailed = false;
-                          _message = null;
-                        });
-                        await _safeResumeScanner();
-                      }
-                    },
-                    icon: const Icon(Icons.add_a_photo_outlined),
-                    label: Text(tr.createManualFoodAction),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      TextButton.icon(
+                        key: const ValueKey('scan_from_gallery_button'),
+                        onPressed: _isHandlingBarcode ? null : _scanFromGallery,
+                        icon: const Icon(Icons.photo_library_outlined),
+                        label: Text(tr.galleryLabel),
+                      ),
+                      TextButton.icon(
+                        onPressed: () async {
+                          await context.push(AppRoutes.newFoodProduct);
+                          if (mounted) {
+                            setState(() {
+                              _isHandlingBarcode = false;
+                              _lastLookupFailed = false;
+                              _message = null;
+                            });
+                            await _safeResumeScanner();
+                          }
+                        },
+                        icon: const Icon(Icons.add_a_photo_outlined),
+                        label: Text(tr.createManualFoodAction),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -240,6 +263,84 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
         ],
       ),
     );
+  }
+
+  Future<void> _scanFromGallery() async {
+    if (_isHandlingBarcode) return;
+    final tr = ref.read(appTranslationsProvider);
+    String? pickedPath;
+    try {
+      if (widget.pickGalleryImageOverride != null) {
+        pickedPath = await widget.pickGalleryImageOverride!();
+      } else {
+        final picked = await ImagePicker().pickImage(
+          source: ImageSource.gallery,
+        );
+        pickedPath = picked?.path;
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(tr.imagePickFailedSnack)));
+      return;
+    }
+
+    if (!mounted || pickedPath == null || pickedPath.trim().isEmpty) {
+      return;
+    }
+
+    setState(() {
+      _isHandlingBarcode = true;
+      _lastLookupFailed = false;
+      _message = tr.scanningGalleryImageNotice;
+    });
+    await _safePauseScanner();
+
+    try {
+      final capture = await _scanner.analyzeImage(
+        pickedPath,
+        formats: const [
+          BarcodeFormat.ean13,
+          BarcodeFormat.ean8,
+          BarcodeFormat.upcA,
+          BarcodeFormat.upcE,
+          BarcodeFormat.code128,
+        ],
+      );
+      if (!mounted) return;
+      final hasBarcode =
+          capture != null &&
+          capture.barcodes.any((b) => (b.rawValue ?? '').trim().isNotEmpty);
+      if (!hasBarcode) {
+        setState(() {
+          _isHandlingBarcode = false;
+          _lastLookupFailed = true;
+          _message = tr.barcodeNotFoundInImageNotice;
+        });
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text(tr.barcodeNotFoundInImageNotice)),
+          );
+        await _safeResumeScanner();
+        return;
+      }
+
+      _isHandlingBarcode = false;
+      await _onDetect(capture);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isHandlingBarcode = false;
+        _lastLookupFailed = true;
+        _message = tr.barcodeNotFoundInImageNotice;
+      });
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(tr.barcodeNotFoundInImageNotice)));
+      await _safeResumeScanner();
+    }
   }
 
   Future<void> _onDetect(BarcodeCapture capture) async {

@@ -600,6 +600,15 @@ class AppTranslations {
       : 'Apunta a un código de barras para ver su valoración del 1 al 10.';
   String get scanAnother => isEnglish ? 'Scan another' : 'Escanear otro';
   String get addToDiary => isEnglish ? 'Add to diary' : 'Añadir al diario';
+  String get scanFromGalleryTooltip => isEnglish
+      ? 'Scan barcode from gallery'
+      : 'Escanear código desde galería';
+  String get scanningGalleryImageNotice => isEnglish
+      ? 'Reading barcode from image...'
+      : 'Leyendo código de barras en la imagen...';
+  String get barcodeNotFoundInImageNotice => isEnglish
+      ? 'No readable barcode found in the selected image.'
+      : 'No se detectó un código de barras legible en la imagen seleccionada.';
 
   // --- Welcome & Auth ---
   String get welcomeTagline =>

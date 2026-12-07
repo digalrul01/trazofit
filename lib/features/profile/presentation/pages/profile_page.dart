@@ -893,43 +893,11 @@ class _ProfileAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final image = imagePathOrUrl.trim();
-    final borderRadius = BorderRadius.circular(size / 2);
-
-    if (image.isEmpty) {
-      return InitialsAvatar(name: displayName, size: size);
-    }
-
-    if (image.startsWith('http')) {
-      return ClipRRect(
-        borderRadius: borderRadius,
-        child: Image.network(
-          image,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) =>
-              InitialsAvatar(name: displayName, size: size),
-        ),
-      );
-    }
-
-    final file = File(image);
-    if (file.existsSync()) {
-      return ClipRRect(
-        borderRadius: borderRadius,
-        child: Image.file(
-          file,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) =>
-              InitialsAvatar(name: displayName, size: size),
-        ),
-      );
-    }
-
-    return InitialsAvatar(name: displayName, size: size);
+    return ProfileAvatar(
+      imagePathOrUrl: imagePathOrUrl,
+      displayName: displayName,
+      size: size,
+    );
   }
 }
 

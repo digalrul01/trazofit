@@ -1,9 +1,19 @@
+import 'dart:math' as math;
+
 import 'package:intl/intl.dart';
 
 import '../models/app_models.dart';
 
 /// Shared locale-aware number, weight, volume, and hydration formatting backed
 /// by `package:intl` [NumberFormat].
+double _normalizeSignedZero(num value, int decimals) {
+  final asDouble = value.toDouble();
+  if (!asDouble.isFinite) return 0.0;
+  final factor = math.pow(10, decimals < 0 ? 0 : decimals).toDouble();
+  final rounded = (asDouble * factor).round() / factor;
+  return rounded == 0 ? 0.0 : asDouble;
+}
+
 String formatLocaleDecimal(
   num value, {
   int decimals = 1,
@@ -11,13 +21,14 @@ String formatLocaleDecimal(
   bool isEnglish = false,
   bool useGrouping = false,
 }) {
+  final safeValue = _normalizeSignedZero(value, decimals);
   final locale = isEnglish ? 'en_US' : 'es_ES';
   if (useGrouping) {
     final formatter = NumberFormat.decimalPatternDigits(
       locale: locale,
       decimalDigits: decimals,
     );
-    var out = formatter.format(value);
+    var out = formatter.format(safeValue);
     if (trimTrailingZero && decimals > 0) {
       final decSep = isEnglish ? '.' : ',';
       out = out.replaceFirst(RegExp('${RegExp.escape(decSep)}?0+\$'), '');
@@ -29,7 +40,7 @@ String formatLocaleDecimal(
       : (trimTrailingZero
           ? '0.${'#' * decimals}'
           : '0.${'0' * decimals}');
-  return NumberFormat(pattern, locale).format(value);
+  return NumberFormat(pattern, locale).format(safeValue);
 }
 
 /// Formats a numeric value using locale decimal separator while stripping
@@ -88,6 +99,25 @@ String formatWeightWithUnit(
     isEnglish: isEnglish,
   );
   return '$numStr ${unit.symbol}';
+}
+
+/// Formats a signed weight delta (e.g. `+0,4 kg`, `-0,6 kg`, `0,0 kg`),
+/// ensuring zero-rounded deltas never display `-0,0`.
+String formatSignedWeightDelta(
+  double deltaKg, {
+  WeightUnit unit = WeightUnit.kg,
+  bool isEnglish = false,
+  int decimals = 1,
+}) {
+  final converted = unit.fromKg(deltaKg);
+  final safeValue = _normalizeSignedZero(converted, decimals);
+  final prefix = safeValue > 0 ? '+' : '';
+  final numStr = formatLocaleDecimal(
+    safeValue,
+    decimals: decimals,
+    isEnglish: isEnglish,
+  );
+  return '$prefix$numStr ${unit.symbol}';
 }
 
 /// Formats training volume consistently (`k kg` from 1,000 kg upward).

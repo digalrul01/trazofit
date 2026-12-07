@@ -422,9 +422,17 @@ void main() {
         await tester.ensureVisible(dismissible);
         final dismissibleRect = tester.getRect(dismissible);
         await tester.dragFrom(
-          Offset(dismissibleRect.left + 16, dismissibleRect.center.dy),
-          const Offset(-500, 0),
+          Offset(dismissibleRect.right - 16, dismissibleRect.center.dy),
+          const Offset(-300, 0),
         );
+        await tester.pumpAndSettle();
+
+        // Swiping alone reveals & pins "Eliminar serie" without deleting immediately.
+        expect(
+          controller.state.activeSession!.sets.map((s) => s.id).toList(),
+          equals(['w_c1', 'w_c2', 's_1']),
+        );
+        await tester.tap(find.byKey(const ValueKey('delete_set_action_w_c1')));
         await tester.pumpAndSettle();
 
         final remainingIds = controller.state.activeSession!.sets
@@ -781,7 +789,145 @@ void main() {
         expect(find.byType(LinearProgressIndicator), findsNothing);
       },
     );
+
+    testWidgets(
+      'FoodScannerPage supports scanning barcode from gallery image and handles missing barcodes safely',
+      (tester) async {
+        const galleryProduct = FoodProduct(
+          id: 'off_8412345678902',
+          barcode: '8412345678902',
+          name: 'Pechuga de Pavo',
+          brand: 'TrazoDeli',
+          imageUrl: '',
+          caloriesPer100g: 89,
+          proteinPer100g: 19.5,
+          carbsPer100g: 1.0,
+          fatPer100g: 1.3,
+          servingQuantityG: 100,
+          servingLabel: '100 g',
+        );
+        final remoteCache = _FakeRemoteBarcodeCache(
+          entries: const {
+            '8412345678902': BarcodeCacheEntry(
+              product: galleryProduct,
+              source: 'openfoodfacts',
+            ),
+          },
+        );
+        final offService = OpenFoodFactsService(
+          client: MockClient((request) async {
+            return http.Response(jsonEncode({'status': 0}), 200);
+          }),
+        );
+        final cacheService = BarcodeCacheService(
+          openFoodFacts: offService,
+          remoteCache: remoteCache,
+        );
+        final appController = TrazofitController(
+          repository: _InMemoryRepo(AppState.seeded()),
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await appController.load();
+
+        var returnReadableBarcode = false;
+        final fakeScanner = _FakeGalleryMobileScannerController(
+          analyzeHandler: (path) async {
+            if (!returnReadableBarcode) {
+              return const BarcodeCapture(barcodes: []);
+            }
+            return const BarcodeCapture(
+              barcodes: [Barcode(rawValue: '8412345678902')],
+            );
+          },
+        );
+        BarcodeLookupResult? navigatedExtra;
+        final router = GoRouter(
+          initialLocation: '/scan',
+          routes: [
+            GoRoute(
+              path: '/scan',
+              builder: (_, _) => FoodScannerPage(
+                scannerController: fakeScanner,
+                scannerBuilder: (_, _, _) => const SizedBox.expand(
+                  child: ColoredBox(color: Colors.black),
+                ),
+                pickGalleryImageOverride: () async => '/tmp/gallery_barcode.jpg',
+              ),
+            ),
+            GoRoute(
+              path: AppRoutes.foodLog,
+              builder: (context, state) {
+                navigatedExtra = state.extra as BarcodeLookupResult?;
+                return const Scaffold(body: Text('GALLERY_FOOD_LOG'));
+              },
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => appController),
+              barcodeCacheServiceProvider.overrideWithValue(cacheService),
+            ],
+            child: MaterialApp.router(
+              routerConfig: router,
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Gallery image without readable barcode shows safe feedback
+        await tester.tap(find.byKey(const ValueKey('scan_from_gallery_button')));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('No se detectó un código de barras legible en la imagen seleccionada.'),
+          findsAtLeastNWidgets(1),
+        );
+        expect(navigatedExtra, isNull);
+
+        // 2. Gallery image with valid barcode resolves product and navigates
+        returnReadableBarcode = true;
+        await tester.tap(find.byKey(const ValueKey('scan_from_gallery_button')));
+        await tester.pumpAndSettle();
+        expect(navigatedExtra?.product.barcode, equals('8412345678902'));
+        expect(find.text('GALLERY_FOOD_LOG'), findsOneWidget);
+      },
+    );
   });
+}
+
+class _FakeGalleryMobileScannerController extends MobileScannerController {
+  _FakeGalleryMobileScannerController({required this.analyzeHandler})
+    : super(autoStart: false);
+
+  final Future<BarcodeCapture?> Function(String path) analyzeHandler;
+
+  @override
+  Future<void> pause() async {}
+
+  @override
+  Future<void> dispose() async {
+    await super.dispose();
+  }
+
+  @override
+  Future<BarcodeCapture?> analyzeImage(
+    String path, {
+    List<BarcodeFormat> formats = const [],
+  }) {
+    return analyzeHandler(path);
+  }
 }
 
 class _DelayedRemoteAdapter implements RemoteBarcodeCache {

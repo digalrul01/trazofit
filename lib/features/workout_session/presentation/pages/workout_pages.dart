@@ -1759,11 +1759,15 @@ class _SetRow extends ConsumerStatefulWidget {
 }
 
 class _SetRowState extends ConsumerState<_SetRow> {
+  static const double _deleteRevealWidth = 132.0;
+
   late final TextEditingController _weightController;
   late final TextEditingController _repsController;
   final FocusNode _weightFocusNode = FocusNode();
   final FocusNode _repsFocusNode = FocusNode();
   bool _isCompletingSet = false;
+  double _dragOffset = 0.0;
+  bool _isDragging = false;
 
   @override
   void initState() {
@@ -1786,6 +1790,13 @@ class _SetRowState extends ConsumerState<_SetRow> {
   @override
   void didUpdateWidget(covariant _SetRow oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!widget.canRemove && _dragOffset != 0.0) {
+      _dragOffset = 0.0;
+      _isDragging = false;
+    } else if (oldWidget.set.id != widget.set.id) {
+      _dragOffset = 0.0;
+      _isDragging = false;
+    }
     if (!_weightFocusNode.hasFocus &&
         oldWidget.set.weightKg != widget.set.weightKg) {
       final parsed =
@@ -1816,6 +1827,36 @@ class _SetRowState extends ConsumerState<_SetRow> {
     _weightController.dispose();
     _repsController.dispose();
     super.dispose();
+  }
+
+  Future<void> _deleteSet(WorkoutSetEntry set) async {
+    if (!widget.canRemove) return;
+    if (mounted) {
+      setState(() {
+        _isDragging = false;
+        _dragOffset = 0.0;
+      });
+    }
+    final tr = context.tr;
+    final controller = ref.read(trazofitControllerProvider.notifier);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    await controller.removeWorkoutSet(set.id);
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(tr.seriesDeleted),
+          action: SnackBarAction(
+            label: tr.undoAction,
+            onPressed: () => unawaited(
+              controller.restoreWorkoutSet(
+                set,
+                originalIndex: widget.originalIndex,
+              ),
+            ),
+          ),
+        ),
+      );
   }
 
   void _showCompletionRejected() {
@@ -1862,58 +1903,124 @@ class _SetRowState extends ConsumerState<_SetRow> {
         ? 12.5
         : 15.0;
 
-    return Dismissible(
+    return KeyedSubtree(
       key: ValueKey('dismiss_set_${set.id}'),
-      direction: widget.canRemove
-          ? DismissDirection.endToStart
-          : DismissDirection.none,
-      background: Container(
-        margin: const EdgeInsets.only(bottom: 2),
-        padding: const EdgeInsets.only(right: AppSpacing.md),
-        alignment: Alignment.centerRight,
-        color: AppColors.error,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.end,
+      child: ClipRect(
+        child: Stack(
           children: [
-            Text(
-              context.tr.deleteSetAction,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            const Icon(Icons.delete_outline_rounded, color: Colors.white),
-          ],
-        ),
-      ),
-      onDismissed: (_) async {
-        final tr = context.tr;
-        final messenger = ScaffoldMessenger.maybeOf(context);
-        await controller.removeWorkoutSet(set.id);
-        messenger
-          ?..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(tr.seriesDeleted),
-              action: SnackBarAction(
-                label: tr.undoAction,
-                onPressed: () => unawaited(
-                  controller.restoreWorkoutSet(
-                    set,
-                    originalIndex: widget.originalIndex,
+            if (widget.canRemove && _dragOffset < -2)
+              Positioned.fill(
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 2),
+                  color: AppDecorations.destructiveFill(context),
+                  alignment: Alignment.centerRight,
+                  child: Semantics(
+                    button: true,
+                    label: context.tr.deleteSetAction,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        key: ValueKey('delete_set_action_${set.id}'),
+                        onTap: () => _deleteSet(set),
+                        child: Container(
+                          width: _deleteRevealWidth,
+                          height: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                          ),
+                          alignment: Alignment.center,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.delete_outline_rounded,
+                                  color: Colors.white,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: AppSpacing.xs),
+                                Text(
+                                  context.tr.deleteSetAction,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          );
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        margin: const EdgeInsets.only(bottom: 2),
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-        decoration: BoxDecoration(color: rowColor),
-        child: Column(
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: _dragOffset),
+              duration: _isDragging
+                  ? Duration.zero
+                  : const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              builder: (context, offset, child) {
+                return Transform.translate(
+                  offset: Offset(offset, 0),
+                  child: child,
+                );
+              },
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onHorizontalDragStart: widget.canRemove
+                    ? (_) => setState(() => _isDragging = true)
+                    : null,
+                onHorizontalDragUpdate: widget.canRemove
+                    ? (details) {
+                        setState(() {
+                          _dragOffset = (_dragOffset + details.delta.dx).clamp(
+                            -_deleteRevealWidth,
+                            0.0,
+                          );
+                        });
+                      }
+                    : null,
+                onHorizontalDragEnd: widget.canRemove
+                    ? (details) {
+                        final velocity = details.primaryVelocity ?? 0;
+                        final shouldOpen =
+                            velocity < -250 ||
+                            _dragOffset <= -(_deleteRevealWidth * 0.35);
+                        setState(() {
+                          _isDragging = false;
+                          _dragOffset = shouldOpen ? -_deleteRevealWidth : 0.0;
+                        });
+                      }
+                    : null,
+                onHorizontalDragCancel: widget.canRemove
+                    ? () => setState(() {
+                        _isDragging = false;
+                        _dragOffset =
+                            _dragOffset <= -(_deleteRevealWidth * 0.35)
+                            ? -_deleteRevealWidth
+                            : 0.0;
+                      })
+                    : null,
+                onTap: _dragOffset < -2
+                    ? () => setState(() {
+                        _isDragging = false;
+                        _dragOffset = 0.0;
+                      })
+                    : null,
+                child: ColoredBox(
+                  color: t.background,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    margin: const EdgeInsets.only(bottom: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(color: rowColor),
+                    child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -2198,6 +2305,12 @@ class _SetRowState extends ConsumerState<_SetRow> {
                 ),
               ],
             ),
+          ],
+        ),
+      ),
+    ),
+  ),
+  ),
           ],
         ),
       ),

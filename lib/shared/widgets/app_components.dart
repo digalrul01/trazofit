@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../app/theme/app_theme.dart';
@@ -128,6 +130,64 @@ class InitialsAvatar extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Renders the user's profile photo (local file or remote URL) with an
+/// automatic reactive fallback to [InitialsAvatar].
+class ProfileAvatar extends StatelessWidget {
+  const ProfileAvatar({
+    super.key,
+    required this.imagePathOrUrl,
+    required this.displayName,
+    this.size = 48,
+  });
+
+  final String imagePathOrUrl;
+  final String displayName;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final image = imagePathOrUrl.trim();
+    final borderRadius = BorderRadius.circular(size / 2);
+
+    if (image.isEmpty) {
+      return InitialsAvatar(name: displayName, size: size);
+    }
+
+    if (image.startsWith('http')) {
+      return ClipRRect(
+        borderRadius: borderRadius,
+        child: Image.network(
+          image,
+          key: ValueKey('profile_avatar_net_$image'),
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) =>
+              InitialsAvatar(name: displayName, size: size),
+        ),
+      );
+    }
+
+    final file = File(image);
+    if (file.existsSync()) {
+      return ClipRRect(
+        borderRadius: borderRadius,
+        child: Image.file(
+          file,
+          key: ValueKey('profile_avatar_file_$image'),
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) =>
+              InitialsAvatar(name: displayName, size: size),
+        ),
+      );
+    }
+
+    return InitialsAvatar(name: displayName, size: size);
   }
 }
 

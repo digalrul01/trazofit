@@ -119,6 +119,7 @@ class HomePage extends ConsumerWidget {
               greetingPrefix: tr.isEnglish ? 'Hello' : 'Hola',
               displayName:
                   profile?.displayName ?? (tr.isEnglish ? 'Athlete' : 'Atleta'),
+              photoUrl: profile?.photoUrl ?? '',
               formattedDate: _formatTodayDate(tr),
             ),
             const SizedBox(height: AppSpacing.md),
@@ -259,12 +260,14 @@ class _HomeHeader extends StatelessWidget {
     required this.brand,
     required this.greetingPrefix,
     required this.displayName,
+    required this.photoUrl,
     required this.formattedDate,
   });
 
   final String brand;
   final String greetingPrefix;
   final String displayName;
+  final String photoUrl;
   final String formattedDate;
 
   @override
@@ -276,9 +279,10 @@ class _HomeHeader extends StatelessWidget {
         Stack(
           clipBehavior: Clip.none,
           children: [
-            InitialsAvatar(
+            ProfileAvatar(
               key: const ValueKey('home_initials_avatar'),
-              name: displayName,
+              imagePathOrUrl: photoUrl,
+              displayName: displayName,
               size: 48,
             ),
             Positioned(
@@ -661,7 +665,11 @@ class _HomeSummaryCards extends StatelessWidget {
                 : '${formatLocaleDecimal(weightUnit.fromKg(latestWeight!), decimals: 1, isEnglish: tr.isEnglish)} ${weightUnit.symbol}',
             detail: weightChange == null
                 ? (tr.isEnglish ? 'No recent change' : 'Sin cambio reciente')
-                : '${weightChange! > 0 ? '+' : ''}${formatLocaleDecimal(weightUnit.fromKg(weightChange!), decimals: 1, isEnglish: tr.isEnglish)} ${weightUnit.symbol}',
+                : formatSignedWeightDelta(
+                    weightChange!,
+                    unit: weightUnit,
+                    isEnglish: tr.isEnglish,
+                  ),
             action: tr.logBodyWeightAction,
             onTap: onLogWeight,
           ),

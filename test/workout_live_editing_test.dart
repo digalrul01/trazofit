@@ -797,12 +797,19 @@ void main() {
         expect(find.text('80×8'), findsOneWidget);
         expect(find.textContaining('Última vez'), findsNothing);
 
-        // Initially 1 set -> the swipe-to-delete gesture is disabled.
+        // Initially 1 set -> swiping left does NOT reveal delete when only 1 set remains.
         expect(find.text('0/1'), findsOneWidget);
-        final soleDismissible = tester.widget<Dismissible>(
-          find.byKey(const ValueKey('dismiss_set_cur_s1')),
+        final soleRowFinder = find.byKey(const ValueKey('dismiss_set_cur_s1'));
+        final soleRect = tester.getRect(soleRowFinder);
+        await tester.dragFrom(
+          Offset(soleRect.right - 20, soleRect.center.dy),
+          const Offset(-200, 0),
         );
-        expect(soleDismissible.direction, DismissDirection.none);
+        await _pumpWorkoutAnimations(tester);
+        expect(
+          find.byKey(const ValueKey('delete_set_action_cur_s1')),
+          findsNothing,
+        );
 
         // Add a working set and a warmup set live.
         await tester.tap(find.text('Añadir serie'));
@@ -816,22 +823,30 @@ void main() {
         expect(find.text('0/3'), findsOneWidget);
         expect(find.text('0/1'), findsNothing);
         expect(find.text('C1'), findsOneWidget);
-        // Remove the warmup set and a working set by swiping them left.
+        // Swiping left reveals & pins "Eliminar serie" WITHOUT deleting immediately.
         final warmupSet = controller.state.activeSession!.sets.firstWhere(
           (set) => set.isWarmup,
         );
         final warmupFinder = find.byKey(
           ValueKey('dismiss_set_${warmupSet.id}'),
         );
-        expect(
-          tester.widget<Dismissible>(warmupFinder).direction,
-          DismissDirection.endToStart,
-        );
         final warmupRect = tester.getRect(warmupFinder);
         await tester.dragFrom(
           Offset(warmupRect.right - 20, warmupRect.center.dy),
           const Offset(-300, 0),
         );
+        await _pumpWorkoutAnimations(tester);
+        expect(
+          controller.state.activeSession!.sets.where((set) => set.isWarmup),
+          isNotEmpty,
+        );
+        final warmupDeleteBtn = find.byKey(
+          ValueKey('delete_set_action_${warmupSet.id}'),
+        );
+        expect(warmupDeleteBtn, findsOneWidget);
+
+        // Explicit tap deletes the set.
+        await tester.tap(warmupDeleteBtn);
         await _pumpWorkoutAnimations(tester);
         expect(
           controller.state.activeSession!.sets.where((set) => set.isWarmup),
@@ -851,6 +866,11 @@ void main() {
         await tester.dragFrom(
           Offset(workingRect.right - 20, workingRect.center.dy),
           const Offset(-300, 0),
+        );
+        await _pumpWorkoutAnimations(tester);
+        expect(find.text('0/2'), findsOneWidget);
+        await tester.tap(
+          find.byKey(ValueKey('delete_set_action_${addedWorkingSet.id}')),
         );
         await _pumpWorkoutAnimations(tester);
         expect(find.text('0/1'), findsOneWidget);

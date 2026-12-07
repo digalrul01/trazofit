@@ -224,7 +224,7 @@ class _MonthlyReportPageState extends ConsumerState<MonthlyReportPage> {
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 11,
                               fontWeight: FontWeight.w900,
-                              color: AppColors.ink,
+                              color: AppDecorations.onLime(context),
                             ),
                           ),
                         ),
@@ -459,13 +459,17 @@ class _ReportKpiTile extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final badgeBg = positive
-        ? AppDecorations.accentInk(context)
+        ? AppColors.dataLime
         : (negative
-              ? AppColors.error.withValues(alpha: 0.18)
+              ? AppDecorations.destructiveInk(
+                  context,
+                ).withValues(alpha: isDark ? 0.18 : 0.12)
               : AppDecorations.progressTrack(context));
     final badgeText = positive
         ? AppColors.ink
-        : (negative ? AppColors.error : theme.colorScheme.onSurfaceVariant);
+        : (negative
+              ? AppDecorations.destructiveInk(context)
+              : theme.colorScheme.onSurfaceVariant);
 
     return Container(
       padding: const EdgeInsets.all(10),
