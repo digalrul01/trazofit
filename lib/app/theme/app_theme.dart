@@ -576,7 +576,7 @@ abstract final class AppTheme {
           if (states.contains(WidgetState.selected)) {
             return t.onLime;
           }
-          return t.textPrimary;
+          return t.textSecondary;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
@@ -584,7 +584,12 @@ abstract final class AppTheme {
           }
           return t.surfaceElevated;
         }),
-        trackOutlineColor: WidgetStatePropertyAll(t.border),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return t.limeFill;
+          }
+          return t.textSecondary;
+        }),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: t.surface,
@@ -807,15 +812,23 @@ abstract final class AppTheme {
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
-          return t.textPrimary;
+          if (states.contains(WidgetState.selected)) {
+            return t.onLime;
+          }
+          return t.textSecondary;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return t.limeFill;
           }
-          return t.surfaceElevated;
+          return AppColors.lightProgressTrack;
         }),
-        trackOutlineColor: WidgetStatePropertyAll(t.border),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return t.limeFill;
+          }
+          return t.textSecondary;
+        }),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: t.background,

@@ -1177,10 +1177,10 @@ class _MealDayBlockState extends State<_MealDayBlock> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Material(
-                        color: AppDecorations.accentInk(context),
+                        color: theme.colorScheme.primary,
                         shape: CircleBorder(
                           side: BorderSide(
-                            color: AppDecorations.tokens(context).border,
+                            color: theme.colorScheme.primary,
                             width: 1,
                           ),
                         ),
@@ -1190,12 +1190,12 @@ class _MealDayBlockState extends State<_MealDayBlock> {
                             HapticFeedback.selectionClick();
                             widget.onAddTap();
                           },
-                          child: const Padding(
-                            padding: EdgeInsets.all(7.0),
+                          child: Padding(
+                            padding: const EdgeInsets.all(7.0),
                             child: Icon(
                               Icons.add,
                               size: 20,
-                              color: AppColors.ink,
+                              color: theme.colorScheme.onPrimary,
                             ),
                           ),
                         ),

@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:trazofit/app/theme/app_theme.dart';
 import 'package:trazofit/core/localization/app_translations.dart';
 import 'package:trazofit/core/models/app_models.dart';
 import 'package:trazofit/features/history/presentation/pages/history_page.dart';
@@ -11,6 +12,9 @@ import 'package:trazofit/features/home/presentation/controllers/app_controller.d
 class FakeTrazofitController extends StateNotifier<AppState>
     implements TrazofitController {
   FakeTrazofitController(super.initialState);
+
+  @override
+  WorkoutSetEntry? personalRecordForExercise(String exerciseId) => null;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -91,5 +95,84 @@ void main() {
     expect(find.text('3M'), findsOneWidget);
     expect(find.text('Todo'), findsOneWidget);
     expect(find.text('72,0'), findsAtLeastNWidgets(1));
+  });
+
+  testWidgets(
+      'History PR badge uses theme onSurface text and trophy icon in light & dark',
+      (tester) async {
+    final completedAt = DateTime(2026, 11, 28, 11, 0);
+    final session = WorkoutSession(
+      id: 'sess-pr-contrast',
+      routineId: 'r1',
+      routineName: 'Torso A',
+      startedAt: DateTime(2026, 11, 28, 10, 0),
+      completedAt: completedAt,
+      notes: '',
+      sets: [
+        WorkoutSetEntry(
+          id: 's1',
+          exerciseId: 'bench_press',
+          exerciseName: 'Press de banca',
+          setNumber: 1,
+          isWarmup: false,
+          weightKg: 80,
+          reps: 8,
+          restSeconds: 90,
+          completed: true,
+          completedAt: completedAt,
+        ),
+      ],
+    );
+
+    for (final theme in [AppTheme.light(), AppTheme.dark()]) {
+      final state = AppState.seeded().copyWith(completedSessions: [session]);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            trazofitControllerProvider.overrideWith((ref) {
+              return FakeTrazofitController(state);
+            }),
+          ],
+          child: MaterialApp(
+            theme: theme,
+            locale: const Locale('es'),
+            localizationsDelegates: const [
+              AppTranslations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('es'), Locale('en')],
+            home: const HistoryPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final verticalScrollable = find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+      );
+      final trophyFinder = find.byIcon(Icons.emoji_events_outlined);
+      await tester.scrollUntilVisible(
+        trophyFinder,
+        300,
+        scrollable: verticalScrollable.first,
+      );
+      await tester.pumpAndSettle();
+
+      final trophyIcon = tester.widget<Icon>(trophyFinder);
+      expect(trophyIcon.color, theme.colorScheme.onSurface);
+      final prRowFinder = find.ancestor(
+        of: trophyFinder,
+        matching: find.byType(Row),
+      );
+      final prText = tester.widget<Text>(
+        find.descendant(
+          of: prRowFinder.first,
+          matching: find.textContaining('PR'),
+        ),
+      );
+      expect(prText.style?.color, theme.colorScheme.onSurface);
+    }
   });
 }

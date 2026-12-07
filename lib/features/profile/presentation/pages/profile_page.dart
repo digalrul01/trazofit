@@ -961,7 +961,7 @@ class _BackupSection extends ConsumerWidget {
                     decoration: AppDecorations.iconTile(context, radius: 10),
                     child: Icon(
                       Icons.download_rounded,
-                      color: AppDecorations.onLime(context),
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   title: Text(
@@ -984,7 +984,7 @@ class _BackupSection extends ConsumerWidget {
                     decoration: AppDecorations.iconTile(context, radius: 10),
                     child: Icon(
                       Icons.upload_rounded,
-                      color: AppDecorations.onLime(context),
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   title: Text(
@@ -1013,7 +1013,7 @@ class _BackupSection extends ConsumerWidget {
                     decoration: AppDecorations.iconTile(context, radius: 10),
                     child: Icon(
                       Icons.upload_file_rounded,
-                      color: AppDecorations.onLime(context),
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   title: Text(
@@ -1230,7 +1230,7 @@ class _SupportGuideSection extends StatelessWidget {
                       decoration: AppDecorations.iconTile(context, radius: 12),
                       child: Icon(
                         Icons.menu_book_rounded,
-                        color: AppDecorations.onLime(context),
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -1304,7 +1304,7 @@ class _AppearanceSection extends ConsumerWidget {
                         currentMode == ThemeMode.dark
                             ? Icons.dark_mode_rounded
                             : Icons.light_mode_rounded,
-                        color: AppDecorations.onLime(context),
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -1408,7 +1408,7 @@ class _LanguagePreferencesSection extends ConsumerWidget {
                       decoration: AppDecorations.iconTile(context, radius: 12),
                       child: Icon(
                         Icons.translate_rounded,
-                        color: AppDecorations.onLime(context),
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -1504,7 +1504,7 @@ class _UnitsPreferencesSection extends ConsumerWidget {
                       ),
                       child: Icon(
                         AppIcons.units,
-                        color: AppDecorations.onLime(context),
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -1579,7 +1579,7 @@ class _FoodQualitySection extends ConsumerWidget {
                       decoration: AppDecorations.iconTile(context, radius: 12),
                       child: Icon(
                         Icons.star_rate_rounded,
-                        color: AppDecorations.onLime(context),
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -2139,7 +2139,7 @@ void _showHowNutritionCalculatedSheet(
                       child: Icon(
                         Icons.calculate_outlined,
                         size: 18,
-                        color: AppDecorations.onLime(context),
+                        color: theme.colorScheme.onSurface,
                       ),
                     ),
                     const SizedBox(width: 10),
