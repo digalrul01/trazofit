@@ -222,8 +222,8 @@ void main() {
         expect(lightFront, isNot(contains('#MUSCLE_STROKE')));
         expect(lightFront, isNot(contains('#M_')));
         expect(lightFront, isNot(contains('#S_')));
-        expect(lightFront, contains('fill="#F5F5F4"'));
-        expect(lightFront, contains('stroke="#E7E5E4"'));
+        expect(lightFront, contains('fill="#FFFFFF"'));
+        expect(lightFront, contains('stroke="#0A0A0A"'));
         expect(
           lightFront,
           matches(
@@ -234,13 +234,13 @@ void main() {
         );
         expect(
           lightFront,
-          matches(RegExp(r'<path[^>]*id="front-deltoid-r"[^>]*fill="#57534E"')),
+          matches(RegExp(r'<path[^>]*id="front-deltoid-r"[^>]*fill="#CEF542"')),
         );
         expect(
           lightFront,
           matches(
             RegExp(
-              r'<path[^>]*id="front-rectus-abdominis-upper-r"[^>]*fill="#F5F5F4"',
+              r'<path[^>]*id="front-rectus-abdominis-upper-r"[^>]*fill="#E7E5E4"',
             ),
           ),
         );
@@ -259,7 +259,8 @@ void main() {
         expect(darkBack, isNot(contains('#M_')));
         expect(darkBack, isNot(contains('#S_')));
         expect(darkBack, contains('fill="#171717"'));
-        expect(darkBack, contains('stroke="#262626"'));
+        expect(darkBack, contains('stroke="#A8A29E"'));
+        expect(darkBack, contains('stroke="#78716C"'));
         expect(
           darkBack,
           matches(
@@ -271,14 +272,14 @@ void main() {
         expect(
           darkBack,
           matches(
-            RegExp(r'<path[^>]*id="back-triceps-lateral-l"[^>]*fill="#A8A29E"'),
+            RegExp(r'<path[^>]*id="back-triceps-lateral-l"[^>]*fill="#7FA808"'),
           ),
         );
         expect(
           darkBack,
           matches(
             RegExp(
-              r'<path[^>]*id="back-gastrocnemius-lateral-l"[^>]*fill="#262626"',
+              r'<path[^>]*id="back-gastrocnemius-lateral-l"[^>]*fill="#333333"',
             ),
           ),
         );
@@ -292,7 +293,7 @@ void main() {
           ),
         );
 
-        // Active deep projection renders with primary fill & visible stroke.
+        // Active deep projection renders with primary fill & visible dark stroke.
         final activeDeepFront = applyMuscleMapColors(
           svgTemplate: frontRaw,
           primaryIds: mapMuscleNamesToSvgIds(['Flexores de cadera']),
@@ -303,7 +304,7 @@ void main() {
           activeDeepFront,
           matches(
             RegExp(
-              r'<path[^>]*id="front-iliopsoas-projection-r"[^>]*fill="#B4F000"[^>]*stroke="#E7E5E4"',
+              r'<path[^>]*id="front-iliopsoas-projection-r"[^>]*fill="#B4F000"[^>]*stroke="#0A0A0A"',
             ),
           ),
         );

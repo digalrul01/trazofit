@@ -225,7 +225,7 @@ void main() {
 
   group('MuscleMapWidget heatmap SVG colors & HistoryPage rendering', () {
     test(
-      'applyMuscleHeatmapColors reserves lime for high intensity in light and dark themes',
+      'applyMuscleHeatmapColors renders 3 distinct dataLime intensities with crisp dark outline in light and dark themes',
       () async {
         final frontRaw = await rootBundle.loadString(
           MuscleMapWidget.frontAssetPath,
@@ -251,56 +251,69 @@ void main() {
         expect(lightSvg, isNot(contains('#SILHOUETTE_')));
         expect(lightSvg, isNot(contains('#M_')));
         expect(lightSvg, isNot(contains('#S_')));
+        expect(lightSvg, contains('stroke="#0A0A0A"'));
+
+        final lightLow = muscleHeatColorForLevel(MuscleHeatLevel.low, isDark: false);
+        final lightMedium = muscleHeatColorForLevel(MuscleHeatLevel.medium, isDark: false);
+        final lightHigh = muscleHeatColorForLevel(MuscleHeatLevel.high, isDark: false);
+        expect({lightLow, lightMedium, lightHigh}.length, equals(3));
+
         expect(
           lightSvg,
           matches(
             RegExp(
-              r'<path[^>]*id="front-pectoralis-major-r"[^>]*fill="#B4F000"',
+              r'<path[^>]*id="front-pectoralis-major-r"[^>]*fill="#B4F000"[^>]*stroke="#0A0A0A"',
             ),
           ),
         );
         expect(
           lightSvg,
           matches(
-            RegExp(r'<path[^>]*id="front-biceps-brachii-r"[^>]*fill="#57534E"'),
+            RegExp(r'<path[^>]*id="front-biceps-brachii-r"[^>]*fill="#CEF542"'),
           ),
         );
         expect(
           lightSvg,
-          matches(RegExp(r'<path[^>]*id="front-deltoid-r"[^>]*fill="#F5F5F4"')),
+          matches(RegExp(r'<path[^>]*id="front-deltoid-r"[^>]*fill="#E6FA9C"')),
         );
         expect(
           lightSvg,
           matches(
             RegExp(
-              r'<path[^>]*id="front-rectus-abdominis-upper-r"[^>]*fill="#F5F5F4"',
+              r'<path[^>]*id="front-rectus-abdominis-upper-r"[^>]*fill="#E7E5E4"',
             ),
           ),
         );
 
+        final darkLow = muscleHeatColorForLevel(MuscleHeatLevel.low, isDark: true);
+        final darkMedium = muscleHeatColorForLevel(MuscleHeatLevel.medium, isDark: true);
+        final darkHigh = muscleHeatColorForLevel(MuscleHeatLevel.high, isDark: true);
+        expect({darkLow, darkMedium, darkHigh}.length, equals(3));
+
+        expect(darkSvg, contains('stroke="#A8A29E"'));
         expect(
           darkSvg,
           matches(
             RegExp(
-              r'<path[^>]*id="front-pectoralis-major-r"[^>]*fill="#B4F000"',
+              r'<path[^>]*id="front-pectoralis-major-r"[^>]*fill="#B4F000"[^>]*stroke="#78716C"',
             ),
           ),
         );
         expect(
           darkSvg,
           matches(
-            RegExp(r'<path[^>]*id="front-biceps-brachii-r"[^>]*fill="#A8A29E"'),
+            RegExp(r'<path[^>]*id="front-biceps-brachii-r"[^>]*fill="#7FA808"'),
           ),
         );
         expect(
           darkSvg,
-          matches(RegExp(r'<path[^>]*id="front-deltoid-r"[^>]*fill="#262626"')),
+          matches(RegExp(r'<path[^>]*id="front-deltoid-r"[^>]*fill="#4B610D"')),
         );
         expect(
           darkSvg,
           matches(
             RegExp(
-              r'<path[^>]*id="front-rectus-abdominis-upper-r"[^>]*fill="#171717"',
+              r'<path[^>]*id="front-rectus-abdominis-upper-r"[^>]*fill="#333333"',
             ),
           ),
         );
