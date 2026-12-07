@@ -498,14 +498,14 @@ class AppTranslations {
   String get foodQualityModeNormal => 'Normal';
   String get foodQualityModeFitness => 'Fitness';
   String get foodQualityModeNormalDesc => isEnglish
-      ? 'Rates overall healthiness: penalises ultra-processed foods (NOVA 4), additives, sugar, salt and saturated fat; rewards fibre. Best for general well-being.'
-      : 'Valora la salud general: penaliza ultraprocesados (NOVA 4), aditivos, azúcar, sal y grasas saturadas; premia la fibra. Ideal para bienestar general.';
+      ? 'Rates overall nutritional quality: rewards real foods, lean protein, fibre and low sugar; penalises high sugar, salt, saturated fat and ultra-processed junk, without punishing partial data or few benign additives.'
+      : 'Valora la calidad nutricional global: premia comida real, proteína magra, fibra y bajo azúcar; penaliza azúcares altos, sal, grasas saturadas y ultraprocesados pobres, sin hundir la nota por datos parciales o aditivos menores.';
   String get foodQualityModeFitnessDesc => isEnglish
-      ? 'Same base, but rewards high-protein foods (≥ 15 g/100 g) and softens the penalty for minimally processed calorie-dense foods like oats, nuts or 100% peanut butter (NOVA 1–2). Best for performance goals.'
-      : 'La misma base, pero premia alimentos ricos en proteína (≥ 15 g/100 g) y suaviza la penalización en alimentos mínimamente procesados y calóricos como avena, frutos secos o crema de cacahuete 100% (NOVA 1–2). Ideal para objetivos de rendimiento.';
+      ? 'Adds a clear performance boost for high-protein, protein-dense and clean foods, softens calorie-density penalties on whole foods (NOVA 1–2) and penalises sugary low-protein snacks.'
+      : 'Suma un plus claro a alimentos ricos en proteína, alta densidad proteica y perfil limpio, suaviza la penalización calórica en comida real (NOVA 1–2) y penaliza snacks azucarados pobres en proteína.';
   String get foodQualityInfoExample => isEnglish
-      ? 'Example: 100% peanut butter scores ~5/10 in Normal mode (high fat, Nutri-Score D) but ~7/10 in Fitness mode (NOVA 1, high protein).'
-      : 'Ejemplo: la crema de cacahuete 100% puntúa ~5/10 en modo Normal (alta en grasa, Nutri-Score D) pero ~7/10 en modo Fitness (NOVA 1, rica en proteína).';
+      ? 'Example: 95% turkey breast scores ~7/10 in Normal and ~9.5/10 in Fitness; 100% peanut butter jumps from ~6.5/10 in Normal to ~9.5/10 in Fitness.'
+      : 'Ejemplo: una pechuga de pavo 95% puntúa ~7/10 en Normal y ~9,5/10 en Fitness; la crema de cacahuete 100% pasa de ~6,5/10 en Normal a ~9,5/10 en Fitness.';
   String get foodQualityNoData => isEnglish
       ? 'Not enough data to rate'
       : 'Sin datos suficientes para valorar';
@@ -515,8 +515,74 @@ class AppTranslations {
   String get nutritionalQuality =>
       isEnglish ? 'Nutritional quality' : 'Calidad nutricional';
   String get foodQualityNoDataDesc => isEnglish
-      ? 'NOVA group or Nutri-Score data is missing in Open Food Facts.'
-      : 'Faltan datos de grupo NOVA o Nutri-Score en Open Food Facts.';
+      ? 'Nutritional macros, NOVA group and Nutri-Score are missing in Open Food Facts.'
+      : 'Faltan macros, grupo NOVA y Nutri-Score en Open Food Facts.';
+  String get foodQualityReasonsTitle =>
+      isEnglish ? 'Why this score' : 'Por qué esta nota';
+  String get foodQualityRealFoodTag =>
+      isEnglish ? 'Real food · NOVA 1' : 'Comida real · NOVA 1';
+  String get foodQualityUltraProcessedTag =>
+      isEnglish ? 'Ultra-processed · NOVA 4' : 'Ultraprocesado · NOVA 4';
+  String get foodQualityHighProteinTag =>
+      isEnglish ? 'High protein' : 'Alto en proteína';
+  String foodQualityAdditivesTag(int count) =>
+      isEnglish ? '$count additives' : '$count aditivos';
+  String get foodQualityHighSugarTag =>
+      isEnglish ? 'High sugar' : 'Alto en azúcar';
+  String get foodQualityLowSugarTag =>
+      isEnglish ? 'Low sugar' : 'Bajo en azúcar';
+  String get foodQualityHighFiberTag =>
+      isEnglish ? 'High fibre' : 'Rico en fibra';
+  String get foodQualityHighSaltTag =>
+      isEnglish ? 'High salt' : 'Alto en sal';
+  String get foodQualityPartialBadge =>
+      isEnglish ? 'Partial data' : 'Datos parciales';
+  String get foodReasonRealFood =>
+      isEnglish ? 'Minimally processed (NOVA 1)' : 'Mínimamente procesado (NOVA 1)';
+  String get foodReasonProcessedNova3 =>
+      isEnglish ? 'Processed food (NOVA 3)' : 'Alimento procesado (NOVA 3)';
+  String get foodReasonUltraProcessedClean => isEnglish
+      ? 'Packaged (NOVA 4 · clean macros)'
+      : 'Envasado (NOVA 4 · perfil limpio)';
+  String get foodReasonUltraProcessed =>
+      isEnglish ? 'Ultra-processed (NOVA 4)' : 'Ultraprocesado (NOVA 4)';
+  String foodReasonNutriScoreGood(String grade) => 'Nutri-Score $grade';
+  String foodReasonNutriScoreLow(String grade) => 'Nutri-Score $grade';
+  String foodReasonHighLeanProtein(int grams) => isEnglish
+      ? 'High lean protein ($grams g/100 g)'
+      : 'Alta proteína magra ($grams g/100 g)';
+  String foodReasonHighProtein(int grams) => isEnglish
+      ? 'Good protein ($grams g/100 g)'
+      : 'Buena proteína ($grams g/100 g)';
+  String get foodReasonFitnessProteinBoost => isEnglish
+      ? 'Fitness boost: high protein density'
+      : 'Extra Fitness: alta densidad proteica';
+  String get foodReasonFitnessCleanFuel => isEnglish
+      ? 'Fitness boost: clean macro profile'
+      : 'Extra Fitness: perfil limpio';
+  String get foodReasonLowSugar =>
+      isEnglish ? 'Low sugar' : 'Bajo en azúcar';
+  String get foodReasonHighFiber =>
+      isEnglish ? 'Good fibre content' : 'Buen aporte de fibra';
+  String get foodReasonHighSugar =>
+      isEnglish ? 'High sugar' : 'Azúcar elevado';
+  String get foodReasonModerateSugar =>
+      isEnglish ? 'Moderate sugar' : 'Azúcar moderado';
+  String get foodReasonHighSalt =>
+      isEnglish ? 'High salt content' : 'Sal elevada';
+  String get foodReasonHighSatFat =>
+      isEnglish ? 'High saturated fat' : 'Grasas saturadas altas';
+  String foodReasonAdditives(int count) =>
+      isEnglish ? '$count additives' : '$count aditivos';
+  String get foodReasonPartialNoNovaNoNs => isEnglish
+      ? 'Partial data: NOVA and Nutri-Score missing'
+      : 'Datos parciales: sin NOVA ni Nutri-Score';
+  String get foodReasonPartialNoNova => isEnglish
+      ? 'Partial data: NOVA group not reported'
+      : 'Datos parciales: sin grupo NOVA';
+  String get foodReasonPartialNoNs => isEnglish
+      ? 'Partial data: Nutri-Score not reported'
+      : 'Datos parciales: sin Nutri-Score';
   String get rate => isEnglish ? 'Rate' : 'Valorar';
   String get rateProduct => isEnglish ? 'Rate product' : 'Valorar producto';
   String get rateScannerHint => isEnglish
