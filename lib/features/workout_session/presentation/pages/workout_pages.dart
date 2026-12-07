@@ -1051,6 +1051,8 @@ class _ExerciseBlock extends ConsumerWidget {
                   width: 34,
                   child: Text(
                     tr.setColumnLabel,
+                    maxLines: 1,
+                    softWrap: false,
                     style: Theme.of(
                       context,
                     ).textTheme.labelSmall?.copyWith(fontSize: 9),
@@ -1446,9 +1448,8 @@ class _ExerciseBlock extends ConsumerWidget {
                     child: ReorderableListView.builder(
                       shrinkWrap: true,
                       itemCount: orderedIds.length,
-                      onReorder: (oldIndex, newIndex) {
+                      onReorderItem: (oldIndex, newIndex) {
                         setSheetState(() {
-                          if (newIndex > oldIndex) newIndex--;
                           final moved = orderedIds.removeAt(oldIndex);
                           orderedIds.insert(newIndex, moved);
                         });

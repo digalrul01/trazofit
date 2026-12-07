@@ -295,7 +295,7 @@ void main() {
           darkSvg,
           matches(
             RegExp(
-              r'<path[^>]*id="front-pectoralis-major-r"[^>]*fill="#B4F000"[^>]*stroke="#78716C"',
+              r'<path[^>]*id="front-pectoralis-major-r"[^>]*fill="#B4F000"[^>]*stroke="#A8A29E"',
             ),
           ),
         );

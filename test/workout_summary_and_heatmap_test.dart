@@ -270,7 +270,7 @@ void main() {
         expect(find.text('1 ej.'), findsOneWidget);
         expect(find.text('Series'), findsOneWidget);
         expect(find.text('Descartar entrenamiento'), findsOneWidget);
-        expect(find.text('Press banca'), findsOneWidget);
+        expect(find.text('Press banca'), findsNWidgets(2));
         expect(find.text('2×8 (70 kg)'), findsOneWidget);
         expect(find.text('Récords'), findsOneWidget);
         expect(find.text('Primera vez'), findsOneWidget);

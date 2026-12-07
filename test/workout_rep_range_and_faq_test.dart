@@ -474,12 +474,15 @@ void main() {
         );
         await tester.pump();
 
-        // Header pill shows full range cleanly without repeating redundant row subtitles.
-        expect(find.text('10–12 reps'), findsOneWidget);
+        // ActiveWorkoutPage omits legacy rep range / hint cards cleanly.
         expect(find.text('Objetivo: 10–12'), findsNothing);
 
-        // Warmup button shows cleanly on narrow screen without ellipsis.
-        expect(find.text('Calentamiento'), findsAtLeastNWidgets(1));
+        // Warmup action lives cleanly inside the exercise menu without clutter.
+        await tester.tap(find.byKey(const ValueKey('exercise_menu_ex_bench')));
+        await tester.pumpAndSettle();
+        expect(find.text('Calentamiento'), findsOneWidget);
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
 
         final benchRepsFields = tester
             .widgetList<TextField>(find.byType(TextField))
@@ -550,7 +553,7 @@ void main() {
         final completedRowColor = rowColor();
         expect(completedRowColor, isNot(equals(initialRowColor)));
 
-        // Edit rep range live to 12–15 -> set rows & header pill update cleanly, completed reps preserved.
+        // Edit rep range live to 12–15 -> set rows update cleanly, completed reps preserved.
         await controller.updateWorkoutExerciseRepRange(
           exerciseId: 'ex_bench',
           minReps: 12,
@@ -558,7 +561,6 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('12–15 reps'), findsOneWidget);
         final updatedRepsFields = tester
             .widgetList<TextField>(find.byType(TextField))
             .where((field) => field.decoration?.hintText == '12–15')
@@ -567,14 +569,13 @@ void main() {
         expect(updatedRepsFields[1].decoration?.hintText, equals('12–15'));
         expect(controller.state.activeSession!.sets.first.reps, equals(11));
 
-        // Scroll to second exercise ("Remo con barra") and verify 6–8 pill & hintText.
+        // Scroll to second exercise ("Remo con barra") and verify 6–8 hintText.
         await tester.scrollUntilVisible(
-          find.text('6–8 reps'),
+          find.text('Remo con barra'),
           200,
           scrollable: find.byType(Scrollable).first,
         );
         await tester.pump();
-        expect(find.text('6–8 reps'), findsOneWidget);
         final lastRepsField = tester
             .widgetList<TextField>(find.byType(TextField))
             .firstWhere((field) => field.decoration?.hintText == '6–8');

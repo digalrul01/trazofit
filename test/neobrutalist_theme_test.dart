@@ -266,14 +266,27 @@ void main() {
       addTearDown(() => tester.view.resetPhysicalSize());
 
       for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+        final router = GoRouter(
+          initialLocation: AppRoutes.home,
+          routes: [
+            GoRoute(
+              path: AppRoutes.home,
+              builder: (_, _) => const AppShell(
+                currentIndex: 0,
+                child: HomePage(),
+              ),
+            ),
+          ],
+        );
         await tester.pumpWidget(
           ProviderScope(
+            key: ValueKey('shell_${mode.name}'),
             overrides: [
               trazofitControllerProvider.overrideWith(
                 (ref) => FakeThemeTestController(AppState.seeded()),
               ),
             ],
-            child: MaterialApp(
+            child: MaterialApp.router(
               theme: AppTheme.light(),
               darkTheme: AppTheme.dark(),
               themeMode: mode,
@@ -285,7 +298,7 @@ void main() {
                 GlobalCupertinoLocalizations.delegate,
               ],
               supportedLocales: const [Locale('es'), Locale('en')],
-              home: const AppShell(currentIndex: 0, child: HomePage()),
+              routerConfig: router,
             ),
           ),
         );

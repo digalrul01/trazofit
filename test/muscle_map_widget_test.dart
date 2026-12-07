@@ -260,7 +260,6 @@ void main() {
         expect(darkBack, isNot(contains('#S_')));
         expect(darkBack, contains('fill="#171717"'));
         expect(darkBack, contains('stroke="#A8A29E"'));
-        expect(darkBack, contains('stroke="#78716C"'));
         expect(
           darkBack,
           matches(

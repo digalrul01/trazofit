@@ -63,12 +63,10 @@ class _FakeNotificationService implements NotificationService {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-Future<void> _pumpWorkoutAnimations(WidgetTester tester) {
-  return tester.pumpAndSettle(
-    const Duration(milliseconds: 50),
-    EnginePhase.sendSemanticsUpdate,
-    const Duration(milliseconds: 800),
-  );
+Future<void> _pumpWorkoutAnimations(WidgetTester tester) async {
+  for (var i = 0; i < 12; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
 }
 
 void main() {
@@ -509,6 +507,8 @@ void main() {
         expect(find.text('Reemplazar ejercicio'), findsOneWidget);
         expect(find.text('Eliminar ejercicio'), findsOneWidget);
         expect(find.textContaining('Superserie'), findsNothing);
+        await tester.tapAt(const Offset(10, 10));
+        await _pumpWorkoutAnimations(tester);
       },
     );
   });
@@ -868,6 +868,128 @@ void main() {
         await tester.tapAt(const Offset(10, 10));
         await _pumpWorkoutAnimations(tester);
         expect(find.byType(ActiveWorkoutPage), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'ActiveWorkoutPage reorder sheet moves exercise down & up accurately via onReorderItem',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final now = DateTime(2026, 12, 7, 10, 0);
+        final active = WorkoutSession(
+          id: 'active_reorder',
+          routineId: 'r_reord',
+          routineName: 'Full Body',
+          startedAt: now,
+          completedAt: null,
+          notes: '',
+          sets: [
+            WorkoutSetEntry(
+              id: 's1',
+              exerciseId: 'ex_1',
+              exerciseName: 'Press banca',
+              setNumber: 1,
+              isWarmup: false,
+              weightKg: 60,
+              reps: 10,
+              restSeconds: 90,
+              completed: false,
+              completedAt: null,
+            ),
+            WorkoutSetEntry(
+              id: 's2',
+              exerciseId: 'ex_2',
+              exerciseName: 'Sentadilla',
+              setNumber: 1,
+              isWarmup: false,
+              weightKg: 80,
+              reps: 8,
+              restSeconds: 90,
+              completed: false,
+              completedAt: null,
+            ),
+            WorkoutSetEntry(
+              id: 's3',
+              exerciseId: 'ex_3',
+              exerciseName: 'Remo',
+              setNumber: 1,
+              isWarmup: false,
+              weightKg: 70,
+              reps: 10,
+              restSeconds: 90,
+              completed: false,
+              completedAt: null,
+            ),
+          ],
+        );
+
+        final repo = _InMemoryRepo(
+          AppState.seeded(exercises: const [ex1, ex2, ex3]).copyWith(
+            activeSession: active,
+          ),
+        );
+        final controller = TrazofitController(
+          repository: repo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => controller),
+              notificationServiceProvider.overrideWithValue(
+                _FakeNotificationService(),
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const ActiveWorkoutPage(),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(find.byKey(const ValueKey('exercise_menu_ex_1')));
+        await _pumpWorkoutAnimations(tester);
+        await tester.tap(find.text('Reordenar ejercicios'));
+        await _pumpWorkoutAnimations(tester);
+
+        final reorderList = tester.widget<ReorderableListView>(
+          find.byType(ReorderableListView),
+        );
+        // Move item 0 (ex_1) to final index 2 -> [ex_2, ex_3, ex_1]
+        reorderList.onReorderItem!(0, 2);
+        await tester.pump();
+        // Move item 1 (ex_3) up to index 0 -> [ex_3, ex_2, ex_1]
+        reorderList.onReorderItem!(1, 0);
+        await tester.pump();
+
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byType(FilledButton),
+          ),
+        );
+        await _pumpWorkoutAnimations(tester);
+
+        final finalOrder = controller.state.activeSession!.sets
+            .map((s) => s.exerciseId)
+            .toList();
+        expect(finalOrder, equals(['ex_3', 'ex_2', 'ex_1']));
       },
     );
   });

@@ -385,9 +385,10 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          final setHeader = tester.widget<Text>(find.text('SET'));
+          final setHeader = tester.widget<Text>(find.text('SERIE'));
           expect(setHeader.maxLines, 1);
           expect(setHeader.softWrap, isFalse);
+          expect(find.text('ANTERIOR'), findsOneWidget);
           expect(find.text('KG'), findsOneWidget);
           expect(find.text('REPS'), findsOneWidget);
           expect(find.text('kg'), findsNothing);

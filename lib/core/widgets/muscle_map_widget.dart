@@ -619,7 +619,7 @@ Color muscleSecondaryColor({required bool isDark}) =>
     isDark ? const Color(0xFF7FA808) : const Color(0xFFCEF542);
 
 Color muscleOutlineColor({required bool isDark}) =>
-    isDark ? const Color(0xFF78716C) : AppColors.ink;
+    isDark ? AppColors.darkTextSecondary : AppColors.ink;
 
 Color muscleSilhouetteStrokeColor({required bool isDark}) =>
     isDark ? AppColors.darkTextSecondary : AppColors.ink;
