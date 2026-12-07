@@ -931,6 +931,176 @@ void main() {
       );
 
       testWidgets(
+        'HomePage balances vertical spacing across viewport sizes, locales, dark mode, and optional banner without overflow',
+        (tester) async {
+          SharedPreferences.setMockInitialValues({});
+          addTearDown(() {
+            tester.view.resetPhysicalSize();
+            tester.view.resetDevicePixelRatio();
+          });
+
+          Future<void> pumpHome({
+            required Size logicalSize,
+            required AppState state,
+            required Locale locale,
+            required ThemeMode themeMode,
+          }) async {
+            tester.view.physicalSize = logicalSize;
+            tester.view.devicePixelRatio = 1.0;
+
+            final controller = TrazofitController(
+              repository: _InMemoryRepo(state),
+              notifications: _FakeNotificationService(),
+              supabaseClient: null,
+              authRedirectUrl: 'trazofit://auth',
+            );
+            await controller.load();
+
+            await tester.pumpWidget(
+              ProviderScope(
+                key: ValueKey(
+                  '${logicalSize.width}_${logicalSize.height}_${locale.languageCode}_${themeMode.name}_${state.completedSessions.length}',
+                ),
+                overrides: [
+                  trazofitControllerProvider.overrideWith((ref) => controller),
+                ],
+                child: MaterialApp(
+                  theme: AppTheme.light(),
+                  darkTheme: AppTheme.dark(),
+                  themeMode: themeMode,
+                  locale: locale,
+                  localizationsDelegates: const [
+                    AppTranslations.delegate,
+                    GlobalMaterialLocalizations.delegate,
+                    GlobalWidgetsLocalizations.delegate,
+                    GlobalCupertinoLocalizations.delegate,
+                  ],
+                  supportedLocales: const [Locale('es'), Locale('en')],
+                  home: const HomePage(),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+          }
+
+          // 1. Standard 412x915 without monthly report banner (ES light)
+          await pumpHome(
+            logicalSize: const Size(412, 915),
+            state: AppState.seeded(),
+            locale: const Locale('es'),
+            themeMode: ThemeMode.light,
+          );
+          expect(tester.takeException(), isNull);
+          expect(
+            find.byKey(const ValueKey('home_monthly_report_banner')),
+            findsNothing,
+          );
+          final summaryLight = tester.getRect(
+            find.byKey(const ValueKey('home_daily_summary')),
+          );
+          final nutritionLight = tester.getRect(
+            find.byKey(const ValueKey('home_nutrition_card')),
+          );
+          final weightLight = tester.getRect(
+            find.byKey(const ValueKey('home_weight_card')),
+          );
+          expect(nutritionLight.top, greaterThan(summaryLight.bottom));
+          expect(
+            nutritionLight.height,
+            moreOrLessEquals(weightLight.height, epsilon: 0.1),
+          );
+          expect(
+            nutritionLight.bottom,
+            moreOrLessEquals(weightLight.bottom, epsilon: 0.1),
+          );
+          // On a 915dp viewport, bottom cards sit cleanly without huge empty gaps
+          expect(nutritionLight.bottom, greaterThan(640));
+
+          // 2. Standard 412x915 WITH monthly report banner (EN dark)
+          final now = DateTime.now();
+          final prevMonth = DateTime(now.year, now.month - 1, 10, 18);
+          final stateWithBanner = AppState.seeded().copyWith(
+            completedSessions: [
+              WorkoutSession(
+                id: 'home_layout_prev',
+                routineId: 'r_torso',
+                routineName: 'Torso',
+                startedAt: prevMonth,
+                completedAt: prevMonth.add(const Duration(minutes: 45)),
+                notes: '',
+                sets: [
+                  WorkoutSetEntry(
+                    id: 'home_layout_s1',
+                    exerciseId: 'ex_bench',
+                    exerciseName: 'Press de banca',
+                    setNumber: 1,
+                    isWarmup: false,
+                    weightKg: 70,
+                    reps: 8,
+                    restSeconds: 90,
+                    completed: true,
+                    completedAt: prevMonth.add(const Duration(minutes: 10)),
+                  ),
+                ],
+              ),
+            ],
+          );
+          await pumpHome(
+            logicalSize: const Size(412, 915),
+            state: stateWithBanner,
+            locale: const Locale('en'),
+            themeMode: ThemeMode.dark,
+          );
+          expect(tester.takeException(), isNull);
+          expect(
+            find.byKey(const ValueKey('home_monthly_report_banner')),
+            findsOneWidget,
+          );
+          final bannerRect = tester.getRect(
+            find.byKey(const ValueKey('home_monthly_report_banner')),
+          );
+          final summaryBanner = tester.getRect(
+            find.byKey(const ValueKey('home_daily_summary')),
+          );
+          final nutritionBanner = tester.getRect(
+            find.byKey(const ValueKey('home_nutrition_card')),
+          );
+          final weightBanner = tester.getRect(
+            find.byKey(const ValueKey('home_weight_card')),
+          );
+          expect(summaryBanner.top, greaterThan(bannerRect.bottom));
+          expect(nutritionBanner.top, greaterThan(summaryBanner.bottom));
+          expect(
+            nutritionBanner.height,
+            moreOrLessEquals(weightBanner.height, epsilon: 0.1),
+          );
+
+          // 3. Compact 360x640 viewport WITH banner (EN dark) — scrollable & overflow-free
+          await pumpHome(
+            logicalSize: const Size(360, 640),
+            state: stateWithBanner,
+            locale: const Locale('en'),
+            themeMode: ThemeMode.dark,
+          );
+          expect(tester.takeException(), isNull);
+          await tester.ensureVisible(
+            find.byKey(const ValueKey('home_nutrition_card')),
+          );
+          await tester.pumpAndSettle();
+          final nutritionSmall = tester.getRect(
+            find.byKey(const ValueKey('home_nutrition_card')),
+          );
+          final weightSmall = tester.getRect(
+            find.byKey(const ValueKey('home_weight_card')),
+          );
+          expect(
+            nutritionSmall.height,
+            moreOrLessEquals(weightSmall.height, epsilon: 0.1),
+          );
+        },
+      );
+
+      testWidgets(
         'ProfilePage Appearance reflects Claro, Oscuro and Sistema and Quick Log requires calories only',
         (tester) async {
           tester.view.physicalSize = const Size(1080, 2400);

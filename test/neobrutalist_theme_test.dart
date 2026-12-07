@@ -477,4 +477,74 @@ void main() {
       expect(find.text('Peso (kg)'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'HomePage inside AppShell does not collide with floating pill nav bar on standard phone viewport',
+    (tester) async {
+      tester.view.physicalSize = const Size(824, 1830);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final controller = TrazofitController(
+        repository: _InMemoryRepo(AppState.seeded()),
+        notifications: _NoopNotifications(),
+        supabaseClient: null,
+        authRedirectUrl: 'trazofit://auth',
+      );
+      await controller.load();
+
+      final router = GoRouter(
+        initialLocation: AppRoutes.home,
+        routes: [
+          ShellRoute(
+            builder: (context, state, child) =>
+                AppShell(currentIndex: 0, child: child),
+            routes: [
+              GoRoute(
+                path: AppRoutes.home,
+                builder: (context, state) => const HomePage(),
+              ),
+            ],
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            trazofitControllerProvider.overrideWith((ref) => controller),
+          ],
+          child: MaterialApp.router(
+            theme: AppTheme.light(),
+            locale: const Locale('es'),
+            localizationsDelegates: const [
+              AppTranslations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('es'), Locale('en')],
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final navRect = tester.getRect(
+        find.byKey(const ValueKey('floating_pill_nav_bar')),
+      );
+      final nutritionRect = tester.getRect(
+        find.byKey(const ValueKey('home_nutrition_card')),
+      );
+      final weightRect = tester.getRect(
+        find.byKey(const ValueKey('home_weight_card')),
+      );
+
+      expect(nutritionRect.bottom, lessThan(navRect.top));
+      expect(weightRect.bottom, lessThan(navRect.top));
+    },
+  );
 }

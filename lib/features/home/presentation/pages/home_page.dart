@@ -103,103 +103,140 @@ class HomePage extends ConsumerWidget {
         ? sortedMetrics.first.weightKg
         : (profile != null && profile.weightKg > 0 ? profile.weightKg : null);
 
+    final hasActiveSession = state.activeSession != null;
+    final hasBanner = popupReport != null;
+
     return Scaffold(
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.sm,
-            AppSpacing.lg,
-            120, // Espacio inferior generoso para la barra flotante
-          ),
-          children: [
-            // 1. Cabecera limpia y compacta
-            _HomeHeader(
-              brand: tr.appTitle.toUpperCase(),
-              greetingPrefix: tr.isEnglish ? 'Hello' : 'Hola',
-              displayName:
-                  profile?.displayName ?? (tr.isEnglish ? 'Athlete' : 'Atleta'),
-              photoUrl: profile?.photoUrl ?? '',
-              formattedDate: _formatTodayDate(tr),
-            ),
-            const SizedBox(height: AppSpacing.md),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final viewportH = constraints.maxHeight;
+            final extraSpace = (viewportH - (hasBanner ? 645.0 : 540.0)).clamp(
+              0.0,
+              hasBanner ? 110.0 : 200.0,
+            );
+            final topPadding = AppSpacing.sm + (extraSpace * 0.12);
+            final headerGap =
+                AppSpacing.md + (extraSpace * (hasBanner ? 0.05 : 0.12));
+            final sectionGap =
+                AppSpacing.md + (extraSpace * (hasBanner ? 0.10 : 0.14));
+            final heroPadding = AppSpacing.md + (extraSpace * 0.07);
+            final heroMetricGap = AppSpacing.md + (extraSpace * 0.05);
+            final heroCtaGap = AppSpacing.md + (extraSpace * 0.07);
+            final summaryCardMinHeight = 172.0 + (extraSpace * 0.28);
+            final bottomClearance = hasActiveSession ? 156.0 : 112.0;
 
-            // 2b. Pop-up neobrutalista de informe mensual disponible
-            if (popupReport != null) ...[
-              _MonthlyReportPopupCard(
-                report: popupReport,
-                onView: () {
-                  final router = GoRouter.maybeOf(context);
-                  if (router != null) {
-                    router.push(
-                      AppRoutes.monthlyReport,
-                      extra: {'month': popupReport.month},
-                    );
-                  } else {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) =>
-                            MonthlyReportPage(initialMonth: popupReport.month),
-                      ),
-                    );
-                  }
-                },
-                onDismiss: () => ref
-                    .read(dismissedMonthlyReportsProvider.notifier)
-                    .dismiss(popupReport.monthKey),
+            return SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                topPadding,
+                AppSpacing.lg,
+                bottomClearance,
               ),
-              const SizedBox(height: AppSpacing.md),
-            ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 1. Cabecera limpia y compacta
+                  _HomeHeader(
+                    brand: tr.appTitle.toUpperCase(),
+                    greetingPrefix: tr.isEnglish ? 'Hello' : 'Hola',
+                    displayName:
+                        profile?.displayName ??
+                        (tr.isEnglish ? 'Athlete' : 'Atleta'),
+                    photoUrl: profile?.photoUrl ?? '',
+                    formattedDate: _formatTodayDate(tr),
+                  ),
+                  SizedBox(height: headerGap),
 
-            // 3. Un único resumen del día: calorías y acción principal.
-            _HomeHeroCard(
-              todayCalories: todayTotals.calories,
-              targetCalories: state.nutritionGoal.calories,
-              todayProtein: todayTotals.proteinG,
-              targetProtein: state.nutritionGoal.proteinG,
-              todayWaterMl: controller.waterForDay(DateTime.now()),
-              targetWaterMl: state.nutritionGoal.waterMl,
-              weeklyWorkouts: state.weeklyWorkouts,
-              targetWorkouts: profile?.trainingDaysPerWeek ?? 4,
-              tr: tr,
-              routineName: nextRoutine?.name,
-              routineExerciseCount: nextRoutine?.exercises.length ?? 0,
-              hasActiveSession: state.activeSession != null,
-              onAction: () async {
-                if (state.activeSession != null) {
-                  context.push(AppRoutes.activeWorkout);
-                } else if (nextRoutine != null) {
-                  final session = await controller.startWorkout(nextRoutine.id);
-                  if (context.mounted && session != null) {
-                    context.push(AppRoutes.activeWorkout);
-                  }
-                } else {
-                  context.go(AppRoutes.routines);
-                }
-              },
-            ),
-            const SizedBox(height: AppSpacing.md),
-            _HomeSummaryCards(
-              todayFoodCount: todayFoodLogs.length,
-              latestWeight: latestWeight,
-              weightChange: sortedMetrics.length >= 2
-                  ? sortedMetrics.first.weightKg - sortedMetrics[1].weightKg
-                  : null,
-              weightUnit: weightUnit,
-              tr: tr,
-              onLogFood: () => AddMealBottomSheet.show(
-                context,
-                mealType: MealType.lunch,
-                date: DateTime.now(),
+                  // 2. Aviso opcional de informe mensual disponible
+                  if (popupReport != null) ...[
+                    _MonthlyReportPopupCard(
+                      report: popupReport,
+                      onView: () {
+                        final router = GoRouter.maybeOf(context);
+                        if (router != null) {
+                          router.push(
+                            AppRoutes.monthlyReport,
+                            extra: {'month': popupReport.month},
+                          );
+                        } else {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => MonthlyReportPage(
+                                initialMonth: popupReport.month,
+                              ),
+                            ),
+                          );
+                        }
+                      },
+                      onDismiss: () => ref
+                          .read(dismissedMonthlyReportsProvider.notifier)
+                          .dismiss(popupReport.monthKey),
+                    ),
+                    SizedBox(height: sectionGap),
+                  ],
+
+                  // 3. Resumen del día: calorías, métricas clave y acción principal
+                  _HomeHeroCard(
+                    todayCalories: todayTotals.calories,
+                    targetCalories: state.nutritionGoal.calories,
+                    todayProtein: todayTotals.proteinG,
+                    targetProtein: state.nutritionGoal.proteinG,
+                    todayWaterMl: controller.waterForDay(DateTime.now()),
+                    targetWaterMl: state.nutritionGoal.waterMl,
+                    weeklyWorkouts: state.weeklyWorkouts,
+                    targetWorkouts: profile?.trainingDaysPerWeek ?? 4,
+                    tr: tr,
+                    routineName: nextRoutine?.name,
+                    routineExerciseCount: nextRoutine?.exercises.length ?? 0,
+                    hasActiveSession: hasActiveSession,
+                    cardPadding: heroPadding,
+                    metricGap: heroMetricGap,
+                    ctaGap: heroCtaGap,
+                    onAction: () async {
+                      if (state.activeSession != null) {
+                        context.push(AppRoutes.activeWorkout);
+                      } else if (nextRoutine != null) {
+                        final session = await controller.startWorkout(
+                          nextRoutine.id,
+                        );
+                        if (context.mounted && session != null) {
+                          context.push(AppRoutes.activeWorkout);
+                        }
+                      } else {
+                        context.go(AppRoutes.routines);
+                      }
+                    },
+                  ),
+                  SizedBox(height: sectionGap),
+
+                  // 4. Tarjetas inferiores de acceso rápido (Nutrición hoy y Peso corporal)
+                  _HomeSummaryCards(
+                    todayFoodCount: todayFoodLogs.length,
+                    latestWeight: latestWeight,
+                    weightChange: sortedMetrics.length >= 2
+                        ? sortedMetrics.first.weightKg -
+                              sortedMetrics[1].weightKg
+                        : null,
+                    weightUnit: weightUnit,
+                    minCardHeight: summaryCardMinHeight,
+                    tr: tr,
+                    onLogFood: () => AddMealBottomSheet.show(
+                      context,
+                      mealType: MealType.lunch,
+                      date: DateTime.now(),
+                    ),
+                    onLogWeight: () => _showQuickWeightDialog(
+                      context,
+                      controller: controller,
+                      unit: weightUnit,
+                      tr: tr,
+                    ),
+                  ),
+                ],
               ),
-              onLogWeight: () => _showQuickWeightDialog(
-                context,
-                controller: controller,
-                unit: weightUnit,
-                tr: tr,
-              ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
@@ -358,6 +395,9 @@ class _HomeHeroCard extends StatelessWidget {
     required this.hasActiveSession,
     required this.onAction,
     required this.tr,
+    this.cardPadding = AppSpacing.md,
+    this.metricGap = AppSpacing.md,
+    this.ctaGap = AppSpacing.md,
   });
 
   final double todayCalories;
@@ -373,6 +413,9 @@ class _HomeHeroCard extends StatelessWidget {
   final bool hasActiveSession;
   final VoidCallback onAction;
   final AppTranslations tr;
+  final double cardPadding;
+  final double metricGap;
+  final double ctaGap;
 
   String get _actionLabel {
     if (hasActiveSession) return tr.resumeWorkout;
@@ -400,7 +443,10 @@ class _HomeHeroCard extends StatelessWidget {
     return Container(
       key: const ValueKey('home_daily_summary'),
       decoration: AppDecorations.primaryCard(context),
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: cardPadding,
+      ),
       child: Column(
         children: [
           Row(
@@ -488,7 +534,7 @@ class _HomeHeroCard extends StatelessWidget {
                           : todayProtein / targetProtein,
                       color: AppDecorations.tokens(context).protein,
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    SizedBox(height: metricGap),
                     _HomeProgressMetric(
                       label: tr.water,
                       value:
@@ -498,7 +544,7 @@ class _HomeHeroCard extends StatelessWidget {
                           : todayWaterMl / targetWaterMl,
                       color: AppDecorations.tokens(context).fat,
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    SizedBox(height: metricGap),
                     _HomeProgressMetric(
                       label: tr.weeklyWorkouts,
                       value: '$weeklyWorkouts / $targetWorkouts',
@@ -512,7 +558,7 @@ class _HomeHeroCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
+          SizedBox(height: ctaGap),
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
@@ -602,6 +648,7 @@ class _HomeSummaryCards extends StatelessWidget {
     required this.tr,
     required this.onLogFood,
     required this.onLogWeight,
+    this.minCardHeight = 176,
   });
 
   final int todayFoodCount;
@@ -611,46 +658,51 @@ class _HomeSummaryCards extends StatelessWidget {
   final AppTranslations tr;
   final VoidCallback onLogFood;
   final VoidCallback onLogWeight;
+  final double minCardHeight;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: _HomeInfoCard(
-            key: const ValueKey('home_nutrition_card'),
-            icon: Icons.restaurant_outlined,
-            title: tr.isEnglish ? 'Nutrition today' : 'Nutrición hoy',
-            value: '$todayFoodCount',
-            valueKey: const ValueKey('home_nutrition_food_count'),
-            detail: tr.foodEntriesLabel,
-            semanticLabel: tr.foodEntriesCount(todayFoodCount),
-            action: tr.logFoodAction,
-            onTap: onLogFood,
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _HomeInfoCard(
+              key: const ValueKey('home_nutrition_card'),
+              icon: Icons.restaurant_outlined,
+              title: tr.isEnglish ? 'Nutrition today' : 'Nutrición hoy',
+              value: '$todayFoodCount',
+              valueKey: const ValueKey('home_nutrition_food_count'),
+              detail: tr.foodEntriesLabel,
+              semanticLabel: tr.foodEntriesCount(todayFoodCount),
+              action: tr.logFoodAction,
+              minHeight: minCardHeight,
+              onTap: onLogFood,
+            ),
           ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: _HomeInfoCard(
-            key: const ValueKey('home_weight_card'),
-            icon: Icons.monitor_weight_outlined,
-            title: tr.tabBodyWeight,
-            value: latestWeight == null
-                ? '— ${weightUnit.symbol}'
-                : '${formatLocaleDecimal(weightUnit.fromKg(latestWeight!), decimals: 1, isEnglish: tr.isEnglish)} ${weightUnit.symbol}',
-            detail: weightChange == null
-                ? (tr.isEnglish ? 'No recent change' : 'Sin cambio reciente')
-                : formatSignedWeightDelta(
-                    weightChange!,
-                    unit: weightUnit,
-                    isEnglish: tr.isEnglish,
-                  ),
-            action: tr.logBodyWeightAction,
-            onTap: onLogWeight,
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: _HomeInfoCard(
+              key: const ValueKey('home_weight_card'),
+              icon: Icons.monitor_weight_outlined,
+              title: tr.tabBodyWeight,
+              value: latestWeight == null
+                  ? '— ${weightUnit.symbol}'
+                  : '${formatLocaleDecimal(weightUnit.fromKg(latestWeight!), decimals: 1, isEnglish: tr.isEnglish)} ${weightUnit.symbol}',
+              detail: weightChange == null
+                  ? (tr.isEnglish ? 'No recent change' : 'Sin cambio reciente')
+                  : formatSignedWeightDelta(
+                      weightChange!,
+                      unit: weightUnit,
+                      isEnglish: tr.isEnglish,
+                    ),
+              action: tr.logBodyWeightAction,
+              minHeight: minCardHeight,
+              onTap: onLogWeight,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -666,6 +718,7 @@ class _HomeInfoCard extends StatelessWidget {
     required this.action,
     required this.onTap,
     this.semanticLabel,
+    this.minHeight = 176,
   });
 
   final IconData icon;
@@ -676,12 +729,13 @@ class _HomeInfoCard extends StatelessWidget {
   final String action;
   final VoidCallback onTap;
   final String? semanticLabel;
+  final double minHeight;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return SizedBox(
-      height: 176,
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: minHeight),
       child: Semantics(
         label: semanticLabel,
         child: Material(
@@ -695,54 +749,61 @@ class _HomeInfoCard extends StatelessWidget {
               decoration: AppDecorations.primaryCard(context),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: AppDecorations.iconTile(context),
-                        child: Icon(
-                          icon,
-                          size: 18,
-                          color: theme.colorScheme.onSurfaceVariant,
+                      Row(
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: AppDecorations.iconTile(context),
+                            child: Icon(
+                              icon,
+                              size: 18,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Text(
+                              title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Text(
+                        value,
+                        key: valueKey,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w900,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
+                      const SizedBox(height: 2),
+                      Text(
+                        detail,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    value,
-                    key: valueKey,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w900,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    detail,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  const Spacer(),
+                  const SizedBox(height: AppSpacing.sm),
                   Row(
                     children: [
                       Expanded(
