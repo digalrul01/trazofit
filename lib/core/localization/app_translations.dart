@@ -1496,4 +1496,92 @@ class AppTranslations {
   String currentWeightFieldLabel(WeightUnit unit) => isEnglish
       ? 'Current weight (${unit.symbol})'
       : 'Peso actual (${unit.symbol})';
+
+  // --- Custom Food Product (Camera / Gallery & OCR) ---
+  String get newProductTitle => isEnglish ? 'New product' : 'Nuevo producto';
+  String get myProductsHeader => isEnglish ? 'My products' : 'Mis productos';
+  String get newProductSubtitle => isEnglish
+      ? 'Capture or choose two photos (front & nutrition table), check the data and save it to reuse.'
+      : 'Haz o elige dos fotos (frontal y tabla nutricional), revisa los datos y guárdalo para reutilizarlo.';
+  String get frontLabelTitle => isEnglish ? 'Front' : 'Frontal';
+  String get frontLabelSubtitle => isEnglish
+      ? 'Name & brand · Camera or gallery'
+      : 'Nombre y marca · Cámara o galería';
+  String get nutritionLabelTitle => isEnglish ? 'Nutrition' : 'Nutrición';
+  String get nutritionLabelSubtitle => isEnglish
+      ? 'Values table · Camera or gallery'
+      : 'Tabla de valores · Cámara o galería';
+  String get chooseImageSourceTitle =>
+      isEnglish ? 'Choose image source' : 'Elegir origen de la imagen';
+  String get changePhotoBadge => isEnglish ? 'Change' : 'Cambiar';
+  String get readingLabelBtn =>
+      isEnglish ? 'Reading label...' : 'Leyendo etiqueta...';
+  String get extractDataBtn =>
+      isEnglish ? 'Extract data' : 'Extraer datos';
+  String get productNameFieldLabel =>
+      isEnglish ? 'Product name' : 'Nombre del producto';
+  String get brandFieldLabel => isEnglish ? 'Brand' : 'Marca';
+  String get servingGramsFieldLabel =>
+      isEnglish ? 'Serving size in grams' : 'Porción en gramos';
+  String get valuesPer100gTitle =>
+      isEnglish ? 'Values per 100 g' : 'Valores por 100 g';
+  String get sugarsLabel => isEnglish ? 'Sugars' : 'Azúcares';
+  String get fiberLabel => isEnglish ? 'Fibre' : 'Fibra';
+  String get saltLabel => isEnglish ? 'Salt' : 'Sal';
+  String get sodiumLabel => isEnglish ? 'Sodium' : 'Sodio';
+  String get saveAndLogBtn =>
+      isEnglish ? 'Save & log' : 'Guardar y registrar';
+  String get ocrReadFailedSnack => isEnglish
+      ? 'Could not read the label. You can fill in the fields manually.'
+      : 'No se pudo leer la etiqueta. Puedes rellenarlo manualmente.';
+  String get ocrNoDataReadableSnack => isEnglish
+      ? 'No readable label data detected. You can enter or edit the values manually.'
+      : 'No se detectaron datos legibles en la imagen. Puedes introducir o editar los valores manualmente.';
+  String get invalidProductNameSnack => isEnglish
+      ? 'Add a valid product name.'
+      : 'Añade un nombre de producto válido.';
+  String get imagePickFailedSnack => isEnglish
+      ? 'Could not load the selected image.'
+      : 'No se pudo cargar la imagen seleccionada.';
+
+  // --- Saved Meals & Portions ---
+  String get addToMealLabel => isEnglish ? 'Add to:' : 'Añadir a:';
+  String get portionLabel => isEnglish ? 'Portion:' : 'Porción:';
+  String get quickAddPortionLabel =>
+      isEnglish ? 'Quick add:' : 'Añadir rápido:';
+  String get noSavedMealsTitle =>
+      isEnglish ? 'No saved meals yet' : 'No tienes comidas guardadas';
+  String get noSavedMealsSubtitle => isEnglish
+      ? 'Create templates for your daily dishes and log them in one tap.'
+      : 'Crea plantillas para tus platos diarios y añádelos con un solo toque.';
+  String get noSavedMealsLongSubtitle => isEnglish
+      ? 'Create templates for your usual meals (shakes, bowls, fixed dinners) to log them in one tap.'
+      : 'Crea plantillas de tus comidas habituales (batidos, boles, cenas fijas) para añadirlas en 1 toque.';
+  String get createSavedMealAction =>
+      isEnglish ? 'Create saved meal' : 'Crear comida guardada';
+  String get createMealAction =>
+      isEnglish ? 'Create meal' : 'Crear comida';
+  String get createFirstMealAction =>
+      isEnglish ? 'Create my first meal' : 'Crear mi primera comida';
+  String get newMealAction => isEnglish ? 'New meal' : 'Nueva comida';
+  String get searchMyMealsHint =>
+      isEnglish ? 'Search my meals...' : 'Buscar en mis comidas...';
+  String get noSearchResultsTitle =>
+      isEnglish ? 'No results found' : 'No se encontraron resultados';
+  String get noSearchResultsSubtitle => isEnglish
+      ? 'Try a different search term.'
+      : 'Intenta con otro término de búsqueda.';
+  String get manualTag => isEnglish ? 'Manual' : 'Manual';
+  String ingredientsShortCount(int count) =>
+      isEnglish ? '$count ingr.' : '$count ingr.';
+  String get proteinShortPill => isEnglish ? 'Prot' : 'Prot';
+  String get carbsShortPill => isEnglish ? 'Carb' : 'Carb';
+  String get fatShortPill => isEnglish ? 'Fat' : 'Grasa';
+  String addedPortionToMealSnack(
+    String mealName,
+    String portionStr,
+    MealType mealType,
+  ) => isEnglish
+      ? '$mealName ($portionStr×) added to ${mealTypeName(mealType)}'
+      : '$mealName ($portionStr×) añadido a ${mealTypeName(mealType)}';
 }

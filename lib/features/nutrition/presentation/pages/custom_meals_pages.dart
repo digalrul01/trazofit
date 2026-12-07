@@ -51,12 +51,13 @@ class _CustomMealsPageState extends ConsumerState<CustomMealsPage> {
           m.notes.toLowerCase().contains(_searchQuery.toLowerCase());
     }).toList();
 
+    final tr = context.tr;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Mis Comidas'),
+        title: Text(tr.myMeals),
         actions: [
           IconButton(
-            tooltip: 'Crear comida',
+            tooltip: tr.createMealAction,
             icon: const Icon(Icons.add),
             onPressed: () => _openEditor(context),
           ),
@@ -75,7 +76,7 @@ class _CustomMealsPageState extends ConsumerState<CustomMealsPage> {
               child: TextField(
                 controller: _searchController,
                 decoration: InputDecoration(
-                  hintText: 'Buscar en mis comidas...',
+                  hintText: tr.searchMyMealsHint,
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
@@ -116,16 +117,16 @@ class _CustomMealsPageState extends ConsumerState<CustomMealsPage> {
                             const SizedBox(height: AppSpacing.lg),
                             Text(
                               _searchQuery.isEmpty
-                                  ? 'No tienes comidas guardadas'
-                                  : 'No se encontraron resultados',
+                                  ? tr.noSavedMealsTitle
+                                  : tr.noSearchResultsTitle,
                               style: Theme.of(context).textTheme.titleMedium
                                   ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(height: AppSpacing.xs),
                             Text(
                               _searchQuery.isEmpty
-                                  ? 'Crea plantillas de tus comidas habituales (batidos, boles, cenas fijas) para añadirlas en 1 toque.'
-                                  : 'Intenta con otro término de búsqueda.',
+                                  ? tr.noSavedMealsLongSubtitle
+                                  : tr.noSearchResultsSubtitle,
                               textAlign: TextAlign.center,
                               style: Theme.of(context).textTheme.bodyMedium,
                             ),
@@ -134,7 +135,7 @@ class _CustomMealsPageState extends ConsumerState<CustomMealsPage> {
                               FilledButton.icon(
                                 onPressed: () => _openEditor(context),
                                 icon: const Icon(Icons.add),
-                                label: const Text('Crear mi primera comida'),
+                                label: Text(tr.createFirstMealAction),
                               ),
                             ],
                           ],
@@ -281,12 +282,18 @@ class _CustomMealsPageState extends ConsumerState<CustomMealsPage> {
                               portion: portion,
                             );
                             if (context.mounted) {
+                              final portionStr = formatCompactLocaleNumber(
+                                portion,
+                                isEnglish: tr.isEnglish,
+                              );
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    context.tr.isEnglish
-                                        ? '${meal.name} (${portion}x) added to ${context.tr.mealTypeName(targetMeal)}'
-                                        : '${meal.name} (${portion}x) añadido a ${context.tr.mealTypeName(targetMeal)}',
+                                    tr.addedPortionToMealSnack(
+                                      meal.name,
+                                      portionStr,
+                                      targetMeal,
+                                    ),
                                   ),
                                   duration: const Duration(seconds: 2),
                                 ),
@@ -303,7 +310,7 @@ class _CustomMealsPageState extends ConsumerState<CustomMealsPage> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openEditor(context),
         icon: const Icon(Icons.add),
-        label: const Text('Nueva comida'),
+        label: Text(tr.newMealAction),
       ),
     );
   }
@@ -497,8 +504,10 @@ class _CustomMealCard extends StatelessWidget {
                                 ),
                                 child: Text(
                                   meal.isManual
-                                      ? 'Manual'
-                                      : '${meal.ingredients.length} ingr.',
+                                      ? context.tr.manualTag
+                                      : context.tr.ingredientsShortCount(
+                                          meal.ingredients.length,
+                                        ),
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
@@ -508,7 +517,7 @@ class _CustomMealCard extends StatelessWidget {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                '${meal.calories.round()} kcal',
+                                '${formatGroupedInt(meal.calories.round(), isEnglish: context.tr.isEnglish)} kcal',
                                 style: theme.textTheme.labelMedium?.copyWith(
                                   fontWeight: FontWeight.w900,
                                 ),
@@ -537,19 +546,19 @@ class _CustomMealCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
                       _MacroPill(
-                        label: 'Prot',
+                        label: context.tr.proteinShortPill,
                         grams: meal.proteinG,
                         color: AppDecorations.tokens(context).protein,
                       ),
                       _MacroPill(
-                        label: 'Carb',
+                        label: context.tr.carbsShortPill,
                         grams: meal.carbsG,
                         color: AppDecorations.tokens(context).carbs,
                       ),
                       _MacroPill(
-                        label: 'Grasa',
+                        label: context.tr.fatShortPill,
                         grams: meal.fatG,
-                        color: AppDecorations.tokens(context).carbs,
+                        color: AppDecorations.tokens(context).fat,
                       ),
                     ],
                   ),
@@ -559,21 +568,30 @@ class _CustomMealCard extends StatelessWidget {
                   Row(
                     children: [
                       Text(
-                        'Añadir rápido:',
+                        context.tr.quickAddPortionLabel,
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                       const Spacer(),
-                      _PortionBtn(label: '0.5x', onTap: () => onQuickLog!(0.5)),
+                      _PortionBtn(
+                        label:
+                            '${formatCompactLocaleNumber(0.5, isEnglish: context.tr.isEnglish)}×',
+                        onTap: () => onQuickLog!(0.5),
+                      ),
                       const SizedBox(width: 6),
                       _PortionBtn(
-                        label: '1x',
+                        label:
+                            '${formatCompactLocaleNumber(1.0, isEnglish: context.tr.isEnglish)}×',
                         isPrimary: true,
                         onTap: () => onQuickLog!(1.0),
                       ),
                       const SizedBox(width: 6),
-                      _PortionBtn(label: '1.5x', onTap: () => onQuickLog!(1.5)),
+                      _PortionBtn(
+                        label:
+                            '${formatCompactLocaleNumber(1.5, isEnglish: context.tr.isEnglish)}×',
+                        onTap: () => onQuickLog!(1.5),
+                      ),
                     ],
                   ),
                 ],
@@ -616,7 +634,10 @@ class _PortionBtn extends StatelessWidget {
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w800,
-            color: isPrimary ? Colors.white : theme.colorScheme.primary,
+            fontFeatures: const [FontFeature.tabularFigures()],
+            color: isPrimary
+                ? theme.colorScheme.onPrimary
+                : theme.colorScheme.primary,
           ),
         ),
       ),

@@ -778,7 +778,13 @@ class _OfflineSearchNotice extends StatelessWidget {
 }
 
 class CreateFoodProductPage extends ConsumerStatefulWidget {
-  const CreateFoodProductPage({super.key});
+  const CreateFoodProductPage({super.key, this.pickImageOverride});
+
+  final Future<String?> Function({
+    required bool front,
+    required ImageSource source,
+  })?
+  pickImageOverride;
 
   @override
   ConsumerState<CreateFoodProductPage> createState() =>
@@ -820,6 +826,7 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = context.tr;
     final canExtract =
         _frontImagePath.isNotEmpty && _nutritionImagePath.isNotEmpty;
 
@@ -831,24 +838,25 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
               ? context.pop()
               : context.go(AppRoutes.nutrition),
         ),
-        title: const Text('Nuevo producto'),
+        title: Text(tr.newProductTitle),
       ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
-            const AppSectionHeader(
-              title: 'Mis productos',
-              subtitle:
-                  'Haz dos fotos, revisa los datos y guárdalo para reutilizarlo.',
+            AppSectionHeader(
+              title: tr.myProductsHeader,
+              subtitle: tr.newProductSubtitle,
             ),
             const SizedBox(height: AppSpacing.lg),
             Row(
               children: [
                 Expanded(
                   child: _PhotoCaptureCard(
-                    title: 'Frontal',
-                    subtitle: 'Nombre y marca',
+                    key: const ValueKey('create_product_front_card'),
+                    title: tr.frontLabelTitle,
+                    subtitle: tr.frontLabelSubtitle,
+                    changeLabel: tr.changePhotoBadge,
                     imagePath: _frontImagePath,
                     onTap: () => _pickImage(front: true),
                   ),
@@ -856,8 +864,10 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: _PhotoCaptureCard(
-                    title: 'Nutrición',
-                    subtitle: 'Tabla de valores',
+                    key: const ValueKey('create_product_nutrition_card'),
+                    title: tr.nutritionLabelTitle,
+                    subtitle: tr.nutritionLabelSubtitle,
+                    changeLabel: tr.changePhotoBadge,
                     imagePath: _nutritionImagePath,
                     onTap: () => _pickImage(front: false),
                   ),
@@ -866,6 +876,7 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
             ),
             const SizedBox(height: AppSpacing.md),
             FilledButton.icon(
+              key: const ValueKey('extract_product_data_button'),
               onPressed: canExtract && !_extracting ? _extractFromImages : null,
               icon: _extracting
                   ? const SizedBox(
@@ -875,36 +886,36 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
                     )
                   : const Icon(Icons.document_scanner_outlined),
               label: Text(
-                _extracting ? 'Leyendo etiqueta...' : 'Extraer datos',
+                _extracting ? tr.readingLabelBtn : tr.extractDataBtn,
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
-            AppTextField(controller: _name, label: 'Nombre del producto'),
+            AppTextField(controller: _name, label: tr.productNameFieldLabel),
             const SizedBox(height: AppSpacing.md),
-            AppTextField(controller: _brand, label: 'Marca'),
+            AppTextField(controller: _brand, label: tr.brandFieldLabel),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
               controller: _serving,
-              label: 'Porción en gramos',
+              label: tr.servingGramsFieldLabel,
               keyboardType: TextInputType.number,
             ),
             const SizedBox(height: AppSpacing.xl),
             Text(
-              'Valores por 100 g',
+              tr.valuesPer100gTitle,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: AppSpacing.md),
             _MacroFieldGrid(
-              isEnglish: context.tr.isEnglish,
+              isEnglish: tr.isEnglish,
               fields: [
                 _MacroFieldData('kcal', _calories),
-                _MacroFieldData('Grasas', _fat),
-                _MacroFieldData('Carbs', _carbs),
-                _MacroFieldData('Azúcares', _sugars),
-                _MacroFieldData('Fibra', _fiber),
-                _MacroFieldData('Proteína', _protein),
-                _MacroFieldData('Sal', _salt),
-                _MacroFieldData('Sodio', _sodium),
+                _MacroFieldData(tr.fat, _fat),
+                _MacroFieldData(tr.carbs, _carbs),
+                _MacroFieldData(tr.sugarsLabel, _sugars),
+                _MacroFieldData(tr.fiberLabel, _fiber),
+                _MacroFieldData(tr.protein, _protein),
+                _MacroFieldData(tr.saltLabel, _salt),
+                _MacroFieldData(tr.sodiumLabel, _sodium),
               ],
             ),
             const SizedBox(height: AppSpacing.xl),
@@ -913,7 +924,7 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
               child: FilledButton.icon(
                 onPressed: _saveProduct,
                 icon: const Icon(Icons.check),
-                label: const Text('Guardar y registrar'),
+                label: Text(tr.saveAndLogBtn),
               ),
             ),
           ],
@@ -923,26 +934,102 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
   }
 
   Future<void> _pickImage({required bool front}) async {
-    final picked = await _picker.pickImage(
-      source: ImageSource.camera,
-      imageQuality: 88,
-      maxWidth: 1600,
-    );
-    if (picked == null) {
+    final source = await _showImageSourceSheet();
+    if (source == null || !mounted) {
       return;
     }
-    final directory = await getApplicationDocumentsDirectory();
-    final prefix = front ? 'front' : 'nutrition';
-    final saved = await File(picked.path).copy(
-      '${directory.path}/trazofit_food_${prefix}_${DateTime.now().microsecondsSinceEpoch}.jpg',
-    );
-    setState(() {
-      if (front) {
-        _frontImagePath = saved.path;
+
+    try {
+      String? pickedPath;
+      if (widget.pickImageOverride != null) {
+        pickedPath = await widget.pickImageOverride!(
+          front: front,
+          source: source,
+        );
       } else {
-        _nutritionImagePath = saved.path;
+        final picked = await _picker.pickImage(
+          source: source,
+          imageQuality: 88,
+          maxWidth: 1600,
+        );
+        pickedPath = picked?.path;
       }
-    });
+
+      if (pickedPath == null || pickedPath.trim().isEmpty || !mounted) {
+        return;
+      }
+
+      var resolvedPath = pickedPath;
+      if (widget.pickImageOverride == null) {
+        final directory = await getApplicationDocumentsDirectory();
+        final prefix = front ? 'front' : 'nutrition';
+        final saved = await File(pickedPath).copy(
+          '${directory.path}/trazofit_food_${prefix}_${DateTime.now().microsecondsSinceEpoch}.jpg',
+        );
+        resolvedPath = saved.path;
+      }
+
+      if (!mounted) return;
+      setState(() {
+        if (front) {
+          _frontImagePath = resolvedPath;
+        } else {
+          _nutritionImagePath = resolvedPath;
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.tr.imagePickFailedSnack)),
+      );
+    }
+  }
+
+  Future<ImageSource?> _showImageSourceSheet() {
+    return showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        final tr = ctx.tr;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.xs,
+                    AppSpacing.lg,
+                    AppSpacing.sm,
+                  ),
+                  child: Text(
+                    tr.chooseImageSourceTitle,
+                    style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                ListTile(
+                  key: const ValueKey('pick_image_camera_option'),
+                  leading: const Icon(Icons.camera_alt_outlined),
+                  title: Text(tr.cameraLabel),
+                  onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+                ),
+                ListTile(
+                  key: const ValueKey('pick_image_gallery_option'),
+                  leading: const Icon(Icons.photo_library_outlined),
+                  title: Text(tr.galleryLabel),
+                  onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _extractFromImages() async {
@@ -954,16 +1041,32 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
             frontImagePath: _frontImagePath,
             nutritionImagePath: _nutritionImagePath,
           );
+      final hasAnyExtracted =
+          draft.name.trim().isNotEmpty ||
+          draft.brand.trim().isNotEmpty ||
+          draft.calories > 0 ||
+          draft.proteinG > 0 ||
+          draft.carbsG > 0 ||
+          draft.fatG > 0 ||
+          draft.sugarsG > 0 ||
+          draft.fiberG > 0 ||
+          draft.saltG > 0 ||
+          draft.sodiumG > 0;
+
+      if (!hasAnyExtracted) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.tr.ocrNoDataReadableSnack)),
+        );
+        return;
+      }
+
       _applyDraft(draft);
-      await HapticFeedback.selectionClick();
+      unawaited(HapticFeedback.selectionClick());
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'No se pudo leer la etiqueta. Puedes rellenarlo manualmente.',
-          ),
-        ),
+        SnackBar(content: Text(context.tr.ocrReadFailedSnack)),
       );
     } finally {
       if (mounted) {
@@ -998,7 +1101,7 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
     final name = _name.text.trim();
     if (name.length < 2) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Añade un nombre de producto válido.')),
+        SnackBar(content: Text(context.tr.invalidProductNameSnack)),
       );
       return;
     }
@@ -1040,34 +1143,85 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
 
 class _PhotoCaptureCard extends StatelessWidget {
   const _PhotoCaptureCard({
+    super.key,
     required this.title,
     required this.subtitle,
+    required this.changeLabel,
     required this.imagePath,
     required this.onTap,
   });
 
   final String title;
   final String subtitle;
+  final String changeLabel;
   final String imagePath;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.lg),
       child: Ink(
-        height: 148,
+        height: 152,
         padding: const EdgeInsets.all(AppSpacing.sm),
-        decoration: BoxDecoration(
-          color: AppColors.background,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: AppColors.border),
-        ),
+        decoration: AppDecorations.subtleBox(context, radius: AppRadius.lg),
         child: imagePath.isNotEmpty
-            ? ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                child: Image.file(File(imagePath), fit: BoxFit.cover),
+            ? Stack(
+                fit: StackFit.expand,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    child: Image.file(
+                      File(imagePath),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.photo_outlined,
+                              color: AppDecorations.accentInk(context),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    right: 6,
+                    bottom: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surface.withValues(alpha: 0.9),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: AppDecorations.tokens(context).border,
+                        ),
+                      ),
+                      child: Text(
+                        changeLabel,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               )
             : Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -1076,15 +1230,23 @@ class _PhotoCaptureCard extends StatelessWidget {
                     Icons.add_a_photo_outlined,
                     color: AppDecorations.accentInk(context),
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: AppSpacing.xs),
                   Text(
                     title,
-                    style: const TextStyle(fontWeight: FontWeight.w900),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      color: theme.colorScheme.onSurface,
+                    ),
                   ),
+                  const SizedBox(height: 2),
                   Text(
                     subtitle,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
