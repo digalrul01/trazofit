@@ -305,7 +305,7 @@ void main() {
         carbsPer100g: 0,
         fatPer100g: 3.6,
         servingQuantityG: 150,
-        servingLabel: '1 filete (150g)',
+        servingLabel: '1 portion (150 g)',
       );
 
       final state = AppState.seeded();
@@ -336,8 +336,10 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      // Verify header product name
+      // Verify header product name and localized serving chip (no English "portion" in ES)
       expect(find.text('Pechuga de Pollo'), findsOneWidget);
+      expect(find.text('1 porción (150 g)'), findsOneWidget);
+      expect(find.textContaining('portion'), findsNothing);
 
       // Verify stepper and grams badge
       expect(find.byIcon(Icons.remove_rounded), findsOneWidget);

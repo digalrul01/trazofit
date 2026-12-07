@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:trazofit/core/formatting/app_number_format.dart';
 import 'package:trazofit/core/models/app_models.dart';
 import 'package:trazofit/features/nutrition/data/food_quality_scoring_service.dart';
 
@@ -325,6 +326,96 @@ void main() {
       );
       final result = service.score(product, FoodScoringMode.normal);
       expect(result.tags.length, lessThanOrEqualTo(3));
+    });
+
+    test(
+      'cooked turkey breast 92% (89 kcal, 19.5g protein, 1.9g salt, NOVA 4, NS C, 5 additives) does not tank in Normal and scores good in Fitness',
+      () {
+        final turkey92 = _makeProduct(
+          id: 'turkey-92',
+          caloriesPer100g: 89,
+          proteinPer100g: 19.5,
+          carbsPer100g: 1.0,
+          fatPer100g: 1.3,
+          saturatedFatPer100g: 0.5,
+          sugarsPer100g: 0.8,
+          fiberPer100g: 0,
+          saltPer100g: 1.9,
+          novaGroup: 4,
+          nutriscoreGrade: 'c',
+          additivesCount: 5,
+        );
+
+        final normal = service.score(turkey92, FoodScoringMode.normal);
+        final fitness = service.score(turkey92, FoodScoringMode.fitness);
+        final fitnessEn = service.score(
+          turkey92,
+          FoodScoringMode.fitness,
+          isEnglish: true,
+        );
+
+        expect(normal.score!, greaterThanOrEqualTo(6.0));
+        expect(normal.score!, lessThan(8.5));
+        expect(fitness.score!, greaterThan(normal.score!));
+        expect(fitness.score!, greaterThanOrEqualTo(8.5));
+        expect(fitness.tier, FoodQualityTier.good);
+
+        expect(
+          normal.reasons.any((r) => r.label.contains('Alta proteína magra')),
+          isTrue,
+        );
+        expect(
+          normal.reasons.any((r) => r.label.contains('impacto moderado')),
+          isTrue,
+        );
+        expect(
+          fitnessEn.reasons.any((r) => r.label.contains('High lean protein')),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'sugary fatty protein snack (NOVA 4, NS D, 22g sugar, 10g sat fat) stays poor without lean-protein shield',
+      () {
+        final sugaryBar = _makeProduct(
+          id: 'sugary-snack',
+          caloriesPer100g: 420,
+          proteinPer100g: 15,
+          carbsPer100g: 42,
+          fatPer100g: 18,
+          saturatedFatPer100g: 10,
+          sugarsPer100g: 22,
+          fiberPer100g: 2,
+          saltPer100g: 1.4,
+          novaGroup: 4,
+          nutriscoreGrade: 'd',
+          additivesCount: 6,
+        );
+
+        final normal = service.score(sugaryBar, FoodScoringMode.normal);
+        final fitness = service.score(sugaryBar, FoodScoringMode.fitness);
+
+        expect(normal.score!, lessThan(4.5));
+        expect(normal.tier, FoodQualityTier.poor);
+        expect(fitness.score!, lessThan(4.5));
+        expect(fitness.tier, FoodQualityTier.poor);
+      },
+    );
+
+    test('formatServingLabel localizes OFF portion/slice labels cleanly', () {
+      expect(
+        formatServingLabel('1 portion (100 g)', isEnglish: false),
+        '1 porción (100 g)',
+      );
+      expect(
+        formatServingLabel('2 slices (50 g)', isEnglish: false),
+        '2 lonchas (50 g)',
+      );
+      expect(
+        formatServingLabel('1 ración (100 g)', isEnglish: true),
+        '1 serving (100 g)',
+      );
     });
 
     test('English tags used when isEnglish is true', () {

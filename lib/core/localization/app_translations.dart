@@ -542,8 +542,8 @@ class AppTranslations {
   String get foodReasonProcessedNova3 =>
       isEnglish ? 'Processed food (NOVA 3)' : 'Alimento procesado (NOVA 3)';
   String get foodReasonUltraProcessedClean => isEnglish
-      ? 'Packaged (NOVA 4 · clean macros)'
-      : 'Envasado (NOVA 4 · perfil limpio)';
+      ? 'Packaged processing (NOVA 4 · moderated)'
+      : 'Envasado (NOVA 4 · impacto moderado)';
   String get foodReasonUltraProcessed =>
       isEnglish ? 'Ultra-processed (NOVA 4)' : 'Ultraprocesado (NOVA 4)';
   String foodReasonNutriScoreGood(String grade) => 'Nutri-Score $grade';
@@ -570,10 +570,20 @@ class AppTranslations {
       isEnglish ? 'Moderate sugar' : 'Azúcar moderado';
   String get foodReasonHighSalt =>
       isEnglish ? 'High salt content' : 'Sal elevada';
+  String get foodReasonModerateSalt =>
+      isEnglish ? 'Moderate-high salt' : 'Sal moderada-alta';
   String get foodReasonHighSatFat =>
       isEnglish ? 'High saturated fat' : 'Grasas saturadas altas';
-  String foodReasonAdditives(int count) =>
-      isEnglish ? '$count additives' : '$count aditivos';
+  String foodReasonAdditives(int count) => isEnglish
+      ? 'Contains $count additives'
+      : 'Contiene $count aditivos';
+  String get removeFavoriteTooltip =>
+      isEnglish ? 'Remove from favorites' : 'Quitar favorito';
+  String get saveFavoriteTooltip =>
+      isEnglish ? 'Save to favorites' : 'Guardar favorito';
+  String get incompleteOpenFoodFactsHint => isEnglish
+      ? 'Incomplete data in Open Food Facts. Adjust the values:'
+      : 'Datos incompletos en Open Food Facts. Ajusta los valores:';
   String get foodReasonPartialNoNovaNoNs => isEnglish
       ? 'Partial data: NOVA and Nutri-Score missing'
       : 'Datos parciales: sin NOVA ni Nutri-Score';

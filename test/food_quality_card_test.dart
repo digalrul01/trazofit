@@ -170,4 +170,42 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'FoodQualityCard evaluates 92% cooked turkey breast (NOVA 4, NS C, 1.9g salt) fairly and shows clear Spanish reasons',
+    (tester) async {
+      final turkey92 = _buildProduct(
+        name: 'Pechuga de pavo cocida 92%',
+        calories: 89,
+        protein: 19.5,
+        carbs: 1.0,
+        fat: 1.3,
+        sugars: 0.8,
+        salt: 1.9,
+        satFat: 0.5,
+        novaGroup: 4,
+        nutriscoreGrade: 'c',
+        additivesCount: 5,
+      );
+
+      await tester.pumpWidget(
+        _wrapCard(
+          product: turkey92,
+          locale: const Locale('es'),
+          theme: AppTheme.light(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Por qué esta nota'), findsOneWidget);
+      expect(find.textContaining('Alta proteína magra'), findsOneWidget);
+      expect(find.textContaining('impacto moderado'), findsOneWidget);
+
+      await tester.tap(find.text('Fitness'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Buena calidad'), findsOneWidget);
+      expect(find.textContaining('Extra Fitness'), findsWidgets);
+    },
+  );
 }

@@ -80,16 +80,25 @@ class FoodQualityScoringService {
     final fiber = product.fiberPer100g;
     final proteinShare = kcal > 0 ? (protein * 4.0) / kcal : 0.0;
 
-    final isCleanProfile = sugar <= 5.0 && satFat <= 4.0 && salt <= 1.6;
+    final isCleanMacrosNoSalt = sugar <= 5.0 && satFat <= 4.0;
     final isCleanHighProtein =
-        protein >= 14.0 && sugar <= 5.0 && satFat <= 3.0;
+        protein >= 14.0 && sugar <= 5.0 && satFat <= 3.5;
     final isLeanHighProtein =
         protein >= 18.0 && proteinShare >= 0.45 && sugar <= 5.0 && satFat <= 3.0;
+    final isUltraLeanHighProtein =
+        protein >= 18.0 && proteinShare >= 0.70 && sugar <= 3.0 && satFat <= 2.0;
 
     double base = 5.5;
     final positives = <({double weight, String label})>[];
     final negatives = <({double weight, String label})>[];
     final infos = <FoodQualityReason>[];
+
+    double novaPenalty = 0.0;
+    String? novaNegReason;
+    double addPenalty = 0.0;
+    String? addNegReason;
+    double saltPenalty = 0.0;
+    String? saltNegReason;
 
     // ── NOVA contribution (softened for clean high-protein foods, never penalized when missing) ──
     if (nova != null) {
@@ -100,20 +109,15 @@ class FoodQualityScoringService {
         case 2:
           base += 0.2;
         case 3:
-          final penalty = isCleanHighProtein ? 0.5 : 1.0;
-          base -= penalty;
-          negatives.add((weight: penalty, label: l10n.foodReasonProcessedNova3));
+          novaPenalty = isCleanHighProtein ? 0.5 : 1.0;
+          novaNegReason = l10n.foodReasonProcessedNova3;
         case 4:
           if (isCleanHighProtein) {
-            final penalty = mode == FoodScoringMode.fitness ? 0.5 : 1.0;
-            base -= penalty;
-            negatives.add((
-              weight: penalty,
-              label: l10n.foodReasonUltraProcessedClean,
-            ));
+            novaPenalty = mode == FoodScoringMode.fitness ? 0.4 : 0.8;
+            novaNegReason = l10n.foodReasonUltraProcessedClean;
           } else {
-            base -= 3.0;
-            negatives.add((weight: 3.0, label: l10n.foodReasonUltraProcessed));
+            novaPenalty = 3.0;
+            novaNegReason = l10n.foodReasonUltraProcessed;
           }
       }
     }
@@ -151,16 +155,22 @@ class FoodQualityScoringService {
     }
 
     // ── Lean protein & clean base bonus ───────────────────────────
-    if (isLeanHighProtein) {
-      base += 1.4;
+    if (isUltraLeanHighProtein) {
+      base += 1.8;
       positives.add((
-        weight: 1.4,
+        weight: 1.8,
+        label: l10n.foodReasonHighLeanProtein(protein.round()),
+      ));
+    } else if (isLeanHighProtein) {
+      base += 1.5;
+      positives.add((
+        weight: 1.5,
         label: l10n.foodReasonHighLeanProtein(protein.round()),
       ));
     } else if (protein >= 12.0 && sugar <= 5.0 && satFat <= 3.0) {
-      base += 0.8;
+      base += 0.9;
       positives.add((
-        weight: 0.8,
+        weight: 0.9,
         label: l10n.foodReasonHighProtein(protein.round()),
       ));
     } else if (protein >= 15.0) {
@@ -174,22 +184,19 @@ class FoodQualityScoringService {
     // ── Additives (common benign additives not punished on clean profiles) ──
     final additives = product.additivesCount;
     if (additives > 0) {
-      double addPenalty = 0.0;
-      if (isCleanProfile) {
+      if (isCleanHighProtein || isCleanMacrosNoSalt) {
         if (additives == 3) {
-          addPenalty = 0.2;
+          addPenalty = mode == FoodScoringMode.fitness ? 0.0 : 0.15;
         } else if (additives >= 4) {
-          addPenalty = ((additives - 2) * 0.2).clamp(0.0, 1.0);
+          addPenalty = mode == FoodScoringMode.fitness
+              ? ((additives - 3) * 0.12).clamp(0.0, 0.4)
+              : ((additives - 2) * 0.15).clamp(0.0, 0.65);
         }
       } else {
         addPenalty = (additives * 0.25).clamp(0.0, 2.0);
       }
       if (addPenalty > 0) {
-        base -= addPenalty;
-        negatives.add((
-          weight: addPenalty,
-          label: l10n.foodReasonAdditives(additives),
-        ));
+        addNegReason = l10n.foodReasonAdditives(additives);
       }
     }
 
@@ -211,16 +218,55 @@ class FoodQualityScoringService {
       positives.add((weight: 0.3, label: l10n.foodReasonLowSugar));
     }
 
-    // ── Salt ──────────────────────────────────────────────────────
-    if (salt > 2.0) {
-      base -= 1.5;
-      negatives.add((weight: 1.5, label: l10n.foodReasonHighSalt));
-    } else if (salt > 1.5) {
-      base -= 0.8;
-      negatives.add((weight: 0.8, label: l10n.foodReasonHighSalt));
-    } else if (salt > 1.2) {
-      base -= 0.4;
-      negatives.add((weight: 0.4, label: l10n.foodReasonHighSalt));
+    // ── Salt (moderated for lean/high-protein curing without hiding the factor) ──
+    if (isCleanHighProtein) {
+      if (salt > 2.5) {
+        saltPenalty = mode == FoodScoringMode.fitness ? 0.5 : 0.9;
+        saltNegReason = l10n.foodReasonHighSalt;
+      } else if (salt > 1.6) {
+        saltPenalty = mode == FoodScoringMode.fitness ? 0.25 : 0.45;
+        saltNegReason = l10n.foodReasonModerateSalt;
+      } else if (salt > 1.2) {
+        saltPenalty = mode == FoodScoringMode.fitness ? 0.1 : 0.2;
+        saltNegReason = l10n.foodReasonModerateSalt;
+      }
+    } else {
+      if (salt > 2.0) {
+        saltPenalty = 1.5;
+        saltNegReason = l10n.foodReasonHighSalt;
+      } else if (salt > 1.5) {
+        saltPenalty = 0.8;
+        saltNegReason = l10n.foodReasonHighSalt;
+      } else if (salt > 1.2) {
+        saltPenalty = 0.4;
+        saltNegReason = l10n.foodReasonModerateSalt;
+      }
+    }
+
+    // Apply combined NOVA + additives + salt with a damping cap on clean high-protein
+    // profiles so correlated curing/packaging flags do not tank an otherwise lean food.
+    final rawPreservationPenalty = novaPenalty + addPenalty + saltPenalty;
+    double effectivePreservationPenalty = rawPreservationPenalty;
+    if (isLeanHighProtein) {
+      final cap = mode == FoodScoringMode.fitness ? 0.65 : 1.35;
+      if (effectivePreservationPenalty > cap) {
+        effectivePreservationPenalty = cap;
+      }
+    } else if (isCleanHighProtein) {
+      final cap = mode == FoodScoringMode.fitness ? 0.9 : 1.75;
+      if (effectivePreservationPenalty > cap) {
+        effectivePreservationPenalty = cap;
+      }
+    }
+    base -= effectivePreservationPenalty;
+    if (novaPenalty > 0 && novaNegReason != null) {
+      negatives.add((weight: novaPenalty, label: novaNegReason));
+    }
+    if (saltPenalty > 0 && saltNegReason != null) {
+      negatives.add((weight: saltPenalty, label: saltNegReason));
+    }
+    if (addPenalty > 0 && addNegReason != null) {
+      negatives.add((weight: addPenalty, label: addNegReason));
     }
 
     // ── Saturated fat ─────────────────────────────────────────────
@@ -249,6 +295,8 @@ class FoodQualityScoringService {
     if (mode == FoodScoringMode.fitness) {
       double fitnessBoost = 0.0;
       if (protein >= 20.0) {
+        fitnessBoost += 1.3;
+      } else if (protein >= 18.0 && proteinShare >= 0.45) {
         fitnessBoost += 1.2;
       } else if (protein >= 15.0) {
         fitnessBoost += 0.8;
@@ -257,9 +305,9 @@ class FoodQualityScoringService {
       }
 
       if (proteinShare >= 0.50 || (kcal > 0 && protein / kcal >= 0.05)) {
-        fitnessBoost += 0.6;
+        fitnessBoost += 0.7;
         positives.add((
-          weight: 1.5,
+          weight: 1.6,
           label: l10n.foodReasonFitnessProteinBoost,
         ));
       } else if (proteinShare >= 0.25) {
@@ -268,8 +316,8 @@ class FoodQualityScoringService {
 
       if ((protein >= 12.0 && sugar <= 5.0 && satFat <= 4.0) ||
           (nova != null && nova <= 2 && protein >= 12.0)) {
-        fitnessBoost += 0.4;
-        positives.add((weight: 0.9, label: l10n.foodReasonFitnessCleanFuel));
+        fitnessBoost += 0.5;
+        positives.add((weight: 1.0, label: l10n.foodReasonFitnessCleanFuel));
       }
 
       base += fitnessBoost;

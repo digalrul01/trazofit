@@ -1383,7 +1383,9 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
         ),
         actions: [
           IconButton(
-            tooltip: isFavorite ? 'Quitar favorito' : 'Guardar favorito',
+            tooltip: isFavorite
+                ? context.tr.removeFavoriteTooltip
+                : context.tr.saveFavoriteTooltip,
             onPressed: () async {
               await HapticFeedback.selectionClick();
               await ref
@@ -1582,9 +1584,22 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
               runSpacing: AppSpacing.sm,
               children: [
                 _QuickAmount(label: '100 g', onTap: () => _setGrams(100)),
-                _QuickAmount(
-                  label: product.servingLabel,
-                  onTap: () => _setGrams(product.servingQuantityG),
+                Builder(
+                  builder: (context) {
+                    final localizedServing = formatServingLabel(
+                      product.servingLabel,
+                      fallbackGrams: product.servingQuantityG,
+                      isEnglish: context.tr.isEnglish,
+                    );
+                    if (localizedServing.toLowerCase().replaceAll(' ', '') ==
+                        '100g') {
+                      return const SizedBox.shrink();
+                    }
+                    return _QuickAmount(
+                      label: localizedServing,
+                      onTap: () => _setGrams(product.servingQuantityG),
+                    );
+                  },
                 ),
                 _QuickAmount(label: '200 g', onTap: () => _setGrams(200)),
               ],
@@ -1746,10 +1761,10 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
             Row(
               children: [
                 if (product.caloriesPer100g == 0 && product.proteinPer100g == 0)
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      '⚠️ Datos incompletos en Open Food Facts. Ajusta los valores:',
-                      style: TextStyle(
+                      context.tr.incompleteOpenFoodFactsHint,
+                      style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.warning,
                         fontWeight: FontWeight.w700,
@@ -1766,7 +1781,9 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                     size: 16,
                   ),
                   label: Text(
-                    _editNutriments ? 'Listo' : context.tr.adjustValuesPer100g,
+                    _editNutriments
+                        ? context.tr.done
+                        : context.tr.adjustValuesPer100g,
                   ),
                 ),
               ],
@@ -1837,7 +1854,7 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                               decimal: true,
                             ),
                             decoration: InputDecoration(
-                              labelText: 'Proteína',
+                              labelText: context.tr.protein,
                               hintText: context.tr.isEnglish ? '0.0' : '0,0',
                               suffixText: 'g',
                             ),
@@ -1856,7 +1873,7 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                               decimal: true,
                             ),
                             decoration: InputDecoration(
-                              labelText: 'Carbos',
+                              labelText: context.tr.carbs,
                               hintText: context.tr.isEnglish ? '0.0' : '0,0',
                               suffixText: 'g',
                             ),
@@ -1871,7 +1888,7 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                               decimal: true,
                             ),
                             decoration: InputDecoration(
-                              labelText: 'Grasas',
+                              labelText: context.tr.fat,
                               hintText: context.tr.isEnglish ? '0.0' : '0,0',
                               suffixText: 'g',
                             ),
@@ -2136,7 +2153,7 @@ class _FoodResultTile extends StatelessWidget {
         leading: _FoodImage(food: food, size: 48),
         title: Text(food.name),
         subtitle: Text(
-          '${food.caloriesPer100g.round()} kcal · P ${formatLocaleDecimal(food.proteinPer100g, isEnglish: context.tr.isEnglish)} g · ${food.servingLabel}',
+          '${food.caloriesPer100g.round()} kcal · P ${formatLocaleDecimal(food.proteinPer100g, isEnglish: context.tr.isEnglish)} g · ${formatServingLabel(food.servingLabel, fallbackGrams: food.servingQuantityG, isEnglish: context.tr.isEnglish)}',
         ),
         trailing: const Icon(Icons.chevron_right),
       ),

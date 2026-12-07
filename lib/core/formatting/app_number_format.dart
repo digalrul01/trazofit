@@ -116,3 +116,99 @@ String formatWaterLitersNumber(int ml, {bool isEnglish = false}) {
   }
   return '${NumberFormat('0.0#', locale).format(ml / 1000.0)} L';
 }
+
+/// Normalizes and translates common product serving labels (e.g. from Open
+/// Food Facts `"1 portion (100 g)"`) so UI chips never mix English and Spanish.
+String formatServingLabel(
+  String rawLabel, {
+  double fallbackGrams = 100,
+  bool isEnglish = false,
+}) {
+  final trimmed = rawLabel.trim();
+  if (trimmed.isEmpty) {
+    final safeGrams = fallbackGrams > 0 ? fallbackGrams : 100;
+    return '${formatCompactLocaleNumber(safeGrams, isEnglish: isEnglish)} g';
+  }
+
+  final replacements = isEnglish
+      ? const <String, String>{
+          'porciones': 'portions',
+          'porción': 'portion',
+          'porcion': 'portion',
+          'raciones': 'servings',
+          'ración': 'serving',
+          'racion': 'serving',
+          'lonchas': 'slices',
+          'loncha': 'slice',
+          'piezas': 'pieces',
+          'pieza': 'piece',
+          'unidades': 'units',
+          'unidad': 'unit',
+          'cucharadas': 'tablespoons',
+          'cucharada': 'tablespoon',
+          'cucharaditas': 'teaspoons',
+          'cucharadita': 'teaspoon',
+          'tazas': 'cups',
+          'taza': 'cup',
+          'botellas': 'bottles',
+          'botella': 'bottle',
+          'latas': 'cans',
+          'lata': 'can',
+          'barritas': 'bars',
+          'barrita': 'bar',
+          'envases': 'packs',
+          'envase': 'pack',
+          'bolsas': 'bags',
+          'bolsa': 'bag',
+          'sobres': 'sachets',
+          'sobre': 'sachet',
+        }
+      : const <String, String>{
+          'portions': 'porciones',
+          'portion': 'porción',
+          'servings': 'raciones',
+          'serving': 'ración',
+          'slices': 'lonchas',
+          'slice': 'loncha',
+          'pieces': 'piezas',
+          'piece': 'pieza',
+          'units': 'unidades',
+          'unit': 'unidad',
+          'tablespoons': 'cucharadas',
+          'tablespoon': 'cucharada',
+          'teaspoons': 'cucharaditas',
+          'teaspoon': 'cucharadita',
+          'cups': 'tazas',
+          'cup': 'taza',
+          'bottles': 'botellas',
+          'bottle': 'botella',
+          'cans': 'latas',
+          'can': 'lata',
+          'bars': 'barritas',
+          'bar': 'barrita',
+          'packs': 'envases',
+          'pack': 'envase',
+          'bags': 'bolsas',
+          'bag': 'bolsa',
+          'sachets': 'sobres',
+          'sachet': 'sobre',
+        };
+
+  var localized = trimmed;
+  for (final entry in replacements.entries) {
+    localized = localized.replaceAllMapped(
+      RegExp('\\b${RegExp.escape(entry.key)}\\b', caseSensitive: false),
+      (match) {
+        final original = match.group(0) ?? '';
+        final replacement = entry.value;
+        if (original.isNotEmpty &&
+            original[0] == original[0].toUpperCase() &&
+            original[0] != original[0].toLowerCase()) {
+          return '${replacement[0].toUpperCase()}${replacement.substring(1)}';
+        }
+        return replacement;
+      },
+    );
+  }
+  return localized;
+}
