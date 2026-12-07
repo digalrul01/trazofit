@@ -8,6 +8,7 @@ import 'package:trazofit/core/localization/app_translations.dart';
 import 'package:trazofit/core/models/app_models.dart';
 import 'package:trazofit/core/supabase/supabase_sync_service.dart';
 import 'package:trazofit/features/home/presentation/controllers/app_controller.dart';
+import 'package:trazofit/features/home/presentation/pages/home_page.dart';
 import 'package:trazofit/features/nutrition/presentation/pages/nutrition_page.dart';
 import 'package:trazofit/features/nutrition/presentation/widgets/add_meal_sheet.dart';
 import 'package:trazofit/features/profile/presentation/pages/profile_page.dart';
@@ -170,7 +171,7 @@ void main() {
     // Displays water goal in Liters on ProfilePage
     expect(find.text('3,6 L'), findsOneWidget);
     // Tap calories MetricCard to open quick nutrition goal modal
-    await tester.tap(find.text('2500 kcal'));
+    await tester.tap(find.text('2.500 kcal'));
     await tester.pumpAndSettle();
 
     expect(find.text('Objetivos nutricionales'), findsOneWidget);
@@ -393,6 +394,99 @@ void main() {
             reason: 'Icon $iconData contrast in ${theme.brightness}',
           );
         }
+      }
+    },
+  );
+
+  testWidgets(
+    'HomePage and ProfilePage format calories and liters consistently in ES and EN',
+    (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final state = AppState.seeded().copyWith(
+        nutritionGoal: const NutritionGoal(
+          calories: 3032,
+          proteinG: 180,
+          carbsG: 360,
+          fatG: 85,
+          waterMl: 3360,
+        ),
+      );
+
+      for (final item in [
+        (
+          const Locale('es'),
+          ExerciseCatalogLanguage.spanish,
+          '3.032 kcal',
+          '3,36 L',
+          'comidas hoy',
+        ),
+        (
+          const Locale('en'),
+          ExerciseCatalogLanguage.english,
+          '3,032 kcal',
+          '3.36 L',
+          'meals today',
+        ),
+      ]) {
+        final localizedState = state.copyWith(
+          profile: state.profile!.copyWith(exerciseLanguage: item.$2),
+          deviceLanguage: item.$2,
+        );
+        final homeController = _TestController(localizedState);
+        await tester.pumpWidget(
+          ProviderScope(
+            key: ValueKey('home_${item.$1.languageCode}'),
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => homeController),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: item.$1,
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const HomePage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining(item.$3), findsAtLeastNWidgets(1));
+        expect(find.textContaining(item.$4), findsAtLeastNWidgets(1));
+        expect(find.text(item.$5), findsOneWidget);
+
+        final profileController = _TestController(localizedState);
+        await tester.pumpWidget(
+          ProviderScope(
+            key: ValueKey('profile_${item.$1.languageCode}'),
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => profileController),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: item.$1,
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const ProfilePage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(item.$3), findsOneWidget);
+        expect(find.text(item.$4), findsOneWidget);
       }
     },
   );

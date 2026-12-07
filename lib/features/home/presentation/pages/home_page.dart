@@ -451,9 +451,8 @@ class _HomeHeroCard extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                formatLocaleDecimal(
-                                  remaining.abs().toDouble(),
-                                  decimals: 0,
+                                formatGroupedInt(
+                                  remaining.abs(),
                                   isEnglish: tr.isEnglish,
                                 ),
                                 style: theme.textTheme.headlineSmall?.copyWith(
@@ -477,7 +476,7 @@ class _HomeHeroCard extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      '${formatLocaleDecimal(consumed.toDouble(), decimals: 0, isEnglish: tr.isEnglish)} / ${formatLocaleDecimal(targetCalories.toDouble(), decimals: 0, isEnglish: tr.isEnglish)} kcal',
+                      '${formatGroupedInt(consumed, isEnglish: tr.isEnglish)} / ${formatGroupedInt(targetCalories, isEnglish: tr.isEnglish)} kcal',
                       key: const ValueKey('home_calorie_consumed_target'),
                       maxLines: 1,
                       softWrap: false,
@@ -503,7 +502,7 @@ class _HomeHeroCard extends StatelessWidget {
                     _HomeProgressMetric(
                       label: tr.protein,
                       value:
-                          '${formatLocaleDecimal(todayProtein, decimals: 0, isEnglish: tr.isEnglish)} / ${formatLocaleDecimal(targetProtein.toDouble(), decimals: 0, isEnglish: tr.isEnglish)} g',
+                          '${formatGroupedInt(todayProtein.round(), isEnglish: tr.isEnglish)} / ${formatGroupedInt(targetProtein, isEnglish: tr.isEnglish)} g',
                       progress: targetProtein <= 0
                           ? 0
                           : todayProtein / targetProtein,

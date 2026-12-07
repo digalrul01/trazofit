@@ -128,6 +128,7 @@ void main() {
       final state = AppState.seeded().copyWith(completedSessions: [session]);
       await tester.pumpWidget(
         ProviderScope(
+          key: ValueKey('history_${theme.brightness.name}'),
           overrides: [
             trazofitControllerProvider.overrideWith((ref) {
               return FakeTrazofitController(state);
@@ -173,6 +174,86 @@ void main() {
         ),
       );
       expect(prText.style?.color, theme.colorScheme.onSurface);
+    }
+  });
+
+  testWidgets('HistoryPage formats volume with AppNumberFormat in ES and EN',
+      (tester) async {
+    final now = DateTime.now();
+    final session = WorkoutSession(
+      id: 'sess-volume-format',
+      routineId: 'r1',
+      routineName: 'Pierna',
+      startedAt: now.subtract(const Duration(hours: 1)),
+      completedAt: now,
+      notes: '',
+      sets: [
+        WorkoutSetEntry(
+          id: 's1',
+          exerciseId: 'squat',
+          exerciseName: 'Sentadilla',
+          setNumber: 1,
+          isWarmup: false,
+          weightKg: 113,
+          reps: 20,
+          restSeconds: 90,
+          completed: true,
+          completedAt: now,
+        ),
+      ],
+    );
+
+    for (final entry in [
+      (
+        const Locale('es'),
+        ExerciseCatalogLanguage.spanish,
+        '2.260 kg',
+      ),
+      (
+        const Locale('en'),
+        ExerciseCatalogLanguage.english,
+        '2,260 kg',
+      ),
+    ]) {
+      final base = AppState.seeded();
+      final state = base.copyWith(
+        profile: base.profile!.copyWith(exerciseLanguage: entry.$2),
+        deviceLanguage: entry.$2,
+        completedSessions: [session],
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          key: ValueKey('history_${entry.$1.languageCode}'),
+          overrides: [
+            trazofitControllerProvider.overrideWith((ref) {
+              return FakeTrazofitController(state);
+            }),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            locale: entry.$1,
+            localizationsDelegates: const [
+              AppTranslations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('es'), Locale('en')],
+            home: const HistoryPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final verticalScrollable = find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+      );
+      await tester.scrollUntilVisible(
+        find.textContaining(entry.$3),
+        300,
+        scrollable: verticalScrollable.first,
+      );
+      expect(find.textContaining(entry.$3), findsAtLeastNWidgets(1));
     }
   });
 }

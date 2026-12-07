@@ -145,28 +145,32 @@ class ProfilePage extends ConsumerWidget {
               children: [
                 MetricCard(
                   title: context.tr.targetCalories,
-                  value: '${nutritionGoal.calories} kcal',
+                  value:
+                      '${formatGroupedInt(nutritionGoal.calories, isEnglish: context.tr.isEnglish)} kcal',
                   icon: Icons.local_fire_department_outlined,
                   showEditIcon: true,
                   onTap: () => showQuickNutritionGoalSheet(context, ref),
                 ),
                 MetricCard(
                   title: context.tr.targetProtein,
-                  value: '${nutritionGoal.proteinG} g',
+                  value:
+                      '${formatGroupedInt(nutritionGoal.proteinG, isEnglish: context.tr.isEnglish)} g',
                   icon: Icons.fitness_center_outlined,
                   showEditIcon: true,
                   onTap: () => showQuickNutritionGoalSheet(context, ref),
                 ),
                 MetricCard(
                   title: context.tr.targetCarbs,
-                  value: '${nutritionGoal.carbsG} g',
+                  value:
+                      '${formatGroupedInt(nutritionGoal.carbsG, isEnglish: context.tr.isEnglish)} g',
                   icon: Icons.grain_outlined,
                   showEditIcon: true,
                   onTap: () => showQuickNutritionGoalSheet(context, ref),
                 ),
                 MetricCard(
                   title: context.tr.targetFats,
-                  value: '${nutritionGoal.fatG} g',
+                  value:
+                      '${formatGroupedInt(nutritionGoal.fatG, isEnglish: context.tr.isEnglish)} g',
                   icon: Icons.opacity_outlined,
                   showEditIcon: true,
                   onTap: () => showQuickNutritionGoalSheet(context, ref),
@@ -2165,7 +2169,8 @@ void _showHowNutritionCalculatedSheet(
                     children: [
                       _CalculationInfoRow(
                         label: tr.bmrLabel,
-                        value: '${audit.bmr.round()} kcal',
+                        value:
+                            '${formatGroupedInt(audit.bmr.round(), isEnglish: tr.isEnglish)} kcal',
                       ),
                       const Divider(height: 16),
                       _CalculationInfoRow(
@@ -2176,7 +2181,8 @@ void _showHowNutritionCalculatedSheet(
                       const Divider(height: 16),
                       _CalculationInfoRow(
                         label: tr.tdeeLabel,
-                        value: '${audit.tdee.round()} kcal',
+                        value:
+                            '${formatGroupedInt(audit.tdee.round(), isEnglish: tr.isEnglish)} kcal',
                       ),
                       const Divider(height: 16),
                       _CalculationInfoRow(

@@ -207,7 +207,8 @@ class _WorkoutsHistoryView extends ConsumerWidget {
                   title: context.tr.isEnglish
                       ? 'Weekly volume'
                       : 'Volumen semana',
-                  value: '${state.weeklyVolume.round()} kg',
+                  value:
+                      '${formatGroupedInt(state.weeklyVolume.round(), isEnglish: tr.isEnglish)} kg',
                   icon: Icons.bar_chart_outlined,
                 ),
               ),
@@ -311,7 +312,7 @@ class _WorkoutsHistoryView extends ConsumerWidget {
                         ],
                       ),
                       subtitle: Text(
-                        '${session.startedAt.day}/${session.startedAt.month}/${session.startedAt.year} · ${formatDuration(session.elapsed)} · ${session.totalVolume.round()} kg',
+                        '${session.startedAt.day}/${session.startedAt.month}/${session.startedAt.year} · ${formatDuration(session.elapsed)} · ${formatGroupedInt(session.totalVolume.round(), isEnglish: tr.isEnglish)} kg',
                       ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -408,7 +409,7 @@ class _WorkoutsHistoryView extends ConsumerWidget {
               contentPadding: EdgeInsets.zero,
               title: Text(exercise.nameForLanguage(language)),
               subtitle: Text(
-                '${context.tr.setVolumeShortLabel}: ${pr.volume.round()} kg',
+                '${context.tr.setVolumeShortLabel}: ${formatGroupedInt(pr.volume.round(), isEnglish: isEn)} kg',
               ),
               trailing: Text(
                 '${formatWeightKg(pr.weightKg, isEnglish: isEn)} × ${pr.reps}',
