@@ -875,78 +875,71 @@ class _QuickActionsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: Row(
-        children: [
-          _ActionPill(
-            key: const ValueKey('nutrition_action_weekly'),
-            icon: Icons.bar_chart_rounded,
-            label: context.tr.weeklySummary,
-            onTap: () => context.push(AppRoutes.weeklyNutrition),
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        _ActionPill(
+          key: const ValueKey('nutrition_action_weekly'),
+          icon: Icons.bar_chart_rounded,
+          label: context.tr.weeklySummary,
+          onTap: () => context.push(AppRoutes.weeklyNutrition),
+        ),
+        _ActionPill(
+          key: const ValueKey('nutrition_action_scan'),
+          icon: Icons.qr_code_scanner,
+          label: context.tr.quickScan,
+          onTap: () => AddMealBottomSheet.show(
+            context,
+            mealType: MealType.lunch,
+            date: date,
+            initialTab: 1,
+            onAdded: onRefresh,
           ),
-          const SizedBox(width: 8),
-          _ActionPill(
-            key: const ValueKey('nutrition_action_scan'),
-            icon: Icons.qr_code_scanner,
-            label: context.tr.quickScan,
-            onTap: () => AddMealBottomSheet.show(
-              context,
-              mealType: MealType.lunch,
-              date: date,
-              initialTab: 1,
-              onAdded: onRefresh,
-            ),
+        ),
+        _ActionPill(
+          key: const ValueKey('nutrition_action_rate'),
+          icon: Icons.star_rate_rounded,
+          label: context.tr.rate,
+          onTap: () => context.push(AppRoutes.foodScanner, extra: true),
+        ),
+        _ActionPill(
+          key: const ValueKey('nutrition_action_search'),
+          icon: Icons.search,
+          label: context.tr.quickSearch,
+          onTap: () => AddMealBottomSheet.show(
+            context,
+            mealType: MealType.lunch,
+            date: date,
+            initialTab: 1,
+            onAdded: onRefresh,
           ),
-          const SizedBox(width: 8),
-          _ActionPill(
-            key: const ValueKey('nutrition_action_rate'),
-            icon: Icons.star_rate_rounded,
-            label: context.tr.rate,
-            onTap: () => context.push(AppRoutes.foodScanner, extra: true),
+        ),
+        _ActionPill(
+          key: const ValueKey('nutrition_action_quick_log'),
+          icon: Icons.flash_on_rounded,
+          label: context.tr.isEnglish ? 'Quick log' : 'Registro rápido',
+          onTap: () => AddMealBottomSheet.show(
+            context,
+            mealType: MealType.lunch,
+            date: date,
+            initialTab: 2,
+            onAdded: onRefresh,
           ),
-          const SizedBox(width: 8),
-          _ActionPill(
-            key: const ValueKey('nutrition_action_search'),
-            icon: Icons.search,
-            label: context.tr.quickSearch,
-            onTap: () => AddMealBottomSheet.show(
-              context,
-              mealType: MealType.lunch,
-              date: date,
-              initialTab: 1,
-              onAdded: onRefresh,
-            ),
+        ),
+        _ActionPill(
+          key: const ValueKey('nutrition_action_my_meals'),
+          icon: Icons.bookmark_border_rounded,
+          label: context.tr.myMeals,
+          onTap: () => AddMealBottomSheet.show(
+            context,
+            mealType: MealType.lunch,
+            date: date,
+            initialTab: 0,
+            onAdded: onRefresh,
           ),
-          const SizedBox(width: 8),
-          _ActionPill(
-            key: const ValueKey('nutrition_action_quick_log'),
-            icon: Icons.flash_on_rounded,
-            label: context.tr.isEnglish ? 'Quick log' : 'Registro rápido',
-            onTap: () => AddMealBottomSheet.show(
-              context,
-              mealType: MealType.lunch,
-              date: date,
-              initialTab: 2,
-              onAdded: onRefresh,
-            ),
-          ),
-          const SizedBox(width: 8),
-          _ActionPill(
-            key: const ValueKey('nutrition_action_my_meals'),
-            icon: Icons.bookmark_border_rounded,
-            label: context.tr.myMeals,
-            onTap: () => AddMealBottomSheet.show(
-              context,
-              mealType: MealType.lunch,
-              date: date,
-              initialTab: 0,
-              onAdded: onRefresh,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -973,7 +966,7 @@ class _ActionPill extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: AppDecorations.subtleBox(
             context,
             color: isDark

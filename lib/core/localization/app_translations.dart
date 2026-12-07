@@ -208,8 +208,7 @@ class AppTranslations {
   String foodEntriesCount(int count) => isEnglish
       ? '$count ${count == 1 ? 'food logged' : 'foods logged'}'
       : '$count ${count == 1 ? 'comida registrada' : 'comidas registradas'}';
-  String get foodEntriesLabel =>
-      isEnglish ? 'food entries today' : 'comidas registradas hoy';
+  String get foodEntriesLabel => isEnglish ? 'meals today' : 'comidas hoy';
   String get logFoodAction => isEnglish ? 'Log food' : 'Registrar comida';
   String get logBodyWeightAction => isEnglish ? 'Log weight' : 'Registrar peso';
   String get saveAction => isEnglish ? 'Save' : 'Guardar';

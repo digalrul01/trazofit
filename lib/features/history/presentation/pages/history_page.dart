@@ -108,13 +108,13 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
           ),
         ],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(70),
+          preferredSize: const Size.fromHeight(94),
           child: Container(
             margin: const EdgeInsets.fromLTRB(
               AppSpacing.lg,
-              12,
+              10,
               AppSpacing.lg,
-              6,
+              12,
             ),
             decoration: AppDecorations.subtleBox(
               context,

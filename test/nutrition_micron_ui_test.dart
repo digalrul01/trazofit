@@ -344,4 +344,49 @@ void main() {
       // The expanded editor remains scrollable; saving is covered by controller tests.
     },
   );
+
+  testWidgets('Nutrition quick actions wrap without horizontal clipping on 360dp', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final state = AppState.seeded();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          trazofitControllerProvider.overrideWith((ref) {
+            return FakeNutritionController(state);
+          }),
+        ],
+        child: const MaterialApp(
+          locale: Locale('es'),
+          localizationsDelegates: [
+            AppTranslations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: [Locale('es'), Locale('en')],
+          home: NutritionPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final ratePill = find.byKey(const ValueKey('nutrition_action_rate'));
+    await tester.scrollUntilVisible(
+      ratePill,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
+    final rateBox = tester.getRect(ratePill);
+    expect(rateBox.left, greaterThanOrEqualTo(0));
+    expect(rateBox.right, lessThanOrEqualTo(360));
+    expect(find.text('Valorar'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

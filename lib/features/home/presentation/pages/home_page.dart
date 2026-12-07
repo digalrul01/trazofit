@@ -513,7 +513,7 @@ class _HomeHeroCard extends StatelessWidget {
                     _HomeProgressMetric(
                       label: tr.water,
                       value:
-                          '${formatLocaleDecimal(todayWaterMl / 1000, decimals: 1, isEnglish: tr.isEnglish)} / ${formatLocaleDecimal(targetWaterMl / 1000, decimals: 1, isEnglish: tr.isEnglish)} L',
+                          '${formatWaterLitersNumber(todayWaterMl, isEnglish: tr.isEnglish).replaceAll(' L', '')} / ${formatWaterLitersNumber(targetWaterMl, isEnglish: tr.isEnglish)}',
                       progress: targetWaterMl <= 0
                           ? 0
                           : todayWaterMl / targetWaterMl,
@@ -752,7 +752,7 @@ class _HomeInfoCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     detail,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
