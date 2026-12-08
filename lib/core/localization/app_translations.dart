@@ -1593,4 +1593,81 @@ class AppTranslations {
   ) => isEnglish
       ? '$mealName ($portionStr×) added to ${mealTypeName(mealType)}'
       : '$mealName ($portionStr×) añadido a ${mealTypeName(mealType)}';
+
+  // --- Routines List Quick Actions ---
+  String get routineActionsTooltip =>
+      isEnglish ? 'Routine actions' : 'Acciones de rutina';
+  String get deleteRoutineConfirmTitle =>
+      isEnglish ? 'Delete routine?' : '¿Eliminar rutina?';
+  String deleteRoutineConfirmBody(String name) => isEnglish
+      ? '"$name" will be removed from your routines. Completed workouts in your history will remain intact.'
+      : 'Se eliminará "$name" de tus rutinas. Los entrenamientos ya completados en tu historial no se borrarán.';
+  String routineDeletedSuccess(String name) =>
+      isEnglish ? 'Routine "$name" deleted.' : 'Rutina "$name" eliminada.';
+
+  // --- Onboarding Personalization & Macro Plan ---
+  String get personalizeTitle =>
+      isEnglish ? 'Personalize TrazoFit' : 'Personaliza TrazoFit';
+  String onboardingStepCounter(int current, int total) =>
+      isEnglish ? 'Step $current of $total' : 'Paso $current de $total';
+  String get onboardingBasicTitle =>
+      isEnglish ? 'Your baseline' : 'Tus datos base';
+  String get onboardingBasicSubtitle => isEnglish
+      ? 'Only what we need to calculate realistic daily targets for you.'
+      : 'Solo lo necesario para calcular objetivos reales para ti.';
+  String get visibleNameLabel => isEnglish ? 'Display name' : 'Nombre visible';
+  String get visibleNameMinError => isEnglish
+      ? 'Name needs at least 2 characters.'
+      : 'El nombre necesita al menos 2 caracteres.';
+  String get genderLabel => isEnglish ? 'Gender' : 'Género';
+  String get ageLabel => isEnglish ? 'Age' : 'Edad';
+  String get heightCmLabel => isEnglish ? 'Height (cm)' : 'Altura (cm)';
+  String get invalidOnboardingMetricsError => isEnglish
+      ? 'Enter valid age (13–100), height (100–250 cm), and weight (25–350 kg).'
+      : 'Introduce valores válidos de edad (13–100), altura (100–250 cm) y peso (25–350 kg).';
+  String get onboardingGoalTitle =>
+      isEnglish ? 'Goal & training' : 'Objetivo y frecuencia';
+  String get onboardingGoalSubtitle => isEnglish
+      ? 'Pick your fitness goal and weekly workout frequency.'
+      : 'Elige tu objetivo físico y cuántos días entrenarás a la semana.';
+  String get goalPaceLabel => isEnglish ? 'Goal pace' : 'Ritmo deseado';
+  String get dailyActivityOutOfGymLabel => isEnglish
+      ? 'Daily activity (outside the gym)'
+      : 'Actividad diaria (fuera del gimnasio)';
+  String trainingDaysPerWeekValue(int days) => isEnglish
+      ? 'Weekly frequency: $days ${days == 1 ? 'day' : 'days'}'
+      : 'Frecuencia semanal: $days ${days == 1 ? 'día' : 'días'}';
+  String get usualTrainingTimeLabel =>
+      isEnglish ? 'Typical training time' : 'Hora habitual de entreno';
+  String get onboardingMacrosTitle =>
+      isEnglish ? 'Your daily macro plan' : 'Tu plan diario calculado';
+  String get onboardingMacrosSubtitle => isEnglish
+      ? 'Calculated from your weight, details, and goal. You can fine-tune any target.'
+      : 'Calculado según tu peso, datos y objetivo. Puedes editar cualquier objetivo antes de seguir.';
+  String onboardingFormulaSummary(
+    String bmr,
+    String tdee,
+    String adjustmentLabel,
+    String proteinPerKg,
+  ) => isEnglish
+      ? 'BMR $bmr kcal · TDEE $tdee kcal · Adjustment $adjustmentLabel · Protein $proteinPerKg g/kg'
+      : 'TMB $bmr kcal · Gasto $tdee kcal · Ajuste $adjustmentLabel · Proteína $proteinPerKg g/kg';
+  String get recalculateFromDataAction =>
+      isEnglish ? 'Recalculate from my details' : 'Recalcular según mis datos';
+  String get waterLitersFieldLabel => isEnglish ? 'Water (L)' : 'Agua (L)';
+  String get confirmPlanAction =>
+      isEnglish ? 'Confirm plan' : 'Confirmar plan';
+  String get onboardingFinishBadge => isEnglish ? 'PLAN READY' : 'PLAN LISTO';
+  String onboardingFinishTitle(String name) =>
+      isEnglish ? 'All set, $name!' : '¡Todo listo, $name!';
+  String get onboardingFinishSubtitle => isEnglish
+      ? 'Your TrazoFit profile and daily nutrition targets are ready. Time to train and track your progress.'
+      : 'Hemos guardado tu perfil y tus objetivos diarios en TrazoFit. Ya puedes empezar a entrenar y registrar tu progreso.';
+  String get continueToAppAction =>
+      isEnglish ? 'Continue to app' : 'Continuar a la app';
+  String get importFromHevyOptionalAction => isEnglish
+      ? 'Coming from Hevy? Import workouts'
+      : '¿Vienes de Hevy? Importar datos';
+  String get backAction => isEnglish ? 'Back' : 'Atrás';
+  String get nextAction => isEnglish ? 'Next' : 'Siguiente';
 }

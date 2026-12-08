@@ -315,7 +315,7 @@ class SupabaseSyncService {
       trainingDaysPerWeek: 4,
       trainingTime: '18:30',
       isPrivate: true,
-      onboardingCompleted: true,
+      onboardingCompleted: false,
       exerciseLanguage: ExerciseCatalogLanguage.spanish,
     );
   }
@@ -687,6 +687,14 @@ class SupabaseSyncService {
       final weight =
           (rawWeight != null && rawWeight > 0) ? rawWeight : fallbackWeightKg;
 
+      final hasExplicitOnboarding = res['onboarding_completed'] is bool;
+      final hasMeaningfulProfile = res['updated_at'] != null &&
+          ((res['weight_kg'] as num?)?.toDouble() ?? 0) > 0 &&
+          ((res['height_cm'] as num?)?.toDouble() ?? 0) > 0;
+      final resolvedOnboardingCompleted = hasExplicitOnboarding
+          ? res['onboarding_completed'] as bool
+          : hasMeaningfulProfile;
+
       return UserProfile(
         id: userId,
         email: res['email'] as String? ?? '',
@@ -706,7 +714,7 @@ class SupabaseSyncService {
         trainingDaysPerWeek: (res['training_days_per_week'] as num?)?.toInt() ?? 4,
         trainingTime: res['training_time'] as String? ?? '18:30',
         isPrivate: true,
-        onboardingCompleted: res['onboarding_completed'] as bool? ?? true,
+        onboardingCompleted: resolvedOnboardingCompleted,
         exerciseLanguage: ExerciseCatalogLanguage.spanish,
         updatedAt: DateTime.tryParse(res['updated_at']?.toString() ?? ''),
       );

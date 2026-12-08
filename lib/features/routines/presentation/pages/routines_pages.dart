@@ -204,9 +204,72 @@ class _RoutineListCard extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: theme.colorScheme.onSurfaceVariant,
+                    PopupMenuButton<String>(
+                      key: ValueKey('routine_menu_${routine.id}'),
+                      tooltip: tr.routineActionsTooltip,
+                      icon: Icon(
+                        Icons.more_vert_rounded,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      onSelected: (value) async {
+                        unawaited(HapticFeedback.selectionClick());
+                        if (value == 'edit') {
+                          _openRoutineEditor(context, routineId: routine.id);
+                        } else if (value == 'duplicate') {
+                          await ref
+                              .read(trazofitControllerProvider.notifier)
+                              .duplicateRoutine(routine.id);
+                        } else if (value == 'delete') {
+                          await _confirmAndDeleteRoutine(context, ref, routine);
+                        }
+                      },
+                      itemBuilder: (_) {
+                        final destructiveColor = AppDecorations.isDark(context)
+                            ? AppColors.destructiveDark
+                            : AppColors.destructive;
+                        return [
+                          PopupMenuItem(
+                            value: 'edit',
+                            child: Row(
+                              children: [
+                                const Icon(Icons.edit_outlined, size: 18),
+                                const SizedBox(width: 8),
+                                Text(tr.edit),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'duplicate',
+                            child: Row(
+                              children: [
+                                const Icon(Icons.copy_rounded, size: 18),
+                                const SizedBox(width: 8),
+                                Text(tr.duplicate),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 18,
+                                  color: destructiveColor,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  tr.delete,
+                                  style: TextStyle(
+                                    color: destructiveColor,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ];
+                      },
                     ),
                   ],
                 ),
@@ -234,6 +297,46 @@ class _RoutineListCard extends ConsumerWidget {
       ),
     );
   }
+}
+
+Future<bool> _confirmAndDeleteRoutine(
+  BuildContext context,
+  WidgetRef ref,
+  Routine routine,
+) async {
+  final tr = context.tr;
+  final destructiveColor = AppDecorations.isDark(context)
+      ? AppColors.destructiveDark
+      : AppColors.destructive;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(tr.deleteRoutineConfirmTitle),
+      content: Text(tr.deleteRoutineConfirmBody(routine.name)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(tr.cancel),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: destructiveColor,
+            foregroundColor: Colors.white,
+          ),
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(tr.delete),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return false;
+  await ref.read(trazofitControllerProvider.notifier).deleteRoutine(routine.id);
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(tr.routineDeletedSuccess(routine.name))),
+    );
+  }
+  return true;
 }
 
 void _openRoutineDetail(BuildContext context, String routineId) {
@@ -586,10 +689,13 @@ class RoutineDetailPage extends ConsumerWidget {
               if (value == 'duplicate') {
                 await controller.duplicateRoutine(routine.id);
                 if (context.mounted) context.pop();
-              }
-              if (value == 'delete') {
-                await controller.deleteRoutine(routine.id);
-                if (context.mounted) context.go(AppRoutes.routines);
+              } else if (value == 'delete') {
+                final deleted = await _confirmAndDeleteRoutine(
+                  context,
+                  ref,
+                  routine,
+                );
+                if (deleted && context.mounted) context.go(AppRoutes.routines);
               }
             },
             itemBuilder: (_) => [

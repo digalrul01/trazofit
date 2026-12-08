@@ -30,7 +30,14 @@ class WelcomePage extends ConsumerWidget {
         body: Stack(
           fit: StackFit.expand,
           children: [
-            const ColoredBox(color: AppColors.darkBackground),
+            // ── 1. Imagen de bienvenida con Pepe en el gimnasio ──
+            Image.asset(
+              'assets/images/welcome_bg.jpg',
+              fit: BoxFit.cover,
+              alignment: Alignment.topCenter,
+              errorBuilder: (_, _, _) =>
+                  const ColoredBox(color: AppColors.darkBackground),
+            ),
 
             // ── 2. Overlay de contraste vertical (zona inferior para botones) ──
             Container(
@@ -139,8 +146,9 @@ class WelcomePage extends ConsumerWidget {
                     const SizedBox(height: 20),
 
                     // Fila inferior: ¿Ya tienes cuenta? Iniciar sesión
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           tr.alreadyHaveAccount,
@@ -165,9 +173,11 @@ class WelcomePage extends ConsumerWidget {
                             child: Text(
                               tr.logInAction,
                               style: GoogleFonts.plusJakartaSans(
-                                color: AppDecorations.accentInk(context),
+                                color: Colors.white,
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
+                                decoration: TextDecoration.underline,
+                                decorationColor: Colors.white,
                               ),
                             ),
                           ),

@@ -522,6 +522,7 @@ class TrazofitController extends StateNotifier<AppState> {
     required String trainingTime,
     WeightUnit? weightUnit,
     DistanceUnit? distanceUnit,
+    NutritionGoal? nutritionGoal,
   }) async {
     final effectiveWeightUnit = weightUnit ?? state.weightUnit;
     final effectiveDistanceUnit = distanceUnit ?? state.distanceUnit;
@@ -551,25 +552,26 @@ class TrazofitController extends StateNotifier<AppState> {
       onboardingCompleted: true,
       updatedAt: nowUtc,
     );
-    final nutritionGoal = calculateNutritionGoal(profile);
+    final effectiveGoal = nutritionGoal ?? calculateNutritionGoal(profile);
     final today = dateKey(DateTime.now());
     state = state.copyWith(
       authMode: AuthMode.signedIn,
       profile: profile,
-      nutritionGoal: nutritionGoal,
+      nutritionGoal: effectiveGoal,
       weightUnit: effectiveWeightUnit,
       distanceUnit: effectiveDistanceUnit,
       bodyMetrics: [
         ...state.bodyMetrics.where((m) => m.day != today),
         BodyMetric(day: today, weightKg: weightKg),
       ],
+      habits: _syncNutritionHabitTargets(state.habits, effectiveGoal),
       clearError: true,
     );
     await _persist();
     if (_syncService != null && state.isAuthenticated) {
       _syncTimer?.cancel();
       await _syncService.pushSingleBodyWeight(weightKg: weightKg, day: today);
-      await _syncService.pushProfile(profile, nutritionGoal);
+      await _syncService.pushProfile(profile, effectiveGoal);
     }
   }
 
