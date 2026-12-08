@@ -1771,8 +1771,8 @@ class _CloudSyncSectionState extends ConsumerState<_CloudSyncSection> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: AppDecorations.destructiveInk(ctx),
-              foregroundColor: Colors.white,
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(tr.deleteAccountActionConfirm),

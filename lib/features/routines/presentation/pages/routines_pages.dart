@@ -470,9 +470,6 @@ Future<bool> _confirmAndDeleteRoutine(
   Routine routine,
 ) async {
   final tr = context.tr;
-  final destructiveColor = AppDecorations.isDark(context)
-      ? AppColors.destructiveDark
-      : AppColors.destructive;
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -485,8 +482,8 @@ Future<bool> _confirmAndDeleteRoutine(
         ),
         FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: destructiveColor,
-            foregroundColor: Colors.white,
+            backgroundColor: Theme.of(ctx).colorScheme.error,
+            foregroundColor: Theme.of(ctx).colorScheme.onError,
           ),
           onPressed: () => Navigator.of(ctx).pop(true),
           child: Text(tr.delete),
@@ -2870,7 +2867,10 @@ class _RoutineEditorItem extends StatelessWidget {
                 ),
                 IconButton(
                   onPressed: onRemove,
-                  icon: const Icon(Icons.delete_outline),
+                  icon: Icon(
+                    Icons.delete_outline,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
                 ),
               ],
             ),

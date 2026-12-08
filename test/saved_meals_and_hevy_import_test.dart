@@ -1465,5 +1465,50 @@ Hevy Legs,2 Dec 2026 18:00,2 Dec 2026 18:50,Barbell Bench Press,0,normal,90,6
         expect(session.totalVolume, equals(80.5 * 10 + 80 * 8));
       },
     );
+
+    test(
+      'parseHevyWorkoutsCsv parses semicolon Spanish CSV, decimal commas, US Dec/AM-PM dates and lbs with non-zero sets & volume',
+      () {
+        const esSemicolonCsv = '''
+Título;Fecha de inicio;Fecha de fin;Ejercicio;Serie;Tipo de serie;Peso (kg);Repeticiones
+Torso Fuerza;1 dic. 2026, 18:00;1 dic. 2026, 19:00;Bench Press (Barbell);0;normal;82,5;8
+Torso Fuerza;1 dic. 2026, 18:00;1 dic. 2026, 19:00;Bench Press (Barbell);1;normal;85,0;6
+''';
+        var seq = 0;
+        final esPreview = parseHevyWorkoutsCsv(
+          rawCsv: esSemicolonCsv,
+          exercises: const [benchExercise],
+          existingSessions: const [],
+          generateId: () => 'es_${++seq}',
+        );
+        expect(esPreview.newSessions.length, equals(1));
+        final esSession = esPreview.newSessions.single;
+        expect(esSession.startedAt.year, equals(2026));
+        expect(esSession.startedAt.month, equals(12));
+        expect(esSession.startedAt.day, equals(1));
+        expect(esSession.totalSets, equals(2));
+        expect(esSession.sets.every((s) => s.weightKg > 0 && s.reps > 0), isTrue);
+        expect(esSession.totalVolume, greaterThan(0));
+        expect(esSession.totalVolume, closeTo(82.5 * 8 + 85.0 * 6, 0.1));
+
+        const enLbsCsv = '''
+title,start_time,end_time,exercise_title,set_index,set_type,weight_kg,weight_lbs,reps
+Push Day,"Dec 1, 2026, 6:00 PM","Dec 1, 2026, 7:00 PM",Incline Dumbbell Press,0,normal,0,100,10
+Push Day,"Dec 1, 2026, 6:00 PM","Dec 1, 2026, 7:00 PM",Incline Dumbbell Press,1,normal,,100,8
+''';
+        final enPreview = parseHevyWorkoutsCsv(
+          rawCsv: enLbsCsv,
+          exercises: const [benchExercise],
+          existingSessions: const [],
+          generateId: () => 'en_${++seq}',
+        );
+        expect(enPreview.newSessions.length, equals(1));
+        final enSession = enPreview.newSessions.single;
+        expect(enSession.startedAt.hour, equals(18));
+        expect(enSession.totalSets, equals(2));
+        expect(enSession.sets[0].weightKg, closeTo(45.4, 0.2));
+        expect(enSession.totalVolume, greaterThan(800));
+      },
+    );
   });
 }

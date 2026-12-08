@@ -1072,6 +1072,26 @@ class AppTranslations {
   String get nextWeekTooltip => isEnglish ? 'Next week' : 'Semana siguiente';
   String get resetToCurrentWeekTooltip =>
       isEnglish ? 'Back to current week' : 'Volver a esta semana';
+  String get deleteAllHistoryAction =>
+      isEnglish ? 'Delete all history' : 'Borrar todo el historial';
+  String get deleteAllHistoryConfirmTitle =>
+      isEnglish ? 'Delete all workout history?' : '¿Borrar todo el historial?';
+  String deleteAllHistoryConfirmBody(int count) => isEnglish
+      ? 'This will permanently delete all $count saved sessions and their sets from this device and your synced account. Your routines will not be deleted.'
+      : 'Se eliminarán permanentemente las $count sesiones guardadas y todas sus series tanto de este dispositivo como de tu cuenta sincronizada. Tus rutinas no se borrarán.';
+  String get deleteAllHistoryConfirmBtn =>
+      isEnglish ? 'Delete all' : 'Borrar todo';
+  String allHistoryDeletedSuccess(int count) => isEnglish
+      ? 'Deleted $count workout sessions.'
+      : 'Se eliminaron $count sesiones del historial.';
+  String get noHistoryToDelete => isEnglish
+      ? 'There are no saved workouts to delete.'
+      : 'No hay entrenamientos guardados para borrar.';
+  String get deleteWeightTitle =>
+      isEnglish ? 'Delete entry' : 'Eliminar registro';
+  String deleteWeightConfirmBody(String weightLabel, String day) => isEnglish
+      ? 'Delete the $weightLabel entry from $day?'
+      : '¿Eliminar el registro de $weightLabel del día $day?';
   String get topMusclesThisWeek => isEnglish ? 'Most worked' : 'Más trabajados';
   String get unstimulatedMusclesThisWeek =>
       isEnglish ? 'No stimulus (this week)' : 'Sin estímulo (semana)';

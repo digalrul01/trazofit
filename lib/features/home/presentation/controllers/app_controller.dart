@@ -2213,6 +2213,22 @@ class TrazofitController extends StateNotifier<AppState> {
     return true;
   }
 
+  /// Permanently deletes all completed workout sessions locally (Isar & state)
+  /// and in Supabase when authenticated so they do not return on next sync.
+  Future<int> deleteAllWorkoutHistory() async {
+    final deletedCount = state.completedSessions.length;
+    if (_syncService != null &&
+        (state.isAuthenticated || _syncService.hasActiveUser)) {
+      await _syncService.deleteAllWorkoutHistory();
+    }
+    if (deletedCount == 0) {
+      return 0;
+    }
+    state = state.copyWith(completedSessions: const [], clearError: true);
+    await _persist();
+    return deletedCount;
+  }
+
   Future<void> updateFoodLogEntry({
     required String id,
     required double quantityGrams,

@@ -1517,7 +1517,7 @@ class _MealItemTile extends StatelessWidget {
             icon: Icon(
               Icons.close,
               size: 18,
-              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+              color: theme.colorScheme.error,
             ),
             tooltip: context.tr.delete,
             onPressed: onDelete,

@@ -67,14 +67,41 @@ class HevyImportPreview {
   bool get hasSessionsToImport => newSessions.isNotEmpty;
 }
 
-/// Parses RFC 4180 CSV text into rows of cell strings, handling quoted fields,
-/// doubled quotes (`""`), embedded newlines, CRLF/LF and UTF-8 BOM.
+/// Detects the CSV column delimiter (`;`, `\t`, or `,`) from the header line
+/// outside double-quoted strings.
+String _detectCsvDelimiter(String cleanedCsv) {
+  final firstLineEnd = cleanedCsv.indexOf('\n');
+  final headerLine =
+      firstLineEnd >= 0 ? cleanedCsv.substring(0, firstLineEnd) : cleanedCsv;
+  var commas = 0;
+  var semicolons = 0;
+  var tabs = 0;
+  var inQuotes = false;
+  for (var i = 0; i < headerLine.length; i++) {
+    final ch = headerLine[i];
+    if (ch == '"') {
+      inQuotes = !inQuotes;
+    } else if (!inQuotes) {
+      if (ch == ',') commas++;
+      if (ch == ';') semicolons++;
+      if (ch == '\t') tabs++;
+    }
+  }
+  if (semicolons > commas && semicolons >= tabs) return ';';
+  if (tabs > commas && tabs > semicolons) return '\t';
+  return ',';
+}
+
+/// Parses RFC 4180 CSV text into rows of cell strings, handling `,`, `;`, or
+/// `\t` delimiters, quoted fields, doubled quotes (`""`), embedded newlines,
+/// CRLF/LF and UTF-8 BOM.
 List<List<String>> parseCsvRows(String rawCsv) {
   final cleaned = normalizeCsvText(rawCsv);
   if (cleaned.trim().isEmpty) {
     return const [];
   }
 
+  final delimiter = _detectCsvDelimiter(cleaned);
   final rows = <List<String>>[];
   var currentRow = <String>[];
   final cell = StringBuffer();
@@ -96,7 +123,7 @@ List<List<String>> parseCsvRows(String rawCsv) {
     } else {
       if (ch == '"') {
         inQuotes = true;
-      } else if (ch == ',') {
+      } else if (ch == delimiter) {
         currentRow.add(cell.toString());
         cell.clear();
       } else if (ch == '\r') {
@@ -155,25 +182,119 @@ HevyImportPreview parseHevyWorkoutsCsv({
     for (var i = 0; i < headers.length; i++) headers[i]: i,
   };
 
-  int? findCol(List<String> candidates) {
+  int? findCol(List<String> candidates, {bool Function(String)? fuzzyMatch}) {
     for (final c in candidates) {
       final idx = colIndex[c];
       if (idx != null) return idx;
     }
+    if (fuzzyMatch != null) {
+      for (var i = 0; i < headers.length; i++) {
+        if (fuzzyMatch(headers[i])) return i;
+      }
+    }
     return null;
   }
 
-  final titleCol = findCol(['title', 'routine_name', 'workout_title', 'rutina']);
-  final startCol = findCol(['start_time', 'date', 'started_at', 'fecha']);
-  final endCol = findCol(['end_time', 'completed_at']);
-  final exerciseCol =
-      findCol(['exercise_title', 'exercise_name', 'exercise', 'ejercicio']);
-  final setIndexCol = findCol(['set_index', 'set_number', 'serie']);
-  final setTypeCol = findCol(['set_type', 'is_warmup', 'tipo_serie']);
-  final weightKgCol = findCol(['weight_kg', 'weight', 'peso_kg', 'peso']);
-  final weightLbsCol = findCol(['weight_lbs', 'lbs']);
-  final repsCol = findCol(['reps', 'repeticiones', 'repeticion', 'rep']);
-  final notesCol = findCol(['description', 'comment', 'workout_notes', 'notas']);
+  final titleCol = findCol([
+    'title',
+    'titulo',
+    'routine_name',
+    'workout_title',
+    'workout_name',
+    'rutina',
+    'entrenamiento',
+    'nombre_rutina',
+    'nombre_de_la_rutina',
+    'nombre_del_entrenamiento',
+    'nombre',
+  ]);
+  final startCol = findCol([
+    'start_time',
+    'date',
+    'started_at',
+    'fecha',
+    'fecha_de_inicio',
+    'fecha_inicio',
+    'hora_de_inicio',
+    'inicio',
+  ]);
+  final endCol = findCol([
+    'end_time',
+    'completed_at',
+    'fecha_de_fin',
+    'fecha_fin',
+    'hora_de_fin',
+    'fin',
+  ]);
+  final exerciseCol = findCol(
+    [
+      'exercise_title',
+      'exercise_name',
+      'exercise',
+      'ejercicio',
+      'nombre_del_ejercicio',
+      'nombre_ejercicio',
+      'titulo_del_ejercicio',
+      'titulo_ejercicio',
+    ],
+    fuzzyMatch: (h) =>
+        (h.contains('exercise') || h.contains('ejercicio')) &&
+        !h.contains('note') &&
+        !h.contains('nota'),
+  );
+  final setIndexCol = findCol([
+    'set_index',
+    'set_number',
+    'serie',
+    'numero_de_serie',
+    'num_serie',
+    'indice_de_serie',
+    'indice_serie',
+    'set',
+  ]);
+  final setTypeCol = findCol([
+    'set_type',
+    'is_warmup',
+    'tipo_serie',
+    'tipo_de_serie',
+    'tipo',
+  ]);
+  final weightKgCol = findCol(
+    [
+      'weight_kg',
+      'weight',
+      'peso_kg',
+      'peso',
+      'peso_en_kg',
+      'weight_in_kg',
+      'carga',
+      'kg',
+      'kilogramos',
+    ],
+    fuzzyMatch: (h) =>
+        (h.contains('weight') || h.contains('peso')) &&
+        !h.contains('lb') &&
+        !h.contains('libra'),
+  );
+  final weightLbsCol = findCol(
+    ['weight_lbs', 'lbs', 'peso_lbs', 'peso_en_lbs', 'weight_lb', 'libras'],
+    fuzzyMatch: (h) =>
+        (h.contains('weight') || h.contains('peso')) &&
+        (h.contains('lb') || h.contains('libra')),
+  );
+  final repsCol = findCol(
+    ['reps', 'repeticiones', 'repeticion', 'rep'],
+    fuzzyMatch: (h) => h.startsWith('rep'),
+  );
+  final notesCol = findCol([
+    'description',
+    'comment',
+    'workout_notes',
+    'exercise_notes',
+    'notas',
+    'descripcion',
+    'comentarios',
+  ]);
 
   if (exerciseCol == null) {
     return HevyImportPreview(
@@ -209,10 +330,22 @@ HevyImportPreview parseHevyWorkoutsCsv({
     final title = rawTitle.isEmpty ? 'Hevy Workout' : rawTitle;
     final notes = cellAt(row, notesCol);
 
-    final rawWeightKg = _parseCsvDouble(cellAt(row, weightKgCol));
+    final rawWeightKgCell = cellAt(row, weightKgCol);
+    final rawWeightKgValue = _parseCsvDouble(rawWeightKgCell);
+    final rawWeightKg = rawWeightKgValue != null &&
+            RegExp(r'(?:^|\d|\s)lbs?\b', caseSensitive: false)
+                .hasMatch(rawWeightKgCell)
+        ? rawWeightKgValue * 0.45359237
+        : rawWeightKgValue;
     final rawWeightLbs = _parseCsvDouble(cellAt(row, weightLbsCol));
-    final weightKg = rawWeightKg ??
-        (rawWeightLbs != null ? (rawWeightLbs * 0.45359237) : 0.0);
+    final double weightKg;
+    if (rawWeightKg != null && rawWeightKg > 0) {
+      weightKg = rawWeightKg;
+    } else if (rawWeightLbs != null && rawWeightLbs > 0) {
+      weightKg = rawWeightLbs * 0.45359237;
+    } else {
+      weightKg = rawWeightKg ?? 0.0;
+    }
 
     final reps = _parseCsvInt(cellAt(row, repsCol)) ?? 0;
     final rawSetType = cellAt(row, setTypeCol).toLowerCase();
@@ -572,38 +705,77 @@ DateTime? parseHevyDateTime(String raw) {
     'aug': 8,
     'ago': 8,
     'sep': 9,
+    'set': 9,
     'oct': 10,
     'nov': 11,
     'dec': 12,
     'dic': 12,
   };
 
-  final hevyMatch = RegExp(
-    r'^(\d{1,2})\s+([A-Za-z]{3,})\s+(\d{4})(?:[,\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$',
+  int adjustAmPm(int hour, String? ampm) {
+    if (ampm == null) return hour;
+    final lower = ampm.toLowerCase();
+    if (lower == 'pm' && hour < 12) return hour + 12;
+    if (lower == 'am' && hour == 12) return 0;
+    return hour;
+  }
+
+  // `1 Dec 2026, 18:00` or `1 dic. 2026, 18:00` or `1 de dic. de 2026, 6:30 PM`
+  final dayFirstMatch = RegExp(
+    r'^(\d{1,2})\s+(?:de\s+)?([A-Za-zÀ-ÿ]{3,})\.?\s+(?:de\s+)?(\d{4})(?:[,\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?)?$',
+    caseSensitive: false,
   ).firstMatch(trimmed);
-  if (hevyMatch != null) {
-    final day = int.parse(hevyMatch.group(1)!);
-    final monthKey = hevyMatch.group(2)!.toLowerCase().substring(0, 3);
+  if (dayFirstMatch != null) {
+    final day = int.parse(dayFirstMatch.group(1)!);
+    final monthKey = dayFirstMatch.group(2)!.toLowerCase().substring(0, 3);
     final month = months[monthKey];
-    final year = int.parse(hevyMatch.group(3)!);
-    final hour = int.tryParse(hevyMatch.group(4) ?? '12') ?? 12;
-    final minute = int.tryParse(hevyMatch.group(5) ?? '0') ?? 0;
-    final second = int.tryParse(hevyMatch.group(6) ?? '0') ?? 0;
+    final year = int.parse(dayFirstMatch.group(3)!);
+    final rawHour = int.tryParse(dayFirstMatch.group(4) ?? '12') ?? 12;
+    final hour = adjustAmPm(rawHour, dayFirstMatch.group(7));
+    final minute = int.tryParse(dayFirstMatch.group(5) ?? '0') ?? 0;
+    final second = int.tryParse(dayFirstMatch.group(6) ?? '0') ?? 0;
+    if (month != null) {
+      return DateTime(year, month, day, hour, minute, second);
+    }
+  }
+
+  // US Hevy export format: `Dec 1, 2026, 18:00` or `Dec 1, 2026, 6:00 PM`
+  final monthFirstMatch = RegExp(
+    r'^([A-Za-zÀ-ÿ]{3,})\.?\s+(\d{1,2}),\s*(\d{4})(?:[,\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?)?$',
+    caseSensitive: false,
+  ).firstMatch(trimmed);
+  if (monthFirstMatch != null) {
+    final monthKey = monthFirstMatch.group(1)!.toLowerCase().substring(0, 3);
+    final month = months[monthKey];
+    final day = int.parse(monthFirstMatch.group(2)!);
+    final year = int.parse(monthFirstMatch.group(3)!);
+    final rawHour = int.tryParse(monthFirstMatch.group(4) ?? '12') ?? 12;
+    final hour = adjustAmPm(rawHour, monthFirstMatch.group(7));
+    final minute = int.tryParse(monthFirstMatch.group(5) ?? '0') ?? 0;
+    final second = int.tryParse(monthFirstMatch.group(6) ?? '0') ?? 0;
     if (month != null) {
       return DateTime(year, month, day, hour, minute, second);
     }
   }
 
   final slashMatch = RegExp(
-    r'^(\d{1,2})/(\d{1,2})/(\d{4})(?:[\s,]+(\d{1,2}):(\d{2}))?$',
+    r'^(\d{1,2})/(\d{1,2})/(\d{4})(?:[\s,]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?)?$',
+    caseSensitive: false,
   ).firstMatch(trimmed);
   if (slashMatch != null) {
-    final day = int.parse(slashMatch.group(1)!);
-    final month = int.parse(slashMatch.group(2)!);
+    var first = int.parse(slashMatch.group(1)!);
+    var second = int.parse(slashMatch.group(2)!);
     final year = int.parse(slashMatch.group(3)!);
-    final hour = int.tryParse(slashMatch.group(4) ?? '12') ?? 12;
+    if (second > 12 && first <= 12) {
+      final tmp = first;
+      first = second;
+      second = tmp;
+    }
+    final rawHour = int.tryParse(slashMatch.group(4) ?? '12') ?? 12;
+    final hour = adjustAmPm(rawHour, slashMatch.group(7));
     final minute = int.tryParse(slashMatch.group(5) ?? '0') ?? 0;
-    return DateTime(year, month, day, hour, minute);
+    final sec = int.tryParse(slashMatch.group(6) ?? '0') ?? 0;
+    return DateTime(year, second, first, hour, minute, sec);
   }
 
   return null;
@@ -660,7 +832,7 @@ String _resolveHevyExerciseId(List<Exercise> exercises, String exerciseName) {
       return ex.id;
     }
   }
-  return 'hevy_${norm.replaceAll(' ', '_')}';
+  return 'hevy_${norm.isEmpty ? 'exercise' : norm.replaceAll(' ', '_')}';
 }
 
 String _normalizeHeader(String raw) {
@@ -671,25 +843,38 @@ String _normalizeHeader(String raw) {
     'í': 'i',
     'ó': 'o',
     'ú': 'u',
+    'ü': 'u',
     'ñ': 'n',
   };
   accents.forEach((k, v) => lower = lower.replaceAll(k, v));
   return lower
+      .replaceAll('(', '_')
+      .replaceAll(')', '_')
+      .replaceAll('.', '_')
+      .replaceAll('-', '_')
       .replaceAll(' ', '_')
-      .replaceAll('(', '')
-      .replaceAll(')', '')
-      .replaceAll('.', '')
-      .replaceAll('-', '_');
+      .replaceAll(RegExp(r'_+'), '_')
+      .replaceAll(RegExp(r'^_+|_+$'), '');
 }
 
 double? _parseCsvDouble(String raw) {
-  final trimmed = raw.trim();
-  if (trimmed.isEmpty) return null;
-  final normalized = trimmed
-      .replaceAll(',', '.')
-      .replaceAll(RegExp(r'\s*(kg|lbs?|reps?)\b', caseSensitive: false), '')
-      .trim();
-  return double.tryParse(normalized);
+  var cleaned = raw
+      .trim()
+      .replaceAll(RegExp(r'\s*(kgs?|lbs?|reps?)\b', caseSensitive: false), '')
+      .replaceAll(RegExp(r'[^0-9,.\-]'), '');
+  if (cleaned.isEmpty) return null;
+  final lastComma = cleaned.lastIndexOf(',');
+  final lastDot = cleaned.lastIndexOf('.');
+  if (lastComma >= 0 && lastDot >= 0) {
+    if (lastComma > lastDot) {
+      cleaned = cleaned.replaceAll('.', '').replaceAll(',', '.');
+    } else {
+      cleaned = cleaned.replaceAll(',', '');
+    }
+  } else if (lastComma >= 0) {
+    cleaned = cleaned.replaceAll(',', '.');
+  }
+  return double.tryParse(cleaned);
 }
 
 int? _parseCsvInt(String raw) {

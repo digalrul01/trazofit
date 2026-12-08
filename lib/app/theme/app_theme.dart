@@ -32,9 +32,9 @@ abstract final class AppColors {
   static const fat = Color(0xFFA8A29E);
   static const water = Color(0xFF57534E);
   static const warning = Color(0xFF57534E);
-  static const error = Color(0xFF57534E);
   static const destructive = Color(0xFFDC2626);
   static const destructiveDark = Color(0xFFF87171);
+  static const error = destructive;
   static const errorSurface = Color(0xFFF5F5F4);
   static const success = primary;
   static const successGreen = primaryDark;
@@ -457,8 +457,8 @@ abstract final class AppTheme {
       onSurfaceVariant: AppColors.darkTextSecondary,
       outline: AppColors.darkBorder,
       outlineVariant: AppColors.darkBorder,
-      error: AppColors.error,
-      onError: AppColors.lightBackground,
+      error: AppColors.destructiveDark,
+      onError: AppColors.darkBackground,
     );
 
     final textTheme = _buildTextTheme(
@@ -709,8 +709,8 @@ abstract final class AppTheme {
       onSurfaceVariant: AppColors.lightTextSecondary,
       outline: AppColors.lightBorder,
       outlineVariant: AppColors.lightBorder,
-      error: AppColors.error,
-      onError: AppColors.lightBackground,
+      error: AppColors.destructive,
+      onError: AppColors.onPrimary,
     );
 
     final textTheme = _buildTextTheme(

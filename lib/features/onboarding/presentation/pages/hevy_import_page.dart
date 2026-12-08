@@ -42,8 +42,8 @@ Future<bool> confirmAndDeleteHevyImports(
         ),
         FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: Theme.of(ctx).colorScheme.primary,
-            foregroundColor: Theme.of(ctx).colorScheme.onPrimary,
+            backgroundColor: Theme.of(ctx).colorScheme.error,
+            foregroundColor: Theme.of(ctx).colorScheme.onError,
           ),
           onPressed: () => Navigator.of(ctx).pop(true),
           child: Text(tr.deleteHevyImportsConfirmBtn),
@@ -645,9 +645,11 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
               OutlinedButton.icon(
                 key: const ValueKey('hevy_page_delete_imports_btn'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Theme.of(context).colorScheme.error,
                   side: BorderSide(
-                    color: AppDecorations.tokens(context).border,
+                    color: Theme.of(context).colorScheme.error.withValues(
+                      alpha: 0.45,
+                    ),
                     width: 1.5,
                   ),
                 ),

@@ -1051,4 +1051,171 @@ Empuje A,1 Dec 2026 18:00,1 Dec 2026 18:45,Barbell Bench Press,1,normal,80,8
       },
     );
   });
+
+  group('Delete all history & consistent destructive red dialogs', () {
+    test(
+      'AppTheme colorScheme.error resolves to accessible destructive red in light and dark modes',
+      () {
+        expect(AppColors.error, equals(AppColors.destructive));
+        expect(
+          AppTheme.light().colorScheme.error,
+          equals(AppColors.destructive),
+        );
+        expect(AppTheme.light().colorScheme.onError, equals(AppColors.onPrimary));
+        expect(
+          AppTheme.dark().colorScheme.error,
+          equals(AppColors.destructiveDark),
+        );
+        expect(
+          AppTheme.dark().colorScheme.onError,
+          equals(AppColors.darkBackground),
+        );
+      },
+    );
+
+    testWidgets(
+      'HistoryPage delete all history confirms permanently and uses destructive red on all delete dialogs',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+        await tester.runAsync(() => MuscleMapWidget.loadTemplates());
+
+        final now = DateTime.now();
+        final s1 = WorkoutSession(
+          id: 'hist_del_1',
+          routineId: 'r1',
+          routineName: 'Empuje A',
+          startedAt: now.subtract(const Duration(hours: 2)),
+          completedAt: now.subtract(const Duration(hours: 1)),
+          notes: '',
+          sets: [
+            WorkoutSetEntry(
+              id: 'set_1',
+              exerciseId: 'bench',
+              exerciseName: 'Press de banca',
+              setNumber: 1,
+              isWarmup: false,
+              weightKg: 80,
+              reps: 8,
+              restSeconds: 90,
+              completed: true,
+              completedAt: now.subtract(const Duration(hours: 1)),
+            ),
+          ],
+        );
+
+        final repo = _InMemoryRepo(
+          AppState.seeded().copyWith(completedSessions: [s1]),
+        );
+        final controller = TrazofitController(
+          repository: repo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => controller),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const HistoryPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Single-session delete icon and dialog confirm button use destructive red
+        final listScrollable = find.descendant(
+          of: find.byKey(const ValueKey('history_workouts_list')),
+          matching: find.byType(Scrollable),
+        );
+        final singleDeleteBtn = find.byKey(
+          const ValueKey('delete_history_session_hist_del_1'),
+        );
+        await tester.scrollUntilVisible(
+          singleDeleteBtn,
+          200,
+          scrollable: listScrollable,
+        );
+        await tester.ensureVisible(singleDeleteBtn);
+        await tester.pumpAndSettle();
+        final trashIcon = tester.widget<Icon>(
+          find.descendant(
+            of: singleDeleteBtn,
+            matching: find.byType(Icon),
+          ),
+        );
+        expect(trashIcon.color, equals(AppColors.destructive));
+
+        await tester.tap(singleDeleteBtn);
+        await tester.pumpAndSettle();
+        expect(find.text('¿Eliminar sesión del historial?'), findsOneWidget);
+        final singleConfirmBtn = tester.widget<FilledButton>(
+          find.widgetWithText(FilledButton, 'Eliminar sesión'),
+        );
+        expect(
+          singleConfirmBtn.style?.backgroundColor?.resolve({}),
+          equals(AppColors.destructive),
+        );
+        await tester.tap(find.text('Cancelar'));
+        await tester.pumpAndSettle();
+        expect(controller.state.completedSessions.length, equals(1));
+
+        // 2. Delete all history menu item & confirm dialog use destructive red
+        await tester.tap(find.byKey(const ValueKey('history_more_menu')));
+        await tester.pumpAndSettle();
+        final menuDeleteAllText = tester.widget<Text>(
+          find.text('Borrar todo el historial'),
+        );
+        expect(menuDeleteAllText.style?.color, equals(AppColors.destructive));
+        await tester.tap(
+          find.byKey(const ValueKey('history_delete_all_menu_item')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('¿Borrar todo el historial?'), findsOneWidget);
+        final deleteAllConfirmBtn = tester.widget<FilledButton>(
+          find.byKey(const ValueKey('confirm_delete_all_history_btn')),
+        );
+        expect(
+          deleteAllConfirmBtn.style?.backgroundColor?.resolve({}),
+          equals(AppColors.destructive),
+        );
+
+        // Cancel preserves session
+        await tester.tap(find.text('Cancelar'));
+        await tester.pumpAndSettle();
+        expect(controller.state.completedSessions.length, equals(1));
+
+        // Confirm deletes all history from controller & persisted repository
+        await tester.tap(find.byKey(const ValueKey('history_more_menu')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('history_delete_all_menu_item')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('confirm_delete_all_history_btn')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(controller.state.completedSessions, isEmpty);
+        final persisted = await repo.load();
+        expect(persisted.completedSessions, isEmpty);
+      },
+    );
+  });
 }

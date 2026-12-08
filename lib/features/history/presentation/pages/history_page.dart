@@ -46,6 +46,52 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
     super.dispose();
   }
 
+  Future<void> _confirmDeleteAllHistory(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final tr = context.tr;
+    final sessionsCount =
+        ref.read(trazofitControllerProvider).completedSessions.length;
+    if (sessionsCount <= 0) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(tr.noHistoryToDelete)));
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr.deleteAllHistoryConfirmTitle),
+        content: Text(tr.deleteAllHistoryConfirmBody(sessionsCount)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(tr.cancel),
+          ),
+          FilledButton(
+            key: const ValueKey('confirm_delete_all_history_btn'),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(tr.deleteAllHistoryConfirmBtn),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final deleted = await ref
+        .read(trazofitControllerProvider.notifier)
+        .deleteAllWorkoutHistory();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(tr.allHistoryDeletedSuccess(deleted))));
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -82,29 +128,62 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
             onSelected: (value) {
               if (value == 'delete_hevy_imports') {
                 confirmAndDeleteHevyImports(context, ref);
+              } else if (value == 'delete_all_history') {
+                _confirmDeleteAllHistory(context, ref);
               }
             },
-            itemBuilder: (ctx) => [
-              PopupMenuItem<String>(
-                value: 'delete_hevy_imports',
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.delete_sweep_outlined,
-                      size: 18,
-                      color: AppColors.error,
-                    ),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(
-                        context.tr.deleteHevyImportsAction,
-                        overflow: TextOverflow.ellipsis,
+            itemBuilder: (ctx) {
+              final errorColor = Theme.of(ctx).colorScheme.error;
+              return [
+                PopupMenuItem<String>(
+                  value: 'delete_hevy_imports',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.delete_sweep_outlined,
+                        size: 18,
+                        color: errorColor,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          context.tr.deleteHevyImportsAction,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: errorColor,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                PopupMenuItem<String>(
+                  key: const ValueKey('history_delete_all_menu_item'),
+                  value: 'delete_all_history',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.delete_forever_outlined,
+                        size: 18,
+                        color: errorColor,
+                      ),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          context.tr.deleteAllHistoryAction,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: errorColor,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ];
+            },
           ),
         ],
         bottom: PreferredSize(
@@ -306,9 +385,11 @@ class _WorkoutsHistoryViewState extends ConsumerState<_WorkoutsHistoryView> {
               child: OutlinedButton.icon(
                 key: const ValueKey('history_delete_hevy_btn'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Theme.of(context).colorScheme.error,
                   side: BorderSide(
-                    color: AppDecorations.tokens(context).border,
+                    color: Theme.of(context).colorScheme.error.withValues(
+                      alpha: 0.45,
+                    ),
                     width: 1.5,
                   ),
                 ),
@@ -422,9 +503,10 @@ class _WorkoutsHistoryViewState extends ConsumerState<_WorkoutsHistoryView> {
                               'delete_history_session_${session.id}',
                             ),
                             tooltip: tr.deleteSessionAction,
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.delete_outline_rounded,
                               size: 20,
+                              color: Theme.of(context).colorScheme.error,
                             ),
                             onPressed: () => _confirmDeleteSingleSession(
                               context,
@@ -507,8 +589,8 @@ class _WorkoutsHistoryViewState extends ConsumerState<_WorkoutsHistoryView> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.primary,
-              foregroundColor: Theme.of(ctx).colorScheme.onPrimary,
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(tr.deleteSessionAction),
@@ -1564,25 +1646,33 @@ class _BodyWeightHistoryViewState
     TrazofitController controller,
     BodyMetric metric,
   ) async {
+    final tr = context.tr;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Eliminar registro'),
+        title: Text(tr.deleteWeightTitle),
         content: Text(
-          '¿Eliminar el registro de ${formatWeightKg(metric.weightKg, isEnglish: context.tr.isEnglish, trimWhole: false)} del día ${metric.day}?',
+          tr.deleteWeightConfirmBody(
+            formatWeightKg(
+              metric.weightKg,
+              isEnglish: tr.isEnglish,
+              trimWhole: false,
+            ),
+            metric.day,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
+            child: Text(tr.cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.primary,
-              foregroundColor: Theme.of(ctx).colorScheme.onPrimary,
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Eliminar'),
+            child: Text(tr.delete),
           ),
         ],
       ),
@@ -2211,12 +2301,12 @@ class _WeightRecordTile extends StatelessWidget {
             onPressed: onEdit,
           ),
           IconButton(
-            icon: const Icon(
+            icon: Icon(
               Icons.delete_outline,
               size: 18,
-              color: AppColors.error,
+              color: theme.colorScheme.error,
             ),
-            tooltip: 'Eliminar',
+            tooltip: context.tr.delete,
             onPressed: onDelete,
           ),
         ],

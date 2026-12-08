@@ -211,6 +211,14 @@ WeeklyMuscleHeatmapResult computeMuscleHeatmapInRange({
       if (exercise.primaryMuscles.isEmpty && exercise.target.trim().isNotEmpty)
         exercise.target,
     ];
+    if (primaryRaw.isEmpty &&
+        exercise.secondaryMuscles.isEmpty &&
+        exercise.muscleGroup == MuscleGroup.fullBody) {
+      final inferred = _inferSvgRegionsFromName(set.exerciseName);
+      if (inferred.isNotEmpty) {
+        return (primaryIds: inferred, secondaryIds: const <String>{});
+      }
+    }
     final primaryIds = mapMuscleNamesToSvgIds(
       primaryRaw,
       fallbackGroup: exercise.muscleGroup,

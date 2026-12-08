@@ -1327,9 +1327,29 @@ class SupabaseSyncService {
       if (user == null) return;
       await _client
           .from(table)
-          .update({'deleted_at': DateTime.now().toIso8601String()})
+          .update({'deleted_at': DateTime.now().toUtc().toIso8601String()})
           .eq('id', id)
           .eq('user_id', user.id);
+    } catch (_) {}
+  }
+
+  /// Marks all workout sets and sessions of the active user as deleted in
+  /// Supabase so cleared history never reappears after syncing.
+  Future<void> deleteAllWorkoutHistory() async {
+    try {
+      final user = _client.auth.currentUser;
+      if (user == null) return;
+      final deletedAtIso = DateTime.now().toUtc().toIso8601String();
+      await _client
+          .from('tf_workout_sets')
+          .update({'deleted_at': deletedAtIso})
+          .eq('user_id', user.id)
+          .isFilter('deleted_at', null);
+      await _client
+          .from('tf_workout_sessions')
+          .update({'deleted_at': deletedAtIso})
+          .eq('user_id', user.id)
+          .isFilter('deleted_at', null);
     } catch (_) {}
   }
 }
