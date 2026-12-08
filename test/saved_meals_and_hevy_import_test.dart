@@ -1873,5 +1873,158 @@ Push Day,"Dec 1, 2026, 6:00 PM","Dec 1, 2026, 7:00 PM",Incline Dumbbell Press,1,
         );
       },
     );
+
+    test(
+      'parseHevyWorkoutsCsvAsync & importHevyWorkoutSessions process 800-row CSV off main isolate and cap bloated routine creation',
+      () async {
+        // Build an 800-set CSV spanning 14 distinct historical routine names
+        // plus generic "Workout" titles to verify isolate parsing & routine cap.
+        final csvBuffer = StringBuffer(
+          'title,start_time,end_time,exercise_title,set_index,set_type,weight_kg,reps\n',
+        );
+        for (var i = 0; i < 800; i++) {
+          final sessionIdx = i ~/ 5;
+          final day = 1 + (sessionIdx % 28);
+          final month = 1 + (sessionIdx ~/ 28) % 11;
+          final routineIdx = sessionIdx % 14;
+          final title = routineIdx == 13 ? 'Workout' : 'Rutina $routineIdx';
+          final startStr =
+              '2026-${month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')} 18:00';
+          final endStr =
+              '2026-${month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')} 18:45';
+          csvBuffer.writeln(
+            '$title,$startStr,$endStr,Barbell Bench Press,${i % 5},normal,80,8',
+          );
+        }
+        final largeCsv = csvBuffer.toString();
+        expect(largeCsv.length, greaterThan(12000));
+
+        final preview = await parseHevyWorkoutsCsvAsync(
+          rawCsv: largeCsv,
+          exercises: const [benchExercise],
+          existingSessions: const [],
+        );
+        expect(preview.totalSetsToImport, equals(800));
+        expect(preview.newSessions.length, greaterThan(100));
+        expect(
+          preview.newSessions.every((s) => s.totalVolume > 0),
+          isTrue,
+        );
+
+        final repo = _InMemoryRepo(
+          AppState.seeded(exercises: const [benchExercise]).copyWith(
+            routines: const [],
+            completedSessions: const [],
+          ),
+        );
+        final controller = TrazofitController(
+          repository: repo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        await controller.importHevyWorkoutSessions(preview.newSessions);
+        final importedSetsTotal = controller.state.completedSessions.fold<int>(
+          0,
+          (sum, s) => sum + s.sets.length,
+        );
+        expect(importedSetsTotal, equals(800));
+        // Caps bloated multi-month historical routine creation cleanly.
+        expect(controller.state.routines.length, lessThanOrEqualTo(6));
+        expect(
+          controller.state.routines.any((r) => r.name == 'Workout'),
+          isFalse,
+        );
+      },
+    );
+
+    testWidgets(
+      'HevyImportPage keeps multi-line large CSV out of TextField and imports cleanly without freeze',
+      (tester) async {
+        tester.view.physicalSize = const Size(960, 2000);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final csvBuffer = StringBuffer(
+          'title,start_time,end_time,exercise_title,set_index,set_type,weight_kg,reps\n',
+        );
+        for (var i = 0; i < 120; i++) {
+          final sessionIdx = i ~/ 4;
+          final day = 1 + (sessionIdx % 28);
+          final dStr = '2026-11-${day.toString().padLeft(2, '0')}';
+          csvBuffer.writeln(
+            'Torso Lote,$dStr 18:00,$dStr 18:45,Barbell Bench Press,${i % 4},normal,80,8',
+          );
+        }
+        final multiLineCsv = csvBuffer.toString();
+
+        final repo = _InMemoryRepo(
+          AppState.seeded(exercises: const [benchExercise]).copyWith(
+            routines: const [],
+            completedSessions: const [],
+          ),
+        );
+        final controller = TrazofitController(
+          repository: repo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => controller),
+              importFilePickerProvider.overrideWithValue(
+                ({List<String> allowedExtensions = const ['csv', 'json']}) async =>
+                    PickedImportFile(
+                  filename: 'workout_data.csv',
+                  content: multiLineCsv,
+                  extension: 'csv',
+                ),
+              ),
+            ],
+            child: MaterialApp(
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const HevyImportPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Cargar archivo (.csv / .json)'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Archivo recibido: workout_data.csv'), findsOneWidget);
+        expect(
+          find.textContaining('120 series listas (0 duplicados omitidos)'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('preparadas en memoria'), findsOneWidget);
+        // TextField stays empty rather than choking layout on huge raw CSV lines.
+        final textField = tester.widget<TextField>(find.byType(TextField));
+        expect(textField.controller?.text, isEmpty);
+
+        await tester.ensureVisible(find.text('Confirmar importación'));
+        await tester.tap(find.text('Confirmar importación'));
+        await tester.pumpAndSettle();
+
+        final importedSetsTotal = controller.state.completedSessions.fold<int>(
+          0,
+          (sum, s) => sum + s.sets.length,
+        );
+        expect(importedSetsTotal, equals(120));
+      },
+    );
   });
 }

@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
+
+import 'package:uuid/uuid.dart';
 
 import '../models/app_models.dart';
 
@@ -54,11 +57,25 @@ String decodeCsvBytes(List<int> bytes, {bool allowMalformed = false}) {
   return normalizeCsvText(decoded);
 }
 
+/// Offloads [decodeCsvBytes] to a background isolate for large files (>16 KB)
+/// so decoding never blocks the UI thread.
+Future<String> decodeCsvBytesAsync(
+  List<int> bytes, {
+  bool allowMalformed = false,
+}) async {
+  if (bytes.length > 16384) {
+    return Isolate.run(
+      () => decodeCsvBytes(bytes, allowMalformed: allowMalformed),
+    );
+  }
+  return decodeCsvBytes(bytes, allowMalformed: allowMalformed);
+}
+
 /// Reads a CSV [file] safely as bytes, stripping any UTF-8 BOM and
 /// normalizing CRLF/CR line endings.
 Future<String> readCsvFileSafely(File file) async {
   final bytes = await file.readAsBytes();
-  return decodeCsvBytes(bytes);
+  return decodeCsvBytesAsync(bytes);
 }
 
 /// Preview result produced before confirming a Hevy-style CSV import.
@@ -172,6 +189,33 @@ List<List<String>> parseCsvRows(String rawCsv) {
   return rows;
 }
 
+/// Parses [rawCsv] off the main UI isolate when large so heavy imports do not
+/// freeze frames or trigger ANRs.
+Future<HevyImportPreview> parseHevyWorkoutsCsvAsync({
+  required String rawCsv,
+  required List<Exercise> exercises,
+  required List<WorkoutSession> existingSessions,
+}) async {
+  if (rawCsv.length > 12000) {
+    return Isolate.run(() {
+      const uuid = Uuid();
+      return parseHevyWorkoutsCsv(
+        rawCsv: rawCsv,
+        exercises: exercises,
+        existingSessions: existingSessions,
+        generateId: uuid.v4,
+      );
+    });
+  }
+  const uuid = Uuid();
+  return parseHevyWorkoutsCsv(
+    rawCsv: rawCsv,
+    exercises: exercises,
+    existingSessions: existingSessions,
+    generateId: uuid.v4,
+  );
+}
+
 /// Parses a Hevy-style workout CSV export (English/Spanish column variants)
 /// into [WorkoutSession] records grouped by workout date & title, filtering out
 /// sessions already present in [existingSessions] to avoid duplicates.
@@ -181,6 +225,7 @@ HevyImportPreview parseHevyWorkoutsCsv({
   required List<WorkoutSession> existingSessions,
   required String Function() generateId,
 }) {
+  final exerciseIndex = _HevyExerciseLookupIndex(exercises);
   final rows = parseCsvRows(rawCsv);
   if (rows.length < 2) {
     return const HevyImportPreview(
@@ -383,7 +428,7 @@ HevyImportPreview parseHevyWorkoutsCsv({
     final isWarmup = _isWarmupLabel(cellAt(row, setTypeCol));
 
     final rawSetIndex = int.tryParse(cellAt(row, setIndexCol));
-    final exerciseId = _resolveHevyExerciseId(exercises, exerciseName);
+    final exerciseId = exerciseIndex.resolve(exerciseName);
 
     final groupKey = _hevySessionGroupKey(parsedStart, title);
     final acc = groups.putIfAbsent(
@@ -525,19 +570,49 @@ ImportedRoutinesResult buildRoutinesFromImportedSessions({
           .compareTo(a.completedAt ?? a.startedAt),
     );
 
-  // Pick the newest session as the representative template per routine name.
+  // Pick the newest session as the representative template per routine name
+  // and count occurrences so one-off historical titles don't drown active ones.
+  const genericWorkoutNames = {
+    'hevy workout',
+    'workout',
+    'entrenamiento',
+    'entreno',
+    'untitled',
+    'rutina',
+    'sesion',
+  };
+  const maxNewImportedRoutines = 6;
+
   final repByNormName = <String, WorkoutSession>{};
+  final countByNormName = <String, int>{};
   for (final session in sortedDesc) {
     final norm = _normalizeToken(session.routineName);
     final key = norm.isEmpty ? 'hevy_workout' : norm;
+    countByNormName[key] = (countByNormName[key] ?? 0) + 1;
     repByNormName.putIfAbsent(key, () => session);
   }
 
+  final prioritizedEntries = repByNormName.entries.toList()
+    ..sort((a, b) {
+      final countDiff =
+          (countByNormName[b.key] ?? 0) - (countByNormName[a.key] ?? 0);
+      if (countDiff != 0) return countDiff;
+      return (b.value.completedAt ?? b.value.startedAt)
+          .compareTo(a.value.completedAt ?? a.value.startedAt);
+    });
+
   final nextRoutines = [...existingRoutines];
+  final routineIdxByNormName = <String, int>{};
+  for (var i = 0; i < nextRoutines.length; i++) {
+    final norm = _normalizeToken(nextRoutines[i].name);
+    if (norm.isNotEmpty) {
+      routineIdxByNormName.putIfAbsent(norm, () => i);
+    }
+  }
   final resolvedRoutineIdByNormName = <String, String>{};
   var createdCount = 0;
 
-  for (final entry in repByNormName.entries) {
+  for (final entry in prioritizedEntries) {
     final normName = entry.key;
     final templateSession = entry.value;
     final candidateExercises = _routineExercisesFromSession(
@@ -553,10 +628,8 @@ ImportedRoutinesResult buildRoutinesFromImportedSessions({
         ? rawName
         : (isEnglish ? 'Hevy Workout' : 'Rutina Hevy');
 
-    final nameMatchIdx = nextRoutines.indexWhere(
-      (r) => _normalizeToken(r.name) == normName,
-    );
-    if (nameMatchIdx >= 0) {
+    final nameMatchIdx = routineIdxByNormName[normName];
+    if (nameMatchIdx != null) {
       final existing = nextRoutines[nameMatchIdx];
       resolvedRoutineIdByNormName[normName] = existing.id;
       if (existing.exercises.isEmpty ||
@@ -578,6 +651,11 @@ ImportedRoutinesResult buildRoutinesFromImportedSessions({
       continue;
     }
 
+    if (genericWorkoutNames.contains(normName) ||
+        createdCount >= maxNewImportedRoutines) {
+      continue;
+    }
+
     final newRoutineId = generateId();
     nextRoutines.add(
       Routine(
@@ -589,6 +667,7 @@ ImportedRoutinesResult buildRoutinesFromImportedSessions({
         updatedAt: sessionDate,
       ),
     );
+    routineIdxByNormName[normName] = nextRoutines.length - 1;
     resolvedRoutineIdByNormName[normName] = newRoutineId;
     createdCount++;
   }
@@ -877,43 +956,104 @@ List<WorkoutSetEntry> _buildNormalizedSets(
   return result;
 }
 
-String _resolveHevyExerciseId(List<Exercise> exercises, String exerciseName) {
-  final norm = _normalizeToken(exerciseName);
-  for (final ex in exercises) {
-    if (_normalizeToken(ex.name) == norm ||
-        _normalizeToken(ex.nameForLanguage('es')) == norm) {
-      return ex.id;
-    }
-  }
-  for (final ex in exercises) {
-    final en = _normalizeToken(ex.name);
-    final es = _normalizeToken(ex.nameForLanguage('es'));
-    if ((en.isNotEmpty && (en.contains(norm) || norm.contains(en))) ||
-        (es.isNotEmpty && (es.contains(norm) || norm.contains(es)))) {
-      return ex.id;
-    }
-  }
-  const stopWords = {'con', 'de', 'del', 'la', 'el', 'en', 'with', 'the', 'on', 'in', 'a'};
-  final inputTokens = norm
-      .split(' ')
-      .where((t) => t.isNotEmpty && !stopWords.contains(t))
-      .toSet();
-  if (inputTokens.length >= 2) {
+class _IndexedCatalogExercise {
+  const _IndexedCatalogExercise({
+    required this.id,
+    required this.enNorm,
+    required this.esNorm,
+    required this.enTokens,
+    required this.esTokens,
+  });
+
+  final String id;
+  final String enNorm;
+  final String esNorm;
+  final Set<String> enTokens;
+  final Set<String> esTokens;
+}
+
+/// Pre-indexes catalog exercises once per import batch so resolving hundreds of
+/// CSV/JSON rows stays fast without repeated regex normalization.
+class _HevyExerciseLookupIndex {
+  _HevyExerciseLookupIndex(List<Exercise> exercises) {
     for (final ex in exercises) {
-      for (final candidateName in [ex.name, ex.nameForLanguage('es')]) {
-        final candTokens = _normalizeToken(candidateName)
-            .split(' ')
-            .where((t) => t.isNotEmpty && !stopWords.contains(t))
-            .toSet();
-        if (candTokens.isNotEmpty &&
-            (inputTokens.every(candTokens.contains) ||
-                candTokens.every(inputTokens.contains))) {
-          return ex.id;
+      final en = _normalizeToken(ex.name);
+      final es = _normalizeToken(ex.nameForLanguage('es'));
+      if (en.isNotEmpty) _exactByNorm.putIfAbsent(en, () => ex.id);
+      if (es.isNotEmpty) _exactByNorm.putIfAbsent(es, () => ex.id);
+      _entries.add(
+        _IndexedCatalogExercise(
+          id: ex.id,
+          enNorm: en,
+          esNorm: es,
+          enTokens: _meaningfulTokens(en),
+          esTokens: _meaningfulTokens(es),
+        ),
+      );
+    }
+  }
+
+  static const _stopWords = {
+    'con',
+    'de',
+    'del',
+    'la',
+    'el',
+    'en',
+    'with',
+    'the',
+    'on',
+    'in',
+    'a',
+  };
+
+  static Set<String> _meaningfulTokens(String norm) {
+    if (norm.isEmpty) return const {};
+    return norm
+        .split(' ')
+        .where((t) => t.isNotEmpty && !_stopWords.contains(t))
+        .toSet();
+  }
+
+  final Map<String, String> _exactByNorm = {};
+  final List<_IndexedCatalogExercise> _entries = [];
+  final Map<String, String> _memo = {};
+
+  String resolve(String exerciseName) {
+    final cached = _memo[exerciseName];
+    if (cached != null) return cached;
+
+    final norm = _normalizeToken(exerciseName);
+    final exact = _exactByNorm[norm];
+    if (exact != null) {
+      return _memo[exerciseName] = exact;
+    }
+
+    for (final entry in _entries) {
+      if ((entry.enNorm.isNotEmpty &&
+              (entry.enNorm.contains(norm) || norm.contains(entry.enNorm))) ||
+          (entry.esNorm.isNotEmpty &&
+              (entry.esNorm.contains(norm) || norm.contains(entry.esNorm)))) {
+        return _memo[exerciseName] = entry.id;
+      }
+    }
+
+    final inputTokens = _meaningfulTokens(norm);
+    if (inputTokens.length >= 2) {
+      for (final entry in _entries) {
+        for (final candTokens in [entry.enTokens, entry.esTokens]) {
+          if (candTokens.isNotEmpty &&
+              (inputTokens.every(candTokens.contains) ||
+                  candTokens.every(inputTokens.contains))) {
+            return _memo[exerciseName] = entry.id;
+          }
         }
       }
     }
+
+    return _memo[exerciseName] =
+        'hevy_${norm.isEmpty ? 'exercise' : norm.replaceAll(' ', '_')}';
   }
-  return 'hevy_${norm.isEmpty ? 'exercise' : norm.replaceAll(' ', '_')}';
 }
 
 String _normalizeHeader(String raw) {
@@ -1073,6 +1213,33 @@ bool isInvalidCsvImport(String rawCsv, HevyImportPreview preview) {
   return preview.newSessions.isEmpty && preview.duplicateSessionsCount == 0;
 }
 
+/// Offloads [parseJsonImportPreview] to a background isolate for large JSON
+/// payloads (>12 KB) so heavy files do not freeze the UI thread.
+Future<JsonImportPreview> parseJsonImportPreviewAsync({
+  required String rawJson,
+  required List<Exercise> exercises,
+  required List<WorkoutSession> existingSessions,
+}) async {
+  if (rawJson.length > 12000) {
+    return Isolate.run(() {
+      const uuid = Uuid();
+      return parseJsonImportPreview(
+        rawJson: rawJson,
+        exercises: exercises,
+        existingSessions: existingSessions,
+        generateId: uuid.v4,
+      );
+    });
+  }
+  const uuid = Uuid();
+  return parseJsonImportPreview(
+    rawJson: rawJson,
+    exercises: exercises,
+    existingSessions: existingSessions,
+    generateId: uuid.v4,
+  );
+}
+
 /// Parses and validates a `.json` file as either a full TrazoFit backup
 /// (`AppState.fromJson`) or a standalone workout-history JSON list, throwing
 /// [FormatException] when the syntax or structure is invalid.
@@ -1211,11 +1378,12 @@ JsonImportPreview _buildWorkoutListJsonPreview({
     );
   }
 
+  final exerciseIndex = _HevyExerciseLookupIndex(exercises);
   final parsedSessions = maps
       .map(
         (map) => _parseSingleWorkoutSessionJson(
           map: map,
-          exercises: exercises,
+          exerciseIndex: exerciseIndex,
           generateId: generateId,
         ),
       )
@@ -1275,6 +1443,7 @@ JsonImportPreview _parseFlatHevyRowJsonList({
   required List<WorkoutSession> existingSessions,
   required String Function() generateId,
 }) {
+  final exerciseIndex = _HevyExerciseLookupIndex(exercises);
   final groups = <String, _HevySessionAccumulator>{};
 
   for (final row in rows) {
@@ -1356,7 +1525,7 @@ JsonImportPreview _parseFlatHevyRowJsonList({
           .toString(),
     );
 
-    final exerciseId = _resolveHevyExerciseId(exercises, exerciseName);
+    final exerciseId = exerciseIndex.resolve(exerciseName);
     final groupKey = _hevySessionGroupKey(parsedStart, title);
     final acc = groups.putIfAbsent(
       groupKey,
@@ -1406,7 +1575,7 @@ JsonImportPreview _parseFlatHevyRowJsonList({
 
 WorkoutSession _parseSingleWorkoutSessionJson({
   required Map<String, dynamic> map,
-  required List<Exercise> exercises,
+  required _HevyExerciseLookupIndex exerciseIndex,
   required String Function() generateId,
 }) {
   final hasRecognizedWorkoutField = map.containsKey('routineName') ||
@@ -1482,7 +1651,7 @@ WorkoutSession _parseSingleWorkoutSessionJson({
     if (exerciseName.isEmpty) {
       throw const FormatException('Set entry missing exercise name');
     }
-    final exerciseId = _resolveHevyExerciseId(exercises, exerciseName);
+    final exerciseId = exerciseIndex.resolve(exerciseName);
     final weightKg = _extractJsonWeightKg(setMap);
     final reps = _extractJsonReps(setMap);
     final rawSetType =

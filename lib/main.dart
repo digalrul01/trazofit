@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,12 +17,18 @@ Future<void> main() async {
 
   const config = AppConfig.fromEnvironment();
   await SupabaseService.initialize(config);
-  await NotificationService().initialize();
-  try {
-    await IsarService.open();
-  } catch (error) {
-    debugPrint('Isar init skipped: $error');
-  }
+
+  // Warm up heavy plugins (timezone DB & Isar) concurrently so runApp paints Frame 1 immediately.
+  unawaited(
+    NotificationService().initialize().catchError((Object error) {
+      debugPrint('Notification init skipped: $error');
+    }),
+  );
+  unawaited(
+    IsarService.open().then<void>((_) {}).catchError((Object error) {
+      debugPrint('Isar init skipped: $error');
+    }),
+  );
 
   runApp(
     ProviderScope(

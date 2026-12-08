@@ -8,6 +8,7 @@ import '../core/localization/app_translations.dart';
 import '../core/models/app_models.dart';
 import '../core/providers/app_providers.dart';
 import '../features/home/presentation/controllers/app_controller.dart';
+import '../shared/widgets/app_components.dart';
 import 'router/app_router.dart';
 import 'theme/app_theme.dart';
 
@@ -134,7 +135,19 @@ class _TrazofitAppState extends ConsumerState<TrazofitApp> {
       routerConfig: router,
       builder: (context, child) => state.bootstrapped
           ? child ?? const SizedBox.shrink()
-          : ColoredBox(color: Theme.of(context).scaffoldBackgroundColor),
+          : ColoredBox(
+              color: Theme.of(context).scaffoldBackgroundColor,
+              child: const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TrazoMark(size: 36),
+                    SizedBox(height: 10),
+                    TrazoFitWordmark(fontSize: 18),
+                  ],
+                ),
+              ),
+            ),
       locale: Locale(language.code),
       supportedLocales: const [Locale('es'), Locale('en')],
       localizationsDelegates: const [

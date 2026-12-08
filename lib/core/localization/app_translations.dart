@@ -1302,6 +1302,13 @@ class AppTranslations {
       : 'title,start_time,exercise_title,set_index,set_type,weight_kg,reps\nEmpuje,1 Dec 2026 18:00,Press de banca con barra,0,normal,80,8';
   String get hevyAnalyzeCsvAction =>
       isEnglish ? 'Preview import' : 'Analizar archivo';
+  String get hevyAnalyzingProgress =>
+      isEnglish ? 'Analyzing workouts...' : 'Analizando entrenamientos...';
+  String get hevyImportingProgress =>
+      isEnglish ? 'Importing workouts and sets...' : 'Importando sesiones y series...';
+  String hevyLargeFileNotice(int linesCount) => isEnglish
+      ? 'Large file loaded ($linesCount lines processed smoothly in memory).'
+      : 'Archivo grande cargado ($linesCount líneas preparadas en memoria para evitar bloqueos).';
   String get hevyConfirmImportAction =>
       isEnglish ? 'Confirm import' : 'Confirmar importación';
   String hevyPreviewSummary(int workouts, int sets, int duplicates) => isEnglish

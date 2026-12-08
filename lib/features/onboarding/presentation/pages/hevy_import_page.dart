@@ -86,13 +86,20 @@ class HevyImportPage extends ConsumerStatefulWidget {
 }
 
 class _HevyImportPageState extends ConsumerState<HevyImportPage> {
+  static const _inlineEditorCharLimit = 8000;
+  static const _inlineEditorLineLimit = 80;
+
   final _csvCtrl = TextEditingController();
   final _uuid = const Uuid();
   HevyImportPreview? _preview;
   JsonImportPreview? _jsonPreview;
   String? _loadedFilename;
+  String? _largeRawPayload;
+  int _largePayloadLinesCount = 0;
   String? _errorMessage;
+  bool _analyzing = false;
   bool _importing = false;
+  int _analysisTicket = 0;
 
   @override
   void initState() {
@@ -118,6 +125,22 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
     }
   }
 
+  void _setPayloadContent(String normalized) {
+    final lineCount = '\n'.allMatches(normalized).length + 1;
+    if (normalized.length > _inlineEditorCharLimit ||
+        lineCount > _inlineEditorLineLimit) {
+      _largeRawPayload = normalized;
+      _largePayloadLinesCount = lineCount;
+      if (_csvCtrl.text.isNotEmpty) {
+        _csvCtrl.clear();
+      }
+    } else {
+      _largeRawPayload = null;
+      _largePayloadLinesCount = 0;
+      _csvCtrl.text = normalized;
+    }
+  }
+
   void _applyIncomingContent(
     String rawContent, {
     String? filename,
@@ -125,11 +148,11 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
   }) {
     final normalized = normalizeCsvText(rawContent);
     if (normalized.trim().isEmpty) return;
-    _csvCtrl.text = normalized;
+    _setPayloadContent(normalized);
     _loadedFilename = (filename != null && filename.trim().isNotEmpty)
         ? filename.trim()
         : null;
-    _analyzeContent(extension: extension, filename: _loadedFilename);
+    _analyzeContentAsync(extension: extension, filename: _loadedFilename);
   }
 
   @override
@@ -185,11 +208,12 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
             ).showSnackBar(SnackBar(content: Text(tr.importEmptyFileError)));
             return;
           }
-          _csvCtrl.text = normalizeCsvText(content);
+          final normalized = normalizeCsvText(content);
           setState(() {
             _loadedFilename = null;
-            _analyzeContent();
+            _setPayloadContent(normalized);
           });
+          await _analyzeContentAsync();
         }
       } catch (e) {
         debugPrint('HevyImportPage picker error: $e');
@@ -212,6 +236,8 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
       if (picked.content.trim().isEmpty) {
         setState(() {
           _loadedFilename = picked.filename;
+          _largeRawPayload = null;
+          _largePayloadLinesCount = 0;
           _preview = null;
           _jsonPreview = null;
           _errorMessage = tr.importEmptyFileError;
@@ -222,11 +248,15 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
         return;
       }
 
-      _csvCtrl.text = picked.content;
+      final normalized = normalizeCsvText(picked.content);
       setState(() {
         _loadedFilename = picked.filename;
-        _analyzeContent(extension: picked.extension, filename: picked.filename);
+        _setPayloadContent(normalized);
       });
+      await _analyzeContentAsync(
+        extension: picked.extension,
+        filename: picked.filename,
+      );
       if (_errorMessage != null && mounted) {
         ScaffoldMessenger.of(
           context,
@@ -243,16 +273,24 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
     }
   }
 
-  void _analyzeContent({String? extension, String? filename}) {
+  Future<void> _analyzeContentAsync({
+    String? extension,
+    String? filename,
+  }) async {
     final tr = ref.read(appTranslationsProvider);
-    final raw = _csvCtrl.text;
+    final raw = _largeRawPayload ?? _csvCtrl.text;
     if (raw.trim().isEmpty) {
-      _preview = null;
-      _jsonPreview = null;
-      _errorMessage = tr.importEmptyFileError;
+      if (!mounted) return;
+      setState(() {
+        _analyzing = false;
+        _preview = null;
+        _jsonPreview = null;
+        _errorMessage = tr.importEmptyFileError;
+      });
       return;
     }
 
+    final ticket = ++_analysisTicket;
     final ext = (extension ?? '').trim().toLowerCase();
     final lowerName = (filename ?? _loadedFilename ?? '').trim().toLowerCase();
     final treatAsJson =
@@ -261,48 +299,83 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
         looksLikeJsonPayload(raw);
 
     final state = ref.read(trazofitControllerProvider);
+    final isLargeInput = raw.length > 12000;
+    if (isLargeInput && mounted) {
+      setState(() {
+        _analyzing = true;
+        _preview = null;
+        _jsonPreview = null;
+        _errorMessage = null;
+      });
+    }
+
     if (treatAsJson) {
       try {
-        final jsonPreview = parseJsonImportPreview(
-          rawJson: raw,
-          exercises: state.exercises,
-          existingSessions: state.completedSessions,
-          generateId: _uuid.v4,
-        );
-        _jsonPreview = jsonPreview;
-        _preview = null;
-        _errorMessage = null;
+        final jsonPreview = isLargeInput
+            ? await parseJsonImportPreviewAsync(
+                rawJson: raw,
+                exercises: state.exercises,
+                existingSessions: state.completedSessions,
+              )
+            : parseJsonImportPreview(
+                rawJson: raw,
+                exercises: state.exercises,
+                existingSessions: state.completedSessions,
+                generateId: _uuid.v4,
+              );
+        if (!mounted || ticket != _analysisTicket) return;
+        setState(() {
+          _analyzing = false;
+          _jsonPreview = jsonPreview;
+          _preview = null;
+          _errorMessage = null;
+        });
       } catch (e) {
         debugPrint('HevyImportPage JSON parse error: $e');
-        _jsonPreview = null;
-        _preview = null;
-        _errorMessage = tr.importInvalidJsonError;
+        if (!mounted || ticket != _analysisTicket) return;
+        setState(() {
+          _analyzing = false;
+          _jsonPreview = null;
+          _preview = null;
+          _errorMessage = tr.importInvalidJsonError;
+        });
       }
       return;
     }
 
-    final preview = parseHevyWorkoutsCsv(
-      rawCsv: raw,
-      exercises: state.exercises,
-      existingSessions: state.completedSessions,
-      generateId: _uuid.v4,
-    );
+    final preview = isLargeInput
+        ? await parseHevyWorkoutsCsvAsync(
+            rawCsv: raw,
+            exercises: state.exercises,
+            existingSessions: state.completedSessions,
+          )
+        : parseHevyWorkoutsCsv(
+            rawCsv: raw,
+            exercises: state.exercises,
+            existingSessions: state.completedSessions,
+            generateId: _uuid.v4,
+          );
+    if (!mounted || ticket != _analysisTicket) return;
     if (isInvalidCsvImport(raw, preview)) {
-      _preview = null;
-      _jsonPreview = null;
-      _errorMessage = tr.importInvalidCsvError;
+      setState(() {
+        _analyzing = false;
+        _preview = null;
+        _jsonPreview = null;
+        _errorMessage = tr.importInvalidCsvError;
+      });
       return;
     }
 
-    _preview = preview;
-    _jsonPreview = null;
-    _errorMessage = null;
+    setState(() {
+      _analyzing = false;
+      _preview = preview;
+      _jsonPreview = null;
+      _errorMessage = null;
+    });
   }
 
   void _analyzeCsv() {
-    setState(() {
-      _analyzeContent();
-    });
+    _analyzeContentAsync();
   }
 
   Future<void> _confirmImport() async {
@@ -474,6 +547,39 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
                 ),
               ),
             ],
+            if (_analyzing || _importing) ...[
+              const SizedBox(height: AppSpacing.md),
+              Container(
+                decoration: BoxDecoration(
+                  color: AppDecorations.isDark(context)
+                      ? AppDecorations.tokens(context).surface
+                      : AppColors.lightBackground,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppDecorations.tokens(context).border,
+                    width: 1,
+                  ),
+                ),
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _importing
+                          ? tr.hevyImportingProgress
+                          : tr.hevyAnalyzingProgress,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const LinearProgressIndicator(minHeight: 4),
+                  ],
+                ),
+              ),
+            ],
             if (_errorMessage != null) ...[
               const SizedBox(height: AppSpacing.md),
               Container(
@@ -619,6 +725,16 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
               icon: const Icon(Icons.upload_file_rounded),
               label: Text(tr.hevyLoadCsvFileAction),
             ),
+            if (_largePayloadLinesCount > 0) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                tr.hevyLargeFileNotice(_largePayloadLinesCount),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.md),
             TextField(
               controller: _csvCtrl,
@@ -630,10 +746,13 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
                 alignLabelWithHint: true,
               ),
               onChanged: (_) {
-                if (_preview != null ||
+                if (_largeRawPayload != null ||
+                    _preview != null ||
                     _jsonPreview != null ||
                     _errorMessage != null) {
                   setState(() {
+                    _largeRawPayload = null;
+                    _largePayloadLinesCount = 0;
                     _preview = null;
                     _jsonPreview = null;
                     _errorMessage = null;
@@ -643,7 +762,7 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
             ),
             const SizedBox(height: AppSpacing.md),
             FilledButton.tonalIcon(
-              onPressed: _analyzeCsv,
+              onPressed: (_analyzing || _importing) ? null : _analyzeCsv,
               icon: const Icon(Icons.search_rounded),
               label: Text(tr.hevyAnalyzeCsvAction),
             ),
@@ -660,14 +779,18 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
                     width: 1.5,
                   ),
                 ),
-                onPressed: _importing
+                onPressed: (_importing || _analyzing)
                     ? null
                     : () => confirmAndDeleteHevyImports(
                         context,
                         ref,
                         onAfterDelete: () {
-                          if (_csvCtrl.text.trim().isNotEmpty && mounted) {
-                            setState(() => _analyzeContent());
+                          final hasContent =
+                              (_largeRawPayload ?? _csvCtrl.text)
+                                  .trim()
+                                  .isNotEmpty;
+                          if (hasContent && mounted) {
+                            _analyzeContentAsync();
                           }
                         },
                       ),
@@ -718,7 +841,8 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
                       alignment: Alignment.center,
                     ),
                     onPressed:
-                        (!_importing &&
+                        (!_analyzing &&
+                            !_importing &&
                             ((preview != null && preview.hasSessionsToImport) ||
                                 (jsonPreview != null &&
                                     jsonPreview.hasSessionsToImport)))

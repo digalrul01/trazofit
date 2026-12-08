@@ -87,20 +87,6 @@ class TrazofitController extends StateNotifier<AppState> {
   static const _weightUnitPrefKey = 'trazofit_weight_unit';
   static const _distanceUnitPrefKey = 'trazofit_distance_unit';
 
-  Future<ExerciseCatalogLanguage?> _loadDeviceLanguage() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final code = prefs.getString(_deviceLanguagePrefKey);
-      if (code == ExerciseCatalogLanguage.english.code) {
-        return ExerciseCatalogLanguage.english;
-      }
-      if (code == ExerciseCatalogLanguage.spanish.code) {
-        return ExerciseCatalogLanguage.spanish;
-      }
-    } catch (_) {}
-    return null;
-  }
-
   Future<void> _saveDeviceLanguage(ExerciseCatalogLanguage language) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -108,31 +94,11 @@ class TrazofitController extends StateNotifier<AppState> {
     } catch (_) {}
   }
 
-  Future<WeightUnit?> _loadWeightUnit() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_weightUnitPrefKey);
-      if (raw == WeightUnit.lbs.name) return WeightUnit.lbs;
-      if (raw == WeightUnit.kg.name) return WeightUnit.kg;
-    } catch (_) {}
-    return null;
-  }
-
   Future<void> _saveWeightUnit(WeightUnit unit) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_weightUnitPrefKey, unit.name);
     } catch (_) {}
-  }
-
-  Future<DistanceUnit?> _loadDistanceUnit() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_distanceUnitPrefKey);
-      if (raw == DistanceUnit.mi.name) return DistanceUnit.mi;
-      if (raw == DistanceUnit.km.name) return DistanceUnit.km;
-    } catch (_) {}
-    return null;
   }
 
   Future<void> _saveDistanceUnit(DistanceUnit unit) async {
@@ -154,10 +120,28 @@ class TrazofitController extends StateNotifier<AppState> {
   }
 
   Future<void> load() async {
-    final loaded = await _repository.load();
-    final savedLang = await _loadDeviceLanguage();
-    final savedWeightUnit = await _loadWeightUnit();
-    final savedDistanceUnit = await _loadDistanceUnit();
+    final results = await Future.wait<Object?>([
+      _repository.load(),
+      SharedPreferences.getInstance().then<SharedPreferences?>((p) => p).catchError((_) => null),
+    ]);
+    final loaded = results[0]! as AppState;
+    final prefs = results[1] as SharedPreferences?;
+
+    final langCode = prefs?.getString(_deviceLanguagePrefKey);
+    final savedLang = langCode == ExerciseCatalogLanguage.english.code
+        ? ExerciseCatalogLanguage.english
+        : (langCode == ExerciseCatalogLanguage.spanish.code
+              ? ExerciseCatalogLanguage.spanish
+              : null);
+    final weightUnitRaw = prefs?.getString(_weightUnitPrefKey);
+    final savedWeightUnit = weightUnitRaw == WeightUnit.lbs.name
+        ? WeightUnit.lbs
+        : (weightUnitRaw == WeightUnit.kg.name ? WeightUnit.kg : null);
+    final distanceUnitRaw = prefs?.getString(_distanceUnitPrefKey);
+    final savedDistanceUnit = distanceUnitRaw == DistanceUnit.mi.name
+        ? DistanceUnit.mi
+        : (distanceUnitRaw == DistanceUnit.km.name ? DistanceUnit.km : null);
+
     final effectiveLanguage =
         savedLang ?? loaded.profile?.exerciseLanguage ?? loaded.deviceLanguage;
     final effectiveWeightUnit =
@@ -208,7 +192,7 @@ class TrazofitController extends StateNotifier<AppState> {
         .where((m) => m.id != 'seed-meal-1' && m.id != 'seed-meal-2')
         .toList();
 
-    var nextState = loaded.copyWith(
+    final nextState = loaded.copyWith(
       bootstrapped: true,
       authMode: initialAuthMode,
       profile: profile,
@@ -221,11 +205,11 @@ class TrazofitController extends StateNotifier<AppState> {
       clearError: true,
     );
 
-    if (initialAuthMode == AuthMode.signedIn && _syncService != null) {
-      nextState = await _syncDraftWithSupabase(nextState);
-    }
+    // Emit local state immediately so the first useful screen renders without waiting for cloud sync.
     state = nextState;
     if (initialAuthMode == AuthMode.signedIn && _syncService != null) {
+      final syncedState = await _syncDraftWithSupabase(nextState);
+      state = syncedState;
       await _repository.save(state);
     }
   }

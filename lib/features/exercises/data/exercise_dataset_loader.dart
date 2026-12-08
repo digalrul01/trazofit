@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:flutter/services.dart';
 
@@ -15,10 +16,27 @@ class ExerciseDatasetBundle {
 }
 
 class AssetExerciseDatasetLoader {
+  const AssetExerciseDatasetLoader();
+
   static const _assetPath = 'assets/exercises/exercises_dataset.json';
+  static ExerciseDatasetBundle? _cachedBundle;
 
   Future<ExerciseDatasetBundle> load() async {
+    final cached = _cachedBundle;
+    if (cached != null) {
+      return cached;
+    }
     final raw = await rootBundle.loadString(_assetPath);
+    final bundle = raw.length > 16384
+        ? await Isolate.run(() => const AssetExerciseDatasetLoader()._parseRaw(raw))
+        : _parseRaw(raw);
+    if (bundle.exercises.isNotEmpty) {
+      _cachedBundle = bundle;
+    }
+    return bundle;
+  }
+
+  ExerciseDatasetBundle _parseRaw(String raw) {
     final decoded = jsonDecode(raw);
     if (decoded is! List) {
       return const ExerciseDatasetBundle(exercises: [], legacyAliases: {});
