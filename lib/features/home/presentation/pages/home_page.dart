@@ -111,35 +111,45 @@ class HomePage extends ConsumerWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final viewportH = constraints.maxHeight;
-            final baseHeight = hasBanner ? 710.0 : 650.0;
-            final extraSpace = (viewportH - baseHeight).clamp(
-              0.0,
-              hasBanner ? 110.0 : 200.0,
-            );
-            final tightness = ((baseHeight - viewportH) / 70.0).clamp(
-              0.0,
-              1.0,
-            );
+            final comfortableThreshold = hasBanner ? 700.0 : 645.0;
+            final naturalHeight = hasBanner ? 605.0 : 515.0;
+            const bottomSafetyGap = 32.0;
+            final ramp = ((viewportH - comfortableThreshold) / 70.0)
+                .clamp(0.0, 1.0);
+            final extraSpace =
+                (viewportH - naturalHeight - bottomSafetyGap).clamp(
+                  0.0,
+                  hasBanner ? 175.0 : 275.0,
+                ) *
+                ramp;
+            final tightness = ((comfortableThreshold - viewportH) / 70.0)
+                .clamp(0.0, 1.0);
+
             final topPadding =
-                AppSpacing.sm + (extraSpace * 0.12) - (tightness * 4.0);
+                AppSpacing.sm + (extraSpace * 0.10) - (tightness * 4.0);
             final headerGap =
                 AppSpacing.md +
-                (extraSpace * (hasBanner ? 0.05 : 0.12)) -
+                (extraSpace * (hasBanner ? 0.08 : 0.10)) -
                 (tightness * 8.0);
             final sectionGap =
                 AppSpacing.md +
                 (extraSpace * (hasBanner ? 0.10 : 0.14)) -
                 (tightness * 8.0);
             final heroPadding =
-                AppSpacing.md + (extraSpace * 0.07) - (tightness * 5.0);
+                AppSpacing.md + (extraSpace * 0.08) - (tightness * 5.0);
             final heroMetricGap =
                 AppSpacing.md + (extraSpace * 0.05) - (tightness * 5.0);
             final heroCtaGap =
-                AppSpacing.md + (extraSpace * 0.07) - (tightness * 6.0);
-            final heroRingSize = 106.0 - (tightness * 10.0);
+                AppSpacing.md + (extraSpace * 0.08) - (tightness * 6.0);
+            final heroRingSize =
+                (106.0 + (extraSpace * 0.04) - (tightness * 10.0)).clamp(
+                  96.0,
+                  116.0,
+                );
             final summaryCardMinHeight =
-                172.0 + (extraSpace * 0.28) - (tightness * 40.0);
-            final summaryCardPadding = AppSpacing.md - (tightness * 5.0);
+                172.0 + (extraSpace * 0.34) - (tightness * 40.0);
+            final summaryCardPadding =
+                AppSpacing.md + (extraSpace * 0.02) - (tightness * 5.0);
             final bottomPadding = AppSpacing.md - (tightness * 6.0);
 
             return _HomeAdaptiveScrollView(

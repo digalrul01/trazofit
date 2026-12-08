@@ -545,6 +545,7 @@ void main() {
 
       expect(nutritionRect.bottom, lessThan(navRect.top));
       expect(weightRect.bottom, lessThan(navRect.top));
+      expect(navRect.top - nutritionRect.bottom, lessThan(110));
 
       final scrollWidget = tester.widget<SingleChildScrollView>(
         find.byKey(const ValueKey('home_scroll_view')),
