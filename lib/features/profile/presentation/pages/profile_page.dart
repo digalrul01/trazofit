@@ -66,7 +66,11 @@ class ProfilePage extends ConsumerWidget {
           children: [
             Row(
               children: [
-                _ProfileAvatar(imagePathOrUrl: profile.photoUrl, size: 76),
+                _ProfileAvatar(
+                  imagePathOrUrl: profile.photoUrl,
+                  displayName: profile.displayName,
+                  size: 76,
+                ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
@@ -141,28 +145,32 @@ class ProfilePage extends ConsumerWidget {
               children: [
                 MetricCard(
                   title: context.tr.targetCalories,
-                  value: '${nutritionGoal.calories} kcal',
+                  value:
+                      '${formatGroupedInt(nutritionGoal.calories, isEnglish: context.tr.isEnglish)} kcal',
                   icon: Icons.local_fire_department_outlined,
                   showEditIcon: true,
                   onTap: () => showQuickNutritionGoalSheet(context, ref),
                 ),
                 MetricCard(
                   title: context.tr.targetProtein,
-                  value: '${nutritionGoal.proteinG} g',
+                  value:
+                      '${formatGroupedInt(nutritionGoal.proteinG, isEnglish: context.tr.isEnglish)} g',
                   icon: Icons.fitness_center_outlined,
                   showEditIcon: true,
                   onTap: () => showQuickNutritionGoalSheet(context, ref),
                 ),
                 MetricCard(
                   title: context.tr.targetCarbs,
-                  value: '${nutritionGoal.carbsG} g',
+                  value:
+                      '${formatGroupedInt(nutritionGoal.carbsG, isEnglish: context.tr.isEnglish)} g',
                   icon: Icons.grain_outlined,
                   showEditIcon: true,
                   onTap: () => showQuickNutritionGoalSheet(context, ref),
                 ),
                 MetricCard(
                   title: context.tr.targetFats,
-                  value: '${nutritionGoal.fatG} g',
+                  value:
+                      '${formatGroupedInt(nutritionGoal.fatG, isEnglish: context.tr.isEnglish)} g',
                   icon: Icons.opacity_outlined,
                   showEditIcon: true,
                   onTap: () => showQuickNutritionGoalSheet(context, ref),
@@ -546,7 +554,11 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             Center(
               child: Column(
                 children: [
-                  _ProfileAvatar(imagePathOrUrl: _photoPath, size: 96),
+                  _ProfileAvatar(
+                    imagePathOrUrl: _photoPath,
+                    displayName: profile?.displayName ?? '',
+                    size: 96,
+                  ),
                   const SizedBox(height: AppSpacing.md),
                   Wrap(
                     spacing: AppSpacing.sm,
@@ -869,48 +881,23 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
 }
 
 class _ProfileAvatar extends StatelessWidget {
-  const _ProfileAvatar({required this.imagePathOrUrl, required this.size});
+  const _ProfileAvatar({
+    required this.imagePathOrUrl,
+    required this.displayName,
+    required this.size,
+  });
 
   final String imagePathOrUrl;
+  final String displayName;
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    final image = imagePathOrUrl.trim();
-    final borderRadius = BorderRadius.circular(size / 2);
-
-    if (image.isEmpty) {
-      return PepeMark(size: size);
-    }
-
-    if (image.startsWith('http')) {
-      return ClipRRect(
-        borderRadius: borderRadius,
-        child: Image.network(
-          image,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => PepeMark(size: size),
-        ),
-      );
-    }
-
-    final file = File(image);
-    if (file.existsSync()) {
-      return ClipRRect(
-        borderRadius: borderRadius,
-        child: Image.file(
-          file,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => PepeMark(size: size),
-        ),
-      );
-    }
-
-    return PepeMark(size: size);
+    return ProfileAvatar(
+      imagePathOrUrl: imagePathOrUrl,
+      displayName: displayName,
+      size: size,
+    );
   }
 }
 
@@ -946,7 +933,7 @@ class _BackupSection extends ConsumerWidget {
                     decoration: AppDecorations.iconTile(context, radius: 10),
                     child: Icon(
                       Icons.download_rounded,
-                      color: AppDecorations.onLime(context),
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   title: Text(
@@ -969,7 +956,7 @@ class _BackupSection extends ConsumerWidget {
                     decoration: AppDecorations.iconTile(context, radius: 10),
                     child: Icon(
                       Icons.upload_rounded,
-                      color: AppDecorations.onLime(context),
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   title: Text(
@@ -998,7 +985,7 @@ class _BackupSection extends ConsumerWidget {
                     decoration: AppDecorations.iconTile(context, radius: 10),
                     child: Icon(
                       Icons.upload_file_rounded,
-                      color: AppDecorations.onLime(context),
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   title: Text(
@@ -1215,7 +1202,7 @@ class _SupportGuideSection extends StatelessWidget {
                       decoration: AppDecorations.iconTile(context, radius: 12),
                       child: Icon(
                         Icons.menu_book_rounded,
-                        color: AppDecorations.onLime(context),
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -1289,7 +1276,7 @@ class _AppearanceSection extends ConsumerWidget {
                         currentMode == ThemeMode.dark
                             ? Icons.dark_mode_rounded
                             : Icons.light_mode_rounded,
-                        color: AppDecorations.onLime(context),
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -1393,7 +1380,7 @@ class _LanguagePreferencesSection extends ConsumerWidget {
                       decoration: AppDecorations.iconTile(context, radius: 12),
                       child: Icon(
                         Icons.translate_rounded,
-                        color: AppDecorations.onLime(context),
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -1489,7 +1476,7 @@ class _UnitsPreferencesSection extends ConsumerWidget {
                       ),
                       child: Icon(
                         AppIcons.units,
-                        color: AppDecorations.onLime(context),
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -1564,7 +1551,7 @@ class _FoodQualitySection extends ConsumerWidget {
                       decoration: AppDecorations.iconTile(context, radius: 12),
                       child: Icon(
                         Icons.star_rate_rounded,
-                        color: AppDecorations.onLime(context),
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -2124,7 +2111,7 @@ void _showHowNutritionCalculatedSheet(
                       child: Icon(
                         Icons.calculate_outlined,
                         size: 18,
-                        color: AppDecorations.onLime(context),
+                        color: theme.colorScheme.onSurface,
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -2150,7 +2137,8 @@ void _showHowNutritionCalculatedSheet(
                     children: [
                       _CalculationInfoRow(
                         label: tr.bmrLabel,
-                        value: '${audit.bmr.round()} kcal',
+                        value:
+                            '${formatGroupedInt(audit.bmr.round(), isEnglish: tr.isEnglish)} kcal',
                       ),
                       const Divider(height: 16),
                       _CalculationInfoRow(
@@ -2161,7 +2149,8 @@ void _showHowNutritionCalculatedSheet(
                       const Divider(height: 16),
                       _CalculationInfoRow(
                         label: tr.tdeeLabel,
-                        value: '${audit.tdee.round()} kcal',
+                        value:
+                            '${formatGroupedInt(audit.tdee.round(), isEnglish: tr.isEnglish)} kcal',
                       ),
                       const Divider(height: 16),
                       _CalculationInfoRow(
@@ -2183,7 +2172,9 @@ void _showHowNutritionCalculatedSheet(
                     padding: const EdgeInsets.all(10),
                     decoration: AppDecorations.subtleBox(
                       context,
-                      color: AppColors.primary.withValues(alpha: 0.14),
+                      color: AppDecorations.accentInk(
+                        context,
+                      ).withValues(alpha: 0.14),
                       radius: 12,
                     ),
                     child: Text(

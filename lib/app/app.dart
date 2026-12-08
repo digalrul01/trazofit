@@ -65,7 +65,6 @@ class _TrazofitAppState extends ConsumerState<TrazofitApp> {
     }
     final location = _currentLocation(router);
     final blockedRoutes = {
-      AppRoutes.splash,
       AppRoutes.welcome,
       AppRoutes.auth,
       AppRoutes.hevyImport,
@@ -126,11 +125,11 @@ class _TrazofitAppState extends ConsumerState<TrazofitApp> {
       darkTheme: AppTheme.dark(),
       themeMode: themeMode,
       routerConfig: router,
+      builder: (context, child) => state.bootstrapped
+          ? child ?? const SizedBox.shrink()
+          : ColoredBox(color: Theme.of(context).scaffoldBackgroundColor),
       locale: Locale(language.code),
-      supportedLocales: const [
-        Locale('es'),
-        Locale('en'),
-      ],
+      supportedLocales: const [Locale('es'), Locale('en')],
       localizationsDelegates: const [
         AppTranslations.delegate,
         GlobalMaterialLocalizations.delegate,

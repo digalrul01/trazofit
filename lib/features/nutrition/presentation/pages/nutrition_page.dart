@@ -71,12 +71,32 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
     final difference = target.difference(today).inDays;
 
     final monthNamesEs = [
-      'ene', 'feb', 'mar', 'abr', 'may', 'jun',
-      'jul', 'ago', 'sep', 'oct', 'nov', 'dic'
+      'ene',
+      'feb',
+      'mar',
+      'abr',
+      'may',
+      'jun',
+      'jul',
+      'ago',
+      'sep',
+      'oct',
+      'nov',
+      'dic',
     ];
     final monthNamesEn = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     final monthNames = tr.isEnglish ? monthNamesEn : monthNamesEs;
     final dayMonth = '${date.day} ${monthNames[date.month - 1]}';
@@ -107,44 +127,15 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
       profile: state.profile,
       goal: goal,
     );
-    final showWeeklySuggestion = suggestion != null &&
+    final showWeeklySuggestion =
+        suggestion != null &&
         state.dismissedNutritionSuggestionKey != suggestion.latestWeekKey;
 
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(tr.nutritionTitle),
-        actions: [
-          IconButton(
-            tooltip: tr.weeklySummary,
-            icon: const Icon(Icons.bar_chart_rounded),
-            onPressed: () => context.push(AppRoutes.weeklyNutrition),
-          ),
-          IconButton(
-            tooltip: tr.myMeals,
-            icon: const Icon(Icons.bookmark_border_rounded),
-            onPressed: () => AddMealBottomSheet.show(
-              context,
-              mealType: MealType.lunch,
-              date: _selectedDate,
-              onAdded: () => setState(() {}),
-            ),
-          ),
-          IconButton(
-            tooltip: tr.searchFoods,
-            icon: const Icon(Icons.search),
-            onPressed: () => AddMealBottomSheet.show(
-              context,
-              mealType: MealType.lunch,
-              date: _selectedDate,
-              initialTab: 1,
-              onAdded: () => setState(() {}),
-            ),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: Text(tr.nutritionTitle)),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
@@ -283,13 +274,15 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
                           );
                         },
                   onSaveEntryAsTemplate: (entry) async {
-                    final saved =
-                        await controller.saveFoodLogAsCustomMeal(entry);
+                    final saved = await controller.saveFoodLogAsCustomMeal(
+                      entry,
+                    );
                     if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content:
-                            Text(context.tr.savedToMyMealsSnack(saved.name)),
+                        content: Text(
+                          context.tr.savedToMyMealsSnack(saved.name),
+                        ),
                         duration: const Duration(seconds: 2),
                       ),
                     );
@@ -444,6 +437,7 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
 
     final goalCal = (goal.calories > 0 ? goal.calories : 2000).toDouble();
     final calRatio = (totals.calories / goalCal).clamp(0.0, 1.0);
+    final calPercent = goalCal > 0 ? ((totals.calories / goalCal) * 100).round() : 0;
     final remainingCal = goalCal - totals.calories;
     final isOver = remainingCal < 0;
     final absDelta = remainingCal.abs().round();
@@ -455,20 +449,11 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
       goalCal.round(),
       isEnglish: tr.isEnglish,
     );
-    final formattedDelta = formatGroupedInt(
-      absDelta,
-      isEnglish: tr.isEnglish,
-    );
-    final calorieDeltaLabel = isOver
-        ? '$formattedDelta kcal ${tr.isEnglish ? 'over' : 'de más'}'
-        : '$formattedDelta kcal ${tr.isEnglish ? 'remaining' : 'restantes'}';
-
-    final badgeBg = isOver
-        ? AppColors.error.withValues(alpha: isDark ? 0.22 : 0.14)
-        : AppColors.primary;
-    final badgeFg = isOver
-        ? (isDark ? const Color(0xFFFDA4AF) : AppColors.ink)
-        : AppColors.ink;
+    final formattedDelta = formatGroupedInt(absDelta, isEnglish: tr.isEnglish);
+    final calorieDeltaLabel = isOver ? tr.kcalOver : tr.kcalLeft;
+    final ringColor = isOver
+        ? AppDecorations.destructiveInk(context)
+        : AppColors.dataLime;
 
     return Container(
       key: const ValueKey('nutrition_macro_card'),
@@ -477,60 +462,58 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. Calorías protagonistas arriba + badge de Restantes
+          // 1. Anillo protagonista de calorías + resumen consumidas/objetivo
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: AppDecorations.subtleBox(
-                  context,
-                  color: const Color(0xFFF97316).withValues(alpha: 0.18),
-                  radius: 10,
-                ),
-                alignment: Alignment.center,
-                child: const Icon(
-                  Icons.local_fire_department_rounded,
-                  color: Color(0xFFF97316),
-                  size: 18,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              SizedBox(
+                key: const ValueKey('nutrition_calorie_ring'),
+                width: 98,
+                height: 98,
+                child: Stack(
+                  alignment: Alignment.center,
                   children: [
-                    Text(
-                      tr.calories,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.onSurfaceVariant,
+                    SizedBox(
+                      width: 98,
+                      height: 98,
+                      child: CircularProgressIndicator(
+                        value: calRatio,
+                        strokeWidth: 8,
+                        strokeCap: StrokeCap.round,
+                        backgroundColor: trackBg,
+                        valueColor: AlwaysStoppedAnimation<Color>(ringColor),
                       ),
                     ),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: RichText(
-                        key: const ValueKey('nutrition_calories_total'),
-                        text: TextSpan(
+                    Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            TextSpan(
-                              text: formattedCalories,
+                            Text(
+                              formattedDelta,
+                              key: const ValueKey('nutrition_calorie_delta'),
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                                fontFeatures: const [FontFeature.tabularFigures()],
-                                color: theme.colorScheme.onSurface,
+                                fontWeight: FontWeight.w900,
+                                height: 1.05,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                                color: isOver
+                                    ? AppDecorations.destructiveInk(context)
+                                    : theme.colorScheme.onSurface,
                               ),
                             ),
-                            TextSpan(
-                              text: ' / $formattedGoal kcal',
+                            const SizedBox(height: 2),
+                            Text(
+                              calorieDeltaLabel,
+                              maxLines: 1,
+                              softWrap: false,
                               style: GoogleFonts.plusJakartaSans(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                fontFeatures: const [FontFeature.tabularFigures()],
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
@@ -541,109 +524,186 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: onEditGoals,
-                  borderRadius: BorderRadius.circular(10),
-                  child: Tooltip(
-                    message: tr.editNutritionGoalsTooltip,
-                    child: Container(
-                      width: 30,
-                      height: 30,
-                      decoration: AppDecorations.subtleBox(
-                        context,
-                        radius: 10,
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: AppDecorations.subtleBox(
+                            context,
+                            radius: 8,
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(
+                            Icons.local_fire_department_rounded,
+                            color: AppDecorations.accentInk(context),
+                            size: 16,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            tr.calories,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                        ),
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: onEditGoals,
+                            borderRadius: BorderRadius.circular(10),
+                            child: Tooltip(
+                              message: tr.editNutritionGoalsTooltip,
+                              child: Container(
+                                width: 30,
+                                height: 30,
+                                decoration: AppDecorations.subtleBox(
+                                  context,
+                                  radius: 10,
+                                ),
+                                alignment: Alignment.center,
+                                child: Icon(
+                                  Icons.edit_outlined,
+                                  size: 15,
+                                  color: theme.colorScheme.onSurface,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: RichText(
+                        key: const ValueKey('nutrition_calories_total'),
+                        text: TextSpan(
+                          children: [
+                            TextSpan(
+                              text: formattedCalories,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w800,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                                color: theme.colorScheme.onSurface,
+                              ),
+                            ),
+                            TextSpan(
+                              text: ' / $formattedGoal kcal',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      alignment: Alignment.center,
-                      child: Icon(
-                        Icons.edit_outlined,
-                        size: 15,
-                        color: theme.colorScheme.onSurface,
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isOver
+                            ? AppDecorations.destructiveInk(
+                                context,
+                              ).withValues(alpha: isDark ? 0.18 : 0.10)
+                            : AppColors.dataLime.withValues(
+                                alpha: isDark ? 0.16 : 0.22,
+                              ),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: isOver
+                              ? AppDecorations.destructiveInk(
+                                  context,
+                                ).withValues(alpha: 0.45)
+                              : AppColors.dataLime.withValues(
+                                  alpha: isDark ? 0.45 : 0.65,
+                                ),
+                          width: 0.8,
+                        ),
+                      ),
+                      child: Text(
+                        '${formatGroupedInt(calPercent, isEnglish: tr.isEnglish)}%',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: isOver
+                              ? AppDecorations.destructiveInk(context)
+                              : theme.colorScheme.onSurface,
+                        ),
                       ),
                     ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: badgeBg,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: AppDecorations.tokens(context).border,
-                      width: 1,
-                    ),
-                  ),
-                  child: Text(
-                    calorieDeltaLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      color: badgeFg,
-                    ),
-                  ),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Container(
-            height: 8,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: trackBg,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(
-                color: AppDecorations.tokens(context).border,
-                width: 1,
-              ),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: FractionallySizedBox(
-                alignment: Alignment.centerLeft,
-                widthFactor: calRatio,
-                child: Container(
-                  color: isOver ? AppColors.error : const Color(0xFFF97316),
-                ),
-              ),
-            ),
-          ),
+          const SizedBox(height: 14),
+          Divider(color: AppDecorations.tokens(context).border, height: 1),
           const SizedBox(height: 14),
 
-          // 2. Macronutrients use labeled progress bars so 0 g is explicit.
-          _MacroProgressRow(
-            key: const ValueKey('macro_progress_protein'),
-            label: tr.protein,
-            value: totals.proteinG,
-            target: goal.proteinG,
-            color: AppColors.protein,
-            isEnglish: tr.isEnglish,
-          ),
-          const SizedBox(height: 12),
-          _MacroProgressRow(
-            key: const ValueKey('macro_progress_carbs'),
-            label: tr.carbs,
-            value: totals.carbsG,
-            target: goal.carbsG,
-            color: AppColors.carbs,
-            isEnglish: tr.isEnglish,
-          ),
-          const SizedBox(height: 12),
-          _MacroProgressRow(
-            key: const ValueKey('macro_progress_fat'),
-            label: tr.fat,
-            value: totals.fatG,
-            target: goal.fatG,
-            color: AppColors.fat,
-            isEnglish: tr.isEnglish,
+          // 2. Macronutrientes en anillos circulares compactos y sobrios
+          Row(
+            children: [
+              Expanded(
+                child: _MacroRingTile(
+                  key: const ValueKey('macro_progress_protein'),
+                  label: tr.protein,
+                  value: totals.proteinG,
+                  target: goal.proteinG,
+                  color: AppDecorations.tokens(context).protein,
+                  trackColor: trackBg,
+                  isEnglish: tr.isEnglish,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _MacroRingTile(
+                  key: const ValueKey('macro_progress_carbs'),
+                  label: tr.carbs,
+                  value: totals.carbsG,
+                  target: goal.carbsG,
+                  color: AppDecorations.tokens(context).carbs,
+                  trackColor: trackBg,
+                  isEnglish: tr.isEnglish,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _MacroRingTile(
+                  key: const ValueKey('macro_progress_fat'),
+                  label: tr.fat,
+                  value: totals.fatG,
+                  target: goal.fatG,
+                  color: AppDecorations.tokens(context).fat,
+                  trackColor: trackBg,
+                  isEnglish: tr.isEnglish,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -651,13 +711,14 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
   }
 }
 
-class _MacroProgressRow extends StatelessWidget {
-  const _MacroProgressRow({
+class _MacroRingTile extends StatelessWidget {
+  const _MacroRingTile({
     super.key,
     required this.label,
     required this.value,
     required this.target,
     required this.color,
+    required this.trackColor,
     required this.isEnglish,
   });
 
@@ -665,6 +726,7 @@ class _MacroProgressRow extends StatelessWidget {
   final double value;
   final int target;
   final Color color;
+  final Color trackColor;
   final bool isEnglish;
 
   @override
@@ -673,80 +735,114 @@ class _MacroProgressRow extends StatelessWidget {
     final remaining = (target - value).clamp(0.0, target.toDouble());
     final progress = target > 0 ? (value / target).clamp(0.0, 1.0) : 0.0;
     final currentText = formatCompactLocaleNumber(value, isEnglish: isEnglish);
-    final remainingText =
-        formatCompactLocaleNumber(remaining, isEnglish: isEnglish);
+    final remainingText = formatCompactLocaleNumber(
+      remaining,
+      isEnglish: isEnglish,
+    );
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                label,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            Text(
-              '$currentText g',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ],
-        ),
-        Padding(
-          padding: const EdgeInsets.only(left: 16, top: 2),
-          child: Row(
+        SizedBox(
+          width: 60,
+          height: 60,
+          child: Stack(
+            alignment: Alignment.center,
             children: [
-              Expanded(
-                child: Text(
-                  '${isEnglish ? 'Goal' : 'Objetivo'}: $target g',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+              SizedBox(
+                width: 60,
+                height: 60,
+                child: CircularProgressIndicator(
+                  value: progress,
+                  strokeWidth: 5.5,
+                  strokeCap: StrokeCap.round,
+                  backgroundColor: trackColor,
+                  valueColor: AlwaysStoppedAnimation<Color>(color),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(9),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '$currentText g',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
               ),
-              if (value < target)
-                Text(
-                  '$remainingText g ${isEnglish ? 'left' : 'restantes'}',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                )
-              else if (value > target)
-                Text(
-                  '+${formatCompactLocaleNumber(value - target, isEnglish: isEnglish)} g',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
             ],
           ),
         ),
-        const SizedBox(height: 5),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          child: LinearProgressIndicator(
-            minHeight: 6,
-            value: progress,
-            backgroundColor: AppDecorations.progressTrack(context),
-            color: color,
+        const SizedBox(height: 6),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+            ],
           ),
         ),
+        const SizedBox(height: 1),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            '/ $target g',
+            maxLines: 1,
+            softWrap: false,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+        if (value < target)
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '$remainingText g ${isEnglish ? 'left' : 'restantes'}',
+              maxLines: 1,
+              softWrap: false,
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontSize: 10,
+                color: theme.colorScheme.onSurfaceVariant,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          )
+        else if (value > target)
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '+${formatCompactLocaleNumber(value - target, isEnglish: isEnglish)} g',
+              maxLines: 1,
+              softWrap: false,
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontSize: 10,
+                color: color,
+                fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -782,7 +878,11 @@ class _WaterIntakeCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.water_drop_rounded, color: AppColors.water, size: 20),
+              const Icon(
+                Icons.water_drop_rounded,
+                color: AppColors.water,
+                size: 20,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -865,9 +965,9 @@ class _WaterQuickAddButton extends StatelessWidget {
       label: Text(
         label,
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+          fontWeight: FontWeight.w800,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
       ),
       backgroundColor: AppDecorations.tokens(context).surface,
       side: BorderSide(color: AppDecorations.tokens(context).border),
@@ -888,78 +988,71 @@ class _QuickActionsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: Row(
-        children: [
-          _ActionPill(
-            key: const ValueKey('nutrition_action_weekly'),
-            icon: Icons.bar_chart_rounded,
-            label: context.tr.weeklySummary,
-            onTap: () => context.push(AppRoutes.weeklyNutrition),
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        _ActionPill(
+          key: const ValueKey('nutrition_action_weekly'),
+          icon: Icons.bar_chart_rounded,
+          label: context.tr.weeklySummary,
+          onTap: () => context.push(AppRoutes.weeklyNutrition),
+        ),
+        _ActionPill(
+          key: const ValueKey('nutrition_action_scan'),
+          icon: Icons.qr_code_scanner,
+          label: context.tr.quickScan,
+          onTap: () => AddMealBottomSheet.show(
+            context,
+            mealType: MealType.lunch,
+            date: date,
+            initialTab: 1,
+            onAdded: onRefresh,
           ),
-          const SizedBox(width: 8),
-          _ActionPill(
-            key: const ValueKey('nutrition_action_scan'),
-            icon: Icons.qr_code_scanner,
-            label: context.tr.quickScan,
-            onTap: () => AddMealBottomSheet.show(
-              context,
-              mealType: MealType.lunch,
-              date: date,
-              initialTab: 1,
-              onAdded: onRefresh,
-            ),
+        ),
+        _ActionPill(
+          key: const ValueKey('nutrition_action_rate'),
+          icon: Icons.star_rate_rounded,
+          label: context.tr.rate,
+          onTap: () => context.push(AppRoutes.foodScanner, extra: true),
+        ),
+        _ActionPill(
+          key: const ValueKey('nutrition_action_search'),
+          icon: Icons.search,
+          label: context.tr.quickSearch,
+          onTap: () => AddMealBottomSheet.show(
+            context,
+            mealType: MealType.lunch,
+            date: date,
+            initialTab: 1,
+            onAdded: onRefresh,
           ),
-          const SizedBox(width: 8),
-          _ActionPill(
-            key: const ValueKey('nutrition_action_rate'),
-            icon: Icons.star_rate_rounded,
-            label: context.tr.rate,
-            onTap: () => context.push(AppRoutes.foodScanner, extra: true),
+        ),
+        _ActionPill(
+          key: const ValueKey('nutrition_action_quick_log'),
+          icon: Icons.flash_on_rounded,
+          label: context.tr.isEnglish ? 'Quick log' : 'Registro rápido',
+          onTap: () => AddMealBottomSheet.show(
+            context,
+            mealType: MealType.lunch,
+            date: date,
+            initialTab: 2,
+            onAdded: onRefresh,
           ),
-          const SizedBox(width: 8),
-          _ActionPill(
-            key: const ValueKey('nutrition_action_search'),
-            icon: Icons.search,
-            label: context.tr.quickSearch,
-            onTap: () => AddMealBottomSheet.show(
-              context,
-              mealType: MealType.lunch,
-              date: date,
-              initialTab: 1,
-              onAdded: onRefresh,
-            ),
+        ),
+        _ActionPill(
+          key: const ValueKey('nutrition_action_my_meals'),
+          icon: Icons.bookmark_border_rounded,
+          label: context.tr.myMeals,
+          onTap: () => AddMealBottomSheet.show(
+            context,
+            mealType: MealType.lunch,
+            date: date,
+            initialTab: 0,
+            onAdded: onRefresh,
           ),
-          const SizedBox(width: 8),
-          _ActionPill(
-            key: const ValueKey('nutrition_action_quick_log'),
-            icon: Icons.flash_on_rounded,
-            label: context.tr.isEnglish ? 'Quick log' : 'Registro rápido',
-            onTap: () => AddMealBottomSheet.show(
-              context,
-              mealType: MealType.lunch,
-              date: date,
-              initialTab: 2,
-              onAdded: onRefresh,
-            ),
-          ),
-          const SizedBox(width: 8),
-          _ActionPill(
-            key: const ValueKey('nutrition_action_my_meals'),
-            icon: Icons.bookmark_border_rounded,
-            label: context.tr.myMeals,
-            onTap: () => AddMealBottomSheet.show(
-              context,
-              mealType: MealType.lunch,
-              date: date,
-              initialTab: 0,
-              onAdded: onRefresh,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -986,10 +1079,12 @@ class _ActionPill extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: AppDecorations.subtleBox(
             context,
-            color: isDark ? AppColors.darkSurfaceElevated : AppColors.lightSurface,
+            color: isDark
+                ? AppColors.darkSurfaceElevated
+                : AppColors.lightSurface,
             radius: 14,
           ),
           child: Row(
@@ -999,7 +1094,10 @@ class _ActionPill extends StatelessWidget {
               const SizedBox(width: 6),
               Text(
                 label,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ],
           ),
@@ -1038,8 +1136,10 @@ class _MealDayBlock extends StatefulWidget {
 class _MealDayBlockState extends State<_MealDayBlock> {
   bool _isExpanded = false;
 
-  double get _totalCalories => widget.entries.fold(0, (sum, e) => sum + e.calories);
-  double get _totalProtein => widget.entries.fold(0, (sum, e) => sum + e.proteinG);
+  double get _totalCalories =>
+      widget.entries.fold(0, (sum, e) => sum + e.calories);
+  double get _totalProtein =>
+      widget.entries.fold(0, (sum, e) => sum + e.proteinG);
   double get _totalCarbs => widget.entries.fold(0, (sum, e) => sum + e.carbsG);
   double get _totalFat => widget.entries.fold(0, (sum, e) => sum + e.fatG);
 
@@ -1053,23 +1153,26 @@ class _MealDayBlockState extends State<_MealDayBlock> {
 
   /// Emoji realista de comida según la categoría
   String get _mealEmoji => switch (widget.mealType) {
-        MealType.breakfast => '🥣',
-        MealType.lunch => '🍝',
-        MealType.snacks => '🍎',
-        MealType.dinner => '🥗',
-        MealType.extra => '🥜',
-      };
+    MealType.breakfast => '🥣',
+    MealType.lunch => '🍝',
+    MealType.snacks => '🍎',
+    MealType.dinner => '🥗',
+    MealType.extra => '🥜',
+  };
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final avatarBg = isDark ? AppColors.darkSurfaceElevated : AppColors.lightProgressTrack;
+    final avatarBg = isDark
+        ? AppColors.darkSurfaceElevated
+        : AppColors.lightProgressTrack;
     final neutralRing = AppDecorations.progressTrack(context);
 
     final target = _estimatedMealTarget;
-    final progress =
-        target > 0 ? (_totalCalories / target).clamp(0.0, 1.0) : 0.0;
+    final progress = target > 0
+        ? (_totalCalories / target).clamp(0.0, 1.0)
+        : 0.0;
 
     return Container(
       decoration: AppDecorations.primaryCard(context),
@@ -1157,7 +1260,9 @@ class _MealDayBlockState extends State<_MealDayBlock> {
                         if (widget.entries.isNotEmpty) ...[
                           const SizedBox(height: 2),
                           Text(
-                            widget.entries.map((e) => e.product.name).join(', '),
+                            widget.entries
+                                .map((e) => e.product.name)
+                                .join(', '),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.plusJakartaSans(
@@ -1178,10 +1283,10 @@ class _MealDayBlockState extends State<_MealDayBlock> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Material(
-                        color: AppColors.primary,
+                        color: theme.colorScheme.primary,
                         shape: CircleBorder(
                           side: BorderSide(
-                            color: AppDecorations.tokens(context).border,
+                            color: theme.colorScheme.primary,
                             width: 1,
                           ),
                         ),
@@ -1191,12 +1296,12 @@ class _MealDayBlockState extends State<_MealDayBlock> {
                             HapticFeedback.selectionClick();
                             widget.onAddTap();
                           },
-                          child: const Padding(
-                            padding: EdgeInsets.all(7.0),
+                          child: Padding(
+                            padding: const EdgeInsets.all(7.0),
                             child: Icon(
                               Icons.add,
                               size: 20,
-                              color: AppColors.ink,
+                              color: theme.colorScheme.onPrimary,
                             ),
                           ),
                         ),
@@ -1508,5 +1613,3 @@ class _WeeklyProgressAdjustmentCard extends StatelessWidget {
     );
   }
 }
-
-

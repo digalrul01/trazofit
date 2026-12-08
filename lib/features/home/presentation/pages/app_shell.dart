@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,15 +7,12 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/models/app_models.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../controllers/app_controller.dart';
 
 class AppShell extends ConsumerStatefulWidget {
-  const AppShell({
-    super.key,
-    required this.currentIndex,
-    required this.child,
-  });
+  const AppShell({super.key, required this.currentIndex, required this.child});
 
   final int currentIndex;
   final Widget child;
@@ -53,9 +52,22 @@ class _AppShellState extends ConsumerState<AppShell>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AppState>(trazofitControllerProvider, (_, next) {
+      unawaited(
+        ref.read(restTimerProvider.notifier).syncActiveWorkoutNotification(),
+      );
+    });
     final currentIndex = widget.currentIndex;
     final child = widget.child;
     final activeSession = ref.watch(trazofitControllerProvider).activeSession;
+    final rest = ref.watch(restTimerProvider);
+    final isActiveWorkoutRoute =
+        GoRouterState.of(context).matchedLocation == AppRoutes.activeWorkout;
+    if (activeSession != null) {
+      unawaited(
+        ref.read(restTimerProvider.notifier).syncActiveWorkoutNotification(),
+      );
+    }
     final tr = ref.watch(appTranslationsProvider);
     final tokens = AppDecorations.tokens(context);
 
@@ -95,11 +107,10 @@ class _AppShellState extends ConsumerState<AppShell>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (activeSession != null)
+            if (activeSession != null && !isActiveWorkoutRoute)
               _ActiveWorkoutMiniBar(
-                routineName: activeSession.routineName,
-                progress: activeSession.effectiveProgress,
-                elapsedLabel: formatDuration(activeSession.elapsed),
+                session: activeSession,
+                rest: rest,
                 onTap: () => context.push(AppRoutes.activeWorkout),
               ),
             Padding(
@@ -170,7 +181,8 @@ class _AppShellState extends ConsumerState<AppShell>
                                     isSelected ? item.selectedIcon : item.icon,
                                     color: isSelected
                                         ? tokens.floatingBarSelectedForeground
-                                        : tokens.floatingBarUnselectedForeground,
+                                        : tokens
+                                              .floatingBarUnselectedForeground,
                                     size: 21,
                                   ),
                                   const SizedBox(height: 2),
@@ -189,9 +201,9 @@ class _AppShellState extends ConsumerState<AppShell>
                                             : FontWeight.w600,
                                         color: isSelected
                                             ? tokens
-                                                .floatingBarSelectedForeground
+                                                  .floatingBarSelectedForeground
                                             : tokens
-                                                .floatingBarUnselectedForeground,
+                                                  .floatingBarUnselectedForeground,
                                       ),
                                     ),
                                   ),
@@ -225,22 +237,50 @@ class _NavItem {
   final String label;
 }
 
-class _ActiveWorkoutMiniBar extends StatelessWidget {
+class _ActiveWorkoutMiniBar extends ConsumerStatefulWidget {
   const _ActiveWorkoutMiniBar({
-    required this.routineName,
-    required this.progress,
-    required this.elapsedLabel,
+    required this.session,
+    required this.rest,
     required this.onTap,
   });
 
-  final String routineName;
-  final double progress;
-  final String elapsedLabel;
+  final WorkoutSession session;
+  final RestTimerState rest;
   final VoidCallback onTap;
+
+  @override
+  ConsumerState<_ActiveWorkoutMiniBar> createState() =>
+      _ActiveWorkoutMiniBarState();
+}
+
+class _ActiveWorkoutMiniBarState extends ConsumerState<_ActiveWorkoutMiniBar> {
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final tokens = AppDecorations.tokens(context);
+    final tr = context.tr;
+    final session = widget.session;
+    final rest = widget.rest;
+    final nextSet = _nextPendingWorkoutSet(session);
+    final exerciseName = nextSet?.exerciseName ?? session.routineName;
+    final status = rest.active
+        ? '${tr.restTime} ${rest.label}'
+        : formatDuration(session.elapsed);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
@@ -254,44 +294,42 @@ class _ActiveWorkoutMiniBar extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.card),
           side: BorderSide(color: tokens.border, width: 1),
         ),
-        borderRadius: BorderRadius.circular(AppRadius.card),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.card),
-          onTap: onTap,
+          onTap: widget.onTap,
           child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
             child: Row(
               children: [
-                const PepeMark(size: 44),
-                const SizedBox(width: AppSpacing.md),
+                Icon(
+                  Icons.fitness_center_rounded,
+                  size: 28,
+                  color: tokens.textSecondary,
+                ),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        routineName,
+                        status,
+                        key: const ValueKey('active_workout_mini_status'),
                         style: TextStyle(
                           color: tokens.textPrimary,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                      const SizedBox(height: 4),
                       Text(
-                        '$elapsedLabel · ${(progress * 100).round()}% completado',
+                        exerciseName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: tokens.textSecondary,
                           fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                        child: LinearProgressIndicator(
-                          minHeight: 6,
-                          value: progress,
-                          backgroundColor: AppDecorations.progressTrack(context),
-                          color: AppDecorations.accentGreenInk(context),
                         ),
                       ),
                     ],
@@ -306,4 +344,16 @@ class _ActiveWorkoutMiniBar extends StatelessWidget {
       ),
     );
   }
+}
+
+WorkoutSetEntry? _nextPendingWorkoutSet(WorkoutSession session) {
+  final lastCompletedIndex = session.sets.lastIndexWhere(
+    (set) => set.completed,
+  );
+  final pendingAfterLastCompleted = session.sets
+      .skip(lastCompletedIndex + 1)
+      .where((set) => !set.completed)
+      .firstOrNull;
+  return pendingAfterLastCompleted ??
+      session.sets.where((set) => !set.completed).firstOrNull;
 }

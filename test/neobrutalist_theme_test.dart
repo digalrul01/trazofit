@@ -62,18 +62,19 @@ void main() {
   });
 
   testWidgets(
-    'AppTheme.light applies Step 1 tokens (#FFFFFF, #F5F6F8, #E8EAEE, #0E0F12, #B4F000, #3F7D00) and pill geometry',
+    'AppTheme.light applies monochrome palette tokens and pill geometry',
     (tester) async {
       expect(AppColors.lightBackground, equals(const Color(0xFFFFFFFF)));
-      expect(AppColors.lightSurface, equals(const Color(0xFFF5F6F8)));
-      expect(AppColors.lightBorder, equals(const Color(0xFFE8EAEE)));
-      expect(AppColors.ink, equals(const Color(0xFF0E0F12)));
-      expect(AppColors.lightTextSecondary, equals(const Color(0xFF6B7280)));
-      expect(AppColors.primary, equals(const Color(0xFFB4F000)));
-      expect(AppColors.primaryDark, equals(const Color(0xFF3F7D00)));
-      expect(AppColors.protein, equals(const Color(0xFFFF6B6B)));
-      expect(AppColors.carbs, equals(const Color(0xFFFFB020)));
-      expect(AppColors.fat, equals(const Color(0xFF4C8DFF)));
+      expect(AppColors.lightSurface, equals(const Color(0xFFF5F5F4)));
+      expect(AppColors.lightBorder, equals(const Color(0xFFE7E5E4)));
+      expect(AppColors.ink, equals(const Color(0xFF0A0A0A)));
+      expect(AppColors.lightTextSecondary, equals(const Color(0xFF57534E)));
+      expect(AppColors.primary, equals(const Color(0xFF0A0A0A)));
+      expect(AppColors.primaryDark, equals(const Color(0xFF0A0A0A)));
+      expect(AppColors.dataLime, equals(const Color(0xFFB4F000)));
+      expect(AppColors.protein, equals(const Color(0xFF0A0A0A)));
+      expect(AppColors.carbs, equals(const Color(0xFF57534E)));
+      expect(AppColors.fat, equals(const Color(0xFFA8A29E)));
 
       late ThemeData capturedTheme;
       late AppThemeTokens tokens;
@@ -98,32 +99,47 @@ void main() {
         capturedTheme.scaffoldBackgroundColor,
         equals(const Color(0xFFFFFFFF)),
       );
-      expect(capturedTheme.cardColor, equals(const Color(0xFFF5F6F8)));
+      expect(capturedTheme.cardColor, equals(const Color(0xFFF5F5F4)));
       expect(
         capturedTheme.colorScheme.primary,
-        equals(const Color(0xFFB4F000)),
+        equals(const Color(0xFF0A0A0A)),
       );
       expect(
         capturedTheme.colorScheme.onPrimary,
-        equals(const Color(0xFF0E0F12)),
+        equals(const Color(0xFFFFFFFF)),
       );
       expect(
         capturedTheme.colorScheme.onSurface,
-        equals(const Color(0xFF0E0F12)),
+        equals(const Color(0xFF0A0A0A)),
       );
       expect(
         capturedTheme.colorScheme.onSurfaceVariant,
-        equals(const Color(0xFF6B7280)),
+        equals(const Color(0xFF57534E)),
       );
-      expect(tokens.limeTextAccent, equals(const Color(0xFF3F7D00)));
-      expect(tokens.protein, equals(const Color(0xFFFF6B6B)));
-      expect(tokens.carbs, equals(const Color(0xFFFFB020)));
-      expect(tokens.fat, equals(const Color(0xFF4C8DFF)));
+      expect(tokens.limeTextAccent, equals(const Color(0xFF0A0A0A)));
+      expect(tokens.onLime, equals(const Color(0xFFFFFFFF)));
+      expect(tokens.protein, equals(const Color(0xFF0A0A0A)));
+      expect(tokens.carbs, equals(const Color(0xFF57534E)));
+      expect(tokens.fat, equals(const Color(0xFFA8A29E)));
+      final filledStyle = capturedTheme.filledButtonTheme.style!;
+      expect(
+        filledStyle.backgroundColor?.resolve({}),
+        equals(AppColors.primary),
+      );
+      expect(
+        filledStyle.foregroundColor?.resolve({}),
+        equals(AppColors.onPrimary),
+      );
+      expect(
+        capturedTheme.switchTheme.trackColor?.resolve({WidgetState.selected}),
+        equals(AppColors.primary),
+      );
+      expect(tokens.floatingBarSelectedBackground, equals(AppColors.primary));
 
       // Clean 1px hairline border, 20px radius, zero heavy offset shadow.
       expect(
         (cardDecoration.border as Border?)?.top.color,
-        equals(const Color(0xFFE8EAEE)),
+        equals(const Color(0xFFE7E5E4)),
       );
       expect((cardDecoration.border as Border?)?.top.width, equals(1.0));
       expect(cardDecoration.borderRadius, equals(BorderRadius.circular(20)));
@@ -163,67 +179,84 @@ void main() {
     },
   );
 
-  testWidgets(
-    'AppTheme.dark provides accessible coherent dark tokens (#0E0F12, #17191E, #2B2F38, #B4F000)',
-    (tester) async {
-      expect(AppColors.darkBackground, equals(const Color(0xFF0E0F12)));
-      expect(AppColors.darkSurface, equals(const Color(0xFF17191E)));
-      expect(AppColors.darkBorder, equals(const Color(0xFF2B2F38)));
-      expect(AppColors.darkTextPrimary, equals(const Color(0xFFF9FAFB)));
-      expect(AppColors.darkTextSecondary, equals(const Color(0xFF9CA3AF)));
+  testWidgets('AppTheme.dark provides accessible monochrome tokens', (
+    tester,
+  ) async {
+    expect(AppColors.darkBackground, equals(const Color(0xFF0A0A0A)));
+    expect(AppColors.darkSurface, equals(const Color(0xFF171717)));
+    expect(AppColors.darkBorder, equals(const Color(0xFF262626)));
+    expect(AppColors.darkTextPrimary, equals(const Color(0xFFFAFAFA)));
+    expect(AppColors.darkTextSecondary, equals(const Color(0xFFA8A29E)));
 
-      late ThemeData capturedTheme;
-      late AppThemeTokens tokens;
-      late BoxDecoration cardDecoration;
-      late BoxDecoration buttonWrapper;
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
-          themeMode: ThemeMode.dark,
-          home: Builder(
-            builder: (context) {
-              capturedTheme = Theme.of(context);
-              tokens = AppDecorations.tokens(context);
-              cardDecoration = AppDecorations.primaryCard(context);
-              buttonWrapper = AppDecorations.primaryButtonShadow(context);
-              return const SizedBox.shrink();
-            },
-          ),
+    late ThemeData capturedTheme;
+    late AppThemeTokens tokens;
+    late BoxDecoration cardDecoration;
+    late BoxDecoration buttonWrapper;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        themeMode: ThemeMode.dark,
+        home: Builder(
+          builder: (context) {
+            capturedTheme = Theme.of(context);
+            tokens = AppDecorations.tokens(context);
+            cardDecoration = AppDecorations.primaryCard(context);
+            buttonWrapper = AppDecorations.primaryButtonShadow(context);
+            return const SizedBox.shrink();
+          },
         ),
-      );
-      expect(capturedTheme.brightness, equals(Brightness.dark));
-      expect(
-        capturedTheme.scaffoldBackgroundColor,
-        equals(const Color(0xFF0E0F12)),
-      );
-      expect(capturedTheme.cardColor, equals(const Color(0xFF17191E)));
-      expect(
-        capturedTheme.colorScheme.primary,
-        equals(const Color(0xFFB4F000)),
-      );
-      expect(
-        capturedTheme.colorScheme.onPrimary,
-        equals(const Color(0xFF0E0F12)),
-      );
-      expect(
-        capturedTheme.colorScheme.onSurface,
-        equals(const Color(0xFFF9FAFB)),
-      );
-      expect(
-        capturedTheme.colorScheme.onSurfaceVariant,
-        equals(const Color(0xFF9CA3AF)),
-      );
-      expect(tokens.limeTextAccent, equals(const Color(0xFFB4F000)));
-      expect(
-        (cardDecoration.border as Border?)?.top.color,
-        equals(const Color(0xFF2B2F38)),
-      );
-      expect((cardDecoration.border as Border?)?.top.width, equals(1.0));
-      expect(cardDecoration.boxShadow ?? const [], isEmpty);
-      expect(buttonWrapper.boxShadow ?? const [], isEmpty);
-    },
-  );
+      ),
+    );
+    expect(capturedTheme.brightness, equals(Brightness.dark));
+    expect(
+      capturedTheme.scaffoldBackgroundColor,
+      equals(const Color(0xFF0A0A0A)),
+    );
+    expect(capturedTheme.cardColor, equals(const Color(0xFF171717)));
+    expect(capturedTheme.colorScheme.primary, equals(const Color(0xFFFAFAFA)));
+    expect(
+      capturedTheme.colorScheme.onPrimary,
+      equals(const Color(0xFF0A0A0A)),
+    );
+    expect(
+      capturedTheme.colorScheme.onSurface,
+      equals(const Color(0xFFFAFAFA)),
+    );
+    expect(
+      capturedTheme.colorScheme.onSurfaceVariant,
+      equals(const Color(0xFFA8A29E)),
+    );
+    expect(tokens.limeTextAccent, equals(const Color(0xFFFAFAFA)));
+    expect(tokens.onLime, equals(const Color(0xFF0A0A0A)));
+    expect(tokens.protein, equals(AppColors.darkTextPrimary));
+    expect(tokens.carbs, equals(AppColors.darkMacroSecondary));
+    expect(tokens.fat, equals(AppColors.darkTextSecondary));
+    final filledStyle = capturedTheme.filledButtonTheme.style!;
+    expect(
+      filledStyle.backgroundColor?.resolve({}),
+      equals(AppColors.darkTextPrimary),
+    );
+    expect(
+      filledStyle.foregroundColor?.resolve({}),
+      equals(AppColors.darkBackground),
+    );
+    expect(
+      capturedTheme.switchTheme.trackColor?.resolve({WidgetState.selected}),
+      equals(AppColors.darkTextPrimary),
+    );
+    expect(
+      tokens.floatingBarSelectedBackground,
+      equals(AppColors.darkTextPrimary),
+    );
+    expect(
+      (cardDecoration.border as Border?)?.top.color,
+      equals(const Color(0xFF262626)),
+    );
+    expect((cardDecoration.border as Border?)?.top.width, equals(1.0));
+    expect(cardDecoration.boxShadow ?? const [], isEmpty);
+    expect(buttonWrapper.boxShadow ?? const [], isEmpty);
+  });
 
   testWidgets(
     'AppShell renders floating pill nav bar with 5 tabs (including Perfil) cleanly on narrow viewport and dark mode',
@@ -233,14 +266,27 @@ void main() {
       addTearDown(() => tester.view.resetPhysicalSize());
 
       for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+        final router = GoRouter(
+          initialLocation: AppRoutes.home,
+          routes: [
+            GoRoute(
+              path: AppRoutes.home,
+              builder: (_, _) => const AppShell(
+                currentIndex: 0,
+                child: HomePage(),
+              ),
+            ),
+          ],
+        );
         await tester.pumpWidget(
           ProviderScope(
+            key: ValueKey('shell_${mode.name}'),
             overrides: [
               trazofitControllerProvider.overrideWith(
                 (ref) => FakeThemeTestController(AppState.seeded()),
               ),
             ],
-            child: MaterialApp(
+            child: MaterialApp.router(
               theme: AppTheme.light(),
               darkTheme: AppTheme.dark(),
               themeMode: mode,
@@ -252,7 +298,7 @@ void main() {
                 GlobalCupertinoLocalizations.delegate,
               ],
               supportedLocales: const [Locale('es'), Locale('en')],
-              home: const AppShell(currentIndex: 0, child: HomePage()),
+              routerConfig: router,
             ),
           ),
         );
@@ -429,6 +475,164 @@ void main() {
       await tester.pumpAndSettle();
       expect(controller.state.weightUnit, equals(WeightUnit.kg));
       expect(find.text('Peso (kg)'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'HomePage inside AppShell does not collide with floating pill nav bar on standard phone viewport',
+    (tester) async {
+      tester.view.physicalSize = const Size(824, 1830);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final controller = TrazofitController(
+        repository: _InMemoryRepo(AppState.seeded()),
+        notifications: _NoopNotifications(),
+        supabaseClient: null,
+        authRedirectUrl: 'trazofit://auth',
+      );
+      await controller.load();
+
+      final router = GoRouter(
+        initialLocation: AppRoutes.home,
+        routes: [
+          ShellRoute(
+            builder: (context, state, child) =>
+                AppShell(currentIndex: 0, child: child),
+            routes: [
+              GoRoute(
+                path: AppRoutes.home,
+                builder: (context, state) => const HomePage(),
+              ),
+            ],
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            trazofitControllerProvider.overrideWith((ref) => controller),
+          ],
+          child: MaterialApp.router(
+            theme: AppTheme.light(),
+            locale: const Locale('es'),
+            localizationsDelegates: const [
+              AppTranslations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('es'), Locale('en')],
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final navRect = tester.getRect(
+        find.byKey(const ValueKey('floating_pill_nav_bar')),
+      );
+      final nutritionRect = tester.getRect(
+        find.byKey(const ValueKey('home_nutrition_card')),
+      );
+      final weightRect = tester.getRect(
+        find.byKey(const ValueKey('home_weight_card')),
+      );
+
+      expect(nutritionRect.bottom, lessThan(navRect.top));
+      expect(weightRect.bottom, lessThan(navRect.top));
+      expect(navRect.top - nutritionRect.bottom, lessThan(150));
+      expect(nutritionRect.height, lessThan(230));
+
+      final scrollWidget = tester.widget<SingleChildScrollView>(
+        find.byKey(const ValueKey('home_scroll_view')),
+      );
+      expect(scrollWidget.physics, isA<NeverScrollableScrollPhysics>());
+
+      // Also verify with an active workout mini-bar AND monthly banner present.
+      final now = DateTime.now();
+      final prevMonth = DateTime(now.year, now.month - 1, 10, 18);
+      final seeded = AppState.seeded();
+      final activeController = TrazofitController(
+        repository: _InMemoryRepo(
+          seeded.copyWith(
+            completedSessions: [
+              WorkoutSession(
+                id: 'shell_prev_session',
+                routineId: 'r_torso',
+                routineName: 'Torso',
+                startedAt: prevMonth,
+                completedAt: prevMonth.add(const Duration(minutes: 45)),
+                notes: '',
+                sets: [
+                  WorkoutSetEntry(
+                    id: 'shell_prev_s1',
+                    exerciseId: 'ex_bench',
+                    exerciseName: 'Press de banca',
+                    setNumber: 1,
+                    isWarmup: false,
+                    weightKg: 80,
+                    reps: 8,
+                    restSeconds: 90,
+                    completed: true,
+                    completedAt: prevMonth.add(const Duration(minutes: 10)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        notifications: _NoopNotifications(),
+        supabaseClient: null,
+        authRedirectUrl: 'trazofit://auth',
+      );
+      await activeController.load();
+      await activeController.startWorkout(seeded.routines.first.id);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('shell_with_active_mini_bar'),
+          overrides: [
+            trazofitControllerProvider.overrideWith((ref) => activeController),
+          ],
+          child: MaterialApp.router(
+            theme: AppTheme.light(),
+            locale: const Locale('es'),
+            localizationsDelegates: const [
+              AppTranslations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('es'), Locale('en')],
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      final miniBarFinder = find.byKey(
+        const ValueKey('active_workout_mini_status'),
+      );
+      expect(miniBarFinder, findsOneWidget);
+      final miniBarTop = tester.getRect(miniBarFinder).top;
+      final nutritionWithMini = tester.getRect(
+        find.byKey(const ValueKey('home_nutrition_card')),
+      );
+      final weightWithMini = tester.getRect(
+        find.byKey(const ValueKey('home_weight_card')),
+      );
+      expect(nutritionWithMini.bottom, lessThan(miniBarTop));
+      expect(weightWithMini.bottom, lessThan(miniBarTop));
+      final scrollWithMini = tester.widget<SingleChildScrollView>(
+        find.byKey(const ValueKey('home_scroll_view')),
+      );
+      expect(scrollWithMini.physics, isA<NeverScrollableScrollPhysics>());
     },
   );
 }

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:trazofit/core/formatting/app_number_format.dart';
 import 'package:trazofit/core/models/app_models.dart';
 import 'package:trazofit/features/nutrition/data/food_quality_scoring_service.dart';
 
@@ -114,14 +115,175 @@ void main() {
           isTrue);
     });
 
-    test('product with no nova and no nutriscore returns hasEnoughData: false', () {
-      final product = _makeProduct(novaGroup: null, nutriscoreGrade: null);
-      final result = service.score(product, FoodScoringMode.normal);
-      expect(result.hasEnoughData, isFalse);
-      expect(result.score, isNull);
-      expect(result.tier, FoodQualityTier.unknown);
-      expect(result.tags, isEmpty);
-    });
+    test(
+      'product with no macros, no nova and no nutriscore returns hasEnoughData: false',
+      () {
+        final product = _makeProduct(
+          caloriesPer100g: 0,
+          proteinPer100g: 0,
+          carbsPer100g: 0,
+          fatPer100g: 0,
+          sugarsPer100g: 0,
+          fiberPer100g: 0,
+          saltPer100g: 0,
+          saturatedFatPer100g: 0,
+          novaGroup: null,
+          nutriscoreGrade: null,
+        );
+        final result = service.score(product, FoodScoringMode.normal);
+        expect(result.hasEnoughData, isFalse);
+        expect(result.isPartialData, isFalse);
+        expect(result.score, isNull);
+        expect(result.tier, FoodQualityTier.unknown);
+        expect(result.tags, isEmpty);
+        expect(result.reasons, isEmpty);
+      },
+    );
+
+    test(
+      'partial data with macros but missing NOVA and Nutri-Score scores fairly without false tanking',
+      () {
+        final product = _makeProduct(
+          caloriesPer100g: 120,
+          proteinPer100g: 22,
+          carbsPer100g: 2,
+          fatPer100g: 2.5,
+          sugarsPer100g: 0.5,
+          fiberPer100g: 0,
+          saltPer100g: 0.4,
+          saturatedFatPer100g: 0.8,
+          novaGroup: null,
+          nutriscoreGrade: null,
+        );
+        final normal = service.score(product, FoodScoringMode.normal);
+        final fitness = service.score(
+          product,
+          FoodScoringMode.fitness,
+          isEnglish: true,
+        );
+
+        expect(normal.hasEnoughData, isTrue);
+        expect(normal.isPartialData, isTrue);
+        expect(normal.score, isNotNull);
+        expect(normal.score!, greaterThanOrEqualTo(7.0));
+        expect(
+          normal.reasons.any((r) => r.kind == FoodQualityReasonKind.info),
+          isTrue,
+        );
+
+        expect(fitness.hasEnoughData, isTrue);
+        expect(fitness.isPartialData, isTrue);
+        expect(fitness.score!, greaterThan(normal.score!));
+        expect(
+          fitness.reasons.any(
+            (r) =>
+                r.kind == FoodQualityReasonKind.info &&
+                r.label.contains('NOVA'),
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'lean high-protein sliced turkey breast (NOVA 4, 2 benign additives) scores good in Normal and higher in Fitness',
+      () {
+        final turkeyNoAdditives = _makeProduct(
+          caloriesPer100g: 95,
+          proteinPer100g: 21,
+          carbsPer100g: 1.5,
+          fatPer100g: 0.8,
+          saturatedFatPer100g: 0.3,
+          sugarsPer100g: 0.8,
+          fiberPer100g: 0,
+          saltPer100g: 1.4,
+          novaGroup: 4,
+          nutriscoreGrade: 'b',
+          additivesCount: 0,
+        );
+        final turkeyTwoAdditives = _makeProduct(
+          caloriesPer100g: 95,
+          proteinPer100g: 21,
+          carbsPer100g: 1.5,
+          fatPer100g: 0.8,
+          saturatedFatPer100g: 0.3,
+          sugarsPer100g: 0.8,
+          fiberPer100g: 0,
+          saltPer100g: 1.4,
+          novaGroup: 4,
+          nutriscoreGrade: 'b',
+          additivesCount: 2,
+        );
+
+        final normalClean = service.score(
+          turkeyNoAdditives,
+          FoodScoringMode.normal,
+        );
+        final normalTwo = service.score(
+          turkeyTwoAdditives,
+          FoodScoringMode.normal,
+        );
+        final fitnessTwo = service.score(
+          turkeyTwoAdditives,
+          FoodScoringMode.fitness,
+        );
+
+        expect(normalTwo.score!, greaterThanOrEqualTo(6.5));
+        expect(normalTwo.score!, closeTo(normalClean.score!, 0.01));
+        expect(fitnessTwo.score!, greaterThan(normalTwo.score!));
+        expect(fitnessTwo.score!, greaterThanOrEqualTo(8.5));
+        expect(fitnessTwo.tier, FoodQualityTier.good);
+        expect(
+          fitnessTwo.reasons.any(
+            (r) => r.kind == FoodQualityReasonKind.positive,
+          ),
+          isTrue,
+        );
+        expect(
+          normalTwo.reasons.any((r) => r.label.contains('aditivo')),
+          isFalse,
+        );
+      },
+    );
+
+    test(
+      'sugary low-protein ultra-processed junk stays poor in both Normal and Fitness',
+      () {
+        final junk = _makeProduct(
+          caloriesPer100g: 490,
+          proteinPer100g: 4,
+          carbsPer100g: 62,
+          fatPer100g: 24,
+          saturatedFatPer100g: 13,
+          sugarsPer100g: 34,
+          fiberPer100g: 1,
+          saltPer100g: 1.8,
+          novaGroup: 4,
+          nutriscoreGrade: 'e',
+          additivesCount: 6,
+        );
+
+        final normal = service.score(junk, FoodScoringMode.normal);
+        final fitness = service.score(
+          junk,
+          FoodScoringMode.fitness,
+          isEnglish: true,
+        );
+
+        expect(normal.score!, lessThan(4.5));
+        expect(normal.tier, FoodQualityTier.poor);
+        expect(fitness.score!, lessThan(4.5));
+        expect(fitness.tier, FoodQualityTier.poor);
+        expect(
+          normal.reasons.where((r) => r.kind == FoodQualityReasonKind.negative),
+          isNotEmpty,
+        );
+        expect(
+          fitness.reasons.any((r) => r.label.contains('High sugar')),
+          isTrue,
+        );
+      },
+    );
 
     test('score is clamped between 1.0 and 10.0', () {
       // Worst possible product
@@ -164,6 +326,96 @@ void main() {
       );
       final result = service.score(product, FoodScoringMode.normal);
       expect(result.tags.length, lessThanOrEqualTo(3));
+    });
+
+    test(
+      'cooked turkey breast 92% (89 kcal, 19.5g protein, 1.9g salt, NOVA 4, NS C, 5 additives) does not tank in Normal and scores good in Fitness',
+      () {
+        final turkey92 = _makeProduct(
+          id: 'turkey-92',
+          caloriesPer100g: 89,
+          proteinPer100g: 19.5,
+          carbsPer100g: 1.0,
+          fatPer100g: 1.3,
+          saturatedFatPer100g: 0.5,
+          sugarsPer100g: 0.8,
+          fiberPer100g: 0,
+          saltPer100g: 1.9,
+          novaGroup: 4,
+          nutriscoreGrade: 'c',
+          additivesCount: 5,
+        );
+
+        final normal = service.score(turkey92, FoodScoringMode.normal);
+        final fitness = service.score(turkey92, FoodScoringMode.fitness);
+        final fitnessEn = service.score(
+          turkey92,
+          FoodScoringMode.fitness,
+          isEnglish: true,
+        );
+
+        expect(normal.score!, greaterThanOrEqualTo(6.0));
+        expect(normal.score!, lessThan(8.5));
+        expect(fitness.score!, greaterThan(normal.score!));
+        expect(fitness.score!, greaterThanOrEqualTo(8.5));
+        expect(fitness.tier, FoodQualityTier.good);
+
+        expect(
+          normal.reasons.any((r) => r.label.contains('Alta proteína magra')),
+          isTrue,
+        );
+        expect(
+          normal.reasons.any((r) => r.label.contains('impacto moderado')),
+          isTrue,
+        );
+        expect(
+          fitnessEn.reasons.any((r) => r.label.contains('High lean protein')),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'sugary fatty protein snack (NOVA 4, NS D, 22g sugar, 10g sat fat) stays poor without lean-protein shield',
+      () {
+        final sugaryBar = _makeProduct(
+          id: 'sugary-snack',
+          caloriesPer100g: 420,
+          proteinPer100g: 15,
+          carbsPer100g: 42,
+          fatPer100g: 18,
+          saturatedFatPer100g: 10,
+          sugarsPer100g: 22,
+          fiberPer100g: 2,
+          saltPer100g: 1.4,
+          novaGroup: 4,
+          nutriscoreGrade: 'd',
+          additivesCount: 6,
+        );
+
+        final normal = service.score(sugaryBar, FoodScoringMode.normal);
+        final fitness = service.score(sugaryBar, FoodScoringMode.fitness);
+
+        expect(normal.score!, lessThan(4.5));
+        expect(normal.tier, FoodQualityTier.poor);
+        expect(fitness.score!, lessThan(4.5));
+        expect(fitness.tier, FoodQualityTier.poor);
+      },
+    );
+
+    test('formatServingLabel localizes OFF portion/slice labels cleanly', () {
+      expect(
+        formatServingLabel('1 portion (100 g)', isEnglish: false),
+        '1 porción (100 g)',
+      );
+      expect(
+        formatServingLabel('2 slices (50 g)', isEnglish: false),
+        '2 lonchas (50 g)',
+      );
+      expect(
+        formatServingLabel('1 ración (100 g)', isEnglish: true),
+        '1 serving (100 g)',
+      );
     });
 
     test('English tags used when isEnglish is true', () {

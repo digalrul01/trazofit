@@ -177,7 +177,7 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
               child: Row(
                 children: [
                   Text(
-                    'Añadir a:',
+                    context.tr.addToMealLabel,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -374,15 +374,18 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
                 ).colorScheme.primary.withValues(alpha: 0.5),
               ),
               const SizedBox(height: AppSpacing.md),
-              const Text(
-                'No tienes comidas guardadas',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+              Text(
+                tr.noSavedMealsTitle,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                ),
               ),
               const SizedBox(height: AppSpacing.xs),
-              const Text(
-                'Crea plantillas para tus platos diarios y añádelos con un solo toque.',
+              Text(
+                tr.noSavedMealsSubtitle,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13),
+                style: const TextStyle(fontSize: 13),
               ),
               const SizedBox(height: AppSpacing.lg),
               FilledButton.icon(
@@ -394,7 +397,7 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
                   );
                 },
                 icon: const Icon(Icons.add),
-                label: const Text('Crear comida guardada'),
+                label: Text(tr.createSavedMealAction),
               ),
             ],
           ),
@@ -457,9 +460,7 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
                     );
                   },
                   icon: const Icon(Icons.add, size: 18),
-                  label: Text(
-                    context.tr.isEnglish ? 'Create meal' : 'Crear comida',
-                  ),
+                  label: Text(tr.createMealAction),
                 ),
                 TextButton.icon(
                   key: const ValueKey('manage_custom_meals_btn'),
@@ -468,7 +469,7 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
                     context.push(AppRoutes.customMeals);
                   },
                   icon: const Icon(Icons.tune_rounded, size: 18),
-                  label: Text(context.tr.manageMyMealsAction),
+                  label: Text(tr.manageMyMealsAction),
                 ),
               ],
             ),
@@ -491,14 +492,16 @@ class _AddMealBottomSheetState extends ConsumerState<AddMealBottomSheet>
               Navigator.of(context).pop();
               final portionStr = formatCompactLocaleNumber(
                 portion,
-                isEnglish: context.tr.isEnglish,
+                isEnglish: tr.isEnglish,
               );
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(
-                    context.tr.isEnglish
-                        ? '${meal.name} ($portionStr×) added to ${context.tr.mealTypeName(_currentMeal)}'
-                        : '${meal.name} ($portionStr×) añadido a ${context.tr.mealTypeName(_currentMeal)}',
+                    tr.addedPortionToMealSnack(
+                      meal.name,
+                      portionStr,
+                      _currentMeal,
+                    ),
                   ),
                   duration: const Duration(seconds: 2),
                 ),
@@ -982,7 +985,7 @@ class _QuickAddMealTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2230) : Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
@@ -1016,7 +1019,7 @@ class _QuickAddMealTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
-                      '${meal.calories.round()} kcal · P ${formatLocaleDecimal(meal.proteinG, isEnglish: context.tr.isEnglish)}g · C ${formatLocaleDecimal(meal.carbsG, isEnglish: context.tr.isEnglish)}g · G ${formatLocaleDecimal(meal.fatG, isEnglish: context.tr.isEnglish)}g',
+                      '${formatGroupedInt(meal.calories.round(), isEnglish: context.tr.isEnglish)} kcal · P ${formatLocaleDecimal(meal.proteinG, isEnglish: context.tr.isEnglish)}g · C ${formatLocaleDecimal(meal.carbsG, isEnglish: context.tr.isEnglish)}g · ${context.tr.isEnglish ? 'F' : 'G'} ${formatLocaleDecimal(meal.fatG, isEnglish: context.tr.isEnglish)}g',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -1036,7 +1039,7 @@ class _QuickAddMealTile extends StatelessWidget {
               alignment: WrapAlignment.end,
               children: [
                 Text(
-                  context.tr.isEnglish ? 'Portion:' : 'Porción:',
+                  context.tr.portionLabel,
                   style: TextStyle(
                     fontSize: 11,
                     color: theme.colorScheme.onSurfaceVariant,
@@ -1044,19 +1047,25 @@ class _QuickAddMealTile extends StatelessWidget {
                   ),
                 ),
                 _QuickPortionChip(
-                  label: context.tr.isEnglish ? '0.5×' : '0,5×',
-                  sublabel: '${(meal.calories * 0.5).round()} kcal',
+                  label:
+                      '${formatCompactLocaleNumber(0.5, isEnglish: context.tr.isEnglish)}×',
+                  sublabel:
+                      '${formatGroupedInt((meal.calories * 0.5).round(), isEnglish: context.tr.isEnglish)} kcal',
                   onTap: () => onAddPortion(0.5),
                 ),
                 _QuickPortionChip(
-                  label: '1×',
-                  sublabel: '${meal.calories.round()} kcal',
+                  label:
+                      '${formatCompactLocaleNumber(1.0, isEnglish: context.tr.isEnglish)}×',
+                  sublabel:
+                      '${formatGroupedInt(meal.calories.round(), isEnglish: context.tr.isEnglish)} kcal',
                   isPrimary: true,
                   onTap: () => onAddPortion(1.0),
                 ),
                 _QuickPortionChip(
-                  label: context.tr.isEnglish ? '1.5×' : '1,5×',
-                  sublabel: '${(meal.calories * 1.5).round()} kcal',
+                  label:
+                      '${formatCompactLocaleNumber(1.5, isEnglish: context.tr.isEnglish)}×',
+                  sublabel:
+                      '${formatGroupedInt((meal.calories * 1.5).round(), isEnglish: context.tr.isEnglish)} kcal',
                   onTap: () => onAddPortion(1.5),
                 ),
               ],
@@ -1069,10 +1078,10 @@ class _QuickAddMealTile extends StatelessWidget {
 
   Widget _buildSmallAvatar(BuildContext context) {
     final colors = [
-      const Color(0xFF6366F1),
-      const Color(0xFFF59E0B),
-      const Color(0xFF10B981),
-      const Color(0xFFEC4899),
+      AppDecorations.tokens(context).protein,
+      AppDecorations.tokens(context).carbs,
+      AppDecorations.tokens(context).carbs,
+      AppDecorations.tokens(context).fat,
     ];
     final color = colors[meal.name.hashCode.abs() % colors.length];
 
@@ -1104,45 +1113,55 @@ class _QuickPortionChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final tokens = AppDecorations.tokens(context);
-    final foreground = isDark ? AppColors.primary : AppColors.primaryDark;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: isPrimary ? AppColors.primary : tokens.surfaceElevated,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: isPrimary ? AppColors.primaryDark : tokens.border,
+    final bgColor = isPrimary
+        ? theme.colorScheme.primary
+        : tokens.surfaceElevated;
+    final fgColor = isPrimary
+        ? theme.colorScheme.onPrimary
+        : theme.colorScheme.onSurface;
+    final subFgColor = isPrimary
+        ? theme.colorScheme.onPrimary.withValues(alpha: 0.82)
+        : theme.colorScheme.onSurfaceVariant;
+    final borderColor = isPrimary ? theme.colorScheme.primary : tokens.border;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: bgColor,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: borderColor),
             ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w900,
-                  color: isPrimary ? AppColors.ink : foreground,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: fgColor,
+                  ),
                 ),
-              ),
-              Text(
-                sublabel,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: isPrimary
-                      ? AppColors.ink.withValues(alpha: 0.72)
-                      : theme.colorScheme.onSurfaceVariant,
+                Text(
+                  sublabel,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: subFgColor,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1166,9 +1185,9 @@ class _FoodSearchResultTile extends StatelessWidget {
         subtitle: Text(
           '${product.caloriesPer100g.round()} kcal · P ${formatLocaleDecimal(product.proteinPer100g, isEnglish: context.tr.isEnglish)}g / 100g',
         ),
-        trailing: const Icon(
+        trailing: Icon(
           Icons.add_circle_outline,
-          color: Color(0xFF6366F1),
+          color: AppDecorations.tokens(context).protein,
         ),
       ),
     );

@@ -8,6 +8,7 @@ import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
+import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 
 class WelcomePage extends ConsumerWidget {
@@ -29,26 +30,7 @@ class WelcomePage extends ConsumerWidget {
         body: Stack(
           fit: StackFit.expand,
           children: [
-            // ── 1. Imagen de fondo oscura con Pepe como momento de impacto ──
-            Image.asset(
-              'assets/images/welcome_bg.jpg',
-              fit: BoxFit.cover,
-              alignment: const Alignment(0.0, -0.25),
-              errorBuilder: (context, error, stackTrace) {
-                return Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        AppColors.darkBackground,
-                        Color(0xFF000000),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
+            const ColoredBox(color: AppColors.darkBackground),
 
             // ── 2. Overlay de contraste vertical (zona inferior para botones) ──
             Container(
@@ -83,6 +65,8 @@ class WelcomePage extends ConsumerWidget {
                       ),
                     ),
                     const Spacer(),
+                    const TrazoFitWordmark(fontSize: 30, color: Colors.white),
+                    const SizedBox(height: AppSpacing.xl),
 
                     // Botón principal blanco estilo píldora
                     SizedBox(
@@ -125,8 +109,9 @@ class WelcomePage extends ConsumerWidget {
                           ref
                               .read(trazofitControllerProvider.notifier)
                               .continueInOfflineMode();
-                          final nextState =
-                              ref.read(trazofitControllerProvider);
+                          final nextState = ref.read(
+                            trazofitControllerProvider,
+                          );
                           if (!nextState.onboardingCompleted) {
                             context.go(AppRoutes.onboarding);
                           } else {
@@ -134,8 +119,9 @@ class WelcomePage extends ConsumerWidget {
                           }
                         },
                         style: OutlinedButton.styleFrom(
-                          backgroundColor:
-                              AppColors.darkSurface.withValues(alpha: 0.86),
+                          backgroundColor: AppColors.darkSurface.withValues(
+                            alpha: 0.86,
+                          ),
                           foregroundColor: Colors.white,
                           side: const BorderSide(
                             color: AppColors.darkBorder,
@@ -179,7 +165,7 @@ class WelcomePage extends ConsumerWidget {
                             child: Text(
                               tr.logInAction,
                               style: GoogleFonts.plusJakartaSans(
-                                color: AppColors.primary,
+                                color: AppDecorations.accentInk(context),
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -217,10 +203,7 @@ class _WelcomeUnitPillSelector extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.darkSurface.withValues(alpha: 0.86),
         borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(
-          color: AppColors.darkBorder,
-          width: 1.0,
-        ),
+        border: Border.all(color: AppColors.darkBorder, width: 1.0),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -234,7 +217,9 @@ class _WelcomeUnitPillSelector extends StatelessWidget {
               constraints: const BoxConstraints(minWidth: 48, minHeight: 36),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: isSelected ? AppColors.primary : Colors.transparent,
+                color: isSelected
+                    ? AppDecorations.accentInk(context)
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(AppRadius.pill),
               ),
               alignment: Alignment.center,

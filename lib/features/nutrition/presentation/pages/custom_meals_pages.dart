@@ -18,7 +18,11 @@ import 'food_tracking_pages.dart';
 
 /// Biblioteca personal "Mis Comidas" (plantillas reutilizables)
 class CustomMealsPage extends ConsumerStatefulWidget {
-  const CustomMealsPage({super.key, this.pickerMode = false, this.onSelectMeal});
+  const CustomMealsPage({
+    super.key,
+    this.pickerMode = false,
+    this.onSelectMeal,
+  });
 
   final bool pickerMode;
   final ValueChanged<CustomMeal>? onSelectMeal;
@@ -47,12 +51,13 @@ class _CustomMealsPageState extends ConsumerState<CustomMealsPage> {
           m.notes.toLowerCase().contains(_searchQuery.toLowerCase());
     }).toList();
 
+    final tr = context.tr;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Mis Comidas'),
+        title: Text(tr.myMeals),
         actions: [
           IconButton(
-            tooltip: 'Crear comida',
+            tooltip: tr.createMealAction,
             icon: const Icon(Icons.add),
             onPressed: () => _openEditor(context),
           ),
@@ -71,7 +76,7 @@ class _CustomMealsPageState extends ConsumerState<CustomMealsPage> {
               child: TextField(
                 controller: _searchController,
                 decoration: InputDecoration(
-                  hintText: 'Buscar en mis comidas...',
+                  hintText: tr.searchMyMealsHint,
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
@@ -98,10 +103,9 @@ class _CustomMealsPageState extends ConsumerState<CustomMealsPage> {
                               width: 80,
                               height: 80,
                               decoration: BoxDecoration(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .primary
-                                    .withValues(alpha: 0.12),
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.primary.withValues(alpha: 0.12),
                                 shape: BoxShape.circle,
                               ),
                               child: Icon(
@@ -113,17 +117,16 @@ class _CustomMealsPageState extends ConsumerState<CustomMealsPage> {
                             const SizedBox(height: AppSpacing.lg),
                             Text(
                               _searchQuery.isEmpty
-                                  ? 'No tienes comidas guardadas'
-                                  : 'No se encontraron resultados',
-                              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                                  ? tr.noSavedMealsTitle
+                                  : tr.noSearchResultsTitle,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(height: AppSpacing.xs),
                             Text(
                               _searchQuery.isEmpty
-                                  ? 'Crea plantillas de tus comidas habituales (batidos, boles, cenas fijas) para añadirlas en 1 toque.'
-                                  : 'Intenta con otro término de búsqueda.',
+                                  ? tr.noSavedMealsLongSubtitle
+                                  : tr.noSearchResultsSubtitle,
                               textAlign: TextAlign.center,
                               style: Theme.of(context).textTheme.bodyMedium,
                             ),
@@ -132,7 +135,7 @@ class _CustomMealsPageState extends ConsumerState<CustomMealsPage> {
                               FilledButton.icon(
                                 onPressed: () => _openEditor(context),
                                 icon: const Icon(Icons.add),
-                                label: const Text('Crear mi primera comida'),
+                                label: Text(tr.createFirstMealAction),
                               ),
                             ],
                           ],
@@ -156,73 +159,121 @@ class _CustomMealsPageState extends ConsumerState<CustomMealsPage> {
                                 }
                               : () => _showMealDetail(context, meal),
                           onEdit: () => _openEditor(context, meal: meal),
-                          onDelete: () => _confirmDelete(context, controller, meal),
+                          onDelete: () =>
+                              _confirmDelete(context, controller, meal),
                           onQuickLog: (portion) async {
-                            final targetMeal = await showModalBottomSheet<MealType>(
-                              context: context,
-                              shape: const RoundedRectangleBorder(
-                                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                              ),
-                              builder: (ctx) {
-                                final tr = ctx.tr;
-                                return SafeArea(
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: AppSpacing.lg,
-                                            vertical: AppSpacing.xs,
-                                          ),
-                                          child: Text(
-                                            tr.isEnglish ? 'Add to:' : 'Añadir a:',
-                                            style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                                                  fontWeight: FontWeight.w800,
-                                                ),
-                                          ),
-                                        ),
-                                        const Divider(),
-                                        ...MealTypeLabel.inDayOrder.map((m) {
-                                          final icon = switch (m) {
-                                            MealType.breakfast => Icons.wb_sunny_outlined,
-                                            MealType.lunch => Icons.restaurant,
-                                            MealType.snacks => Icons.bakery_dining_outlined,
-                                            MealType.dinner => Icons.nights_stay_outlined,
-                                            MealType.extra => Icons.local_cafe_outlined,
-                                          };
-                                          final color = switch (m) {
-                                            MealType.breakfast => const Color(0xFFF59E0B),
-                                            MealType.lunch => const Color(0xFF3B82F6),
-                                            MealType.snacks => const Color(0xFFEC4899),
-                                            MealType.dinner => const Color(0xFF8B5CF6),
-                                            MealType.extra => const Color(0xFF10B981),
-                                          };
-                                          return ListTile(
-                                            leading: Container(
-                                              width: 36,
-                                              height: 36,
-                                              decoration: BoxDecoration(
-                                                color: color.withValues(alpha: 0.14),
-                                                borderRadius: BorderRadius.circular(10),
-                                              ),
-                                              child: Icon(icon, color: color, size: 20),
-                                            ),
-                                            title: Text(
-                                              tr.mealTypeName(m),
-                                              style: const TextStyle(fontWeight: FontWeight.w700),
-                                            ),
-                                            onTap: () => Navigator.of(ctx).pop(m),
-                                          );
-                                        }),
-                                      ],
+                            final targetMeal =
+                                await showModalBottomSheet<MealType>(
+                                  context: context,
+                                  shape: const RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.vertical(
+                                      top: Radius.circular(20),
                                     ),
                                   ),
+                                  builder: (ctx) {
+                                    final tr = ctx.tr;
+                                    return SafeArea(
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: AppSpacing.md,
+                                        ),
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: AppSpacing.lg,
+                                                    vertical: AppSpacing.xs,
+                                                  ),
+                                              child: Text(
+                                                tr.isEnglish
+                                                    ? 'Add to:'
+                                                    : 'Añadir a:',
+                                                style: Theme.of(ctx)
+                                                    .textTheme
+                                                    .titleMedium
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                    ),
+                                              ),
+                                            ),
+                                            const Divider(),
+                                            ...MealTypeLabel.inDayOrder.map((
+                                              m,
+                                            ) {
+                                              final icon = switch (m) {
+                                                MealType.breakfast =>
+                                                  Icons.wb_sunny_outlined,
+                                                MealType.lunch =>
+                                                  Icons.restaurant,
+                                                MealType.snacks =>
+                                                  Icons.bakery_dining_outlined,
+                                                MealType.dinner =>
+                                                  Icons.nights_stay_outlined,
+                                                MealType.extra =>
+                                                  Icons.local_cafe_outlined,
+                                              };
+                                              final color = switch (m) {
+                                                MealType.breakfast =>
+                                                  AppDecorations.tokens(
+                                                    context,
+                                                  ).carbs,
+                                                MealType.lunch =>
+                                                  AppDecorations.tokens(
+                                                    context,
+                                                  ).carbs,
+                                                MealType.snacks =>
+                                                  AppDecorations.tokens(
+                                                    context,
+                                                  ).fat,
+                                                MealType.dinner =>
+                                                  AppDecorations.tokens(
+                                                    context,
+                                                  ).fat,
+                                                MealType.extra =>
+                                                  AppDecorations.tokens(
+                                                    context,
+                                                  ).carbs,
+                                              };
+                                              return ListTile(
+                                                leading: Container(
+                                                  width: 36,
+                                                  height: 36,
+                                                  decoration: BoxDecoration(
+                                                    color: color.withValues(
+                                                      alpha: 0.14,
+                                                    ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          10,
+                                                        ),
+                                                  ),
+                                                  child: Icon(
+                                                    icon,
+                                                    color: color,
+                                                    size: 20,
+                                                  ),
+                                                ),
+                                                title: Text(
+                                                  tr.mealTypeName(m),
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                                onTap: () =>
+                                                    Navigator.of(ctx).pop(m),
+                                              );
+                                            }),
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  },
                                 );
-                              },
-                            );
                             if (targetMeal == null || !context.mounted) return;
                             await HapticFeedback.mediumImpact();
                             await controller.logCustomMeal(
@@ -231,12 +282,18 @@ class _CustomMealsPageState extends ConsumerState<CustomMealsPage> {
                               portion: portion,
                             );
                             if (context.mounted) {
+                              final portionStr = formatCompactLocaleNumber(
+                                portion,
+                                isEnglish: tr.isEnglish,
+                              );
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    context.tr.isEnglish
-                                        ? '${meal.name} (${portion}x) added to ${context.tr.mealTypeName(targetMeal)}'
-                                        : '${meal.name} (${portion}x) añadido a ${context.tr.mealTypeName(targetMeal)}',
+                                    tr.addedPortionToMealSnack(
+                                      meal.name,
+                                      portionStr,
+                                      targetMeal,
+                                    ),
                                   ),
                                   duration: const Duration(seconds: 2),
                                 ),
@@ -253,7 +310,7 @@ class _CustomMealsPageState extends ConsumerState<CustomMealsPage> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openEditor(context),
         icon: const Icon(Icons.add),
-        label: const Text('Nueva comida'),
+        label: Text(tr.newMealAction),
       ),
     );
   }
@@ -335,7 +392,7 @@ class _CustomMealCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2230) : Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -402,11 +459,18 @@ class _CustomMealCard extends StatelessWidget {
                                       value: 'delete',
                                       child: Row(
                                         children: [
-                                          Icon(Icons.delete_outline,
-                                              color: Colors.red, size: 18),
+                                          Icon(
+                                            Icons.delete_outline,
+                                            color: AppColors.error,
+                                            size: 18,
+                                          ),
                                           SizedBox(width: 8),
-                                          Text('Eliminar',
-                                              style: TextStyle(color: Colors.red)),
+                                          Text(
+                                            'Eliminar',
+                                            style: TextStyle(
+                                              color: AppColors.error,
+                                            ),
+                                          ),
                                         ],
                                       ),
                                     ),
@@ -433,13 +497,17 @@ class _CustomMealCard extends StatelessWidget {
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: theme.colorScheme.primary.withValues(alpha: 0.1),
+                                  color: theme.colorScheme.primary.withValues(
+                                    alpha: 0.1,
+                                  ),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
                                   meal.isManual
-                                      ? 'Manual'
-                                      : '${meal.ingredients.length} ingr.',
+                                      ? context.tr.manualTag
+                                      : context.tr.ingredientsShortCount(
+                                          meal.ingredients.length,
+                                        ),
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
@@ -449,7 +517,7 @@ class _CustomMealCard extends StatelessWidget {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                '${meal.calories.round()} kcal',
+                                '${formatGroupedInt(meal.calories.round(), isEnglish: context.tr.isEnglish)} kcal',
                                 style: theme.textTheme.labelMedium?.copyWith(
                                   fontWeight: FontWeight.w900,
                                 ),
@@ -469,26 +537,28 @@ class _CustomMealCard extends StatelessWidget {
                     vertical: AppSpacing.xs,
                   ),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                    color: theme.colorScheme.surfaceContainerHighest.withValues(
+                      alpha: 0.35,
+                    ),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
                       _MacroPill(
-                        label: 'Prot',
+                        label: context.tr.proteinShortPill,
                         grams: meal.proteinG,
-                        color: const Color(0xFF6366F1),
+                        color: AppDecorations.tokens(context).protein,
                       ),
                       _MacroPill(
-                        label: 'Carb',
+                        label: context.tr.carbsShortPill,
                         grams: meal.carbsG,
-                        color: const Color(0xFFF59E0B),
+                        color: AppDecorations.tokens(context).carbs,
                       ),
                       _MacroPill(
-                        label: 'Grasa',
+                        label: context.tr.fatShortPill,
                         grams: meal.fatG,
-                        color: const Color(0xFF10B981),
+                        color: AppDecorations.tokens(context).fat,
                       ),
                     ],
                   ),
@@ -498,21 +568,30 @@ class _CustomMealCard extends StatelessWidget {
                   Row(
                     children: [
                       Text(
-                        'Añadir rápido:',
+                        context.tr.quickAddPortionLabel,
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                       const Spacer(),
-                      _PortionBtn(label: '0.5x', onTap: () => onQuickLog!(0.5)),
+                      _PortionBtn(
+                        label:
+                            '${formatCompactLocaleNumber(0.5, isEnglish: context.tr.isEnglish)}×',
+                        onTap: () => onQuickLog!(0.5),
+                      ),
                       const SizedBox(width: 6),
                       _PortionBtn(
-                        label: '1x',
+                        label:
+                            '${formatCompactLocaleNumber(1.0, isEnglish: context.tr.isEnglish)}×',
                         isPrimary: true,
                         onTap: () => onQuickLog!(1.0),
                       ),
                       const SizedBox(width: 6),
-                      _PortionBtn(label: '1.5x', onTap: () => onQuickLog!(1.5)),
+                      _PortionBtn(
+                        label:
+                            '${formatCompactLocaleNumber(1.5, isEnglish: context.tr.isEnglish)}×',
+                        onTap: () => onQuickLog!(1.5),
+                      ),
                     ],
                   ),
                 ],
@@ -555,7 +634,10 @@ class _PortionBtn extends StatelessWidget {
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w800,
-            color: isPrimary ? Colors.white : theme.colorScheme.primary,
+            fontFeatures: const [FontFeature.tabularFigures()],
+            color: isPrimary
+                ? theme.colorScheme.onPrimary
+                : theme.colorScheme.primary,
           ),
         ),
       ),
@@ -633,12 +715,12 @@ class _MealAvatar extends StatelessWidget {
 
   Widget _fallbackAvatar(BuildContext context) {
     final colors = [
-      const Color(0xFF6366F1),
-      const Color(0xFFF59E0B),
-      const Color(0xFF10B981),
-      const Color(0xFFEC4899),
-      const Color(0xFF8B5CF6),
-      const Color(0xFF06B6D4),
+      AppDecorations.tokens(context).protein,
+      AppDecorations.tokens(context).carbs,
+      AppDecorations.tokens(context).carbs,
+      AppDecorations.tokens(context).fat,
+      AppDecorations.tokens(context).fat,
+      AppDecorations.tokens(context).carbs,
     ];
     final color = colors[meal.name.hashCode.abs() % colors.length];
 
@@ -651,11 +733,7 @@ class _MealAvatar extends StatelessWidget {
         border: Border.all(color: color.withValues(alpha: 0.4), width: 1.5),
       ),
       child: Center(
-        child: Icon(
-          Icons.restaurant_rounded,
-          size: size * 0.5,
-          color: color,
-        ),
+        child: Icon(Icons.restaurant_rounded, size: size * 0.5, color: color),
       ),
     );
   }
@@ -706,16 +784,33 @@ class _MealDetailSheet extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(AppSpacing.md),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+              color: theme.colorScheme.surfaceContainerHighest.withValues(
+                alpha: 0.3,
+              ),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _StatItem(label: 'Calorías', value: '${meal.calories.round()} kcal'),
-                _StatItem(label: 'Proteína', value: '${formatLocaleDecimal(meal.proteinG, isEnglish: context.tr.isEnglish)}g'),
-                _StatItem(label: 'Carbos', value: '${formatLocaleDecimal(meal.carbsG, isEnglish: context.tr.isEnglish)}g'),
-                _StatItem(label: 'Grasas', value: '${formatLocaleDecimal(meal.fatG, isEnglish: context.tr.isEnglish)}g'),
+                _StatItem(
+                  label: 'Calorías',
+                  value: '${meal.calories.round()} kcal',
+                ),
+                _StatItem(
+                  label: 'Proteína',
+                  value:
+                      '${formatLocaleDecimal(meal.proteinG, isEnglish: context.tr.isEnglish)}g',
+                ),
+                _StatItem(
+                  label: 'Carbos',
+                  value:
+                      '${formatLocaleDecimal(meal.carbsG, isEnglish: context.tr.isEnglish)}g',
+                ),
+                _StatItem(
+                  label: 'Grasas',
+                  value:
+                      '${formatLocaleDecimal(meal.fatG, isEnglish: context.tr.isEnglish)}g',
+                ),
               ],
             ),
           ),
@@ -732,7 +827,10 @@ class _MealDetailSheet extends StatelessWidget {
               (ing) => ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                title: Text(ing.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                title: Text(
+                  ing.name,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
                 subtitle: Text(
                   '${ing.quantityGrams.round()}g · P ${formatLocaleDecimal(ing.proteinG, isEnglish: context.tr.isEnglish)}g · C ${formatLocaleDecimal(ing.carbsG, isEnglish: context.tr.isEnglish)}g · G ${formatLocaleDecimal(ing.fatG, isEnglish: context.tr.isEnglish)}g',
                 ),
@@ -792,7 +890,8 @@ class CustomMealEditorPage extends ConsumerStatefulWidget {
   });
 
   final CustomMeal? initialMeal;
-  final Future<FoodProduct?> Function(BuildContext context)? scanIngredientProduct;
+  final Future<FoodProduct?> Function(BuildContext context)?
+  scanIngredientProduct;
 
   @override
   ConsumerState<CustomMealEditorPage> createState() =>
@@ -884,9 +983,7 @@ class _CustomMealEditorPageState extends ConsumerState<CustomMealEditorPage> {
     final isEditing = widget.initialMeal != null;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(isEditing ? 'Editar comida' : 'Nueva comida'),
-      ),
+      appBar: AppBar(title: Text(isEditing ? 'Editar comida' : 'Nueva comida')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.lg),
@@ -913,10 +1010,14 @@ class _CustomMealEditorPageState extends ConsumerState<CustomMealEditorPage> {
                         width: 100,
                         height: 100,
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.primary.withValues(alpha: 0.1),
+                          color: theme.colorScheme.primary.withValues(
+                            alpha: 0.1,
+                          ),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: theme.colorScheme.primary.withValues(alpha: 0.3),
+                            color: theme.colorScheme.primary.withValues(
+                              alpha: 0.3,
+                            ),
                           ),
                         ),
                         child: Column(
@@ -951,8 +1052,11 @@ class _CustomMealEditorPageState extends ConsumerState<CustomMealEditorPage> {
                               shape: BoxShape.circle,
                             ),
                             padding: const EdgeInsets.all(4),
-                            child: const Icon(Icons.close,
-                                color: Colors.white, size: 14),
+                            child: const Icon(
+                              Icons.close,
+                              color: Colors.white,
+                              size: 14,
+                            ),
                           ),
                         ),
                       ),
@@ -1044,10 +1148,14 @@ class _CustomMealEditorPageState extends ConsumerState<CustomMealEditorPage> {
                 Container(
                   padding: const EdgeInsets.all(AppSpacing.lg),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                    color: theme.colorScheme.surfaceContainerHighest.withValues(
+                      alpha: 0.3,
+                    ),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+                      color: theme.colorScheme.outlineVariant.withValues(
+                        alpha: 0.5,
+                      ),
                     ),
                   ),
                   child: Center(
@@ -1079,14 +1187,18 @@ class _CustomMealEditorPageState extends ConsumerState<CustomMealEditorPage> {
                   return Card(
                     margin: const EdgeInsets.only(bottom: AppSpacing.sm),
                     child: ListTile(
-                      title: Text(ing.name,
-                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                      title: Text(
+                        ing.name,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
                       subtitle: Text(
                         '${ing.quantityGrams.round()}g · ${ing.calories.round()} kcal · P ${formatLocaleDecimal(ing.proteinG, isEnglish: context.tr.isEnglish)}g · C ${formatLocaleDecimal(ing.carbsG, isEnglish: context.tr.isEnglish)}g · G ${formatLocaleDecimal(ing.fatG, isEnglish: context.tr.isEnglish)}g',
                       ),
                       trailing: IconButton(
-                        icon: const Icon(Icons.remove_circle_outline,
-                            color: Colors.red),
+                        icon: const Icon(
+                          Icons.remove_circle_outline,
+                          color: AppColors.error,
+                        ),
                         onPressed: () {
                           setState(() => _ingredients.removeAt(index));
                         },
@@ -1193,15 +1305,18 @@ class _CustomMealEditorPageState extends ConsumerState<CustomMealEditorPage> {
                       ),
                       _StatItem(
                         label: 'Proteína',
-                        value: '${formatLocaleDecimal(_totalProtein, isEnglish: context.tr.isEnglish)}g',
+                        value:
+                            '${formatLocaleDecimal(_totalProtein, isEnglish: context.tr.isEnglish)}g',
                       ),
                       _StatItem(
                         label: 'Carbos',
-                        value: '${formatLocaleDecimal(_totalCarbs, isEnglish: context.tr.isEnglish)}g',
+                        value:
+                            '${formatLocaleDecimal(_totalCarbs, isEnglish: context.tr.isEnglish)}g',
                       ),
                       _StatItem(
                         label: 'Grasas',
-                        value: '${formatLocaleDecimal(_totalFat, isEnglish: context.tr.isEnglish)}g',
+                        value:
+                            '${formatLocaleDecimal(_totalFat, isEnglish: context.tr.isEnglish)}g',
                       ),
                     ],
                   ),
@@ -1245,7 +1360,9 @@ class _CustomMealEditorPageState extends ConsumerState<CustomMealEditorPage> {
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Por favor, indica un nombre para la comida.')),
+        const SnackBar(
+          content: Text('Por favor, indica un nombre para la comida.'),
+        ),
       );
       return;
     }
@@ -1294,16 +1411,15 @@ class _CustomMealEditorPageState extends ConsumerState<CustomMealEditorPage> {
 
 /// Modal para añadir un ingrediente buscando o metiendo a mano
 class _AddIngredientModal extends ConsumerStatefulWidget {
-  const _AddIngredientModal({
-    required this.onAdd,
-    this.scanIngredientProduct,
-  });
+  const _AddIngredientModal({required this.onAdd, this.scanIngredientProduct});
 
   final ValueChanged<CustomMealIngredient> onAdd;
-  final Future<FoodProduct?> Function(BuildContext context)? scanIngredientProduct;
+  final Future<FoodProduct?> Function(BuildContext context)?
+  scanIngredientProduct;
 
   @override
-  ConsumerState<_AddIngredientModal> createState() => _AddIngredientModalState();
+  ConsumerState<_AddIngredientModal> createState() =>
+      _AddIngredientModalState();
 }
 
 class _AddIngredientModalState extends ConsumerState<_AddIngredientModal> {
@@ -1465,7 +1581,10 @@ class _AddIngredientModalState extends ConsumerState<_AddIngredientModal> {
                 ),
               ] else if (recent.isNotEmpty && _searchCtrl.text.isEmpty) ...[
                 const SizedBox(height: 8),
-                Text('Alimentos recientes:', style: theme.textTheme.labelMedium),
+                Text(
+                  'Alimentos recientes:',
+                  style: theme.textTheme.labelMedium,
+                ),
                 Wrap(
                   spacing: 6,
                   children: recent.take(4).map((f) {
@@ -1481,7 +1600,9 @@ class _AddIngredientModalState extends ConsumerState<_AddIngredientModal> {
             const SizedBox(height: AppSpacing.md),
             TextField(
               controller: _nameCtrl,
-              decoration: const InputDecoration(labelText: 'Nombre del ingrediente *'),
+              decoration: const InputDecoration(
+                labelText: 'Nombre del ingrediente *',
+              ),
             ),
             const SizedBox(height: AppSpacing.md),
             Row(
@@ -1489,8 +1610,9 @@ class _AddIngredientModalState extends ConsumerState<_AddIngredientModal> {
                 Expanded(
                   child: TextField(
                     controller: _gramsCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: const InputDecoration(
                       labelText: 'Cantidad *',
                       suffixText: 'g',
@@ -1501,8 +1623,9 @@ class _AddIngredientModalState extends ConsumerState<_AddIngredientModal> {
                 Expanded(
                   child: TextField(
                     controller: _calCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: const InputDecoration(
                       labelText: 'Kcal / 100g *',
                       suffixText: 'kcal',
@@ -1524,8 +1647,9 @@ class _AddIngredientModalState extends ConsumerState<_AddIngredientModal> {
                 Expanded(
                   child: TextField(
                     controller: _protCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: InputDecoration(
                       labelText: tr.proteinShortLabel,
                     ),
@@ -1535,22 +1659,20 @@ class _AddIngredientModalState extends ConsumerState<_AddIngredientModal> {
                 Expanded(
                   child: TextField(
                     controller: _carbsCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(
-                      labelText: tr.carbsShortLabel,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
                     ),
+                    decoration: InputDecoration(labelText: tr.carbsShortLabel),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: TextField(
                     controller: _fatCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(
-                      labelText: tr.fatShortLabel,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
                     ),
+                    decoration: InputDecoration(labelText: tr.fatShortLabel),
                   ),
                 ),
               ],
@@ -1574,13 +1696,17 @@ class _AddIngredientModalState extends ConsumerState<_AddIngredientModal> {
     final name = _nameCtrl.text.trim();
     final grams = double.tryParse(_gramsCtrl.text.replaceAll(',', '.')) ?? 0;
     final calPer100 = double.tryParse(_calCtrl.text.replaceAll(',', '.')) ?? 0;
-    final protPer100 = double.tryParse(_protCtrl.text.replaceAll(',', '.')) ?? 0;
-    final carbsPer100 = double.tryParse(_carbsCtrl.text.replaceAll(',', '.')) ?? 0;
+    final protPer100 =
+        double.tryParse(_protCtrl.text.replaceAll(',', '.')) ?? 0;
+    final carbsPer100 =
+        double.tryParse(_carbsCtrl.text.replaceAll(',', '.')) ?? 0;
     final fatPer100 = double.tryParse(_fatCtrl.text.replaceAll(',', '.')) ?? 0;
 
     if (name.isEmpty || grams <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Indica un nombre y cantidad en gramos válida.')),
+        const SnackBar(
+          content: Text('Indica un nombre y cantidad en gramos válida.'),
+        ),
       );
       return;
     }
@@ -1588,14 +1714,17 @@ class _AddIngredientModalState extends ConsumerState<_AddIngredientModal> {
     final factor = grams / 100;
     final selected = _selectedProduct;
     if (selected != null && selected.hasBarcode) {
-      final changed = name != selected.name.trim() ||
+      final changed =
+          name != selected.name.trim() ||
           (calPer100 - selected.caloriesPer100g).abs() >= 0.5 ||
           (protPer100 - selected.proteinPer100g).abs() >= 0.05 ||
           (carbsPer100 - selected.carbsPer100g).abs() >= 0.05 ||
           (fatPer100 - selected.fatPer100g).abs() >= 0.05;
       if (changed) {
         unawaited(
-          ref.read(barcodeCacheServiceProvider).saveCorrectedProduct(
+          ref
+              .read(barcodeCacheServiceProvider)
+              .saveCorrectedProduct(
                 FoodProduct(
                   id: selected.id,
                   barcode: selected.barcode,

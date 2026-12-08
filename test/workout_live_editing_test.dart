@@ -9,10 +9,10 @@ import 'package:trazofit/core/localization/app_translations.dart';
 import 'package:trazofit/core/models/app_models.dart';
 import 'package:trazofit/core/notifications/notification_service.dart';
 import 'package:trazofit/core/widgets/muscle_map_widget.dart';
-import 'package:trazofit/features/exercises/presentation/pages/exercises_pages.dart';
 import 'package:trazofit/features/home/presentation/controllers/app_controller.dart';
 import 'package:trazofit/features/workout_session/domain/exercise_progression.dart';
 import 'package:trazofit/features/workout_session/presentation/pages/workout_pages.dart';
+import 'package:trazofit/shared/widgets/exercise_media_image.dart';
 
 class _InMemoryRepo implements AppRepository {
   _InMemoryRepo(this.stored);
@@ -35,7 +35,39 @@ class _InMemoryRepo implements AppRepository {
 
 class _FakeNotificationService implements NotificationService {
   @override
+  Future<void> requestWorkoutNotificationPermission() async {}
+
+  @override
+  Future<void> showActiveWorkout({
+    required String title,
+    required String body,
+    DateTime? targetEndTime,
+  }) async {}
+
+  @override
+  Future<void> cancelActiveWorkout() async {}
+
+  @override
+  Future<void> showWorkoutRestDone({String? title, String? body}) async {}
+
+  @override
+  Future<void> scheduleWorkoutRestDone({
+    required DateTime scheduledAt,
+    String? title,
+    String? body,
+  }) async {}
+
+  @override
+  Future<void> cancelWorkoutRestDone() async {}
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+Future<void> _pumpWorkoutAnimations(WidgetTester tester) async {
+  for (var i = 0; i < 12; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
 }
 
 void main() {
@@ -87,676 +119,1021 @@ void main() {
 
   group('Active workout live editing & RestTimerController', () {
     test(
-        'startWorkout creates C1/C2 warmups + 1..N working sets, and live editing updates sets, rest, order, replace and remove',
-        () async {
-      final routine = Routine(
-        id: 'r_test',
-        name: 'Full Body',
-        notes: '',
-        isTemplate: false,
-        updatedAt: DateTime(2026, 12, 1),
-        exercises: const [
-          RoutineExercise(
-            id: 're1',
-            exerciseId: 'ex_1',
-            order: 0,
-            warmupSets: 2,
-            workingSets: 2,
-            targetReps: 10,
-            targetRepsMin: 8,
-            targetRepsMax: 10,
-            restSeconds: 150,
-            notes: '',
-          ),
-          RoutineExercise(
-            id: 're2',
-            exerciseId: 'ex_2',
-            order: 1,
-            warmupSets: 0,
-            workingSets: 2,
-            targetReps: 8,
-            restSeconds: 120,
-            notes: '',
-          ),
-        ],
-      );
+      'startWorkout creates C1/C2 warmups + 1..N working sets, and live editing updates sets, rest, order, replace and remove',
+      () async {
+        final routine = Routine(
+          id: 'r_test',
+          name: 'Full Body',
+          notes: '',
+          isTemplate: false,
+          updatedAt: DateTime(2026, 12, 1),
+          exercises: const [
+            RoutineExercise(
+              id: 're1',
+              exerciseId: 'ex_1',
+              order: 0,
+              warmupSets: 2,
+              workingSets: 2,
+              targetReps: 10,
+              targetRepsMin: 8,
+              targetRepsMax: 10,
+              restSeconds: 150,
+              notes: '',
+            ),
+            RoutineExercise(
+              id: 're2',
+              exerciseId: 'ex_2',
+              order: 1,
+              warmupSets: 0,
+              workingSets: 2,
+              targetReps: 8,
+              restSeconds: 120,
+              notes: '',
+            ),
+          ],
+        );
 
-      final repo = _InMemoryRepo(
-        AppState.seeded(exercises: const [ex1, ex2, ex3])
-            .copyWith(routines: [routine]),
-      );
-      final controller = TrazofitController(
-        repository: repo,
-        notifications: _FakeNotificationService(),
-        supabaseClient: null,
-        authRedirectUrl: 'trazofit://auth',
-      );
-      addTearDown(controller.dispose);
-      await controller.load();
+        final repo = _InMemoryRepo(
+          AppState.seeded(
+            exercises: const [ex1, ex2, ex3],
+          ).copyWith(routines: [routine]),
+        );
+        final controller = TrazofitController(
+          repository: repo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        addTearDown(controller.dispose);
+        await controller.load();
 
-      final session = await controller.startWorkout('r_test');
-      expect(session, isNotNull);
+        final session = await controller.startWorkout('r_test');
+        expect(session, isNotNull);
 
-      final ex1Sets =
-          session!.sets.where((s) => s.exerciseId == 'ex_1').toList();
-      expect(ex1Sets.length, equals(4));
-      expect(ex1Sets[0].isWarmup, isTrue);
-      expect(ex1Sets[0].setNumber, equals(1));
-      expect(ex1Sets[1].isWarmup, isTrue);
-      expect(ex1Sets[1].setNumber, equals(2));
-      expect(ex1Sets[2].isWarmup, isFalse);
-      expect(ex1Sets[2].setNumber, equals(1));
-      expect(ex1Sets[3].isWarmup, isFalse);
-      expect(ex1Sets[3].setNumber, equals(2));
-
-      // Toggle a normal set to warmup & verify renumbering
-      await controller.toggleSetWarmup(ex1Sets[2].id);
-      var updatedEx1 = controller.state.activeSession!.sets
-          .where((s) => s.exerciseId == 'ex_1')
-          .toList();
-      expect(updatedEx1.where((s) => s.isWarmup).length, equals(3));
-      expect(updatedEx1.where((s) => !s.isWarmup).single.setNumber, equals(1));
-
-      // Delete one set
-      await controller.removeWorkoutSet(updatedEx1.first.id);
-      updatedEx1 = controller.state.activeSession!.sets
-          .where((s) => s.exerciseId == 'ex_1')
-          .toList();
-      expect(updatedEx1.length, equals(3));
-
-      // Live rest update
-      await controller.updateWorkoutExerciseRest('ex_1', 90);
-      expect(
-        controller.state.activeSession!.sets
+        final ex1Sets = session!.sets
             .where((s) => s.exerciseId == 'ex_1')
-            .every((s) => s.restSeconds == 90),
-        isTrue,
-      );
+            .toList();
+        expect(ex1Sets.length, equals(4));
+        expect(ex1Sets[0].isWarmup, isTrue);
+        expect(ex1Sets[0].setNumber, equals(1));
+        expect(ex1Sets[1].isWarmup, isTrue);
+        expect(ex1Sets[1].setNumber, equals(2));
+        expect(ex1Sets[2].isWarmup, isFalse);
+        expect(ex1Sets[2].setNumber, equals(1));
+        expect(ex1Sets[3].isWarmup, isFalse);
+        expect(ex1Sets[3].setNumber, equals(2));
 
-      // Reorder exercises: ex_2 before ex_1
-      await controller.reorderWorkoutExercises(['ex_2', 'ex_1']);
-      expect(
-        controller.state.activeSession!.sets.first.exerciseId,
-        equals('ex_2'),
-      );
+        // Toggle a normal set to warmup & verify renumbering
+        await controller.toggleSetWarmup(ex1Sets[2].id);
+        var updatedEx1 = controller.state.activeSession!.sets
+            .where((s) => s.exerciseId == 'ex_1')
+            .toList();
+        expect(updatedEx1.where((s) => s.isWarmup).length, equals(3));
+        expect(
+          updatedEx1.where((s) => !s.isWarmup).single.setNumber,
+          equals(1),
+        );
 
-      // Replace ex_2 with ex_3 keeping position
-      await controller.replaceWorkoutExercise(
-        oldExerciseId: 'ex_2',
-        newExercise: ex3,
-      );
-      expect(
-        controller.state.activeSession!.sets.first.exerciseId,
-        equals('ex_3'),
-      );
-      expect(
-        controller.state.activeSession!.sets
-            .where((s) => s.exerciseId == 'ex_2'),
-        isEmpty,
-      );
+        // Delete one set
+        await controller.removeWorkoutSet(updatedEx1.first.id);
+        updatedEx1 = controller.state.activeSession!.sets
+            .where((s) => s.exerciseId == 'ex_1')
+            .toList();
+        expect(updatedEx1.length, equals(3));
 
-      // Remove ex_3
-      await controller.removeWorkoutExercise('ex_3');
-      expect(
-        controller.state.activeSession!.sets
-            .where((s) => s.exerciseId == 'ex_3'),
-        isEmpty,
-      );
-    });
+        // Live rest update
+        await controller.updateWorkoutExerciseRest('ex_1', 90);
+        expect(
+          controller.state.activeSession!.sets
+              .where((s) => s.exerciseId == 'ex_1')
+              .every((s) => s.restSeconds == 90),
+          isTrue,
+        );
 
-    test('RestTimerController.addSeconds adjusts remainingSeconds by ±10s and skips at <=0',
-        () {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
+        // Reorder exercises: ex_2 before ex_1
+        await controller.reorderWorkoutExercises(['ex_2', 'ex_1']);
+        expect(
+          controller.state.activeSession!.sets.first.exerciseId,
+          equals('ex_2'),
+        );
 
-      final timer = container.read(restTimerProvider.notifier);
-      timer.start(25);
-      expect(container.read(restTimerProvider).remainingSeconds, equals(25));
+        // Replace ex_2 with ex_3 keeping position
+        await controller.replaceWorkoutExercise(
+          oldExerciseId: 'ex_2',
+          newExercise: ex3,
+        );
+        expect(
+          controller.state.activeSession!.sets.first.exerciseId,
+          equals('ex_3'),
+        );
+        expect(
+          controller.state.activeSession!.sets.where(
+            (s) => s.exerciseId == 'ex_2',
+          ),
+          isEmpty,
+        );
 
-      timer.addSeconds(10);
-      expect(container.read(restTimerProvider).remainingSeconds, equals(35));
-      expect(container.read(restTimerProvider).totalSeconds, equals(35));
+        // Remove ex_3
+        await controller.removeWorkoutExercise('ex_3');
+        expect(
+          controller.state.activeSession!.sets.where(
+            (s) => s.exerciseId == 'ex_3',
+          ),
+          isEmpty,
+        );
 
-      timer.addSeconds(-10);
-      expect(container.read(restTimerProvider).remainingSeconds, equals(25));
-
-      timer.addSeconds(-30);
-      expect(container.read(restTimerProvider).active, isFalse);
-    });
+        await controller.addWorkoutExercise(ex3);
+        final addedSets = controller.state.activeSession!.sets
+            .where((set) => set.exerciseId == ex3.id)
+            .toList();
+        expect(addedSets, hasLength(3));
+        expect(addedSets.map((set) => set.setNumber), [1, 2, 3]);
+        expect(addedSets.map((set) => set.restSeconds).toSet(), {90});
+        expect(
+          controller
+              .routineById('r_test')!
+              .exercises
+              .map((item) => item.exerciseId),
+          ['ex_1', 'ex_2'],
+        );
+        expect(
+          repo.stored.activeSession!.sets.where(
+            (set) => set.exerciseId == ex3.id,
+          ),
+          hasLength(3),
+        );
+      },
+    );
 
     test(
-        'RestTimerController computes remaining time from wall-clock targetEndTime across delayed ticks, pause/resume and expiry',
-        () async {
-      var fakeNow = DateTime(2026, 12, 2, 18, 0, 0);
-      final repo = _InMemoryRepo(AppState.seeded());
-      final controller = TrazofitController(
-        repository: repo,
-        notifications: _FakeNotificationService(),
-        supabaseClient: null,
-        authRedirectUrl: 'trazofit://auth',
-      );
-      await controller.load();
+      'RestTimerController.addSeconds adjusts remainingSeconds by ±10s and skips at <=0',
+      () {
+        final container = ProviderContainer(
+          overrides: [
+            notificationServiceProvider.overrideWithValue(
+              _FakeNotificationService(),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
 
-      final container = ProviderContainer(
-        overrides: [
-          notificationServiceProvider.overrideWithValue(
-            _FakeNotificationService(),
-          ),
-          trazofitControllerProvider.overrideWith((ref) => controller),
-          restTimerClockProvider.overrideWithValue(() => fakeNow),
-        ],
-      );
-      addTearDown(container.dispose);
+        final timer = container.read(restTimerProvider.notifier);
+        timer.start(25);
+        expect(container.read(restTimerProvider).remainingSeconds, equals(25));
 
-      final timer = container.read(restTimerProvider.notifier);
-      timer.start(90);
-      var state = container.read(restTimerProvider);
-      expect(state.remainingSeconds, equals(90));
-      expect(state.targetEndTime, equals(DateTime(2026, 12, 2, 18, 1, 30)));
+        timer.addSeconds(10);
+        expect(container.read(restTimerProvider).remainingSeconds, equals(35));
+        expect(container.read(restTimerProvider).totalSeconds, equals(35));
 
-      // Simulate 42.3s passing without any timer ticks firing (e.g. backgrounded/delayed)
-      fakeNow = fakeNow.add(const Duration(milliseconds: 42300));
-      timer.syncWithClock();
-      state = container.read(restTimerProvider);
-      expect(state.remainingSeconds, equals(48));
-      expect(state.label, equals('00:48'));
+        timer.addSeconds(-10);
+        expect(container.read(restTimerProvider).remainingSeconds, equals(25));
 
-      // Pause and advance wall clock 60s -> remaining time must stay frozen
-      timer.pause();
-      state = container.read(restTimerProvider);
-      expect(state.running, isFalse);
-      expect(state.remainingSeconds, equals(48));
+        timer.addSeconds(-30);
+        expect(container.read(restTimerProvider).active, isFalse);
+      },
+    );
 
-      fakeNow = fakeNow.add(const Duration(seconds: 60));
-      timer.syncWithClock();
-      expect(container.read(restTimerProvider).remainingSeconds, equals(48));
+    test(
+      'RestTimerController computes remaining time from wall-clock targetEndTime across delayed ticks, pause/resume and expiry',
+      () async {
+        var fakeNow = DateTime(2026, 12, 2, 18, 0, 0);
+        final repo = _InMemoryRepo(AppState.seeded());
+        final controller = TrazofitController(
+          repository: repo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
 
-      // Adjust +15s while paused -> 47.7 + 15 = 62.7 -> 63s
-      timer.addSeconds(15);
-      expect(container.read(restTimerProvider).remainingSeconds, equals(63));
+        final container = ProviderContainer(
+          overrides: [
+            notificationServiceProvider.overrideWithValue(
+              _FakeNotificationService(),
+            ),
+            trazofitControllerProvider.overrideWith((ref) => controller),
+            restTimerClockProvider.overrideWithValue(() => fakeNow),
+          ],
+        );
+        addTearDown(container.dispose);
 
-      // Resume -> sets new targetEndTime relative to current fakeNow
-      timer.resume();
-      state = container.read(restTimerProvider);
-      expect(state.running, isTrue);
-      expect(
-        state.targetEndTime,
-        equals(fakeNow.add(const Duration(milliseconds: 62700))),
-      );
+        final timer = container.read(restTimerProvider.notifier);
+        timer.start(90);
+        var state = container.read(restTimerProvider);
+        expect(state.remainingSeconds, equals(90));
+        expect(state.targetEndTime, equals(DateTime(2026, 12, 2, 18, 1, 30)));
 
-      // Advance past targetEndTime -> finishes cleanly to idle
-      fakeNow = fakeNow.add(const Duration(seconds: 63));
-      timer.syncWithClock();
-      state = container.read(restTimerProvider);
-      expect(state.active, isFalse);
-      expect(state.running, isFalse);
-      expect(state.remainingSeconds, equals(0));
-    });
+        // Simulate 42.3s passing without any timer ticks firing (e.g. backgrounded/delayed)
+        fakeNow = fakeNow.add(const Duration(milliseconds: 42300));
+        timer.syncWithClock();
+        state = container.read(restTimerProvider);
+        expect(state.remainingSeconds, equals(48));
+        expect(state.label, equals('00:48'));
+
+        // Pause and advance wall clock 60s -> remaining time must stay frozen
+        timer.pause();
+        state = container.read(restTimerProvider);
+        expect(state.running, isFalse);
+        expect(state.remainingSeconds, equals(48));
+
+        fakeNow = fakeNow.add(const Duration(seconds: 60));
+        timer.syncWithClock();
+        expect(container.read(restTimerProvider).remainingSeconds, equals(48));
+
+        // Adjust +15s while paused -> 47.7 + 15 = 62.7 -> 63s
+        timer.addSeconds(15);
+        expect(container.read(restTimerProvider).remainingSeconds, equals(63));
+
+        // Resume -> sets new targetEndTime relative to current fakeNow
+        timer.resume();
+        state = container.read(restTimerProvider);
+        expect(state.running, isTrue);
+        expect(
+          state.targetEndTime,
+          equals(fakeNow.add(const Duration(milliseconds: 62700))),
+        );
+
+        // Advance past targetEndTime -> finishes cleanly to idle
+        fakeNow = fakeNow.add(const Duration(seconds: 63));
+        timer.syncWithClock();
+        state = container.read(restTimerProvider);
+        expect(state.active, isFalse);
+        expect(state.running, isFalse);
+        expect(state.remainingSeconds, equals(0));
+      },
+    );
   });
 
   group('ActiveWorkoutPage light theme & live UI controls', () {
     testWidgets(
-        'uses light neobrutalist colors for hero & rest bar, ±10s buttons, warmup sheet, rest sheet and 3-dot menu',
-        (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+      'uses Hevy header, ±15 s rest controls, warmup sheet, rest sheet and exercise menu',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 3200);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      final session = WorkoutSession(
-        id: 'active_1',
-        routineId: 'r_1',
-        routineName: 'Torso',
-        startedAt: DateTime.now().subtract(const Duration(minutes: 10)),
-        completedAt: null,
-        notes: '',
-        sets: const [
-          WorkoutSetEntry(
-            id: 'set_c1',
-            exerciseId: 'ex_1',
-            exerciseName: 'Press banca',
-            setNumber: 1,
-            weightKg: 40,
-            reps: 10,
-            isWarmup: true,
-            completed: false,
-            restSeconds: 120,
-            completedAt: null,
-          ),
-          WorkoutSetEntry(
-            id: 'set_1',
-            exerciseId: 'ex_1',
-            exerciseName: 'Press banca',
-            setNumber: 1,
-            weightKg: 80,
-            reps: 8,
-            isWarmup: false,
-            completed: false,
-            restSeconds: 120,
-            completedAt: null,
-          ),
-        ],
-      );
-
-      final repo = _InMemoryRepo(
-        AppState.seeded(exercises: const [ex1, ex2, ex3])
-            .copyWith(activeSession: session),
-      );
-      final controller = TrazofitController(
-        repository: repo,
-        notifications: _FakeNotificationService(),
-        supabaseClient: null,
-        authRedirectUrl: 'trazofit://auth',
-      );
-      await controller.load();
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            trazofitControllerProvider.overrideWith((ref) => controller),
+        final session = WorkoutSession(
+          id: 'active_1',
+          routineId: 'r_1',
+          routineName: 'Torso',
+          startedAt: DateTime.now().subtract(const Duration(minutes: 10)),
+          completedAt: null,
+          notes: '',
+          sets: const [
+            WorkoutSetEntry(
+              id: 'set_c1',
+              exerciseId: 'ex_1',
+              exerciseName: 'Press banca',
+              setNumber: 1,
+              weightKg: 40,
+              reps: 10,
+              isWarmup: true,
+              completed: false,
+              restSeconds: 120,
+              completedAt: null,
+            ),
+            WorkoutSetEntry(
+              id: 'set_1',
+              exerciseId: 'ex_1',
+              exerciseName: 'Press banca',
+              setNumber: 1,
+              weightKg: 80,
+              reps: 8,
+              isWarmup: false,
+              completed: false,
+              restSeconds: 120,
+              completedAt: null,
+            ),
           ],
-          child: MaterialApp(
-            theme: AppTheme.light(),
-            locale: const Locale('es'),
-            localizationsDelegates: const [
-              AppTranslations.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
+        );
+
+        final repo = _InMemoryRepo(
+          AppState.seeded(
+            exercises: const [ex1, ex2, ex3],
+          ).copyWith(activeSession: session),
+        );
+        final controller = TrazofitController(
+          repository: repo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => controller),
+              notificationServiceProvider.overrideWithValue(
+                _FakeNotificationService(),
+              ),
             ],
-            supportedLocales: const [Locale('es'), Locale('en')],
-            home: const ActiveWorkoutPage(),
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const ActiveWorkoutPage(),
+            ),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      // Hero uses light surface (#FFFFFF) and #111111 ink title
-      final heroTitle = tester.widget<Text>(find.text('Entrenamiento activo'));
-      expect(heroTitle.style?.color, equals(AppColors.ink));
+        expect(find.text('Torso'), findsOneWidget);
 
-      // Start rest timer to verify _RestBar with ±10s buttons in light neobrutalist style
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(ActiveWorkoutPage)),
-      );
-      container.read(restTimerProvider.notifier).start(120);
-      await tester.pump();
-      expect(find.text('-10s'), findsOneWidget);
-      expect(find.text('+10s'), findsOneWidget);
-      expect(find.text('02:00'), findsOneWidget);
+        // Start rest timer and verify the ±15-second controls.
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(ActiveWorkoutPage)),
+        );
+        container.read(restTimerProvider.notifier).start(120);
+        await tester.pump();
+        expect(find.text('-15 s'), findsOneWidget);
+        expect(find.text('+15 s'), findsOneWidget);
+        expect(find.text('02:00'), findsOneWidget);
 
-      // Tap +10s -> 02:10, tap -10s -> 02:00, then skip rest timer
-      await tester.tap(find.text('+10s'));
-      await tester.pump();
-      expect(find.text('02:10'), findsOneWidget);
-      await tester.tap(find.text('-10s'));
-      await tester.pump();
-      expect(find.text('02:00'), findsOneWidget);
+        // Tap +15 s -> 02:15, tap -15 s -> 02:00, then skip rest timer.
+        await tester.tap(find.text('+15 s'));
+        await tester.pump();
+        expect(find.text('02:15'), findsOneWidget);
+        await tester.tap(find.text('-15 s'));
+        await tester.pump();
+        expect(find.text('02:00'), findsOneWidget);
 
-      // Advance fake clock 15s and resume lifecycle -> countdown jumps accurately
-      await tester.pump(const Duration(seconds: 15));
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.pump();
-      expect(find.text('01:45'), findsOneWidget);
+        // Advance fake clock 15s and resume lifecycle -> countdown jumps accurately
+        await tester.pump(const Duration(seconds: 15));
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump();
+        expect(find.text('01:45'), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.skip_next));
-      await tester.pump();
+        await tester.tap(find.text('Omitir'));
+        await tester.pump();
 
-      // Tap set badge C1 -> opens Warmup / Delete sheet
-      await tester.tap(find.text('C1'));
-      await tester.pumpAndSettle();
-      expect(find.text('Cambiar a serie normal'), findsOneWidget);
-      expect(find.text('Eliminar serie'), findsOneWidget);
-      await tester.tapAt(const Offset(10, 10));
-      await tester.pumpAndSettle();
+        // Tap set badge C1 -> opens warmup options.
+        await tester.tap(find.text('C1'));
+        await _pumpWorkoutAnimations(tester);
+        expect(find.text('Cambiar a serie normal'), findsOneWidget);
+        expect(find.text('Eliminar serie'), findsNothing);
+        await tester.binding.handlePopRoute();
+        await _pumpWorkoutAnimations(tester);
 
-      // Tap 'Descanso 2 min' -> opens live rest editor sheet
-      await tester.tap(find.text('Descanso 2 min'));
-      await tester.pumpAndSettle();
-      expect(find.text('Descanso del ejercicio'), findsOneWidget);
-      expect(find.text('2m 30s'), findsOneWidget);
-      await tester.tap(find.text('2m 30s'));
-      await tester.pump();
-      await tester.tap(find.text('Listo'));
-      await tester.pumpAndSettle();
-      expect(find.text('Descanso 2 min 30s'), findsOneWidget);
+        // Change the exercise rest value through its menu.
+        await tester.tap(find.byIcon(Icons.more_vert));
+        await _pumpWorkoutAnimations(tester);
+        await tester.tap(find.text('Descanso del ejercicio'));
+        await _pumpWorkoutAnimations(tester);
+        expect(find.text('Descanso del ejercicio'), findsOneWidget);
+        expect(find.text('2m 30s'), findsOneWidget);
+        await tester.tap(find.text('2m 30s'));
+        await tester.pump();
+        await tester.tap(find.text('Listo'));
+        await _pumpWorkoutAnimations(tester);
+        expect(
+          controller.state.activeSession!.sets.every(
+            (set) => set.restSeconds == 150,
+          ),
+          isTrue,
+        );
 
-      // Tap 3-dot menu -> Reordenar, Reemplazar, Eliminar (NO superseries)
-      await tester.tap(find.byIcon(Icons.more_vert));
-      await tester.pumpAndSettle();
-      expect(find.text('Reordenar ejercicios'), findsOneWidget);
-      expect(find.text('Reemplazar ejercicio'), findsOneWidget);
-      expect(find.text('Eliminar ejercicio'), findsOneWidget);
-      expect(find.textContaining('Superserie'), findsNothing);
-    });
+        // Tap 3-dot menu -> Reordenar, Reemplazar, Eliminar (NO superseries)
+        await tester.tap(find.byIcon(Icons.more_vert));
+        await _pumpWorkoutAnimations(tester);
+        expect(find.text('Reordenar ejercicios'), findsOneWidget);
+        expect(find.text('Reemplazar ejercicio'), findsOneWidget);
+        expect(find.text('Eliminar ejercicio'), findsOneWidget);
+        expect(find.textContaining('Superserie'), findsNothing);
+        await tester.tapAt(const Offset(10, 10));
+        await _pumpWorkoutAnimations(tester);
+      },
+    );
   });
 
   group('Live add/remove sets, full exercise detail & progression hints', () {
     test(
-        'buildExerciseLastSessionHint suggests +2.5 kg or +1 rep cleanly when top reps are hit',
-        () {
-      final prevDate = DateTime(2026, 11, 28, 18);
-      final completedBenchSession = WorkoutSession(
-        id: 'done_bench',
-        routineId: 'r1',
-        routineName: 'Torso',
-        startedAt: prevDate,
-        completedAt: prevDate.add(const Duration(minutes: 45)),
-        notes: '',
-        sets: [
-          WorkoutSetEntry(
-            id: 'w1',
-            exerciseId: 'ex_1',
-            exerciseName: 'Press banca',
-            setNumber: 1,
-            isWarmup: true,
-            weightKg: 40,
-            reps: 12,
-            restSeconds: 120,
-            completed: true,
-            completedAt: prevDate,
-          ),
-          WorkoutSetEntry(
-            id: 's1',
-            exerciseId: 'ex_1',
-            exerciseName: 'Press banca',
-            setNumber: 1,
-            isWarmup: false,
-            weightKg: 80,
-            reps: 10,
-            restSeconds: 120,
-            completed: true,
-            completedAt: prevDate,
-          ),
-          WorkoutSetEntry(
-            id: 's2',
-            exerciseId: 'ex_1',
-            exerciseName: 'Press banca',
-            setNumber: 2,
-            isWarmup: false,
-            weightKg: 80,
-            reps: 10,
-            restSeconds: 120,
-            completed: true,
-            completedAt: prevDate,
-          ),
-        ],
-      );
+      'buildExerciseLastSessionHint suggests +2.5 kg or +1 rep cleanly when top reps are hit',
+      () {
+        final prevDate = DateTime(2026, 11, 28, 18);
+        final completedBenchSession = WorkoutSession(
+          id: 'done_bench',
+          routineId: 'r1',
+          routineName: 'Torso',
+          startedAt: prevDate,
+          completedAt: prevDate.add(const Duration(minutes: 45)),
+          notes: '',
+          sets: [
+            WorkoutSetEntry(
+              id: 'w1',
+              exerciseId: 'ex_1',
+              exerciseName: 'Press banca',
+              setNumber: 1,
+              isWarmup: true,
+              weightKg: 40,
+              reps: 12,
+              restSeconds: 120,
+              completed: true,
+              completedAt: prevDate,
+            ),
+            WorkoutSetEntry(
+              id: 's1',
+              exerciseId: 'ex_1',
+              exerciseName: 'Press banca',
+              setNumber: 1,
+              isWarmup: false,
+              weightKg: 80,
+              reps: 10,
+              restSeconds: 120,
+              completed: true,
+              completedAt: prevDate,
+            ),
+            WorkoutSetEntry(
+              id: 's2',
+              exerciseId: 'ex_1',
+              exerciseName: 'Press banca',
+              setNumber: 2,
+              isWarmup: false,
+              weightKg: 80,
+              reps: 10,
+              restSeconds: 120,
+              completed: true,
+              completedAt: prevDate,
+            ),
+          ],
+        );
 
-      final barbellHint = buildExerciseLastSessionHint(
-        exercise: ex1,
-        completedSessions: [completedBenchSession],
-        targetRepsMax: 10,
-      );
-      expect(barbellHint, isNotNull);
-      expect(barbellHint!.referenceWeightKg, equals(80));
-      expect(barbellHint.referenceReps, equals(10));
-      expect(
-        barbellHint.suggestion?.kind,
-        equals(ProgressionSuggestionKind.increaseWeight),
-      );
-      expect(barbellHint.suggestion?.weightIncrementKg, equals(2.5));
-      expect(barbellHint.suggestion?.suggestedWeightKg, equals(82.5));
+        final barbellHint = buildExerciseLastSessionHint(
+          exercise: ex1,
+          completedSessions: [completedBenchSession],
+          targetRepsMax: 10,
+        );
+        expect(barbellHint, isNotNull);
+        expect(barbellHint!.referenceWeightKg, equals(80));
+        expect(barbellHint.referenceReps, equals(10));
+        expect(
+          barbellHint.suggestion?.kind,
+          equals(ProgressionSuggestionKind.increaseWeight),
+        );
+        expect(barbellHint.suggestion?.weightIncrementKg, equals(2.5));
+        expect(barbellHint.suggestion?.suggestedWeightKg, equals(82.5));
 
-      // Small dumbbell suggests +1 rep rather than +2.5 kg jump.
-      const smallDumbbellEx = Exercise(
-        id: 'ex_db',
-        name: 'Lateral Raise',
-        nameTranslations: {'es': 'Elevaciones laterales', 'en': 'Lateral Raise'},
-        muscleGroup: MuscleGroup.shoulders,
-        type: ExerciseType.strength,
-        description: '',
-        equipment: 'Mancuerna',
-        instructions: [],
-        commonMistakes: [],
-        mediaLabel: '',
-        imageAsset: '',
-      );
-      final smallDbSession = WorkoutSession(
-        id: 'done_db',
-        routineId: 'r1',
-        routineName: 'Hombros',
-        startedAt: prevDate,
-        completedAt: prevDate.add(const Duration(minutes: 30)),
-        notes: '',
-        sets: [
-          WorkoutSetEntry(
-            id: 'db1',
-            exerciseId: 'ex_db',
-            exerciseName: 'Elevaciones laterales',
-            setNumber: 1,
-            isWarmup: false,
-            weightKg: 8,
-            reps: 12,
-            restSeconds: 60,
-            completed: true,
-            completedAt: prevDate,
-          ),
-          WorkoutSetEntry(
-            id: 'db2',
-            exerciseId: 'ex_db',
-            exerciseName: 'Elevaciones laterales',
-            setNumber: 2,
-            isWarmup: false,
-            weightKg: 8,
-            reps: 12,
-            restSeconds: 60,
-            completed: true,
-            completedAt: prevDate,
-          ),
-        ],
-      );
-      final smallDbHint = buildExerciseLastSessionHint(
-        exercise: smallDumbbellEx,
-        completedSessions: [smallDbSession],
-        targetRepsMax: 12,
-      );
-      expect(
-        smallDbHint?.suggestion?.kind,
-        equals(ProgressionSuggestionKind.increaseReps),
-      );
-      expect(smallDbHint?.suggestion?.repIncrement, equals(1));
-      expect(smallDbHint?.suggestion?.suggestedReps, equals(13));
+        // Small dumbbell suggests +1 rep rather than +2.5 kg jump.
+        const smallDumbbellEx = Exercise(
+          id: 'ex_db',
+          name: 'Lateral Raise',
+          nameTranslations: {
+            'es': 'Elevaciones laterales',
+            'en': 'Lateral Raise',
+          },
+          muscleGroup: MuscleGroup.shoulders,
+          type: ExerciseType.strength,
+          description: '',
+          equipment: 'Mancuerna',
+          instructions: [],
+          commonMistakes: [],
+          mediaLabel: '',
+          imageAsset: '',
+        );
+        final smallDbSession = WorkoutSession(
+          id: 'done_db',
+          routineId: 'r1',
+          routineName: 'Hombros',
+          startedAt: prevDate,
+          completedAt: prevDate.add(const Duration(minutes: 30)),
+          notes: '',
+          sets: [
+            WorkoutSetEntry(
+              id: 'db1',
+              exerciseId: 'ex_db',
+              exerciseName: 'Elevaciones laterales',
+              setNumber: 1,
+              isWarmup: false,
+              weightKg: 8,
+              reps: 12,
+              restSeconds: 60,
+              completed: true,
+              completedAt: prevDate,
+            ),
+            WorkoutSetEntry(
+              id: 'db2',
+              exerciseId: 'ex_db',
+              exerciseName: 'Elevaciones laterales',
+              setNumber: 2,
+              isWarmup: false,
+              weightKg: 8,
+              reps: 12,
+              restSeconds: 60,
+              completed: true,
+              completedAt: prevDate,
+            ),
+          ],
+        );
+        final smallDbHint = buildExerciseLastSessionHint(
+          exercise: smallDumbbellEx,
+          completedSessions: [smallDbSession],
+          targetRepsMax: 12,
+        );
+        expect(
+          smallDbHint?.suggestion?.kind,
+          equals(ProgressionSuggestionKind.increaseReps),
+        );
+        expect(smallDbHint?.suggestion?.repIncrement, equals(1));
+        expect(smallDbHint?.suggestion?.suggestedReps, equals(13));
 
-      // Incomplete top reps in at least one working set -> no suggestion.
-      final missedRepsSession = completedBenchSession.copyWith(
-        sets: [
-          completedBenchSession.sets[1],
-          completedBenchSession.sets[2].copyWith(reps: 8),
-        ],
-      );
-      final noSuggestionHint = buildExerciseLastSessionHint(
-        exercise: ex1,
-        completedSessions: [missedRepsSession],
-        targetRepsMax: 10,
-      );
-      expect(noSuggestionHint, isNotNull);
-      expect(noSuggestionHint!.suggestion, isNull);
-    });
+        // Incomplete top reps in at least one working set -> no suggestion.
+        final missedRepsSession = completedBenchSession.copyWith(
+          sets: [
+            completedBenchSession.sets[1],
+            completedBenchSession.sets[2].copyWith(reps: 8),
+          ],
+        );
+        final noSuggestionHint = buildExerciseLastSessionHint(
+          exercise: ex1,
+          completedSessions: [missedRepsSession],
+          targetRepsMax: 10,
+        );
+        expect(noSuggestionHint, isNotNull);
+        expect(noSuggestionHint!.suggestion, isNull);
+      },
+    );
 
     testWidgets(
-        'adds/removes live sets safely, shows last-session hint and opens full ExerciseDetailPage from info icon',
-        (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
-      await tester.runAsync(() => MuscleMapWidget.loadTemplates());
+      'adds/removes sets with swipe, shows previous values in the table and opens muscle distribution',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+        await tester.runAsync(() => MuscleMapWidget.loadTemplates());
 
-      final prevDate = DateTime(2026, 11, 30, 18);
-      final routine = Routine(
-        id: 'r_prog',
-        name: 'Pecho fuerza',
-        notes: '',
-        isTemplate: false,
-        updatedAt: prevDate,
-        exercises: const [
-          RoutineExercise(
-            id: 're_prog',
-            exerciseId: 'ex_1',
-            order: 0,
-            warmupSets: 0,
-            workingSets: 2,
-            targetReps: 8,
-            targetRepsMin: 6,
-            targetRepsMax: 8,
-            restSeconds: 120,
-            notes: '',
-          ),
-        ],
-      );
-
-      final previousCompleted = WorkoutSession(
-        id: 'prev_done',
-        routineId: 'r_prog',
-        routineName: 'Pecho fuerza',
-        startedAt: prevDate,
-        completedAt: prevDate.add(const Duration(minutes: 40)),
-        notes: '',
-        sets: [
-          WorkoutSetEntry(
-            id: 'prev_s1',
-            exerciseId: 'ex_1',
-            exerciseName: 'Press banca',
-            setNumber: 1,
-            isWarmup: false,
-            weightKg: 80,
-            reps: 8,
-            restSeconds: 120,
-            completed: true,
-            completedAt: prevDate,
-          ),
-          WorkoutSetEntry(
-            id: 'prev_s2',
-            exerciseId: 'ex_1',
-            exerciseName: 'Press banca',
-            setNumber: 2,
-            isWarmup: false,
-            weightKg: 80,
-            reps: 8,
-            restSeconds: 120,
-            completed: true,
-            completedAt: prevDate,
-          ),
-        ],
-      );
-
-      final active = WorkoutSession(
-        id: 'active_prog',
-        routineId: 'r_prog',
-        routineName: 'Pecho fuerza',
-        startedAt: DateTime.now().subtract(const Duration(minutes: 5)),
-        completedAt: null,
-        notes: '',
-        sets: const [
-          WorkoutSetEntry(
-            id: 'cur_s1',
-            exerciseId: 'ex_1',
-            exerciseName: 'Press banca',
-            setNumber: 1,
-            isWarmup: false,
-            weightKg: 80,
-            reps: 8,
-            restSeconds: 120,
-            completed: false,
-            completedAt: null,
-          ),
-        ],
-      );
-
-      final repo = _InMemoryRepo(
-        AppState.seeded(exercises: const [ex1, ex2, ex3]).copyWith(
-          routines: [routine],
-          completedSessions: [previousCompleted],
-          activeSession: active,
-        ),
-      );
-      final controller = TrazofitController(
-        repository: repo,
-        notifications: _FakeNotificationService(),
-        supabaseClient: null,
-        authRedirectUrl: 'trazofit://auth',
-      );
-      await controller.load();
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            trazofitControllerProvider.overrideWith((ref) => controller),
+        final prevDate = DateTime(2026, 11, 30, 18);
+        final routine = Routine(
+          id: 'r_prog',
+          name: 'Pecho fuerza',
+          notes: '',
+          isTemplate: false,
+          updatedAt: prevDate,
+          exercises: const [
+            RoutineExercise(
+              id: 're_prog',
+              exerciseId: 'ex_1',
+              order: 0,
+              warmupSets: 0,
+              workingSets: 2,
+              targetReps: 8,
+              targetRepsMin: 6,
+              targetRepsMax: 8,
+              restSeconds: 120,
+              notes: '',
+            ),
           ],
-          child: MaterialApp(
-            theme: AppTheme.light(),
-            locale: const Locale('es'),
-            localizationsDelegates: const [
-              AppTranslations.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            supportedLocales: const [Locale('es'), Locale('en')],
-            home: const ActiveWorkoutPage(),
+        );
+
+        final previousCompleted = WorkoutSession(
+          id: 'prev_done',
+          routineId: 'r_prog',
+          routineName: 'Pecho fuerza',
+          startedAt: prevDate,
+          completedAt: prevDate.add(const Duration(minutes: 40)),
+          notes: '',
+          sets: [
+            WorkoutSetEntry(
+              id: 'prev_s1',
+              exerciseId: 'ex_1',
+              exerciseName: 'Press banca',
+              setNumber: 1,
+              isWarmup: false,
+              weightKg: 80,
+              reps: 8,
+              restSeconds: 120,
+              completed: true,
+              completedAt: prevDate,
+            ),
+            WorkoutSetEntry(
+              id: 'prev_s2',
+              exerciseId: 'ex_1',
+              exerciseName: 'Press banca',
+              setNumber: 2,
+              isWarmup: false,
+              weightKg: 80,
+              reps: 8,
+              restSeconds: 120,
+              completed: true,
+              completedAt: prevDate,
+            ),
+          ],
+        );
+
+        final active = WorkoutSession(
+          id: 'active_prog',
+          routineId: 'r_prog',
+          routineName: 'Pecho fuerza',
+          startedAt: DateTime.now().subtract(const Duration(minutes: 5)),
+          completedAt: null,
+          notes: '',
+          sets: const [
+            WorkoutSetEntry(
+              id: 'cur_s1',
+              exerciseId: 'ex_1',
+              exerciseName: 'Press banca',
+              setNumber: 1,
+              isWarmup: false,
+              weightKg: 80,
+              reps: 8,
+              restSeconds: 120,
+              completed: false,
+              completedAt: null,
+            ),
+          ],
+        );
+
+        final repo = _InMemoryRepo(
+          AppState.seeded(exercises: const [ex1, ex2, ex3]).copyWith(
+            routines: [routine],
+            completedSessions: [previousCompleted],
+            activeSession: active,
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        final controller = TrazofitController(
+          repository: repo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
 
-      // Shows last-session compact reference + conservative progression hint.
-      expect(find.text('Última vez: 80 kg × 8'), findsOneWidget);
-      expect(find.text('Sugerencia: +2,5 kg'), findsOneWidget);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => controller),
+              notificationServiceProvider.overrideWithValue(
+                _FakeNotificationService(),
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const ActiveWorkoutPage(),
+            ),
+          ),
+        );
+        await tester.pump();
 
-      // Initially 1 set -> progress is 0/1 and delete icon is safely disabled.
-      expect(find.text('0/1'), findsOneWidget);
-      final deleteBtnFinder =
-          find.widgetWithIcon(IconButton, Icons.delete_outline_rounded);
-      expect(deleteBtnFinder, findsOneWidget);
-      final soleDeleteBtn = tester.widget<IconButton>(deleteBtnFinder);
-      expect(soleDeleteBtn.onPressed, isNull);
+        // Previous performance appears in the table column, not a separate card.
+        expect(find.text('ANTERIOR'), findsOneWidget);
+        expect(find.text('80×8'), findsOneWidget);
+        expect(find.textContaining('Última vez'), findsNothing);
 
-      // Add a working set and a warmup set live.
-      await tester.tap(find.text('Añadir serie'));
-      await tester.pump();
-      expect(find.text('0/2'), findsOneWidget);
+        // Initially 1 set -> swiping left does NOT reveal delete when only 1 set remains.
+        expect(find.text('0/1'), findsOneWidget);
+        final soleRowFinder = find.byKey(const ValueKey('dismiss_set_cur_s1'));
+        final soleRect = tester.getRect(soleRowFinder);
+        await tester.dragFrom(
+          Offset(soleRect.right - 20, soleRect.center.dy),
+          const Offset(-200, 0),
+        );
+        await _pumpWorkoutAnimations(tester);
+        expect(
+          find.byKey(const ValueKey('delete_set_action_cur_s1')),
+          findsNothing,
+        );
 
-      await tester.tap(find.text('Calentamiento'));
-      await tester.pump();
-      expect(find.text('0/2'), findsOneWidget);
-      expect(find.text('0/1'), findsOneWidget);
-      expect(find.text('C1'), findsOneWidget);
-      final warmupBtnText = tester.widget<Text>(find.text('Calentamiento'));
-      expect(warmupBtnText.softWrap, isFalse);
-      expect(warmupBtnText.maxLines, equals(1));
+        // Add a working set and a warmup set live.
+        await tester.tap(find.text('Añadir serie'));
+        await tester.pump();
+        expect(find.text('0/2'), findsOneWidget);
 
-      // Remove the warmup set (first delete icon) and 1 working set cleanly.
-      await tester.tap(
-        find.widgetWithIcon(IconButton, Icons.delete_outline_rounded).first,
-      );
-      await tester.pump();
-      expect(find.text('C1'), findsNothing);
-      expect(find.text('0/2'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('exercise_menu_ex_1')));
+        await _pumpWorkoutAnimations(tester);
+        await tester.tap(find.text('Calentamiento'));
+        await _pumpWorkoutAnimations(tester);
+        expect(find.text('0/3'), findsOneWidget);
+        expect(find.text('0/1'), findsNothing);
+        expect(find.text('C1'), findsOneWidget);
+        // Swiping left reveals & pins "Eliminar serie" WITHOUT deleting immediately.
+        final warmupSet = controller.state.activeSession!.sets.firstWhere(
+          (set) => set.isWarmup,
+        );
+        final warmupFinder = find.byKey(
+          ValueKey('dismiss_set_${warmupSet.id}'),
+        );
+        final warmupRect = tester.getRect(warmupFinder);
+        await tester.dragFrom(
+          Offset(warmupRect.right - 20, warmupRect.center.dy),
+          const Offset(-300, 0),
+        );
+        await _pumpWorkoutAnimations(tester);
+        expect(
+          controller.state.activeSession!.sets.where((set) => set.isWarmup),
+          isNotEmpty,
+        );
+        final warmupDeleteBtn = find.byKey(
+          ValueKey('delete_set_action_${warmupSet.id}'),
+        );
+        expect(warmupDeleteBtn, findsOneWidget);
 
-      await tester.tap(
-        find.widgetWithIcon(IconButton, Icons.delete_outline_rounded).last,
-      );
-      await tester.pump();
-      expect(find.text('0/1'), findsOneWidget);
+        // Explicit tap deletes the set.
+        await tester.tap(warmupDeleteBtn);
+        await _pumpWorkoutAnimations(tester);
+        expect(
+          controller.state.activeSession!.sets.where((set) => set.isWarmup),
+          isEmpty,
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('C1'), findsNothing);
+        expect(find.text('0/2'), findsOneWidget);
 
-      // Attempting controller removal of the last remaining set is a safe no-op.
-      await controller.removeWorkoutSet('cur_s1');
-      expect(controller.state.activeSession?.totalSets, equals(1));
+        final addedWorkingSet = controller.state.activeSession!.sets.firstWhere(
+          (set) => !set.isWarmup && set.id != 'cur_s1',
+        );
+        final workingFinder = find.byKey(
+          ValueKey('dismiss_set_${addedWorkingSet.id}'),
+        );
+        final workingRect = tester.getRect(workingFinder);
+        await tester.dragFrom(
+          Offset(workingRect.right - 20, workingRect.center.dy),
+          const Offset(-300, 0),
+        );
+        await _pumpWorkoutAnimations(tester);
+        expect(find.text('0/2'), findsOneWidget);
+        await tester.tap(
+          find.byKey(ValueKey('delete_set_action_${addedWorkingSet.id}')),
+        );
+        await _pumpWorkoutAnimations(tester);
+        expect(find.text('0/1'), findsOneWidget);
 
-      // Tapping (i) opens the full new ExerciseDetailPage with 3 tabs & MuscleMapWidget.
-      await tester.tap(find.byIcon(Icons.info_outline));
-      await tester.pumpAndSettle();
+        // Attempting controller removal of the last remaining set is a safe no-op.
+        await controller.removeWorkoutSet('cur_s1');
+        expect(controller.state.activeSession?.totalSets, equals(1));
 
-      expect(find.byType(ExerciseDetailPage), findsOneWidget);
-      expect(find.text('Resumen'), findsOneWidget);
-      expect(find.text('Historial'), findsOneWidget);
-      expect(find.text('Indicaciones'), findsOneWidget);
-      expect(find.byType(MuscleMapWidget), findsOneWidget);
-      expect(find.text('Récords personales'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('mini_muscle_map_button')));
+        await _pumpWorkoutAnimations(tester);
 
-      // Navigate back safely to ActiveWorkoutPage.
-      await tester.tap(find.byIcon(Icons.arrow_back));
-      await tester.pumpAndSettle();
-      expect(find.byType(ActiveWorkoutPage), findsOneWidget);
-    });
+        expect(find.byType(MuscleMapWidget), findsNWidgets(2));
+        expect(
+          find.byKey(const ValueKey('muscle_distribution_sheet')),
+          findsOneWidget,
+        );
+        expect(find.text('Frontal'), findsOneWidget);
+        expect(find.text('Posterior'), findsOneWidget);
+        await tester.tapAt(const Offset(10, 10));
+        await _pumpWorkoutAnimations(tester);
+        expect(find.byType(ActiveWorkoutPage), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'ActiveWorkoutPage reorder sheet moves exercise down & up accurately via onReorderItem',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final now = DateTime(2026, 12, 7, 10, 0);
+        final active = WorkoutSession(
+          id: 'active_reorder',
+          routineId: 'r_reord',
+          routineName: 'Full Body',
+          startedAt: now,
+          completedAt: null,
+          notes: '',
+          sets: [
+            WorkoutSetEntry(
+              id: 's1',
+              exerciseId: 'ex_1',
+              exerciseName: 'Press banca',
+              setNumber: 1,
+              isWarmup: false,
+              weightKg: 60,
+              reps: 10,
+              restSeconds: 90,
+              completed: false,
+              completedAt: null,
+            ),
+            WorkoutSetEntry(
+              id: 's2',
+              exerciseId: 'ex_2',
+              exerciseName: 'Sentadilla',
+              setNumber: 1,
+              isWarmup: false,
+              weightKg: 80,
+              reps: 8,
+              restSeconds: 90,
+              completed: false,
+              completedAt: null,
+            ),
+            WorkoutSetEntry(
+              id: 's3',
+              exerciseId: 'ex_3',
+              exerciseName: 'Remo',
+              setNumber: 1,
+              isWarmup: false,
+              weightKg: 70,
+              reps: 10,
+              restSeconds: 90,
+              completed: false,
+              completedAt: null,
+            ),
+          ],
+        );
+
+        final repo = _InMemoryRepo(
+          AppState.seeded(exercises: const [ex1, ex2, ex3]).copyWith(
+            activeSession: active,
+          ),
+        );
+        final controller = TrazofitController(
+          repository: repo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => controller),
+              notificationServiceProvider.overrideWithValue(
+                _FakeNotificationService(),
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const ActiveWorkoutPage(),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(find.byKey(const ValueKey('exercise_menu_ex_1')));
+        await _pumpWorkoutAnimations(tester);
+        await tester.tap(find.text('Reordenar ejercicios'));
+        await _pumpWorkoutAnimations(tester);
+
+        final reorderList = tester.widget<ReorderableListView>(
+          find.byType(ReorderableListView),
+        );
+        // Move item 0 (ex_1) to final index 2 -> [ex_2, ex_3, ex_1]
+        reorderList.onReorderItem!(0, 2);
+        await tester.pump();
+        // Move item 1 (ex_3) up to index 0 -> [ex_3, ex_2, ex_1]
+        reorderList.onReorderItem!(1, 0);
+        await tester.pump();
+
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byType(FilledButton),
+          ),
+        );
+        await _pumpWorkoutAnimations(tester);
+
+        final finalOrder = controller.state.activeSession!.sets
+            .map((s) => s.exerciseId)
+            .toList();
+        expect(finalOrder, equals(['ex_3', 'ex_2', 'ex_1']));
+      },
+    );
+
+    testWidgets(
+      'ActiveWorkoutPage opens exercise animation modal on header tap without blocking menu and styles discard actions in red',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final active = WorkoutSession(
+          id: 'ws_anim_discard',
+          routineId: 'r_1',
+          routineName: 'Torso 1',
+          startedAt: DateTime(2026, 12, 1, 10, 0),
+          completedAt: null,
+          notes: '',
+          sets: const [
+            WorkoutSetEntry(
+              id: 's1',
+              exerciseId: 'ex_1',
+              exerciseName: 'Press banca',
+              setNumber: 1,
+              isWarmup: false,
+              weightKg: 60,
+              reps: 10,
+              restSeconds: 90,
+              completed: false,
+              completedAt: null,
+            ),
+          ],
+        );
+
+        final repo = _InMemoryRepo(
+          AppState.seeded(exercises: const [ex1]).copyWith(
+            activeSession: active,
+          ),
+        );
+        final controller = TrazofitController(
+          repository: repo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => controller),
+              notificationServiceProvider.overrideWithValue(
+                _FakeNotificationService(),
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const ActiveWorkoutPage(),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        // 1. Tap exercise header/thumbnail -> opens animation modal
+        await tester.tap(
+          find.byKey(const ValueKey('workout_exercise_animation_tap_ex_1')),
+        );
+        await _pumpWorkoutAnimations(tester);
+
+        expect(find.text('Animación del ejercicio · Barra'), findsOneWidget);
+        final media = tester.widget<ExerciseMediaImage>(
+          find.byKey(const ValueKey('exercise_animation_media_ex_1')),
+        );
+        expect(media.showAnimation, isTrue);
+
+        // Close modal
+        await tester.tap(
+          find.byKey(const ValueKey('close_exercise_animation_sheet')),
+        );
+        await _pumpWorkoutAnimations(tester);
+        expect(find.text('Animación del ejercicio · Barra'), findsNothing);
+
+        // 2. Three-dot menu still works independently
+        await tester.tap(find.byKey(const ValueKey('exercise_menu_ex_1')));
+        await _pumpWorkoutAnimations(tester);
+        expect(find.text('Descanso del ejercicio'), findsOneWidget);
+        await tester.tapAt(const Offset(10, 10));
+        await _pumpWorkoutAnimations(tester);
+
+        // 3. Discard button & confirmation dialog use destructive red
+        final discardFinder = find.byKey(
+          const ValueKey('discard_workout_action'),
+        );
+        await tester.ensureVisible(discardFinder);
+        await _pumpWorkoutAnimations(tester);
+
+        final discardBtn = tester.widget<TextButton>(discardFinder);
+        expect(
+          discardBtn.style?.foregroundColor?.resolve({}),
+          AppColors.destructive,
+        );
+
+        await tester.tap(discardFinder);
+        await _pumpWorkoutAnimations(tester);
+
+        final confirmDiscardBtn = tester.widget<TextButton>(
+          find.byKey(const ValueKey('confirm_discard_active_workout_button')),
+        );
+        expect(
+          confirmDiscardBtn.style?.foregroundColor?.resolve({}),
+          AppColors.destructive,
+        );
+      },
+    );
   });
 }

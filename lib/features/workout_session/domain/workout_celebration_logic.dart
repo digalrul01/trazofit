@@ -1,69 +1,8 @@
 import 'dart:math';
 
-import 'package:flutter/material.dart';
-
 import '../../../core/formatting/app_number_format.dart';
 import '../../../core/models/app_models.dart';
 import '../../exercises/domain/exercise_records.dart';
-
-/// Fun real-world weight equivalence descriptor for total lifted workout volume.
-class VolumeEquivalence {
-  const VolumeEquivalence({
-    required this.icon,
-    required this.labelEs,
-    required this.labelEn,
-  });
-
-  final IconData icon;
-  final String labelEs;
-  final String labelEn;
-
-  String label({required bool isEnglish}) => isEnglish ? labelEn : labelEs;
-}
-
-/// Returns a fun real-world comparison for [totalVolumeKg].
-VolumeEquivalence volumeEquivalenceFor(double totalVolumeKg) {
-  if (totalVolumeKg < 500) {
-    return const VolumeEquivalence(
-      icon: Icons.piano_rounded,
-      labelEs: 'un piano de cola',
-      labelEn: 'a grand piano',
-    );
-  }
-  if (totalVolumeKg < 1000) {
-    return const VolumeEquivalence(
-      icon: Icons.two_wheeler_rounded,
-      labelEs: 'una moto de gran cilindrada',
-      labelEn: 'a heavy touring motorcycle',
-    );
-  }
-  if (totalVolumeKg <= 2500) {
-    return const VolumeEquivalence(
-      icon: Icons.directions_car_rounded,
-      labelEs: 'un coche compacto',
-      labelEn: 'a compact car',
-    );
-  }
-  if (totalVolumeKg <= 5000) {
-    return const VolumeEquivalence(
-      icon: Icons.local_shipping_rounded,
-      labelEs: 'una camioneta pickup',
-      labelEn: 'a pickup truck',
-    );
-  }
-  if (totalVolumeKg <= 10000) {
-    return const VolumeEquivalence(
-      icon: Icons.pets_rounded,
-      labelEs: 'un elefante africano',
-      labelEn: 'an African elephant',
-    );
-  }
-  return const VolumeEquivalence(
-    icon: Icons.directions_bus_rounded,
-    labelEs: 'un autobús urbano',
-    labelEn: 'a city bus',
-  );
-}
 
 /// Computes deterministic per-session PRs (max 1 PR per category & exercise,
 /// strictly excluding warmup sets) compared against [previousSessions].
@@ -118,8 +57,10 @@ List<PersonalRecord> calculateSessionPersonalRecords(
     var prevBestSetVolume = 0.0;
     for (final prev in previousSets) {
       prevBestWeight = max(prevBestWeight, prev.weightKg);
-      prevBest1Rm =
-          max(prevBest1Rm, estimateOneRepMaxEpley(prev.weightKg, prev.reps));
+      prevBest1Rm = max(
+        prevBest1Rm,
+        estimateOneRepMaxEpley(prev.weightKg, prev.reps),
+      );
       prevBestSetVolume = max(prevBestSetVolume, prev.volume);
     }
 
@@ -158,8 +99,7 @@ List<PersonalRecord> calculateSessionPersonalRecords(
           exerciseId: exerciseId,
           exerciseName: displayName,
           type: 'weight',
-          value:
-              '${_fmtKg(bestWeightSet.weightKg)} kg × ${bestWeightSet.reps}',
+          value: '${_fmtKg(bestWeightSet.weightKg)} kg × ${bestWeightSet.reps}',
           highlight: 'Mayor peso',
         ),
       );
@@ -219,7 +159,8 @@ List<WorkoutSession> recomputeAllSessionPersonalRecords(
   List<WorkoutSession> sessions,
 ) {
   if (sessions.isEmpty) return const [];
-  final chronological = [...sessions]..sort((a, b) {
+  final chronological = [...sessions]
+    ..sort((a, b) {
       final aTime = a.completedAt ?? a.startedAt;
       final bTime = b.completedAt ?? b.startedAt;
       final cmp = aTime.compareTo(bTime);
@@ -274,9 +215,5 @@ int calculateWeeklyWorkoutStreak(
 }
 
 String _fmtKg(double value, {bool isEnglish = false}) {
-  return formatCompactLocaleNumber(
-    value,
-    decimals: 1,
-    isEnglish: isEnglish,
-  );
+  return formatCompactLocaleNumber(value, decimals: 1, isEnglish: isEnglish);
 }

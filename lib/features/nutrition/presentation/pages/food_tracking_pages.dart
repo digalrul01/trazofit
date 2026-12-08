@@ -45,6 +45,7 @@ class FoodScannerPage extends ConsumerStatefulWidget {
     this.returnProduct = false,
     this.scannerController,
     this.scannerBuilder,
+    this.pickGalleryImageOverride,
   });
 
   final bool rateOnly;
@@ -56,6 +57,7 @@ class FoodScannerPage extends ConsumerStatefulWidget {
     Future<void> Function(BarcodeCapture) onDetect,
   )?
   scannerBuilder;
+  final Future<String?> Function()? pickGalleryImageOverride;
 
   @override
   ConsumerState<FoodScannerPage> createState() => _FoodScannerPageState();
@@ -136,6 +138,14 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
               ? tr.rateProduct
               : (tr.isEnglish ? 'Scan food' : 'Escanear alimento'),
         ),
+        actions: [
+          IconButton(
+            key: const ValueKey('scan_from_gallery_appbar_button'),
+            tooltip: tr.scanFromGalleryTooltip,
+            onPressed: _isHandlingBarcode ? null : _scanFromGallery,
+            icon: const Icon(Icons.photo_library_outlined),
+          ),
+        ],
       ),
       body: Stack(
         children: [
@@ -164,7 +174,9 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(
-                  color: _isHandlingBarcode ? AppColors.primary : Colors.white,
+                  color: _isHandlingBarcode
+                      ? AppDecorations.accentInk(context)
+                      : Colors.white,
                   width: 3,
                 ),
               ),
@@ -216,20 +228,33 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
                     const LinearProgressIndicator(),
                   ],
                   const SizedBox(height: AppSpacing.sm),
-                  TextButton.icon(
-                    onPressed: () async {
-                      await context.push(AppRoutes.newFoodProduct);
-                      if (mounted) {
-                        setState(() {
-                          _isHandlingBarcode = false;
-                          _lastLookupFailed = false;
-                          _message = null;
-                        });
-                        await _safeResumeScanner();
-                      }
-                    },
-                    icon: const Icon(Icons.add_a_photo_outlined),
-                    label: Text(tr.createManualFoodAction),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      TextButton.icon(
+                        key: const ValueKey('scan_from_gallery_button'),
+                        onPressed: _isHandlingBarcode ? null : _scanFromGallery,
+                        icon: const Icon(Icons.photo_library_outlined),
+                        label: Text(tr.galleryLabel),
+                      ),
+                      TextButton.icon(
+                        onPressed: () async {
+                          await context.push(AppRoutes.newFoodProduct);
+                          if (mounted) {
+                            setState(() {
+                              _isHandlingBarcode = false;
+                              _lastLookupFailed = false;
+                              _message = null;
+                            });
+                            await _safeResumeScanner();
+                          }
+                        },
+                        icon: const Icon(Icons.add_a_photo_outlined),
+                        label: Text(tr.createManualFoodAction),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -238,6 +263,84 @@ class _FoodScannerPageState extends ConsumerState<FoodScannerPage> {
         ],
       ),
     );
+  }
+
+  Future<void> _scanFromGallery() async {
+    if (_isHandlingBarcode) return;
+    final tr = ref.read(appTranslationsProvider);
+    String? pickedPath;
+    try {
+      if (widget.pickGalleryImageOverride != null) {
+        pickedPath = await widget.pickGalleryImageOverride!();
+      } else {
+        final picked = await ImagePicker().pickImage(
+          source: ImageSource.gallery,
+        );
+        pickedPath = picked?.path;
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(tr.imagePickFailedSnack)));
+      return;
+    }
+
+    if (!mounted || pickedPath == null || pickedPath.trim().isEmpty) {
+      return;
+    }
+
+    setState(() {
+      _isHandlingBarcode = true;
+      _lastLookupFailed = false;
+      _message = tr.scanningGalleryImageNotice;
+    });
+    await _safePauseScanner();
+
+    try {
+      final capture = await _scanner.analyzeImage(
+        pickedPath,
+        formats: const [
+          BarcodeFormat.ean13,
+          BarcodeFormat.ean8,
+          BarcodeFormat.upcA,
+          BarcodeFormat.upcE,
+          BarcodeFormat.code128,
+        ],
+      );
+      if (!mounted) return;
+      final hasBarcode =
+          capture != null &&
+          capture.barcodes.any((b) => (b.rawValue ?? '').trim().isNotEmpty);
+      if (!hasBarcode) {
+        setState(() {
+          _isHandlingBarcode = false;
+          _lastLookupFailed = true;
+          _message = tr.barcodeNotFoundInImageNotice;
+        });
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text(tr.barcodeNotFoundInImageNotice)),
+          );
+        await _safeResumeScanner();
+        return;
+      }
+
+      _isHandlingBarcode = false;
+      await _onDetect(capture);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isHandlingBarcode = false;
+        _lastLookupFailed = true;
+        _message = tr.barcodeNotFoundInImageNotice;
+      });
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(tr.barcodeNotFoundInImageNotice)));
+      await _safeResumeScanner();
+    }
   }
 
   Future<void> _onDetect(BarcodeCapture capture) async {
@@ -735,13 +838,16 @@ class _OfflineSearchNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: AppColors.primary.withValues(alpha: 0.08),
+      color: AppDecorations.accentInk(context).withValues(alpha: 0.08),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.wifi_off_outlined, color: AppColors.primaryDark),
+            Icon(
+              Icons.wifi_off_outlined,
+              color: AppDecorations.accentInk(context),
+            ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Column(
@@ -773,7 +879,13 @@ class _OfflineSearchNotice extends StatelessWidget {
 }
 
 class CreateFoodProductPage extends ConsumerStatefulWidget {
-  const CreateFoodProductPage({super.key});
+  const CreateFoodProductPage({super.key, this.pickImageOverride});
+
+  final Future<String?> Function({
+    required bool front,
+    required ImageSource source,
+  })?
+  pickImageOverride;
 
   @override
   ConsumerState<CreateFoodProductPage> createState() =>
@@ -815,6 +927,7 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = context.tr;
     final canExtract =
         _frontImagePath.isNotEmpty && _nutritionImagePath.isNotEmpty;
 
@@ -826,24 +939,25 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
               ? context.pop()
               : context.go(AppRoutes.nutrition),
         ),
-        title: const Text('Nuevo producto'),
+        title: Text(tr.newProductTitle),
       ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
-            const AppSectionHeader(
-              title: 'Mis productos',
-              subtitle:
-                  'Haz dos fotos, revisa los datos y guárdalo para reutilizarlo.',
+            AppSectionHeader(
+              title: tr.myProductsHeader,
+              subtitle: tr.newProductSubtitle,
             ),
             const SizedBox(height: AppSpacing.lg),
             Row(
               children: [
                 Expanded(
                   child: _PhotoCaptureCard(
-                    title: 'Frontal',
-                    subtitle: 'Nombre y marca',
+                    key: const ValueKey('create_product_front_card'),
+                    title: tr.frontLabelTitle,
+                    subtitle: tr.frontLabelSubtitle,
+                    changeLabel: tr.changePhotoBadge,
                     imagePath: _frontImagePath,
                     onTap: () => _pickImage(front: true),
                   ),
@@ -851,8 +965,10 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: _PhotoCaptureCard(
-                    title: 'Nutrición',
-                    subtitle: 'Tabla de valores',
+                    key: const ValueKey('create_product_nutrition_card'),
+                    title: tr.nutritionLabelTitle,
+                    subtitle: tr.nutritionLabelSubtitle,
+                    changeLabel: tr.changePhotoBadge,
                     imagePath: _nutritionImagePath,
                     onTap: () => _pickImage(front: false),
                   ),
@@ -861,6 +977,7 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
             ),
             const SizedBox(height: AppSpacing.md),
             FilledButton.icon(
+              key: const ValueKey('extract_product_data_button'),
               onPressed: canExtract && !_extracting ? _extractFromImages : null,
               icon: _extracting
                   ? const SizedBox(
@@ -870,36 +987,36 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
                     )
                   : const Icon(Icons.document_scanner_outlined),
               label: Text(
-                _extracting ? 'Leyendo etiqueta...' : 'Extraer datos',
+                _extracting ? tr.readingLabelBtn : tr.extractDataBtn,
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
-            AppTextField(controller: _name, label: 'Nombre del producto'),
+            AppTextField(controller: _name, label: tr.productNameFieldLabel),
             const SizedBox(height: AppSpacing.md),
-            AppTextField(controller: _brand, label: 'Marca'),
+            AppTextField(controller: _brand, label: tr.brandFieldLabel),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
               controller: _serving,
-              label: 'Porción en gramos',
+              label: tr.servingGramsFieldLabel,
               keyboardType: TextInputType.number,
             ),
             const SizedBox(height: AppSpacing.xl),
             Text(
-              'Valores por 100 g',
+              tr.valuesPer100gTitle,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: AppSpacing.md),
             _MacroFieldGrid(
-              isEnglish: context.tr.isEnglish,
+              isEnglish: tr.isEnglish,
               fields: [
                 _MacroFieldData('kcal', _calories),
-                _MacroFieldData('Grasas', _fat),
-                _MacroFieldData('Carbs', _carbs),
-                _MacroFieldData('Azúcares', _sugars),
-                _MacroFieldData('Fibra', _fiber),
-                _MacroFieldData('Proteína', _protein),
-                _MacroFieldData('Sal', _salt),
-                _MacroFieldData('Sodio', _sodium),
+                _MacroFieldData(tr.fat, _fat),
+                _MacroFieldData(tr.carbs, _carbs),
+                _MacroFieldData(tr.sugarsLabel, _sugars),
+                _MacroFieldData(tr.fiberLabel, _fiber),
+                _MacroFieldData(tr.protein, _protein),
+                _MacroFieldData(tr.saltLabel, _salt),
+                _MacroFieldData(tr.sodiumLabel, _sodium),
               ],
             ),
             const SizedBox(height: AppSpacing.xl),
@@ -908,7 +1025,7 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
               child: FilledButton.icon(
                 onPressed: _saveProduct,
                 icon: const Icon(Icons.check),
-                label: const Text('Guardar y registrar'),
+                label: Text(tr.saveAndLogBtn),
               ),
             ),
           ],
@@ -918,26 +1035,102 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
   }
 
   Future<void> _pickImage({required bool front}) async {
-    final picked = await _picker.pickImage(
-      source: ImageSource.camera,
-      imageQuality: 88,
-      maxWidth: 1600,
-    );
-    if (picked == null) {
+    final source = await _showImageSourceSheet();
+    if (source == null || !mounted) {
       return;
     }
-    final directory = await getApplicationDocumentsDirectory();
-    final prefix = front ? 'front' : 'nutrition';
-    final saved = await File(picked.path).copy(
-      '${directory.path}/trazofit_food_${prefix}_${DateTime.now().microsecondsSinceEpoch}.jpg',
-    );
-    setState(() {
-      if (front) {
-        _frontImagePath = saved.path;
+
+    try {
+      String? pickedPath;
+      if (widget.pickImageOverride != null) {
+        pickedPath = await widget.pickImageOverride!(
+          front: front,
+          source: source,
+        );
       } else {
-        _nutritionImagePath = saved.path;
+        final picked = await _picker.pickImage(
+          source: source,
+          imageQuality: 88,
+          maxWidth: 1600,
+        );
+        pickedPath = picked?.path;
       }
-    });
+
+      if (pickedPath == null || pickedPath.trim().isEmpty || !mounted) {
+        return;
+      }
+
+      var resolvedPath = pickedPath;
+      if (widget.pickImageOverride == null) {
+        final directory = await getApplicationDocumentsDirectory();
+        final prefix = front ? 'front' : 'nutrition';
+        final saved = await File(pickedPath).copy(
+          '${directory.path}/trazofit_food_${prefix}_${DateTime.now().microsecondsSinceEpoch}.jpg',
+        );
+        resolvedPath = saved.path;
+      }
+
+      if (!mounted) return;
+      setState(() {
+        if (front) {
+          _frontImagePath = resolvedPath;
+        } else {
+          _nutritionImagePath = resolvedPath;
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.tr.imagePickFailedSnack)),
+      );
+    }
+  }
+
+  Future<ImageSource?> _showImageSourceSheet() {
+    return showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        final tr = ctx.tr;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.xs,
+                    AppSpacing.lg,
+                    AppSpacing.sm,
+                  ),
+                  child: Text(
+                    tr.chooseImageSourceTitle,
+                    style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                ListTile(
+                  key: const ValueKey('pick_image_camera_option'),
+                  leading: const Icon(Icons.camera_alt_outlined),
+                  title: Text(tr.cameraLabel),
+                  onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+                ),
+                ListTile(
+                  key: const ValueKey('pick_image_gallery_option'),
+                  leading: const Icon(Icons.photo_library_outlined),
+                  title: Text(tr.galleryLabel),
+                  onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _extractFromImages() async {
@@ -949,16 +1142,32 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
             frontImagePath: _frontImagePath,
             nutritionImagePath: _nutritionImagePath,
           );
+      final hasAnyExtracted =
+          draft.name.trim().isNotEmpty ||
+          draft.brand.trim().isNotEmpty ||
+          draft.calories > 0 ||
+          draft.proteinG > 0 ||
+          draft.carbsG > 0 ||
+          draft.fatG > 0 ||
+          draft.sugarsG > 0 ||
+          draft.fiberG > 0 ||
+          draft.saltG > 0 ||
+          draft.sodiumG > 0;
+
+      if (!hasAnyExtracted) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.tr.ocrNoDataReadableSnack)),
+        );
+        return;
+      }
+
       _applyDraft(draft);
-      await HapticFeedback.selectionClick();
+      unawaited(HapticFeedback.selectionClick());
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'No se pudo leer la etiqueta. Puedes rellenarlo manualmente.',
-          ),
-        ),
+        SnackBar(content: Text(context.tr.ocrReadFailedSnack)),
       );
     } finally {
       if (mounted) {
@@ -993,7 +1202,7 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
     final name = _name.text.trim();
     if (name.length < 2) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Añade un nombre de producto válido.')),
+        SnackBar(content: Text(context.tr.invalidProductNameSnack)),
       );
       return;
     }
@@ -1035,51 +1244,110 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
 
 class _PhotoCaptureCard extends StatelessWidget {
   const _PhotoCaptureCard({
+    super.key,
     required this.title,
     required this.subtitle,
+    required this.changeLabel,
     required this.imagePath,
     required this.onTap,
   });
 
   final String title;
   final String subtitle;
+  final String changeLabel;
   final String imagePath;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.lg),
       child: Ink(
-        height: 148,
+        height: 152,
         padding: const EdgeInsets.all(AppSpacing.sm),
-        decoration: BoxDecoration(
-          color: AppColors.background,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: AppColors.border),
-        ),
+        decoration: AppDecorations.subtleBox(context, radius: AppRadius.lg),
         child: imagePath.isNotEmpty
-            ? ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                child: Image.file(File(imagePath), fit: BoxFit.cover),
+            ? Stack(
+                fit: StackFit.expand,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    child: Image.file(
+                      File(imagePath),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.photo_outlined,
+                              color: AppDecorations.accentInk(context),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    right: 6,
+                    bottom: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surface.withValues(alpha: 0.9),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: AppDecorations.tokens(context).border,
+                        ),
+                      ),
+                      child: Text(
+                        changeLabel,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               )
             : Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.add_a_photo_outlined,
-                    color: AppColors.primary,
+                    color: AppDecorations.accentInk(context),
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: AppSpacing.xs),
                   Text(
                     title,
-                    style: const TextStyle(fontWeight: FontWeight.w900),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      color: theme.colorScheme.onSurface,
+                    ),
                   ),
+                  const SizedBox(height: 2),
                   Text(
                     subtitle,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
@@ -1150,6 +1418,7 @@ class FoodLogEditorPage extends ConsumerStatefulWidget {
 
 class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
   final _grams = TextEditingController();
+  final _gramsFocusNode = FocusNode();
   final _servings = TextEditingController(text: '1');
   final _nameCtrl = TextEditingController();
   final _calPer100 = TextEditingController();
@@ -1180,11 +1449,11 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
     _isUserCorrected = widget.isUserCorrected;
     final p = widget.product;
     final serving = p?.servingQuantityG ?? 100;
-    _grams.text = serving.toStringAsFixed(0);
+    final isEnglish = ref.read(appTranslationsProvider).isEnglish;
+    _grams.text = formatCompactLocaleNumber(serving, isEnglish: isEnglish);
 
     if (p != null) {
       _nameCtrl.text = p.name;
-      final isEnglish = ref.read(appTranslationsProvider).isEnglish;
       _calPer100.text = formatLocaleDecimal(
         p.caloriesPer100g,
         decimals: 0,
@@ -1297,6 +1566,7 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
   @override
   void dispose() {
     _grams.dispose();
+    _gramsFocusNode.dispose();
     _servings.dispose();
     _nameCtrl.dispose();
     _calPer100.dispose();
@@ -1378,7 +1648,9 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
         ),
         actions: [
           IconButton(
-            tooltip: isFavorite ? 'Quitar favorito' : 'Guardar favorito',
+            tooltip: isFavorite
+                ? context.tr.removeFavoriteTooltip
+                : context.tr.saveFavoriteTooltip,
             onPressed: () async {
               await HapticFeedback.selectionClick();
               await ref
@@ -1480,9 +1752,10 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: Text(
-                          _servingsCount % 1 == 0
-                              ? _servingsCount.toInt().toString()
-                              : _servingsCount.toStringAsFixed(1),
+                          formatCompactLocaleNumber(
+                            _servingsCount,
+                            isEnglish: context.tr.isEnglish,
+                          ),
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
@@ -1505,65 +1778,93 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                 ),
                 const SizedBox(width: 12),
 
-                // Badge editable con los gramos (ej. 490 g)
+                // Badge editable con los gramos (ej. 100 g)
                 Expanded(
-                  child: Container(
-                    height: 44,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(
-                      color: trackBg,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: cardBorder, width: 1),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _grams,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _gramsFocusNode.requestFocus(),
+                    child: Container(
+                      height: 44,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        color: trackBg,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: cardBorder, width: 1),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: 32,
+                              maxWidth: 110,
                             ),
-                            textAlign: TextAlign.right,
+                            child: IntrinsicWidth(
+                              child: TextField(
+                                key: const ValueKey('food_editor_grams_field'),
+                                controller: _grams,
+                                focusNode: _gramsFocusNode,
+                                enableInteractiveSelection: false,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                textAlign: TextAlign.center,
+                                textAlignVertical: TextAlignVertical.center,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                  color: theme.colorScheme.onSurface,
+                                ),
+                                decoration: const InputDecoration(
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  disabledBorder: InputBorder.none,
+                                  filled: false,
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.symmetric(
+                                    vertical: 10,
+                                    horizontal: 2,
+                                  ),
+                                ),
+                                onChanged: (val) {
+                                  final g =
+                                      double.tryParse(
+                                        val.replaceAll(',', '.'),
+                                      ) ??
+                                      0;
+                                  final servingG = max(
+                                    1.0,
+                                    product.servingQuantityG,
+                                  );
+                                  final s = g / servingG;
+                                  final isEnglish = ref
+                                      .read(appTranslationsProvider)
+                                      .isEnglish;
+                                  _servings.text = formatCompactLocaleNumber(
+                                    s,
+                                    isEnglish: isEnglish,
+                                  );
+                                  setState(() {});
+                                },
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'g',
                             style: GoogleFonts.plusJakartaSans(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                              color: theme.colorScheme.onSurface,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
-                            decoration: const InputDecoration(
-                              border: InputBorder.none,
-                              isDense: true,
-                              contentPadding: EdgeInsets.zero,
-                            ),
-                            onChanged: (val) {
-                              final g =
-                                  double.tryParse(val.replaceAll(',', '.')) ??
-                                  0;
-                              final servingG = max(
-                                1.0,
-                                product.servingQuantityG,
-                              );
-                              final s = g / servingG;
-                              _servings.text = s.toStringAsFixed(
-                                s % 1 == 0 ? 0 : 1,
-                              );
-                              setState(() {});
-                            },
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'g',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -1577,9 +1878,22 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
               runSpacing: AppSpacing.sm,
               children: [
                 _QuickAmount(label: '100 g', onTap: () => _setGrams(100)),
-                _QuickAmount(
-                  label: product.servingLabel,
-                  onTap: () => _setGrams(product.servingQuantityG),
+                Builder(
+                  builder: (context) {
+                    final localizedServing = formatServingLabel(
+                      product.servingLabel,
+                      fallbackGrams: product.servingQuantityG,
+                      isEnglish: context.tr.isEnglish,
+                    );
+                    if (localizedServing.toLowerCase().replaceAll(' ', '') ==
+                        '100g') {
+                      return const SizedBox.shrink();
+                    }
+                    return _QuickAmount(
+                      label: localizedServing,
+                      onTap: () => _setGrams(product.servingQuantityG),
+                    );
+                  },
                 ),
                 _QuickAmount(label: '200 g', onTap: () => _setGrams(200)),
               ],
@@ -1685,12 +1999,12 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                             strokeWidth: 5,
                             strokeCap: StrokeCap.round,
                             backgroundColor: trackBg,
-                            color: const Color(0xFFF97316),
+                            color: AppDecorations.accentInk(context),
                           ),
                         ),
-                        const Icon(
+                        Icon(
                           Icons.local_fire_department_rounded,
-                          color: Color(0xFFF97316),
+                          color: AppDecorations.accentInk(context),
                           size: 22,
                         ),
                       ],
@@ -1709,7 +2023,7 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                     title: context.tr.protein,
                     amountG: protein,
                     ratio: protRatio,
-                    color: const Color(0xFF3B82F6),
+                    color: AppDecorations.tokens(context).carbs,
                     isDark: isDark,
                   ),
                 ),
@@ -1719,7 +2033,7 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                     title: context.tr.carbohydrates,
                     amountG: carbs,
                     ratio: carbsRatio,
-                    color: const Color(0xFF22C55E),
+                    color: AppDecorations.tokens(context).fat,
                     isDark: isDark,
                   ),
                 ),
@@ -1729,7 +2043,7 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                     title: context.tr.fat,
                     amountG: fat,
                     ratio: fatRatio,
-                    color: const Color(0xFFF59E0B),
+                    color: AppDecorations.tokens(context).carbs,
                     isDark: isDark,
                   ),
                 ),
@@ -1741,12 +2055,12 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
             Row(
               children: [
                 if (product.caloriesPer100g == 0 && product.proteinPer100g == 0)
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      '⚠️ Datos incompletos en Open Food Facts. Ajusta los valores:',
-                      style: TextStyle(
+                      context.tr.incompleteOpenFoodFactsHint,
+                      style: const TextStyle(
                         fontSize: 12,
-                        color: Colors.orange,
+                        color: AppColors.warning,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -1761,7 +2075,9 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                     size: 16,
                   ),
                   label: Text(
-                    _editNutriments ? 'Listo' : context.tr.adjustValuesPer100g,
+                    _editNutriments
+                        ? context.tr.done
+                        : context.tr.adjustValuesPer100g,
                   ),
                 ),
               ],
@@ -1772,19 +2088,19 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                 decoration: BoxDecoration(
                   color: isDark
                       ? AppColors.darkSurface
-                      : const Color(0xFFF7F4EB),
+                      : AppColors.lightSurface,
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
                     color: isDark
                         ? AppColors.darkBorder
-                        : const Color(0xFF424242),
+                        : AppColors.lightBorder,
                     width: 1.5,
                   ),
                   boxShadow: isDark
                       ? const []
                       : const [
                           BoxShadow(
-                            color: Color(0xFF424242),
+                            color: AppColors.lightBorder,
                             offset: Offset(2, 2),
                           ),
                         ],
@@ -1832,7 +2148,7 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                               decimal: true,
                             ),
                             decoration: InputDecoration(
-                              labelText: 'Proteína',
+                              labelText: context.tr.protein,
                               hintText: context.tr.isEnglish ? '0.0' : '0,0',
                               suffixText: 'g',
                             ),
@@ -1851,7 +2167,7 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                               decimal: true,
                             ),
                             decoration: InputDecoration(
-                              labelText: 'Carbos',
+                              labelText: context.tr.carbs,
                               hintText: context.tr.isEnglish ? '0.0' : '0,0',
                               suffixText: 'g',
                             ),
@@ -1866,7 +2182,7 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                               decimal: true,
                             ),
                             decoration: InputDecoration(
-                              labelText: 'Grasas',
+                              labelText: context.tr.fat,
                               hintText: context.tr.isEnglish ? '0.0' : '0,0',
                               suffixText: 'g',
                             ),
@@ -1898,13 +2214,13 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                           label: Text(context.tr.updateBarcodeCacheAction),
                           style: OutlinedButton.styleFrom(
                             backgroundColor: _hasPendingCacheEdits
-                                ? const Color(0xFFB4F72E)
+                                ? AppDecorations.accentInk(context)
                                 : null,
                             foregroundColor: _hasPendingCacheEdits
-                                ? const Color(0xFF0D0D0D)
+                                ? AppDecorations.onLime(context)
                                 : null,
                             side: const BorderSide(
-                              color: Color(0xFF424242),
+                              color: AppColors.lightBorder,
                               width: 1.5,
                             ),
                             shape: RoundedRectangleBorder(
@@ -1996,9 +2312,14 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
     final servingG = max(1.0, product.servingQuantityG);
     final current = _servingsCount;
     final next = current > 1.0 ? current - 1.0 : (current > 0.5 ? 0.5 : 0.5);
+    final isEnglish = ref.read(appTranslationsProvider).isEnglish;
     setState(() {
-      _servings.text = next.toStringAsFixed(next % 1 == 0 ? 0 : 1);
-      _grams.text = (next * servingG).round().toString();
+      _servings.text = formatCompactLocaleNumber(next, isEnglish: isEnglish);
+      _grams.text = formatCompactLocaleNumber(
+        (next * servingG).round(),
+        decimals: 0,
+        isEnglish: isEnglish,
+      );
     });
   }
 
@@ -2006,9 +2327,14 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
     final servingG = max(1.0, product.servingQuantityG);
     final current = _servingsCount;
     final next = current + 1.0;
+    final isEnglish = ref.read(appTranslationsProvider).isEnglish;
     setState(() {
-      _servings.text = next.toStringAsFixed(next % 1 == 0 ? 0 : 1);
-      _grams.text = (next * servingG).round().toString();
+      _servings.text = formatCompactLocaleNumber(next, isEnglish: isEnglish);
+      _grams.text = formatCompactLocaleNumber(
+        (next * servingG).round(),
+        decimals: 0,
+        isEnglish: isEnglish,
+      );
     });
   }
 
@@ -2019,9 +2345,10 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
   void _setGrams(double grams) {
     final servingG = max(1.0, product.servingQuantityG);
     final s = grams / servingG;
+    final isEnglish = ref.read(appTranslationsProvider).isEnglish;
     setState(() {
-      _grams.text = grams.toStringAsFixed(grams % 1 == 0 ? 0 : 1);
-      _servings.text = s.toStringAsFixed(s % 1 == 0 ? 0 : 1);
+      _grams.text = formatCompactLocaleNumber(grams, isEnglish: isEnglish);
+      _servings.text = formatCompactLocaleNumber(s, isEnglish: isEnglish);
     });
   }
 }
@@ -2131,7 +2458,7 @@ class _FoodResultTile extends StatelessWidget {
         leading: _FoodImage(food: food, size: 48),
         title: Text(food.name),
         subtitle: Text(
-          '${food.caloriesPer100g.round()} kcal · P ${formatLocaleDecimal(food.proteinPer100g, isEnglish: context.tr.isEnglish)} g · ${food.servingLabel}',
+          '${food.caloriesPer100g.round()} kcal · P ${formatLocaleDecimal(food.proteinPer100g, isEnglish: context.tr.isEnglish)} g · ${formatServingLabel(food.servingLabel, fallbackGrams: food.servingQuantityG, isEnglish: context.tr.isEnglish)}',
         ),
         trailing: const Icon(Icons.chevron_right),
       ),
@@ -2159,12 +2486,9 @@ class _BarcodeCacheSourceBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(0xFFB4F72E),
+        color: AppDecorations.tokens(context).surfaceElevated,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFF424242), width: 1.3),
-        boxShadow: const [
-          BoxShadow(color: Color(0xFF424242), offset: Offset(1.5, 1.5)),
-        ],
+        border: Border.all(color: AppColors.lightBorder, width: 1.3),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -2176,7 +2500,7 @@ class _BarcodeCacheSourceBadge extends StatelessWidget {
                       ? Icons.offline_bolt_outlined
                       : Icons.bolt_rounded),
             size: 13,
-            color: const Color(0xFF0D0D0D),
+            color: Theme.of(context).colorScheme.onSurface,
           ),
           const SizedBox(width: 4),
           Text(
@@ -2184,7 +2508,7 @@ class _BarcodeCacheSourceBadge extends StatelessWidget {
             style: GoogleFonts.plusJakartaSans(
               fontSize: 11,
               fontWeight: FontWeight.w800,
-              color: const Color(0xFF0D0D0D),
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
         ],
@@ -2228,7 +2552,7 @@ class _FoodImage extends StatelessWidget {
               width: size,
               height: size,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => _fallback(),
+              errorBuilder: (_, _, _) => _fallback(context),
             )
           : food.hasImage
           ? Image.network(
@@ -2236,18 +2560,18 @@ class _FoodImage extends StatelessWidget {
               width: size,
               height: size,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => _fallback(),
+              errorBuilder: (_, _, _) => _fallback(context),
             )
-          : _fallback(),
+          : _fallback(context),
     );
   }
 
-  Widget _fallback() {
+  Widget _fallback(BuildContext context) {
     return Container(
       width: size,
       height: size,
-      color: AppColors.primary.withValues(alpha: 0.1),
-      child: const Icon(Icons.restaurant, color: AppColors.primaryDark),
+      color: AppDecorations.accentInk(context).withValues(alpha: 0.1),
+      child: Icon(Icons.restaurant, color: AppDecorations.accentInk(context)),
     );
   }
 }

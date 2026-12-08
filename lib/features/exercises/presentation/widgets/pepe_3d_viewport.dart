@@ -2,11 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../../app/theme/app_theme.dart';
 import '../../../../core/formatting/app_number_format.dart';
 import '../../domain/exercise_3d_pose.dart';
 
-/// Pure white (`#FFFFFF`) interactive 360º 3D viewport rendering Pepe and
-/// equipment with depth-sorted Neobrutalist shading and touch orbit/zoom.
+/// Interactive 360º 3D viewport rendering Pepe and equipment with touch orbit
+/// and zoom.
 class Pepe3dViewport extends StatefulWidget {
   const Pepe3dViewport({
     super.key,
@@ -32,16 +33,15 @@ class _Pepe3dViewportState extends State<Pepe3dViewport> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = AppDecorations.tokens(context);
     return Container(
       height: widget.height,
       width: double.infinity,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: tokens.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFF424242), width: 2),
-        boxShadow: const [
-          BoxShadow(color: Color(0xFF424242), offset: Offset(4, 4)),
-        ],
+        border: Border.all(color: tokens.border, width: 1),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
@@ -57,14 +57,18 @@ class _Pepe3dViewportState extends State<Pepe3dViewport> {
                         _zoomAtScaleStart = widget.camera.zoom;
                       },
                       onScaleUpdate: (details) {
-                        final nextYaw = widget.camera.yaw +
+                        final nextYaw =
+                            widget.camera.yaw +
                             details.focalPointDelta.dx * 0.012;
-                        final nextPitch = (widget.camera.pitch +
-                                details.focalPointDelta.dy * 0.010)
-                            .clamp(-0.20, 1.25);
+                        final nextPitch =
+                            (widget.camera.pitch +
+                                    details.focalPointDelta.dy * 0.010)
+                                .clamp(-0.20, 1.25);
                         final nextZoom = details.pointerCount >= 2
-                            ? (_zoomAtScaleStart * details.scale)
-                                .clamp(0.70, 2.60)
+                            ? (_zoomAtScaleStart * details.scale).clamp(
+                                0.70,
+                                2.60,
+                              )
                             : widget.camera.zoom;
                         widget.onCameraChanged(
                           widget.camera.copyWith(
@@ -80,6 +84,7 @@ class _Pepe3dViewportState extends State<Pepe3dViewport> {
                         painter: _Pepe3dScenePainter(
                           snapshot: widget.snapshot,
                           camera: widget.camera,
+                          canvasBackground: tokens.surface,
                         ),
                       ),
                     ),
@@ -93,28 +98,25 @@ class _Pepe3dViewportState extends State<Pepe3dViewport> {
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF7F4EB),
+                        color: tokens.surfaceElevated,
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: const Color(0xFF424242),
-                          width: 1.5,
-                        ),
+                        border: Border.all(color: tokens.border, width: 1.5),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.threesixty_rounded,
                             size: 15,
-                            color: Color(0xFF0D0D0D),
+                            color: theme.colorScheme.onSurface,
                           ),
                           const SizedBox(width: 5),
                           Text(
                             '${widget.camera.yawDegrees}° · ${formatLocaleDecimal(widget.camera.zoom, decimals: 1, isEnglish: Localizations.localeOf(context).languageCode == 'en')}×',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFF0D0D0D),
+                              color: theme.colorScheme.onSurface,
                               fontFeatures: [FontFeature.tabularFigures()],
                             ),
                           ),
@@ -128,10 +130,10 @@ class _Pepe3dViewportState extends State<Pepe3dViewport> {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              decoration: const BoxDecoration(
-                color: Color(0xFFF7F4EB),
+              decoration: BoxDecoration(
+                color: tokens.surface,
                 border: Border(
-                  top: BorderSide(color: Color(0xFF424242), width: 1.2),
+                  top: BorderSide(color: tokens.border, width: 1.2),
                 ),
               ),
               child: Text(
@@ -139,10 +141,10 @@ class _Pepe3dViewportState extends State<Pepe3dViewport> {
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF0D0D0D),
+                  color: theme.colorScheme.onSurface,
                 ),
               ),
             ),
@@ -181,10 +183,12 @@ class _Pepe3dScenePainter extends CustomPainter {
   const _Pepe3dScenePainter({
     required this.snapshot,
     required this.camera,
+    required this.canvasBackground,
   });
 
   final Pepe3dSceneSnapshot snapshot;
   final Exercise3dCameraState camera;
+  final Color canvasBackground;
 
   Vec3 _toView(Vec3 world) {
     final p = world - camera.target;
@@ -212,11 +216,7 @@ class _Pepe3dScenePainter extends CustomPainter {
     final ry = dir.y;
     final cosP = math.cos(camera.pitch);
     final sinP = math.sin(camera.pitch);
-    return Vec3(
-      rx,
-      ry * cosP - rz * sinP,
-      ry * sinP + rz * cosP,
-    );
+    return Vec3(rx, ry * cosP - rz * sinP, ry * sinP + rz * cosP);
   }
 
   _ProjectedPoint _project(Vec3 world, Size size) {
@@ -234,10 +234,7 @@ class _Pepe3dScenePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = Colors.white,
-    );
+    canvas.drawRect(Offset.zero & size, Paint()..color = canvasBackground);
 
     final primitives = <_DrawablePrimitive>[];
 
@@ -366,11 +363,7 @@ class _Pepe3dScenePainter extends CustomPainter {
 
     // Disc caps when roundCaps == false and viewed side-on (barbell plates / bench pad)
     if (!cyl.roundCaps && (pB.screen - pA.screen).distance < rB * 1.5) {
-      canvas.drawCircle(
-        pB.screen,
-        rB,
-        Paint()..color = cyl.color,
-      );
+      canvas.drawCircle(pB.screen, rB, Paint()..color = cyl.color);
       canvas.drawCircle(
         pB.screen,
         rB,
@@ -382,17 +375,9 @@ class _Pepe3dScenePainter extends CustomPainter {
     }
   }
 
-  void _drawSphere(
-    Canvas canvas,
-    SceneSphere3d sphere,
-    _ProjectedPoint pC,
-  ) {
+  void _drawSphere(Canvas canvas, SceneSphere3d sphere, _ProjectedPoint pC) {
     final radius = math.max(3.0, sphere.radius * pC.scale);
-    canvas.drawCircle(
-      pC.screen,
-      radius,
-      Paint()..color = sphere.color,
-    );
+    canvas.drawCircle(pC.screen, radius, Paint()..color = sphere.color);
     canvas.drawCircle(
       pC.screen,
       radius,
@@ -404,7 +389,7 @@ class _Pepe3dScenePainter extends CustomPainter {
 
     if (!sphere.isPepeHead) return;
 
-    // Signature TrazoFit lime headband (#B4F72E)
+    // Signature monochrome headband.
     final bandRect = Rect.fromCenter(
       center: pC.screen - Offset(0, radius * 0.26),
       width: radius * 1.92,
@@ -412,12 +397,12 @@ class _Pepe3dScenePainter extends CustomPainter {
     );
     canvas.drawRRect(
       RRect.fromRectAndRadius(bandRect, Radius.circular(radius * 0.2)),
-      Paint()..color = const Color(0xFFB4F72E),
+      Paint()..color = ExercisePosePalette.highlight,
     );
     canvas.drawRRect(
       RRect.fromRectAndRadius(bandRect, Radius.circular(radius * 0.2)),
       Paint()
-        ..color = const Color(0xFF0D0D0D)
+        ..color = ExercisePosePalette.outline
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.6,
     );
@@ -425,11 +410,12 @@ class _Pepe3dScenePainter extends CustomPainter {
     // Orient Pepe's eyes along world +Z so 360º back view naturally shows back of head
     final faceView = _dirToView(const Vec3(0, 0, 1));
     if (faceView.z > 0.12) {
-      final eyeCenter = pC.screen +
+      final eyeCenter =
+          pC.screen +
           Offset(faceView.x * radius * 0.42, -faceView.y * radius * 0.24);
       final eyeOffset = radius * 0.26;
       final eyeRadius = math.max(1.8, radius * 0.12);
-      final eyePaint = Paint()..color = const Color(0xFF0D0D0D);
+      final eyePaint = Paint()..color = ExercisePosePalette.outline;
       canvas.drawCircle(
         eyeCenter + Offset(-eyeOffset, radius * 0.08),
         eyeRadius,
@@ -445,6 +431,8 @@ class _Pepe3dScenePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _Pepe3dScenePainter oldDelegate) {
-    return oldDelegate.snapshot != snapshot || oldDelegate.camera != camera;
+    return oldDelegate.snapshot != snapshot ||
+        oldDelegate.camera != camera ||
+        oldDelegate.canvasBackground != canvasBackground;
   }
 }

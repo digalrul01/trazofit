@@ -11,11 +11,7 @@ import '../../data/food_quality_scoring_service.dart';
 /// Tarjeta compacta y reutilizable que muestra la valoración nutricional (1–10)
 /// con selector rápido Normal/Fitness y etiquetas inteligentes.
 class FoodQualityCard extends ConsumerStatefulWidget {
-  const FoodQualityCard({
-    super.key,
-    required this.product,
-    this.initialMode,
-  });
+  const FoodQualityCard({super.key, required this.product, this.initialMode});
 
   final FoodProduct product;
   final FoodScoringMode? initialMode;
@@ -39,6 +35,7 @@ class _FoodQualityCardState extends ConsumerState<FoodQualityCard> {
       widget.product,
       activeMode,
       isEnglish: context.tr.isEnglish,
+      tr: context.tr,
     );
 
     // Estado sin datos suficientes
@@ -50,7 +47,7 @@ class _FoodQualityCardState extends ConsumerState<FoodQualityCard> {
           vertical: AppSpacing.sm + 2,
         ),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E2230) : Colors.grey.shade50,
+          color: isDark ? AppColors.darkSurface : Colors.grey.shade50,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
@@ -99,11 +96,17 @@ class _FoodQualityCardState extends ConsumerState<FoodQualityCard> {
       );
     }
 
-    // Colores según el Tier (good / moderate / poor)
+    // Colores según el Tier (good / moderate / poor) con contraste alto en claro y oscuro
     final tierColor = switch (result.tier) {
-      FoodQualityTier.good => AppColors.success,
-      FoodQualityTier.moderate => AppColors.warning,
-      FoodQualityTier.poor => AppColors.error,
+      FoodQualityTier.good => theme.colorScheme.onSurface,
+      FoodQualityTier.moderate => theme.colorScheme.onSurfaceVariant,
+      FoodQualityTier.poor => theme.colorScheme.onSurfaceVariant,
+      FoodQualityTier.unknown => theme.colorScheme.primary,
+    };
+    final tierAccentDot = switch (result.tier) {
+      FoodQualityTier.good => AppColors.dataLime,
+      FoodQualityTier.moderate => theme.colorScheme.onSurfaceVariant,
+      FoodQualityTier.poor => theme.colorScheme.error,
       FoodQualityTier.unknown => theme.colorScheme.primary,
     };
 
@@ -114,13 +117,15 @@ class _FoodQualityCardState extends ConsumerState<FoodQualityCard> {
       FoodQualityTier.unknown => '',
     };
 
-    final scoreStr = result.score == null ? '-' : formatLocaleDecimal(result.score!, isEnglish: context.tr.isEnglish);
+    final scoreStr = result.score == null
+        ? '-'
+        : formatLocaleDecimal(result.score!, isEnglish: context.tr.isEnglish);
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2230) : Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: tierColor.withValues(alpha: 0.35),
@@ -143,38 +148,52 @@ class _FoodQualityCardState extends ConsumerState<FoodQualityCard> {
             children: [
               // Badge de nota 1–10
               Container(
-                width: 52,
-                height: 52,
+                width: 54,
+                height: 54,
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
                 decoration: BoxDecoration(
-                  color: tierColor.withValues(alpha: 0.12),
+                  color: result.tier == FoodQualityTier.good
+                      ? AppColors.dataLime.withValues(
+                          alpha: isDark ? 0.18 : 0.28,
+                        )
+                      : tierColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: tierColor.withValues(alpha: 0.5),
+                    color: result.tier == FoodQualityTier.good
+                        ? AppColors.dataLime.withValues(
+                            alpha: isDark ? 0.55 : 0.85,
+                          )
+                        : tierColor.withValues(alpha: 0.5),
                     width: 1.5,
                   ),
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      scoreStr,
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w900,
-                        color: tierColor,
-                        height: 1.0,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        scoreStr,
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w900,
+                          color: tierColor,
+                          height: 1.0,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      '/10',
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
-                        color: tierColor.withValues(alpha: 0.8),
+                      const SizedBox(height: 1),
+                      Text(
+                        '/10',
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: tierColor.withValues(alpha: 0.8),
+                          height: 1.0,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(width: AppSpacing.sm + 4),
@@ -195,14 +214,21 @@ class _FoodQualityCardState extends ConsumerState<FoodQualityCard> {
                     Row(
                       children: [
                         Container(
-                          width: 7,
-                          height: 7,
+                          width: 8,
+                          height: 8,
                           decoration: BoxDecoration(
-                            color: tierColor,
+                            color: tierAccentDot,
                             shape: BoxShape.circle,
+                            border: result.tier == FoodQualityTier.good
+                                ? Border.all(
+                                    color: theme.colorScheme.onSurface
+                                        .withValues(alpha: 0.35),
+                                    width: 0.8,
+                                  )
+                                : null,
                           ),
                         ),
-                        const SizedBox(width: 5),
+                        const SizedBox(width: 6),
                         Flexible(
                           child: Text(
                             tierLabel,
@@ -215,6 +241,27 @@ class _FoodQualityCardState extends ConsumerState<FoodQualityCard> {
                             ),
                           ),
                         ),
+                        if (result.isPartialData) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              context.tr.foodQualityPartialBadge,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ],
@@ -241,34 +288,66 @@ class _FoodQualityCardState extends ConsumerState<FoodQualityCard> {
               spacing: 6,
               runSpacing: 6,
               children: result.tags.map((tag) {
+                final lower = tag.toLowerCase();
                 final isNova = tag.contains('NOVA');
-                final isUltra = tag.contains('NOVA 4') || tag.toLowerCase().contains('ultra');
-                final isReal = tag.contains('NOVA 1') || tag.toLowerCase().contains('real');
-                final isProtein = tag.toLowerCase().contains('protein') || tag.toLowerCase().contains('proteína');
+                final isUltra =
+                    tag.contains('NOVA 4') || lower.contains('ultra');
+                final isReal =
+                    tag.contains('NOVA 1') ||
+                    lower.contains('real') ||
+                    lower.contains('comida real');
+                final isProtein =
+                    lower.contains('protein') || lower.contains('proteína');
+                final isWarnTag =
+                    isUltra ||
+                    lower.contains('high sugar') ||
+                    lower.contains('alto en azúcar') ||
+                    lower.contains('high salt') ||
+                    lower.contains('alto en sal');
 
-                Color tagBg = theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6);
-                Color tagTextColor = theme.colorScheme.onSurface;
+                Color tagBg = theme.colorScheme.surfaceContainerHighest
+                    .withValues(alpha: 0.65);
+                Color tagTextColor = theme.colorScheme.onSurfaceVariant;
+                Color tagBorderColor = theme.colorScheme.outlineVariant
+                    .withValues(alpha: 0.4);
 
-                if (isUltra) {
-                  tagBg = AppColors.error.withValues(alpha: 0.1);
-                  tagTextColor = AppColors.error;
+                if (isWarnTag) {
+                  tagBg = theme.colorScheme.error.withValues(alpha: 0.10);
+                  tagTextColor = isDark
+                      ? theme.colorScheme.error
+                      : theme.colorScheme.onSurface;
+                  tagBorderColor = theme.colorScheme.error.withValues(
+                    alpha: 0.35,
+                  );
                 } else if (isReal) {
-                  tagBg = AppColors.success.withValues(alpha: 0.12);
-                  tagTextColor = AppColors.success;
+                  tagBg = AppColors.dataLime.withValues(
+                    alpha: isDark ? 0.16 : 0.25,
+                  );
+                  tagTextColor = theme.colorScheme.onSurface;
+                  tagBorderColor = AppColors.dataLime.withValues(
+                    alpha: isDark ? 0.45 : 0.70,
+                  );
                 } else if (isProtein) {
-                  tagBg = const Color(0xFF6366F1).withValues(alpha: 0.12);
-                  tagTextColor = const Color(0xFF6366F1);
+                  final proteinColor = AppDecorations.tokens(context).protein;
+                  tagBg = proteinColor.withValues(alpha: 0.14);
+                  tagTextColor = theme.colorScheme.onSurface;
+                  tagBorderColor = proteinColor.withValues(alpha: 0.40);
+                } else if (isNova) {
+                  tagBorderColor = theme.colorScheme.outlineVariant.withValues(
+                    alpha: 0.55,
+                  );
                 }
 
                 return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: tagBg,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: isNova || isProtein
-                          ? tagTextColor.withValues(alpha: 0.3)
-                          : theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
+                      color: tagBorderColor,
                       width: 0.8,
                     ),
                   ),
@@ -282,6 +361,90 @@ class _FoodQualityCardState extends ConsumerState<FoodQualityCard> {
                   ),
                 );
               }).toList(),
+            ),
+          ],
+
+          // Motivos breves y claros (qué suma, qué resta o si faltan datos)
+          if (result.reasons.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 8,
+              ),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest.withValues(
+                  alpha: isDark ? 0.35 : 0.50,
+                ),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: theme.colorScheme.outlineVariant.withValues(
+                    alpha: 0.35,
+                  ),
+                  width: 0.8,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.tr.foodQualityReasonsTitle,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  ...result.reasons.map((reason) {
+                    final (icon, iconColor) = switch (reason.kind) {
+                      FoodQualityReasonKind.positive => (
+                        Icons.add_circle_outline_rounded,
+                        theme.colorScheme.onSurface,
+                      ),
+                      FoodQualityReasonKind.negative => (
+                        Icons.remove_circle_outline_rounded,
+                        theme.colorScheme.error,
+                      ),
+                      FoodQualityReasonKind.info => (
+                        Icons.info_outline_rounded,
+                        theme.colorScheme.onSurfaceVariant,
+                      ),
+                    };
+
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(top: 1.5),
+                            child: Icon(
+                              icon,
+                              size: 13,
+                              color: iconColor,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              reason.label,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                height: 1.25,
+                                color: reason.kind == FoodQualityReasonKind.info
+                                    ? theme.colorScheme.onSurfaceVariant
+                                    : theme.colorScheme.onSurface,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+              ),
             ),
           ],
         ],
@@ -307,7 +470,7 @@ class _MiniScoringModeToggle extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF262A3B) : Colors.grey.shade100,
+        color: isDark ? AppColors.darkBorder : Colors.grey.shade100,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
@@ -377,7 +540,9 @@ class _MiniToggleButton extends StatelessWidget {
               Icon(
                 icon,
                 size: 11,
-                color: isSelected ? Colors.white : theme.colorScheme.onSurfaceVariant,
+                color: isSelected
+                    ? Colors.white
+                    : theme.colorScheme.onSurfaceVariant,
               ),
               const SizedBox(width: 3),
             ],
@@ -386,7 +551,9 @@ class _MiniToggleButton extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                color: isSelected ? Colors.white : theme.colorScheme.onSurfaceVariant,
+                color: isSelected
+                    ? Colors.white
+                    : theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ],

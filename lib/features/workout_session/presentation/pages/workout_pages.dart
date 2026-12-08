@@ -1,25 +1,28 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/formatting/app_number_format.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
+import '../../../../core/workout/muscle_heatmap_logic.dart';
+import '../../../../core/widgets/muscle_map_widget.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/exercise_media_image.dart';
-import '../../../exercises/presentation/pages/exercises_pages.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
-import '../../domain/exercise_progression.dart';
 import '../../domain/workout_celebration_logic.dart';
 
 class StartWorkoutPage extends ConsumerStatefulWidget {
@@ -62,6 +65,11 @@ class ActiveWorkoutPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen<AppState>(trazofitControllerProvider, (_, _) {
+      unawaited(
+        ref.read(restTimerProvider.notifier).syncActiveWorkoutNotification(),
+      );
+    });
     final state = ref.watch(trazofitControllerProvider);
     final controller = ref.read(trazofitControllerProvider.notifier);
     final session = state.activeSession;
@@ -74,12 +82,21 @@ class ActiveWorkoutPage extends ConsumerWidget {
           title: 'No hay entrenamiento activo',
           message: 'Inicia una rutina para registrar tus series.',
           action: FilledButton(
-            onPressed: () => context.go(AppRoutes.routines),
+            onPressed: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go(AppRoutes.routines);
+              }
+            },
             child: const Text('Ir a rutinas'),
           ),
         ),
       );
     }
+    unawaited(
+      ref.read(restTimerProvider.notifier).syncActiveWorkoutNotification(),
+    );
 
     final exerciseIds = <String>[];
     for (final set in session.sets) {
@@ -88,9 +105,13 @@ class ActiveWorkoutPage extends ConsumerWidget {
       }
     }
 
+    final muscleDistribution = _workoutMuscleDistribution(session, controller);
+
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
+          key: const ValueKey('minimize_workout_button'),
+          tooltip: context.tr.minimizeWorkoutAction,
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           icon: const Icon(Icons.keyboard_arrow_down_rounded),
           onPressed: () => context.go(AppRoutes.routines),
@@ -100,6 +121,20 @@ class ActiveWorkoutPage extends ConsumerWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
+        actions: [
+          IconButton(
+            key: const ValueKey('rest_settings_button'),
+            tooltip: context.tr.restSettingsTitle,
+            icon: const Icon(Icons.timer_outlined),
+            onPressed: () =>
+                _showWorkoutRestSettingsSheet(context, ref, session),
+          ),
+          TextButton(
+            key: const ValueKey('finish_workout_button'),
+            onPressed: () => _finishWorkout(context, ref),
+            child: Text(context.tr.finishWorkoutAction),
+          ),
+        ],
       ),
       body: SafeArea(
         child: Column(
@@ -111,7 +146,12 @@ class ActiveWorkoutPage extends ConsumerWidget {
                 AppSpacing.md,
                 AppSpacing.sm,
               ),
-              child: _WorkoutHero(session: session),
+              child: _WorkoutOverview(
+                session: session,
+                muscleDistribution: muscleDistribution,
+                onShowMuscles: () =>
+                    _showWorkoutMuscleDistribution(context, muscleDistribution),
+              ),
             ),
             Expanded(
               child: ListView.builder(
@@ -121,8 +161,16 @@ class ActiveWorkoutPage extends ConsumerWidget {
                   AppSpacing.md,
                   AppSpacing.lg,
                 ),
-                itemCount: exerciseIds.length,
+                itemCount: exerciseIds.length + 1,
                 itemBuilder: (context, index) {
+                  if (index == exerciseIds.length) {
+                    return _WorkoutExerciseFooter(
+                      onAddExercise: () =>
+                          _showAddWorkoutExerciseSheet(context, ref),
+                      onDiscard: () =>
+                          _confirmDiscardActiveWorkout(context, ref),
+                    );
+                  }
                   final exerciseId = exerciseIds[index];
                   final sets = session.sets
                       .where((set) => set.exerciseId == exerciseId)
@@ -139,42 +187,10 @@ class ActiveWorkoutPage extends ConsumerWidget {
                 },
               ),
             ),
-            if (rest.active) _RestBar(rest: rest),
           ],
         ),
       ),
-      bottomNavigationBar: Container(
-        key: const ValueKey('finish_workout_bar'),
-        decoration: BoxDecoration(
-          color: AppDecorations.tokens(context).background,
-          border: Border(
-            top: BorderSide(
-              color: AppDecorations.tokens(context).border,
-              width: 1.0,
-            ),
-          ),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.sm,
-              AppSpacing.md,
-              AppSpacing.sm,
-            ),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                key: const ValueKey('finish_workout_button'),
-                onPressed: () => _finishWorkout(context, ref),
-                icon: const Icon(Icons.check_circle_outline_rounded),
-                label: Text(context.tr.finishWorkoutBtn),
-              ),
-            ),
-          ),
-        ),
-      ),
+      bottomNavigationBar: rest.active ? _RestBar(rest: rest) : null,
     );
   }
 
@@ -196,6 +212,11 @@ class ActiveWorkoutPage extends ConsumerWidget {
               child: Text(tr.keepTraining),
             ),
             FilledButton(
+              key: const ValueKey('confirm_discard_empty_session_button'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppDecorations.destructiveFill(ctx),
+                foregroundColor: Colors.white,
+              ),
               onPressed: () => Navigator.of(ctx).pop(true),
               child: Text(tr.discardSession),
             ),
@@ -239,27 +260,528 @@ class ActiveWorkoutPage extends ConsumerWidget {
     }
     context.push('/workout/summary/active');
   }
+
+  Future<void> _showAddWorkoutExerciseSheet(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final state = ref.read(trazofitControllerProvider);
+    final session = state.activeSession;
+    if (session == null) return;
+    final language =
+        state.profile?.exerciseLanguage.code ?? state.deviceLanguage.code;
+    await _showWorkoutExercisePicker(
+      context,
+      exercises: state.exercises,
+      language: language,
+      title: context.tr.addExerciseToWorkout,
+      excludedExerciseIds: session.sets.map((set) => set.exerciseId).toSet(),
+      onSelected: (exercise) => ref
+          .read(trazofitControllerProvider.notifier)
+          .addWorkoutExercise(exercise),
+    );
+  }
 }
 
-class _WorkoutHero extends StatefulWidget {
-  const _WorkoutHero({required this.session});
+class _WorkoutExerciseFooter extends StatelessWidget {
+  const _WorkoutExerciseFooter({
+    required this.onAddExercise,
+    required this.onDiscard,
+  });
 
-  final WorkoutSession session;
+  final VoidCallback onAddExercise;
+  final VoidCallback onDiscard;
 
   @override
-  State<_WorkoutHero> createState() => _WorkoutHeroState();
+  Widget build(BuildContext context) {
+    final tr = context.tr;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+      child: Column(
+        children: [
+          OutlinedButton.icon(
+            key: const ValueKey('add_workout_exercise_button'),
+            onPressed: onAddExercise,
+            icon: const Icon(Icons.add_rounded),
+            label: Text(tr.addExerciseToWorkout),
+          ),
+          TextButton.icon(
+            key: const ValueKey('discard_workout_action'),
+            onPressed: onDiscard,
+            style: TextButton.styleFrom(
+              foregroundColor: AppDecorations.destructiveInk(context),
+            ),
+            icon: const Icon(Icons.delete_outline_rounded, size: 18),
+            label: Text(tr.discardWorkoutBtn),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _WorkoutHeroState extends State<_WorkoutHero> {
+Future<void> _showWorkoutExercisePicker(
+  BuildContext context, {
+  required List<Exercise> exercises,
+  required String language,
+  required String title,
+  required Set<String> excludedExerciseIds,
+  required Future<void> Function(Exercise exercise) onSelected,
+}) async {
+  var query = '';
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setSheetState) {
+        final terms = query
+            .toLowerCase()
+            .split(RegExp(r'\s+'))
+            .where((term) => term.isNotEmpty)
+            .toList();
+        final matches = exercises
+            .where((exercise) {
+              if (excludedExerciseIds.contains(exercise.id)) return false;
+              if (terms.isEmpty) return true;
+              final searchable = [
+                ...exercise.searchTermsForLanguage(language),
+                exercise.muscleGroup.label,
+                exercise.equipment,
+                ...exercise.primaryMuscles,
+                ...exercise.secondaryMuscles,
+              ].join(' ').toLowerCase();
+              return terms.every(searchable.contains);
+            })
+            .take(80)
+            .toList();
+
+        return SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.lg,
+              MediaQuery.of(ctx).viewInsets.bottom + AppSpacing.md,
+            ),
+            child: SizedBox(
+              height: MediaQuery.sizeOf(ctx).height * 0.72,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    title,
+                    style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  TextField(
+                    key: const ValueKey('workout_exercise_search'),
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      labelText: ctx.tr.searchExerciseAction,
+                    ),
+                    onChanged: (value) =>
+                        setSheetState(() => query = value.trim()),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: matches.length,
+                      itemBuilder: (_, index) {
+                        final exercise = matches[index];
+                        return ListTile(
+                          key: ValueKey('workout_exercise_${exercise.id}'),
+                          leading: _ExerciseThumb(exercise: exercise),
+                          title: Text(exercise.nameForLanguage(language)),
+                          subtitle: Text(
+                            '${exercise.muscleGroup.label} · ${exercise.equipment}',
+                          ),
+                          onTap: () async {
+                            await onSelected(exercise);
+                            if (ctx.mounted) Navigator.of(ctx).pop();
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+Future<void> _showWorkoutRestSettingsSheet(
+  BuildContext context,
+  WidgetRef ref,
+  WorkoutSession session,
+) async {
+  var selected = session.sets.firstOrNull?.restSeconds ?? 90;
+  await showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setSheetState) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.sm,
+            AppSpacing.lg,
+            AppSpacing.xl,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                ctx.tr.restSettingsTitle,
+                style: Theme.of(
+                  ctx,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(ctx.tr.restSettingsDescription),
+              const SizedBox(height: AppSpacing.md),
+              Center(
+                child: Text(
+                  _formatRest(selected),
+                  style: Theme.of(ctx).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w900,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: AppSpacing.sm,
+                children: [
+                  for (final preset in const [60, 90, 120, 150, 180])
+                    ChoiceChip(
+                      label: Text(_formatRest(preset)),
+                      selected: selected == preset,
+                      onSelected: (_) => setSheetState(() => selected = preset),
+                    ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  OutlinedButton(
+                    onPressed: selected >= 15
+                        ? () => setSheetState(() => selected -= 15)
+                        : null,
+                    child: const Text('-15s'),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  OutlinedButton(
+                    onPressed: selected < 600
+                        ? () => setSheetState(() => selected += 15)
+                        : null,
+                    child: const Text('+15s'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              FilledButton(
+                onPressed: () async {
+                  final controller = ref.read(
+                    trazofitControllerProvider.notifier,
+                  );
+                  for (final exerciseId
+                      in session.sets.map((set) => set.exerciseId).toSet()) {
+                    await controller.updateWorkoutExerciseRest(
+                      exerciseId,
+                      selected,
+                    );
+                  }
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                },
+                child: Text(ctx.tr.doneAction),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+Future<void> _confirmDiscardActiveWorkout(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  final tr = context.tr;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(tr.discardWorkoutConfirmTitle),
+      content: Text(tr.discardWorkoutConfirmMsg),
+      actions: [
+        TextButton(
+          key: const ValueKey('confirm_discard_active_workout_button'),
+          style: TextButton.styleFrom(
+            foregroundColor: AppDecorations.destructiveInk(ctx),
+            textStyle: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(tr.discardWorkoutBtn),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(tr.keepTraining),
+        ),
+      ],
+    ),
+  );
+  if (confirmed == true) {
+    await ref.read(trazofitControllerProvider.notifier).discardWorkout();
+    ref.read(restTimerProvider.notifier).skip();
+    if (context.mounted) context.go(AppRoutes.routines);
+  }
+}
+
+class _WorkoutMuscleLoad {
+  const _WorkoutMuscleLoad(this.name, this.equivalentSets);
+
+  final String name;
+  final double equivalentSets;
+}
+
+class _WorkoutMuscleDistribution {
+  const _WorkoutMuscleDistribution({
+    required this.regionLevels,
+    required this.muscles,
+  });
+
+  final Map<String, MuscleHeatLevel> regionLevels;
+  final List<_WorkoutMuscleLoad> muscles;
+}
+
+_WorkoutMuscleDistribution _workoutMuscleDistribution(
+  WorkoutSession session,
+  TrazofitController controller,
+) {
+  final regionLoads = <String, double>{};
+  final muscleLoads = <String, double>{};
+  final muscleNames = <String, String>{};
+
+  void addMuscle(String rawName, double amount) {
+    final name = rawName.trim();
+    if (name.isEmpty) return;
+    final key = name.toLowerCase();
+    muscleNames.putIfAbsent(key, () => name);
+    muscleLoads[key] = (muscleLoads[key] ?? 0) + amount;
+  }
+
+  for (final set in session.sets.where((item) => item.completed)) {
+    final exercise = controller.exerciseById(set.exerciseId);
+    if (exercise == null) continue;
+
+    final primaryNames = exercise.primaryMuscles.isNotEmpty
+        ? exercise.primaryMuscles
+        : [
+            exercise.target.trim().isNotEmpty
+                ? exercise.target
+                : exercise.muscleGroup.name,
+          ];
+    final primaryIds = mapMuscleNamesToSvgIds(
+      primaryNames,
+      fallbackGroup: exercise.muscleGroup,
+    );
+    final secondaryNames = exercise.secondaryMuscles
+        .where(
+          (name) => !primaryNames.any(
+            (primary) => primary.toLowerCase() == name.toLowerCase(),
+          ),
+        )
+        .toList();
+    final secondaryIds = mapMuscleNamesToSvgIds(
+      secondaryNames,
+    ).difference(primaryIds);
+
+    for (final name in primaryNames) {
+      addMuscle(name, 1);
+    }
+    for (final name in secondaryNames) {
+      addMuscle(name, 0.5);
+    }
+    for (final id in primaryIds) {
+      regionLoads[id] = (regionLoads[id] ?? 0) + 1;
+    }
+    for (final id in secondaryIds) {
+      regionLoads[id] = (regionLoads[id] ?? 0) + 0.5;
+    }
+  }
+
+  final regionLevels = {
+    for (final id in allMuscleSvgIds)
+      id: classifyMuscleHeatLevel(regionLoads[id] ?? 0),
+  };
+  final muscles =
+      [
+        for (final entry in muscleLoads.entries)
+          _WorkoutMuscleLoad(muscleNames[entry.key]!, entry.value),
+      ]..sort((a, b) {
+        final byLoad = b.equivalentSets.compareTo(a.equivalentSets);
+        return byLoad != 0 ? byLoad : a.name.compareTo(b.name);
+      });
+
+  return _WorkoutMuscleDistribution(
+    regionLevels: regionLevels,
+    muscles: muscles,
+  );
+}
+
+Future<void> _showWorkoutMuscleDistribution(
+  BuildContext context,
+  _WorkoutMuscleDistribution distribution,
+) async {
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) =>
+        _WorkoutMuscleDistributionSheet(distribution: distribution),
+  );
+}
+
+class _WorkoutMuscleDistributionSheet extends StatelessWidget {
+  const _WorkoutMuscleDistributionSheet({required this.distribution});
+
+  final _WorkoutMuscleDistribution distribution;
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = context.tr;
+    final maxLoad = distribution.muscles.fold<double>(
+      0,
+      (maximum, item) => max(maximum, item.equivalentSets),
+    );
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.sm,
+          AppSpacing.lg,
+          AppSpacing.lg,
+        ),
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.82,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                tr.muscleDistributionTitle,
+                key: const ValueKey('muscle_distribution_sheet'),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              MuscleMapWidget(
+                heatmapLevels: distribution.regionLevels,
+                height: 160,
+                showLegend: true,
+                showViewLabels: true,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Expanded(
+                child: distribution.muscles.isEmpty
+                    ? Center(child: Text(tr.muscleDistributionEmpty))
+                    : ListView.separated(
+                        itemCount: distribution.muscles.length,
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(height: AppSpacing.sm),
+                        itemBuilder: (ctx, index) {
+                          final item = distribution.muscles[index];
+                          final group = MuscleGroup.values
+                              .where((value) => value.name == item.name)
+                              .firstOrNull;
+                          final label = group == null
+                              ? item.name
+                              : tr.muscleGroupLocalized(group);
+                          return Row(
+                            children: [
+                              Expanded(
+                                flex: 3,
+                                child: Text(
+                                  label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              Expanded(
+                                flex: 4,
+                                child: LinearProgressIndicator(
+                                  value: maxLoad == 0
+                                      ? 0
+                                      : item.equivalentSets / maxLoad,
+                                  color: AppColors.dataLime,
+                                  backgroundColor: AppDecorations.progressTrack(
+                                    ctx,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              SizedBox(
+                                width: 38,
+                                child: Text(
+                                  formatCompactLocaleNumber(
+                                    item.equivalentSets,
+                                    decimals: 1,
+                                    isEnglish: tr.isEnglish,
+                                  ),
+                                  textAlign: TextAlign.end,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WorkoutOverview extends StatefulWidget {
+  const _WorkoutOverview({
+    required this.session,
+    required this.muscleDistribution,
+    required this.onShowMuscles,
+  });
+
+  final WorkoutSession session;
+  final _WorkoutMuscleDistribution muscleDistribution;
+  final VoidCallback onShowMuscles;
+
+  @override
+  State<_WorkoutOverview> createState() => _WorkoutOverviewState();
+}
+
+class _WorkoutOverviewState extends State<_WorkoutOverview> {
   Timer? _ticker;
 
   @override
   void initState() {
     super.initState();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) {
-        setState(() {});
-      }
+      if (mounted) setState(() {});
     });
   }
 
@@ -272,155 +794,123 @@ class _WorkoutHeroState extends State<_WorkoutHero> {
   @override
   Widget build(BuildContext context) {
     final session = widget.session;
-    final isDark = AppDecorations.isDark(context);
-    final theme = Theme.of(context);
     final tr = context.tr;
-    final titleColor = isDark ? AppColors.darkTextPrimary : AppColors.ink;
-    final subtitleColor = theme.colorScheme.onSurfaceVariant;
+    final theme = Theme.of(context);
+    final secondary = theme.colorScheme.onSurfaceVariant;
 
-    return Container(
-      key: const ValueKey('workout_compact_hero'),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: 10,
-      ),
-      decoration: AppDecorations.primaryCard(context),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              const PepeMark(size: 38, asset: 'assets/images/Pepe_flex.png'),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tr.activeWorkoutTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: titleColor,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                      ),
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      '${formatDuration(session.elapsed)} · ${formatGroupedInt(session.totalVolume.round(), isEnglish: tr.isEnglish)} kg',
-                      style: TextStyle(
-                        color: subtitleColor,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+    return Column(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          child: LinearProgressIndicator(
+            key: const ValueKey('workout_progress'),
+            minHeight: 3,
+            value: session.progress,
+            backgroundColor: AppDecorations.progressTrack(context),
+            color: theme.colorScheme.primary,
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: _WorkoutHeroStat(
-                  label: session.totalWorkingSets > 0
-                      ? tr.effectiveSetsHeroLabel
-                      : (tr.isEnglish ? 'Progress' : 'Progreso'),
-                  value: session.totalWorkingSets > 0
-                      ? '${session.completedWorkingSets}/${session.totalWorkingSets}'
-                      : '${session.completedSets}/${session.totalSets}',
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          children: [
+            Expanded(
+              child: _WorkoutMetric(
+                label: tr.duration,
+                value: formatDuration(session.elapsed),
+              ),
+            ),
+            Expanded(
+              child: _WorkoutMetric(
+                label: tr.volume,
+                value:
+                    '${formatGroupedInt(session.totalVolume.round(), isEnglish: tr.isEnglish)} kg',
+              ),
+            ),
+            Expanded(
+              child: _WorkoutMetric(
+                label: tr.sets,
+                value: '${session.completedSets}/${session.totalSets}',
+                valueKey: const ValueKey('workout_completed_sets'),
+              ),
+            ),
+            InkWell(
+              key: const ValueKey('mini_muscle_map_button'),
+              onTap: widget.onShowMuscles,
+              borderRadius: BorderRadius.circular(8),
+              child: SizedBox(
+                width: 68,
+                height: 64,
+                child: MuscleMapWidget(
+                  heatmapLevels: widget.muscleDistribution.regionLevels,
+                  height: 58,
+                  showLegend: false,
+                  showViewLabels: false,
                 ),
               ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: _WorkoutHeroStat(
-                  label: tr.isEnglish ? 'Exercises' : 'Ejercicios',
-                  value:
-                      '${session.sets.map((set) => set.exerciseId).toSet().length}',
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: _WorkoutHeroStat(
-                  label: session.totalWarmupSets > 0
-                      ? tr.warmupShortHeroLabel
-                      : tr.doneSetsHeroLabel,
-                  value: session.totalWarmupSets > 0
-                      ? '${session.completedWarmupSets}/${session.totalWarmupSets}'
-                      : '${session.completedWorkingSets}',
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            child: LinearProgressIndicator(
-              minHeight: 5,
-              value: session.effectiveProgress,
-              backgroundColor: AppDecorations.progressTrack(context),
-              color: AppColors.primary,
+            ),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Semantics(
+          label: tr.muscleDistributionTitle,
+          child: Text(
+            tr.muscleDistributionTitle,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: secondary,
+              fontSize: 9,
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-class _WorkoutHeroStat extends StatelessWidget {
-  const _WorkoutHeroStat({required this.label, required this.value});
+class _WorkoutMetric extends StatelessWidget {
+  const _WorkoutMetric({
+    required this.label,
+    required this.value,
+    this.valueKey,
+  });
 
   final String label;
   final String value;
+  final Key? valueKey;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = AppDecorations.isDark(context);
     final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-      decoration: AppDecorations.subtleBox(
-        context,
-        color: isDark
-            ? AppColors.darkSurfaceElevated
-            : AppColors.lightBackground,
-        radius: 12,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            value,
-            style: TextStyle(
-              color: isDark ? AppColors.darkTextPrimary : AppColors.ink,
-              fontWeight: FontWeight.w800,
-              fontSize: 14,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          value,
+          key: valueKey,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: theme.colorScheme.onSurface,
+            fontWeight: FontWeight.w800,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
-          const SizedBox(height: 1),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: theme.colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
-              fontSize: 11,
-            ),
+        ),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
 enum _WorkoutExerciseAction {
   repRange,
+  rest,
+  warmup,
   weightedBallast,
   reorder,
   replace,
@@ -452,19 +942,10 @@ class _ExerciseBlock extends ConsumerWidget {
         sessionRange?.min ?? routineExercise?.targetRepsMin;
     final effectiveMaxReps =
         sessionRange?.max ?? routineExercise?.targetRepsMax;
-    final lastHint = buildExerciseLastSessionHint(
-      exercise: exercise,
-      completedSessions: state.completedSessions,
-      excludeSessionId: state.activeSession?.id,
-      targetRepsMax: effectiveMaxReps,
-    );
     final targetRepRange =
         (effectiveMinReps != null && effectiveMaxReps != null)
         ? WorkoutRepRange(min: effectiveMinReps, max: effectiveMaxReps)
         : null;
-    final repRangeLabel = targetRepRange != null
-        ? tr.repRangeChipLabel(targetRepRange.label)
-        : tr.setRepRangeHint;
     final canRemoveSet = sets.length > 1;
     final weightedIds = state.activeSession?.weightedExerciseIds ?? const [];
     final hasBallastEnabled =
@@ -473,425 +954,352 @@ class _ExerciseBlock extends ConsumerWidget {
         sets.any((s) => s.weightKg > 0);
     final isBodyweightOnly = exercise.isBodyweight && !hasBallastEnabled;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppSpacing.lg),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                _ExerciseThumb(exercise: exercise),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        exercise.nameForLanguage(language),
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        exercise.muscleGroup.label,
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  tooltip: tr.viewExerciseInfoTooltip,
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) =>
-                            ExerciseDetailPage(exerciseId: exercise.id),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.info_outline),
-                ),
-                PopupMenuButton<_WorkoutExerciseAction>(
-                  icon: const Icon(Icons.more_vert),
-                  onSelected: (action) async {
-                    switch (action) {
-                      case _WorkoutExerciseAction.repRange:
-                        await _showEditRepRangeSheet(
-                          context,
-                          ref,
-                          initialMin: effectiveMinReps ?? 8,
-                          initialMax: effectiveMaxReps ?? 12,
-                        );
-                      case _WorkoutExerciseAction.weightedBallast:
-                        await controller.setWorkoutExerciseWeighted(
-                          exerciseId: exercise.id,
-                          weighted: isBodyweightOnly,
-                        );
-                      case _WorkoutExerciseAction.reorder:
-                        await _showReorderExercisesSheet(context, ref);
-                      case _WorkoutExerciseAction.replace:
-                        await _showReplaceExerciseSheet(
-                          context,
-                          ref,
-                          language: language,
-                        );
-                      case _WorkoutExerciseAction.remove:
-                        await _confirmRemoveExercise(context, ref, language);
-                    }
-                  },
-                  itemBuilder: (ctx) => [
-                    PopupMenuItem(
-                      value: _WorkoutExerciseAction.repRange,
-                      child: Row(
-                        children: [
-                          const Icon(Icons.repeat_rounded, size: 18),
-                          const SizedBox(width: 10),
-                          Flexible(
-                            child: Text(
-                              tr.editRepRangeAction,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    key: ValueKey(
+                      'workout_exercise_animation_tap_${exercise.id}',
                     ),
-                    if (exercise.isBodyweight)
-                      PopupMenuItem(
-                        value: _WorkoutExerciseAction.weightedBallast,
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => _showExerciseAnimationSheet(
+                      context,
+                      exercise: exercise,
+                      language: language,
+                    ),
+                    child: Tooltip(
+                      message: tr.viewExerciseAnimationTooltip,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
                         child: Row(
                           children: [
-                            const Icon(Icons.fitness_center_rounded, size: 18),
-                            const SizedBox(width: 10),
-                            Flexible(
+                            _ExerciseThumb(exercise: exercise),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
                               child: Text(
-                                isBodyweightOnly
-                                    ? tr.addBallastAction
-                                    : tr.useBodyweightOnlyAction,
+                                exercise.nameForLanguage(language),
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w800),
                               ),
                             ),
                           ],
                         ),
                       ),
+                    ),
+                  ),
+                ),
+              ),
+              PopupMenuButton<_WorkoutExerciseAction>(
+                key: ValueKey('exercise_menu_${exercise.id}'),
+                icon: const Icon(Icons.more_vert),
+                onSelected: (action) async {
+                  switch (action) {
+                    case _WorkoutExerciseAction.repRange:
+                      await _showEditRepRangeSheet(
+                        context,
+                        ref,
+                        initialMin: effectiveMinReps ?? 8,
+                        initialMax: effectiveMaxReps ?? 12,
+                      );
+                    case _WorkoutExerciseAction.rest:
+                      await _showEditRestSheet(context, ref, first.restSeconds);
+                    case _WorkoutExerciseAction.warmup:
+                      await controller.addWorkoutSet(
+                        exerciseId: exercise.id,
+                        isWarmup: true,
+                      );
+                    case _WorkoutExerciseAction.weightedBallast:
+                      await controller.setWorkoutExerciseWeighted(
+                        exerciseId: exercise.id,
+                        weighted: isBodyweightOnly,
+                      );
+                    case _WorkoutExerciseAction.reorder:
+                      await _showReorderExercisesSheet(context, ref);
+                    case _WorkoutExerciseAction.replace:
+                      await _showReplaceExerciseSheet(
+                        context,
+                        ref,
+                        language: language,
+                      );
+                    case _WorkoutExerciseAction.remove:
+                      await _confirmRemoveExercise(context, ref, language);
+                  }
+                },
+                itemBuilder: (ctx) => [
+                  PopupMenuItem(
+                    value: _WorkoutExerciseAction.repRange,
+                    child: Text(tr.editRepRangeAction),
+                  ),
+                  PopupMenuItem(
+                    value: _WorkoutExerciseAction.rest,
+                    child: Text(tr.changeRestTitle),
+                  ),
+                  PopupMenuItem(
+                    value: _WorkoutExerciseAction.warmup,
+                    child: Text(tr.addWarmupSetAction),
+                  ),
+                  if (exercise.isBodyweight)
                     PopupMenuItem(
-                      value: _WorkoutExerciseAction.reorder,
-                      child: Row(
+                      value: _WorkoutExerciseAction.weightedBallast,
+                      child: Text(
+                        isBodyweightOnly
+                            ? tr.addBallastAction
+                            : tr.useBodyweightOnlyAction,
+                      ),
+                    ),
+                  PopupMenuItem(
+                    value: _WorkoutExerciseAction.reorder,
+                    child: Text(tr.reorderExercisesAction),
+                  ),
+                  PopupMenuItem(
+                    value: _WorkoutExerciseAction.replace,
+                    child: Text(tr.replaceExerciseAction),
+                  ),
+                  PopupMenuItem(
+                    value: _WorkoutExerciseAction.remove,
+                    child: Text(
+                      tr.removeExerciseAction,
+                      style: const TextStyle(
+                        color: AppColors.error,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 32,
+                  child: Text(
+                    tr.setColumnLabel,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelSmall?.copyWith(fontSize: 9),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                SizedBox(
+                  width: 58,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.center,
+                    child: Text(
+                      tr.previousColumnLabel,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelSmall?.copyWith(fontSize: 9),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                const Expanded(
+                  flex: 3,
+                  child: Text('KG', style: TextStyle(fontSize: 11)),
+                ),
+                const Expanded(
+                  flex: 3,
+                  child: Text('REPS', style: TextStyle(fontSize: 11)),
+                ),
+                const SizedBox(width: 54),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          ...sets.map(
+            (set) => _SetRow(
+              key: ValueKey(set.id),
+              set: set,
+              canRemove: canRemoveSet,
+              originalIndex: state.activeSession!.sets.indexWhere(
+                (item) => item.id == set.id,
+              ),
+              targetRepRange: targetRepRange,
+              isBodyweightOnly: isBodyweightOnly,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => controller.addWorkoutSet(
+                exerciseId: exercise.id,
+                isWarmup: false,
+              ),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: Text(tr.addSetAction),
+            ),
+          ),
+          const Divider(height: AppSpacing.lg),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showExerciseAnimationSheet(
+    BuildContext context, {
+    required Exercise exercise,
+    required String language,
+  }) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        final tr = ctx.tr;
+        final primaryMuscles = exercise.primaryMuscles
+            .where((m) => m.trim().isNotEmpty)
+            .toList();
+        final instructions = exercise.instructionsForLanguage(language);
+
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.xs,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.swap_vert_rounded, size: 18),
-                          const SizedBox(width: 10),
-                          Flexible(
-                            child: Text(
-                              tr.reorderExercisesAction,
-                              overflow: TextOverflow.ellipsis,
+                          Text(
+                            exercise.nameForLanguage(language),
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            exercise.equipment.trim().isNotEmpty
+                                ? '${tr.exerciseAnimationLabel} · ${exercise.equipment}'
+                                : tr.exerciseAnimationLabel,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    PopupMenuItem(
-                      value: _WorkoutExerciseAction.replace,
-                      child: Row(
-                        children: [
-                          const Icon(Icons.swap_horiz_rounded, size: 18),
-                          const SizedBox(width: 10),
-                          Flexible(
-                            child: Text(
-                              tr.replaceExerciseAction,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
+                    IconButton(
+                      key: const ValueKey('close_exercise_animation_sheet'),
+                      tooltip: tr.closeAction,
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      icon: const Icon(Icons.close_rounded),
                     ),
-                    PopupMenuItem(
-                      value: _WorkoutExerciseAction.remove,
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.delete_outline_rounded,
-                            size: 18,
-                            color: AppColors.error,
-                          ),
-                          const SizedBox(width: 10),
-                          Flexible(
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Container(
+                  height: 230,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: AppDecorations.tokens(ctx).border,
+                    ),
+                  ),
+                  child: ExerciseMediaImage(
+                    key: ValueKey('exercise_animation_media_${exercise.id}'),
+                    exercise: exercise,
+                    width: double.infinity,
+                    height: 230,
+                    fit: BoxFit.contain,
+                    showAnimation: true,
+                    borderRadius: 15,
+                  ),
+                ),
+                if (primaryMuscles.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
+                    children: primaryMuscles
+                        .map(
+                          (muscle) => Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: AppDecorations.limePill(
+                              ctx,
+                              radius: 10,
+                            ),
                             child: Text(
-                              tr.removeExerciseAction,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppColors.error,
-                                fontWeight: FontWeight.w700,
+                              muscle,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: AppDecorations.onLime(ctx),
                               ),
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () =>
-                      _showEditRestSheet(context, ref, first.restSeconds),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: AppDecorations.subtleBox(
-                      context,
-                      color: AppDecorations.progressTrack(context),
-                      radius: 8,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.timer_outlined,
-                          size: 13,
-                          color: AppDecorations.accentInk(context),
-                        ),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            '${tr.restTime} ${_formatRest(first.restSeconds)}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: Theme.of(context).colorScheme.onSurface,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                        )
+                        .toList(),
                   ),
-                ),
-                InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () => _showEditRepRangeSheet(
-                    context,
-                    ref,
-                    initialMin: effectiveMinReps ?? 8,
-                    initialMax: effectiveMaxReps ?? 12,
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: AppDecorations.subtleBox(
-                      context,
-                      color: AppDecorations.progressTrack(context),
-                      radius: 8,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.repeat_rounded,
-                          size: 13,
-                          color: AppDecorations.accentInk(context),
-                        ),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            repRangeLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: Theme.of(context).colorScheme.onSurface,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (lastHint != null) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm + 2,
-                  vertical: AppSpacing.sm,
-                ),
-                decoration: AppDecorations.subtleBox(
-                  context,
-                  color: AppDecorations.progressTrack(context),
-                  radius: 12,
-                ),
-                child: Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      tr.lastTimeReference(
-                        _formatKgLabel(
-                          lastHint.referenceWeightKg,
-                          isEnglish: tr.isEnglish,
-                        ),
-                        lastHint.referenceReps,
-                      ),
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: Theme.of(context).colorScheme.onSurface,
-                        fontWeight: FontWeight.w800,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                    if (lastHint.suggestion != null)
-                      _ProgressionHintChip(suggestion: lastHint.suggestion!),
-                  ],
-                ),
-              ),
-            ],
-            const SizedBox(height: AppSpacing.md),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 36,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'SET',
-                        maxLines: 1,
-                        softWrap: false,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.labelSmall?.copyWith(letterSpacing: 0.4),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  if (isBodyweightOnly)
-                    SizedBox(
-                      width: 48,
-                      child: Text(
-                        tr.bodyweightBadge,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.labelSmall?.copyWith(letterSpacing: 0.4),
-                      ),
-                    )
-                  else
-                    Expanded(
-                      flex: 5,
-                      child: Text(
-                        'KG',
-                        style: Theme.of(
-                          context,
-                        ).textTheme.labelSmall?.copyWith(letterSpacing: 0.4),
-                      ),
-                    ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    flex: isBodyweightOnly ? 1 : 6,
-                    child: Text(
-                      'REPS',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.labelSmall?.copyWith(letterSpacing: 0.4),
-                    ),
-                  ),
-                  const SizedBox(width: 90),
                 ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            ...sets.map(
-              (set) => _SetRow(
-                key: ValueKey(set.id),
-                set: set,
-                canRemove: canRemoveSet,
-                targetRepRange: targetRepRange,
-                isBodyweightOnly: isBodyweightOnly,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Row(
-              children: [
-                Expanded(
-                  flex: 10,
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 40),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                    ),
-                    onPressed: () => ref
-                        .read(trazofitControllerProvider.notifier)
-                        .addWorkoutSet(
-                          exerciseId: exercise.id,
-                          isWarmup: false,
-                        ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.add_rounded, size: 17),
-                          const SizedBox(width: 4),
-                          Text(tr.addSetAction, maxLines: 1, softWrap: false),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  flex: 11,
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 40),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                    ),
-                    onPressed: () => ref
-                        .read(trazofitControllerProvider.notifier)
-                        .addWorkoutSet(exerciseId: exercise.id, isWarmup: true),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.whatshot_outlined, size: 16),
-                          const SizedBox(width: 4),
-                          Text(
-                            tr.addWarmupSetAction,
-                            maxLines: 1,
-                            softWrap: false,
+                if (instructions.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  ...instructions.take(4).map(
+                        (step) => Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '• ',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  step,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
-                ),
+                ],
               ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -1230,9 +1638,8 @@ class _ExerciseBlock extends ConsumerWidget {
                     child: ReorderableListView.builder(
                       shrinkWrap: true,
                       itemCount: orderedIds.length,
-                      onReorder: (oldIndex, newIndex) {
+                      onReorderItem: (oldIndex, newIndex) {
                         setSheetState(() {
-                          if (newIndex > oldIndex) newIndex--;
                           final moved = orderedIds.removeAt(oldIndex);
                           orderedIds.insert(newIndex, moved);
                         });
@@ -1278,92 +1685,19 @@ class _ExerciseBlock extends ConsumerWidget {
     WidgetRef ref, {
     required String language,
   }) async {
-    final allExercises = ref.read(trazofitControllerProvider).exercises;
-    var query = '';
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) {
-          final terms = query
-              .toLowerCase()
-              .split(RegExp(r'\s+'))
-              .where((t) => t.isNotEmpty)
-              .toList();
-          final matches = allExercises
-              .where((e) {
-                if (e.id == exercise.id) return false;
-                if (terms.isEmpty) return true;
-                final hay = [
-                  ...e.searchTermsForLanguage(language),
-                  e.muscleGroup.label,
-                  e.equipment,
-                ].join(' ').toLowerCase();
-                return terms.every(hay.contains);
-              })
-              .take(40)
-              .toList();
-
-          return SafeArea(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.sm,
-                AppSpacing.lg,
-                MediaQuery.of(ctx).viewInsets.bottom + AppSpacing.lg,
-              ),
-              child: SizedBox(
-                height: 460,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      ctx.tr.replaceExerciseAction,
-                      style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    TextField(
-                      decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.search),
-                        labelText: 'Buscar ejercicio',
-                      ),
-                      onChanged: (val) => setSheetState(() => query = val),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Expanded(
-                      child: ListView.builder(
-                        itemCount: matches.length,
-                        itemBuilder: (_, index) {
-                          final candidate = matches[index];
-                          return ListTile(
-                            leading: _ExerciseThumb(exercise: candidate),
-                            title: Text(candidate.nameForLanguage(language)),
-                            subtitle: Text(
-                              '${candidate.muscleGroup.label} · ${candidate.equipment}',
-                            ),
-                            onTap: () async {
-                              await ref
-                                  .read(trazofitControllerProvider.notifier)
-                                  .replaceWorkoutExercise(
-                                    oldExerciseId: exercise.id,
-                                    newExercise: candidate,
-                                  );
-                              if (ctx.mounted) Navigator.of(ctx).pop();
-                            },
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
+    final exercises = ref.read(trazofitControllerProvider).exercises;
+    await _showWorkoutExercisePicker(
+      context,
+      exercises: exercises,
+      language: language,
+      title: context.tr.replaceExerciseAction,
+      excludedExerciseIds: {exercise.id},
+      onSelected: (candidate) => ref
+          .read(trazofitControllerProvider.notifier)
+          .replaceWorkoutExercise(
+            oldExerciseId: exercise.id,
+            newExercise: candidate,
+          ),
     );
   }
 
@@ -1387,8 +1721,8 @@ class _ExerciseBlock extends ConsumerWidget {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.error,
-              foregroundColor: Colors.white,
+              backgroundColor: Theme.of(ctx).colorScheme.primary,
+              foregroundColor: Theme.of(ctx).colorScheme.onPrimary,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(tr.removeExerciseAction),
@@ -1409,12 +1743,14 @@ class _SetRow extends ConsumerStatefulWidget {
     super.key,
     required this.set,
     required this.canRemove,
+    required this.originalIndex,
     this.targetRepRange,
     this.isBodyweightOnly = false,
   });
 
   final WorkoutSetEntry set;
   final bool canRemove;
+  final int originalIndex;
   final WorkoutRepRange? targetRepRange;
   final bool isBodyweightOnly;
 
@@ -1423,11 +1759,15 @@ class _SetRow extends ConsumerStatefulWidget {
 }
 
 class _SetRowState extends ConsumerState<_SetRow> {
+  static const double _deleteRevealWidth = 132.0;
+
   late final TextEditingController _weightController;
   late final TextEditingController _repsController;
   final FocusNode _weightFocusNode = FocusNode();
   final FocusNode _repsFocusNode = FocusNode();
   bool _isCompletingSet = false;
+  double _dragOffset = 0.0;
+  bool _isDragging = false;
 
   @override
   void initState() {
@@ -1450,6 +1790,13 @@ class _SetRowState extends ConsumerState<_SetRow> {
   @override
   void didUpdateWidget(covariant _SetRow oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!widget.canRemove && _dragOffset != 0.0) {
+      _dragOffset = 0.0;
+      _isDragging = false;
+    } else if (oldWidget.set.id != widget.set.id) {
+      _dragOffset = 0.0;
+      _isDragging = false;
+    }
     if (!_weightFocusNode.hasFocus &&
         oldWidget.set.weightKg != widget.set.weightKg) {
       final parsed =
@@ -1482,6 +1829,46 @@ class _SetRowState extends ConsumerState<_SetRow> {
     super.dispose();
   }
 
+  Future<void> _deleteSet(WorkoutSetEntry set) async {
+    if (!widget.canRemove) return;
+    if (mounted) {
+      setState(() {
+        _isDragging = false;
+        _dragOffset = 0.0;
+      });
+    }
+    final tr = context.tr;
+    final controller = ref.read(trazofitControllerProvider.notifier);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    await controller.removeWorkoutSet(set.id);
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(tr.seriesDeleted),
+          action: SnackBarAction(
+            label: tr.undoAction,
+            onPressed: () => unawaited(
+              controller.restoreWorkoutSet(
+                set,
+                originalIndex: widget.originalIndex,
+              ),
+            ),
+          ),
+        ),
+      );
+  }
+
+  void _showCompletionRejected() {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(context.tr.completeSetFailedError)),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1489,173 +1876,293 @@ class _SetRowState extends ConsumerState<_SetRow> {
     final t = AppDecorations.tokens(context);
     final set = widget.set;
     final rowColor = set.completed
-        ? t.limeFill.withValues(alpha: isDark ? 0.14 : 0.18)
-        : (isDark ? t.surfaceElevated : t.background);
-    final borderColor = set.completed
-        ? t.limeFill.withValues(alpha: isDark ? 0.48 : 0.85)
-        : t.border;
+        ? AppColors.dataLime.withValues(alpha: 0.12)
+        : Colors.transparent;
 
     final controller = ref.read(trazofitControllerProvider.notifier);
     final previous = controller.getPreviousExerciseSet(
       set.exerciseId,
       set.setNumber,
     );
-
-    String? previousText;
-    Widget? progressionBadge;
-
-    if (previous != null) {
-      final isEn = context.tr.isEnglish;
-      if (widget.isBodyweightOnly && previous.weightKg <= 0) {
-        previousText =
-            'Anterior: ${context.tr.bodyweightBadge} × ${previous.reps}';
-      } else {
-        final prevWeightStr = formatCompactLocaleNumber(
-          previous.weightKg,
-          decimals: 1,
-          isEnglish: isEn,
-        );
-        previousText = 'Anterior: $prevWeightStr kg × ${previous.reps}';
-      }
-
-      final currentWeight = set.weightKg;
-      final currentReps = set.reps;
-      final currentVolume = currentWeight * currentReps;
-      final prevVolume = previous.volume;
-
-      if ((currentWeight > 0 || widget.isBodyweightOnly) && currentReps > 0) {
-        if (currentWeight > previous.weightKg) {
-          final diff = currentWeight - previous.weightKg;
-          final diffStr = formatCompactLocaleNumber(
-            diff,
+    final previousWeight = previous == null || widget.isBodyweightOnly
+        ? null
+        : formatCompactLocaleNumber(
+            previous.weightKg,
             decimals: 1,
-            isEnglish: isEn,
+            isEnglish: context.tr.isEnglish,
           );
-          progressionBadge = _ProgressionBadge(label: '▲ +$diffStr kg');
-        } else if (currentWeight == previous.weightKg &&
-            currentReps > previous.reps) {
-          final diff = currentReps - previous.reps;
-          progressionBadge = _ProgressionBadge(label: '▲ +$diff reps');
-        } else if (currentVolume > prevVolume) {
-          progressionBadge = const _ProgressionBadge(label: '▲ +Volumen');
-        }
-      }
-    }
-
+    final previousReps = previous?.reps.toString();
+    final previousLabel = previous == null
+        ? '—'
+        : widget.isBodyweightOnly && previous.weightKg <= 0
+        ? '${context.tr.bodyweightBadge}×${previous.reps}'
+        : '${previousWeight ?? '—'}×${previous.reps}';
     final targetRange = !set.isWarmup ? widget.targetRepRange : null;
     final hintLabel = targetRange?.label;
     final repsHintFontSize = hintLabel != null && hintLabel.length > 3
         ? 12.5
         : 15.0;
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      padding: const EdgeInsets.all(AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: rowColor,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: borderColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (previousText != null)
-            Padding(
-              padding: const EdgeInsets.only(left: 34, bottom: 4),
-              child: Wrap(
-                spacing: AppSpacing.xs,
-                runSpacing: 2,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    previousText,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  ?progressionBadge,
-                ],
-              ),
-            ),
-          Row(
-            children: [
-              SizedBox(
-                width: 32,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: () => _showSetOptionsSheet(context, ref, set),
-                  child: Container(
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: set.isWarmup
-                        ? AppDecorations.subtleBox(
-                            context,
-                            color: AppColors.warning.withValues(alpha: 0.16),
-                            radius: 10,
-                          )
-                        : AppDecorations.subtleBox(
-                            context,
-                            color: AppDecorations.progressTrack(context),
-                            radius: 10,
+    return KeyedSubtree(
+      key: ValueKey('dismiss_set_${set.id}'),
+      child: ClipRect(
+        child: Stack(
+          children: [
+            if (widget.canRemove && _dragOffset < -2)
+              Positioned.fill(
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 2),
+                  color: AppDecorations.destructiveFill(context),
+                  alignment: Alignment.centerRight,
+                  child: Semantics(
+                    button: true,
+                    label: context.tr.deleteSetAction,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        key: ValueKey('delete_set_action_${set.id}'),
+                        onTap: () => _deleteSet(set),
+                        child: Container(
+                          width: _deleteRevealWidth,
+                          height: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
                           ),
-                    child: Text(
-                      set.isWarmup
-                          ? '${context.tr.warmupBadge}${set.setNumber}'
-                          : '${set.setNumber}',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13,
-                        color: set.isWarmup
-                            ? AppDecorations.accentInk(context)
-                            : theme.colorScheme.onSurface,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                          alignment: Alignment.center,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.delete_outline_rounded,
+                                  color: Colors.white,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: AppSpacing.xs),
+                                Text(
+                                  context.tr.deleteSetAction,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
-              if (widget.isBodyweightOnly)
-                Container(
-                  key: ValueKey('bodyweight_badge_${set.id}'),
-                  width: 48,
-                  height: 42,
-                  alignment: Alignment.center,
-                  decoration: AppDecorations.subtleBox(
-                    context,
-                    color: AppDecorations.progressTrack(context),
-                    radius: 12,
-                  ),
-                  child: Text(
-                    context.tr.bodyweightBadge,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13,
-                      color: theme.colorScheme.onSurface,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: _dragOffset),
+              duration: _isDragging
+                  ? Duration.zero
+                  : const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              builder: (context, offset, child) {
+                return Transform.translate(
+                  offset: Offset(offset, 0),
+                  child: child,
+                );
+              },
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onHorizontalDragStart: widget.canRemove
+                    ? (_) => setState(() => _isDragging = true)
+                    : null,
+                onHorizontalDragUpdate: widget.canRemove
+                    ? (details) {
+                        setState(() {
+                          _dragOffset = (_dragOffset + details.delta.dx).clamp(
+                            -_deleteRevealWidth,
+                            0.0,
+                          );
+                        });
+                      }
+                    : null,
+                onHorizontalDragEnd: widget.canRemove
+                    ? (details) {
+                        final velocity = details.primaryVelocity ?? 0;
+                        final shouldOpen =
+                            velocity < -250 ||
+                            _dragOffset <= -(_deleteRevealWidth * 0.35);
+                        setState(() {
+                          _isDragging = false;
+                          _dragOffset = shouldOpen ? -_deleteRevealWidth : 0.0;
+                        });
+                      }
+                    : null,
+                onHorizontalDragCancel: widget.canRemove
+                    ? () => setState(() {
+                        _isDragging = false;
+                        _dragOffset =
+                            _dragOffset <= -(_deleteRevealWidth * 0.35)
+                            ? -_deleteRevealWidth
+                            : 0.0;
+                      })
+                    : null,
+                onTap: _dragOffset < -2
+                    ? () => setState(() {
+                        _isDragging = false;
+                        _dragOffset = 0.0;
+                      })
+                    : null,
+                child: ColoredBox(
+                  color: t.background,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    margin: const EdgeInsets.only(bottom: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(color: rowColor),
+                    child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                SizedBox(
+                  width: 32,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => _showSetOptionsSheet(context, ref, set),
+                    child: Container(
+                      height: 40,
+                      alignment: Alignment.center,
+                      decoration: set.isWarmup
+                          ? AppDecorations.subtleBox(
+                              context,
+                              color: AppColors.warning.withValues(alpha: 0.16),
+                              radius: 10,
+                            )
+                          : AppDecorations.subtleBox(
+                              context,
+                              color: AppDecorations.progressTrack(context),
+                              radius: 10,
+                            ),
+                      child: Text(
+                        set.isWarmup
+                            ? '${context.tr.warmupBadge}${set.setNumber}'
+                            : '${set.setNumber}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                          color: set.isWarmup
+                              ? AppDecorations.accentInk(context)
+                              : theme.colorScheme.onSurface,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
                     ),
                   ),
-                )
-              else
+                ),
+                const SizedBox(width: 4),
+                SizedBox(
+                  width: 58,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.center,
+                    child: Text(
+                      previousLabel,
+                      maxLines: 1,
+                      softWrap: false,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontSize: 9,
+                        color: theme.colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.65,
+                        ),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                if (widget.isBodyweightOnly)
+                  SizedBox(
+                    key: ValueKey('bodyweight_badge_${set.id}'),
+                    width: 44,
+                    height: 44,
+                    child: Center(
+                      child: Text(
+                        context.tr.bodyweightBadge,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                          color: theme.colorScheme.onSurface,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Expanded(
+                    flex: 3,
+                    child: TextField(
+                      controller: _weightController,
+                      focusNode: _weightFocusNode,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: previousWeight,
+                        hintStyle: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.55,
+                          ),
+                          fontWeight: FontWeight.w500,
+                        ),
+                        fillColor: isDark ? t.surface : t.background,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 8,
+                        ),
+                      ),
+                      onChanged: (value) => ref
+                          .read(trazofitControllerProvider.notifier)
+                          .updateWorkoutSet(
+                            setId: set.id,
+                            weightKg:
+                                double.tryParse(value.replaceAll(',', '.')) ??
+                                0,
+                          ),
+                    ),
+                  ),
+                const SizedBox(width: 4),
                 Expanded(
-                  flex: 5,
+                  flex: 3,
                   child: TextField(
-                    controller: _weightController,
-                    focusNode: _weightFocusNode,
+                    controller: _repsController,
+                    focusNode: _repsFocusNode,
                     style: theme.textTheme.bodyLarge?.copyWith(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
+                    keyboardType: TextInputType.number,
                     decoration: InputDecoration(
+                      hintText: hintLabel ?? previousReps,
+                      hintMaxLines: 1,
                       fillColor: isDark ? t.surface : t.background,
+                      floatingLabelBehavior: targetRange != null
+                          ? FloatingLabelBehavior.always
+                          : null,
+                      hintStyle: TextStyle(
+                        fontSize: repsHintFontSize,
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 8,
                         vertical: 11,
@@ -1665,172 +2172,147 @@ class _SetRowState extends ConsumerState<_SetRow> {
                         .read(trazofitControllerProvider.notifier)
                         .updateWorkoutSet(
                           setId: set.id,
-                          weightKg:
-                              double.tryParse(value.replaceAll(',', '.')) ?? 0,
+                          reps: int.tryParse(value) ?? 0,
                         ),
                   ),
                 ),
-              const SizedBox(width: 6),
-              Expanded(
-                flex: widget.isBodyweightOnly ? 1 : 6,
-                child: TextField(
-                  controller: _repsController,
-                  focusNode: _repsFocusNode,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    hintText: hintLabel,
-                    hintMaxLines: 1,
-                    fillColor: isDark ? t.surface : t.background,
-                    floatingLabelBehavior: targetRange != null
-                        ? FloatingLabelBehavior.always
-                        : null,
-                    hintStyle: TextStyle(
-                      fontSize: repsHintFontSize,
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 11,
-                    ),
-                  ),
-                  onChanged: (value) => ref
-                      .read(trazofitControllerProvider.notifier)
-                      .updateWorkoutSet(
-                        setId: set.id,
-                        reps: int.tryParse(value) ?? 0,
+                const SizedBox(width: 6),
+                IconButton.filled(
+                  key: ValueKey('toggle_set_${set.id}'),
+                  style: IconButton.styleFrom(
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                    minimumSize: const Size(48, 48),
+                    maximumSize: const Size(48, 48),
+                    padding: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(
+                        color: set.completed
+                            ? AppColors.dataLime.withValues(alpha: 0.35)
+                            : t.border,
+                        width: 1.0,
                       ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              IconButton.filled(
-                key: ValueKey('toggle_set_${set.id}'),
-                style: IconButton.styleFrom(
-                  tapTargetSize: MaterialTapTargetSize.padded,
-                  minimumSize: const Size(48, 48),
-                  maximumSize: const Size(48, 48),
-                  padding: EdgeInsets.zero,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(
-                      color: set.completed
-                          ? t.limeTextAccent.withValues(alpha: 0.35)
-                          : t.border,
-                      width: 1.0,
                     ),
+                    backgroundColor: set.completed
+                        ? AppColors.dataLime
+                        : t.surface,
+                    foregroundColor: set.completed
+                        ? AppColors.ink
+                        : t.textSecondary,
                   ),
-                  backgroundColor: set.completed ? t.limeFill : t.surface,
-                  foregroundColor: set.completed ? t.onLime : t.textSecondary,
-                ),
-                onPressed: () async {
-                  if (_isCompletingSet) return;
-                  final currentSet = widget.set;
-                  final parsedReps =
-                      int.tryParse(_repsController.text.trim()) ??
-                      currentSet.reps;
-                  if (!currentSet.completed && parsedReps <= 0) {
-                    _repsFocusNode.requestFocus();
-                    unawaited(HapticFeedback.heavyImpact());
-                    final tr = context.tr;
-                    final messenger = ScaffoldMessenger.maybeOf(context);
-                    messenger?.hideCurrentSnackBar();
-                    messenger?.showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          targetRange != null
-                              ? tr.enterValidRepsWithTargetError(
-                                  targetRange.label,
-                                )
-                              : tr.enterValidRepsError,
+                  onPressed: () async {
+                    if (_isCompletingSet) return;
+                    final currentSet = widget.set;
+                    final parsedWeight =
+                        double.tryParse(
+                          _weightController.text.trim().replaceAll(',', '.'),
+                        ) ??
+                        0;
+                    if (!currentSet.completed &&
+                        !widget.isBodyweightOnly &&
+                        parsedWeight <= 0) {
+                      _weightFocusNode.requestFocus();
+                      unawaited(HapticFeedback.heavyImpact());
+                      final messenger = ScaffoldMessenger.maybeOf(context);
+                      messenger?.hideCurrentSnackBar();
+                      messenger?.showSnackBar(
+                        SnackBar(
+                          content: Text(context.tr.enterValidWeightError),
                         ),
-                        action: targetRange != null && targetRange.max > 0
-                            ? SnackBarAction(
-                                label: tr.useTargetRepsAction(targetRange.max),
-                                onPressed: () async {
-                                  await ref
-                                      .read(trazofitControllerProvider.notifier)
-                                      .updateWorkoutSet(
-                                        setId: currentSet.id,
-                                        reps: targetRange.max,
-                                      );
-                                  final rest = await ref
-                                      .read(trazofitControllerProvider.notifier)
-                                      .toggleSetCompleted(currentSet.id);
-                                  if (rest != null && mounted) {
-                                    ref
-                                        .read(restTimerProvider.notifier)
-                                        .start(rest);
-                                  }
-                                },
-                              )
-                            : null,
-                      ),
-                    );
-                    return;
-                  }
-                  _isCompletingSet = true;
-                  try {
-                    FocusManager.instance.primaryFocus?.unfocus();
-                    unawaited(HapticFeedback.selectionClick());
-                    final wasCompleted = currentSet.completed;
-                    final rest = await ref
-                        .read(trazofitControllerProvider.notifier)
-                        .toggleSetCompleted(currentSet.id);
-                    if (!wasCompleted && rest != null && mounted) {
-                      ref.read(restTimerProvider.notifier).start(rest);
+                      );
+                      return;
                     }
-                  } finally {
-                    _isCompletingSet = false;
-                  }
-                },
-                icon: Icon(
-                  set.completed ? Icons.check : Icons.check_circle_outline,
-                  size: 20,
-                  color: set.completed ? t.onLime : t.textSecondary,
-                ),
-              ),
-              const SizedBox(width: 2),
-              IconButton(
-                key: ValueKey('delete_set_${set.id}'),
-                tooltip: widget.canRemove
-                    ? context.tr.deleteSetAction
-                    : context.tr.cannotDeleteLastSetHint,
-                style: IconButton.styleFrom(
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  minimumSize: const Size(36, 48),
-                  maximumSize: const Size(36, 48),
-                  padding: EdgeInsets.zero,
-                ),
-                constraints: const BoxConstraints(minWidth: 36, minHeight: 48),
-                padding: EdgeInsets.zero,
-                iconSize: 18,
-                color: widget.canRemove
-                    ? theme.colorScheme.onSurfaceVariant
-                    : theme.colorScheme.onSurfaceVariant.withValues(
-                        alpha: 0.35,
-                      ),
-                onPressed: widget.canRemove
-                    ? () {
-                        FocusManager.instance.primaryFocus?.unfocus();
-                        unawaited(HapticFeedback.selectionClick());
-                        unawaited(
-                          ref
-                              .read(trazofitControllerProvider.notifier)
-                              .removeWorkoutSet(set.id),
-                        );
+                    final parsedReps =
+                        int.tryParse(_repsController.text.trim()) ?? 0;
+                    if (!currentSet.completed && parsedReps <= 0) {
+                      _repsFocusNode.requestFocus();
+                      unawaited(HapticFeedback.heavyImpact());
+                      final tr = context.tr;
+                      final messenger = ScaffoldMessenger.maybeOf(context);
+                      messenger?.hideCurrentSnackBar();
+                      messenger?.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            targetRange != null
+                                ? tr.enterValidRepsWithTargetError(
+                                    targetRange.label,
+                                  )
+                                : tr.enterValidRepsError,
+                          ),
+                          action: targetRange != null && targetRange.max > 0
+                              ? SnackBarAction(
+                                  label: tr.useTargetRepsAction(
+                                    targetRange.max,
+                                  ),
+                                  onPressed: () async {
+                                    final rest = await ref
+                                        .read(
+                                          trazofitControllerProvider.notifier,
+                                        )
+                                        .completeWorkoutSet(
+                                          currentSet.id,
+                                          parsedWeight,
+                                          targetRange.max,
+                                        );
+                                    if (rest == null) {
+                                      _showCompletionRejected();
+                                      return;
+                                    }
+                                    if (mounted) {
+                                      ref
+                                          .read(restTimerProvider.notifier)
+                                          .start(rest);
+                                    }
+                                  },
+                                )
+                              : null,
+                        ),
+                      );
+                      return;
+                    }
+                    _isCompletingSet = true;
+                    try {
+                      FocusManager.instance.primaryFocus?.unfocus();
+                      unawaited(HapticFeedback.selectionClick());
+                      final wasCompleted = currentSet.completed;
+                      final rest = wasCompleted
+                          ? await ref
+                                .read(trazofitControllerProvider.notifier)
+                                .toggleSetCompleted(currentSet.id)
+                          : await ref
+                                .read(trazofitControllerProvider.notifier)
+                                .completeWorkoutSet(
+                                  currentSet.id,
+                                  parsedWeight,
+                                  parsedReps,
+                                );
+                      if (!wasCompleted && rest == null) {
+                        _showCompletionRejected();
+                        return;
                       }
-                    : null,
-                icon: const Icon(Icons.delete_outline_rounded),
-              ),
-            ],
-          ),
-        ],
+                      if (!wasCompleted && rest != null && mounted) {
+                        ref.read(restTimerProvider.notifier).start(rest);
+                      }
+                    } finally {
+                      _isCompletingSet = false;
+                    }
+                  },
+                  icon: Icon(
+                    set.completed ? Icons.check : Icons.check_circle_outline,
+                    size: 20,
+                    color: set.completed ? AppColors.ink : t.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  ),
+  ),
+          ],
+        ),
       ),
     );
   }
@@ -1841,7 +2323,6 @@ class _SetRowState extends ConsumerState<_SetRow> {
     WorkoutSetEntry set,
   ) async {
     final tr = context.tr;
-    final canRemove = widget.canRemove;
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -1862,65 +2343,8 @@ class _SetRowState extends ConsumerState<_SetRow> {
                     .toggleSetWarmup(set.id);
               },
             ),
-            ListTile(
-              enabled: canRemove,
-              leading: Icon(
-                Icons.delete_outline_rounded,
-                color: canRemove
-                    ? AppColors.error
-                    : Theme.of(ctx).colorScheme.onSurfaceVariant,
-              ),
-              title: Text(
-                tr.deleteSetAction,
-                style: TextStyle(
-                  color: canRemove
-                      ? AppColors.error
-                      : Theme.of(ctx).colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              subtitle: canRemove ? null : Text(tr.cannotDeleteLastSetHint),
-              onTap: canRemove
-                  ? () async {
-                      Navigator.of(ctx).pop();
-                      await ref
-                          .read(trazofitControllerProvider.notifier)
-                          .removeWorkoutSet(set.id);
-                    }
-                  : null,
-            ),
             const SizedBox(height: AppSpacing.sm),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ProgressionBadge extends StatelessWidget {
-  const _ProgressionBadge({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final foreground = isDark ? AppColors.primary : AppColors.primaryDark;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: foreground.withValues(alpha: isDark ? 0.14 : 0.09),
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(color: foreground.withValues(alpha: 0.22)),
-      ),
-      child: Text(
-        label,
-        style: theme.textTheme.labelMedium?.copyWith(
-          fontSize: 12,
-          fontWeight: FontWeight.w800,
-          color: foreground,
-          fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
     );
@@ -1961,130 +2385,52 @@ class _RestBarState extends ConsumerState<_RestBar>
   Widget build(BuildContext context) {
     final rest = widget.rest;
     final controller = ref.read(restTimerProvider.notifier);
-    final isDark = AppDecorations.isDark(context);
     final theme = Theme.of(context);
-    final fgColor = isDark ? Colors.white : AppColors.ink;
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.xs,
-        AppSpacing.md,
-        AppSpacing.xs,
-      ),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: AppDecorations.primaryCard(
-        context,
-        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-        radius: 16,
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: Border(
+          top: BorderSide(color: AppDecorations.tokens(context).border),
+        ),
       ),
       child: SafeArea(
         top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                const PepeMark(size: 38),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        rest.label,
-                        style: TextStyle(
-                          color: fgColor,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(999),
-                        child: LinearProgressIndicator(
-                          minHeight: 6,
-                          value: rest.progress,
-                          backgroundColor: AppDecorations.progressTrack(
-                            context,
-                          ),
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
+          child: Row(
+            children: [
+              TextButton(
+                key: const ValueKey('rest_minus_15'),
+                onPressed: () => controller.addSeconds(-15),
+                child: const Text('-15 s'),
+              ),
+              Expanded(
+                child: Text(
+                  rest.label,
+                  key: const ValueKey('rest_timer_value'),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w900,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
-                IconButton(
-                  onPressed: rest.running
-                      ? controller.pause
-                      : controller.resume,
-                  color: fgColor,
-                  icon: Icon(rest.running ? Icons.pause : Icons.play_arrow),
-                ),
-                IconButton(
-                  onPressed: controller.reset,
-                  color: fgColor,
-                  icon: const Icon(Icons.replay),
-                ),
-                IconButton(
-                  onPressed: controller.skip,
-                  color: fgColor,
-                  icon: const Icon(Icons.skip_next),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 34),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      backgroundColor: isDark
-                          ? AppColors.darkSurfaceElevated
-                          : AppColors.lightBackground,
-                      foregroundColor: fgColor,
-                    ),
-                    onPressed: () => controller.addSeconds(-10),
-                    child: Text(
-                      '-10s',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: fgColor,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 34),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      backgroundColor: isDark
-                          ? AppColors.darkSurfaceElevated
-                          : AppColors.lightBackground,
-                      foregroundColor: fgColor,
-                    ),
-                    onPressed: () => controller.addSeconds(10),
-                    child: Text(
-                      '+10s',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: fgColor,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+              ),
+              TextButton(
+                key: const ValueKey('rest_plus_15'),
+                onPressed: () => controller.addSeconds(15),
+                child: const Text('+15 s'),
+              ),
+              TextButton(
+                key: const ValueKey('rest_skip'),
+                onPressed: controller.skip,
+                child: Text(context.tr.skipRestAction),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -2212,6 +2558,88 @@ String formatExerciseBestSet(
   return '${item.completedSets}×$reps ($weightStr kg)';
 }
 
+class _WorkoutSummaryRecord {
+  const _WorkoutSummaryRecord({
+    required this.exerciseName,
+    required this.metric,
+    required this.value,
+  });
+
+  final String exerciseName;
+  final String metric;
+  final String value;
+}
+
+List<_WorkoutSummaryRecord> _buildWorkoutSummaryRecords({
+  required WorkoutSession session,
+  required List<WorkoutSession> sessions,
+  required List<PersonalRecord> records,
+  required AppTranslations tr,
+}) {
+  final targetTime = session.completedAt ?? session.startedAt;
+  final previousSessions = sessions.where((other) {
+    if (other.id == session.id) return false;
+    final otherTime = other.completedAt ?? other.startedAt;
+    return otherTime.isBefore(targetTime) ||
+        (otherTime.isAtSameMomentAs(targetTime) &&
+            other.startedAt.isBefore(session.startedAt));
+  });
+  final workingSets = session.sets
+      .where((set) => set.completed && !set.isWarmup && set.reps > 0)
+      .toList();
+  final groupedSets = <String, List<WorkoutSetEntry>>{};
+  for (final set in workingSets) {
+    final key = set.exerciseId.isNotEmpty ? set.exerciseId : set.exerciseName;
+    groupedSets.putIfAbsent(key, () => []).add(set);
+  }
+
+  final rows = <_WorkoutSummaryRecord>[];
+  for (final entry in groupedSets.entries) {
+    final exerciseName = entry.value.first.exerciseName;
+    final hasPreviousHistory = previousSessions.any(
+      (previous) => previous.sets.any(
+        (set) =>
+            set.completed &&
+            !set.isWarmup &&
+            set.reps > 0 &&
+            (set.exerciseId.isNotEmpty ? set.exerciseId : set.exerciseName) ==
+                entry.key,
+      ),
+    );
+    if (!hasPreviousHistory) {
+      final bestSet = entry.value.reduce((best, current) {
+        return current.volume > best.volume ? current : best;
+      });
+      rows.add(
+        _WorkoutSummaryRecord(
+          exerciseName: exerciseName,
+          metric: tr.firstTimeLabel,
+          value: bestSet.weightKg > 0
+              ? '${formatCompactLocaleNumber(bestSet.weightKg, decimals: 1, isEnglish: tr.isEnglish)} kg × ${bestSet.reps}'
+              : tr.repRangeChipLabel('${bestSet.reps}'),
+        ),
+      );
+      continue;
+    }
+
+    for (final record in records.where((item) {
+      return (item.exerciseId.isNotEmpty
+              ? item.exerciseId
+              : item.exerciseName) ==
+          entry.key;
+    })) {
+      rows.add(
+        _WorkoutSummaryRecord(
+          exerciseName: exerciseName,
+          metric: tr.recordMetricLabel(record.type),
+          value: record.value,
+        ),
+      );
+    }
+  }
+  return rows;
+}
+
 class WorkoutSummaryPage extends ConsumerStatefulWidget {
   const WorkoutSummaryPage({super.key, required this.sessionId});
 
@@ -2222,12 +2650,14 @@ class WorkoutSummaryPage extends ConsumerStatefulWidget {
 }
 
 class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
+  final GlobalKey _shareCardKey = GlobalKey();
   final _picker = ImagePicker();
   late final TextEditingController _titleController;
   late final TextEditingController _commentController;
   late final DateTime _frozenEndAt;
   String _photoPath = '';
   bool _isSaving = false;
+  bool _isSharing = false;
 
   bool get _isPendingSave => widget.sessionId == 'active';
 
@@ -2285,6 +2715,20 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
     final sessionPrs = _isPendingSave
         ? calculateSessionPersonalRecords(session, state.completedSessions)
         : sessionPersonalRecordsFor(session, state.completedSessions);
+    final muscleDistribution = _workoutMuscleDistribution(session, controller);
+    final summaryRecords = _buildWorkoutSummaryRecords(
+      session: session,
+      sessions: state.completedSessions,
+      records: sessionPrs,
+      tr: tr,
+    );
+    final streakSessions = _isPendingSave
+        ? [
+            ...state.completedSessions,
+            session.copyWith(completedAt: _frozenEndAt),
+          ]
+        : state.completedSessions;
+    final streakWeeks = calculateWeeklyWorkoutStreak(streakSessions);
     final cardBorder = isDark
         ? AppColors.darkBorder
         : AppColors.ink.withValues(alpha: 0.14);
@@ -2303,193 +2747,305 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
             AppSpacing.xl,
           ),
           children: [
-            // 1. Cabecera celebratoria limpia
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: AppDecorations.primaryCard(context),
+            RepaintBoundary(
+              key: _shareCardKey,
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: AppDecorations.limePill(
-                          context,
-                          radius: 999,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
+                  // Compact summary content is also the single share image.
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: AppDecorations.primaryCard(context),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
                           children: [
-                            Icon(
-                              Icons.emoji_events_rounded,
-                              size: 15,
-                              color: onLimeColor,
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: AppDecorations.limePill(
+                                context,
+                                radius: 999,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.emoji_events_rounded,
+                                    size: 15,
+                                    color: onLimeColor,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    tr.workoutCompletedBadge,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: onLimeColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                            const SizedBox(width: 6),
-                            Text(
-                              tr.workoutCompletedBadge,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: onLimeColor,
+                            const Spacer(),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: AppDecorations.subtleBox(
+                                context,
+                                radius: 999,
+                              ),
+                              child: Text(
+                                '${sessionPrs.length} PR',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w900,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                  color: theme.colorScheme.onSurface,
+                                ),
                               ),
                             ),
                           ],
                         ),
-                      ),
-                      const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: AppDecorations.subtleBox(
-                          context,
-                          radius: 999,
-                        ),
-                        child: Text(
-                          '${sessionPrs.length} PR',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w900,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                            color: theme.colorScheme.onSurface,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  if (_isPendingSave)
-                    TextField(
-                      controller: _titleController,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.4,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: tr.workoutTitleFieldLabel,
-                        suffixIcon: const Icon(Icons.edit_outlined, size: 18),
-                      ),
-                    )
-                  else
-                    Text(
-                      session.routineName,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.4,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 14,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.calendar_today_rounded,
-                            size: 14,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            dateText,
+                        const SizedBox(height: 12),
+                        if (_isPendingSave)
+                          TextField(
+                            controller: _titleController,
                             style: GoogleFonts.plusJakartaSans(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                              color: theme.colorScheme.onSurfaceVariant,
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.4,
+                              color: theme.colorScheme.onSurface,
                             ),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.timer_outlined,
-                            size: 15,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 5),
+                            decoration: InputDecoration(
+                              labelText: tr.workoutTitleFieldLabel,
+                              suffixIcon: const Icon(
+                                Icons.edit_outlined,
+                                size: 18,
+                              ),
+                            ),
+                          )
+                        else
                           Text(
-                            formatSummaryDuration(elapsed),
+                            session.routineName,
                             style: GoogleFonts.plusJakartaSans(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.4,
                               color: theme.colorScheme.onSurface,
                             ),
                           ),
-                        ],
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 14,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.calendar_today_rounded,
+                                  size: 14,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  dateText,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.timer_outlined,
+                                  size: 15,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  formatSummaryDuration(elapsed),
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                    color: theme.colorScheme.onSurface,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _SummaryKeyMetricCard(
+                          label: tr.totalVolumeLabel,
+                          value: formatSummaryVolume(
+                            metrics.totalVolumeKg,
+                            isEnglish: tr.isEnglish,
+                          ),
+                          icon: Icon(
+                            Icons.fitness_center_rounded,
+                            size: 16,
+                            color: AppDecorations.accentInk(context),
+                          ),
+                          isDark: isDark,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _SummaryKeyMetricCard(
+                          label: tr.completedSetsLabel,
+                          value: '${metrics.completedSetsCount} ${tr.setsUnit}',
+                          icon: Icon(
+                            Icons.check_circle_outline_rounded,
+                            size: 16,
+                            color: AppDecorations.tokens(context).fat,
+                          ),
+                          isDark: isDark,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _SummaryKeyMetricCard(
+                          label: tr.exercisesCountLabel,
+                          value: '${metrics.exercisesCount} ${tr.exUnit}',
+                          icon: const Icon(
+                            Icons.view_list_rounded,
+                            size: 16,
+                            color: AppColors.water,
+                          ),
+                          isDark: isDark,
+                        ),
                       ),
                     ],
                   ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    '${tr.weeklyStreakTitle}: $streakWeeks ${tr.consecutiveWeeksLabel(streakWeeks)}',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: AppDecorations.primaryCard(context),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr.muscleMapTitle,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        MuscleMapWidget(
+                          heatmapLevels: muscleDistribution.regionLevels,
+                          height: 118,
+                          showLegend: false,
+                          showViewLabels: true,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: AppDecorations.primaryCard(context),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr.recordsLabel,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        if (summaryRecords.isEmpty)
+                          Text(
+                            tr.noRecordsLabel,
+                            style: TextStyle(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          )
+                        else
+                          ...summaryRecords.asMap().entries.map((entry) {
+                            final index = entry.key;
+                            final record = entry.value;
+                            return Column(
+                              children: [
+                                if (index > 0)
+                                  Divider(color: cardBorder, height: 14),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      flex: 5,
+                                      child: Text(
+                                        record.exerciseName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      flex: 4,
+                                      child: Text(
+                                        record.metric,
+                                        textAlign: TextAlign.center,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    Expanded(
+                                      flex: 4,
+                                      child: Text(
+                                        record.value,
+                                        textAlign: TextAlign.end,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            );
+                          }),
+                      ],
+                    ),
+                  ),
                 ],
               ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-
-            // 2. Bloque de métricas clave (3 tarjetas compactas en Row)
-            Row(
-              children: [
-                Expanded(
-                  child: _SummaryKeyMetricCard(
-                    label: tr.totalVolumeLabel,
-                    value: formatSummaryVolume(
-                      metrics.totalVolumeKg,
-                      isEnglish: tr.isEnglish,
-                    ),
-                    icon: const Icon(
-                      Icons.fitness_center_rounded,
-                      size: 16,
-                      color: Color(0xFFF97316),
-                    ),
-                    isDark: isDark,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _SummaryKeyMetricCard(
-                    label: tr.completedSetsLabel,
-                    value: '${metrics.completedSetsCount} ${tr.setsUnit}',
-                    icon: const Icon(
-                      Icons.check_circle_outline_rounded,
-                      size: 16,
-                      color: Color(0xFF22C55E),
-                    ),
-                    isDark: isDark,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _SummaryKeyMetricCard(
-                    label: tr.exercisesCountLabel,
-                    value: '${metrics.exercisesCount} ${tr.exUnit}',
-                    icon: const Icon(
-                      Icons.view_list_rounded,
-                      size: 16,
-                      color: Color(0xFF38BDF8),
-                    ),
-                    isDark: isDark,
-                  ),
-                ),
-              ],
             ),
             const SizedBox(height: AppSpacing.lg),
 
@@ -2532,7 +3088,7 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                               decoration: BoxDecoration(
                                 color: isDark
                                     ? AppColors.darkSurfaceElevated
-                                    : const Color(0xFFF1F5F9),
+                                    : AppColors.lightSurface,
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               alignment: Alignment.center,
@@ -2674,10 +3230,53 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _isSharing
+                          ? null
+                          : () => _shareSummaryImage(session.routineName),
+                      icon: _isSharing
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.image_outlined, size: 18),
+                      label: Text(tr.shareImageBtn),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _copySummaryText(
+                        session: session,
+                        elapsed: elapsed,
+                        metrics: metrics,
+                        records: summaryRecords,
+                        streakWeeks: streakWeeks,
+                        tr: tr,
+                      ),
+                      icon: const Icon(Icons.copy_rounded, size: 18),
+                      label: Text(tr.copyTextBtn),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
+                  key: const ValueKey('summary_save_workout_button'),
                   onPressed: _isSaving ? null : () => _saveSummary(session),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                    textStyle: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                   icon: _isSaving
                       ? const SizedBox(
                           width: 18,
@@ -2691,21 +3290,24 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                 ),
               ),
               if (_isPendingSave) ...[
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _isSaving
-                        ? null
-                        : () => _confirmDiscardWorkout(context),
-                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                    label: Text(tr.discardWorkoutBtn),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.error,
-                      side: const BorderSide(
-                        color: AppColors.error,
-                        width: 1.5,
-                      ),
+                const SizedBox(height: 12),
+                TextButton.icon(
+                  key: const ValueKey('summary_discard_workout_button'),
+                  onPressed: _isSaving
+                      ? null
+                      : () => _confirmDiscardWorkout(context),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                  label: Text(tr.discardWorkoutBtn),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppDecorations.destructiveInk(context),
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -2730,7 +3332,11 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
             child: Text(tr.keepTraining),
           ),
           TextButton(
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            key: const ValueKey('confirm_discard_summary_workout_button'),
+            style: TextButton.styleFrom(
+              foregroundColor: AppDecorations.destructiveInk(ctx),
+              textStyle: const TextStyle(fontWeight: FontWeight.w700),
+            ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(tr.discardWorkoutBtn),
           ),
@@ -2769,6 +3375,74 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
     setState(() => _photoPath = target.path);
   }
 
+  Future<void> _shareSummaryImage(String sessionTitle) async {
+    if (_isSharing) return;
+    setState(() => _isSharing = true);
+    final tr = context.tr;
+    try {
+      final boundary =
+          _shareCardKey.currentContext?.findRenderObject()
+              as RenderRepaintBoundary?;
+      if (boundary == null) {
+        throw StateError('Workout summary image is not rendered.');
+      }
+      final image = await boundary.toImage(pixelRatio: 2.5);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      if (data == null) {
+        throw StateError('Failed to encode workout summary image.');
+      }
+      final directory = await getTemporaryDirectory();
+      final file = File(
+        '${directory.path}/trazofit_workout_${widget.sessionId}_summary.png',
+      );
+      await file.writeAsBytes(data.buffer.asUint8List());
+      await Share.shareXFiles([
+        XFile(file.path),
+      ], text: '$sessionTitle — TRAZOFIT');
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('${tr.shareImageError} ($error)')));
+    } finally {
+      if (mounted) setState(() => _isSharing = false);
+    }
+  }
+
+  Future<void> _copySummaryText({
+    required WorkoutSession session,
+    required Duration elapsed,
+    required WorkoutSummaryMetrics metrics,
+    required List<_WorkoutSummaryRecord> records,
+    required int streakWeeks,
+    required AppTranslations tr,
+  }) async {
+    final text = StringBuffer()
+      ..writeln('${session.routineName} — TRAZOFIT')
+      ..writeln(
+        '${formatSummaryDuration(elapsed)} · ${formatSummaryVolume(metrics.totalVolumeKg, isEnglish: tr.isEnglish)} · ${metrics.completedSetsCount} ${tr.setsUnit}',
+      )
+      ..writeln(
+        '${tr.weeklyStreakTitle}: $streakWeeks ${tr.consecutiveWeeksLabel(streakWeeks)}',
+      )
+      ..writeln('${tr.recordsLabel}:');
+    if (records.isEmpty) {
+      text.writeln(tr.noRecordsLabel);
+    } else {
+      for (final record in records) {
+        text.writeln(
+          '• ${record.exerciseName} — ${record.metric} — ${record.value}',
+        );
+      }
+    }
+    await Clipboard.setData(ClipboardData(text: text.toString().trim()));
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(tr.workoutSummaryCopied)));
+  }
+
   Future<void> _saveSummary(WorkoutSession session) async {
     setState(() => _isSaving = true);
     try {
@@ -2783,13 +3457,11 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
         ref.read(restTimerProvider.notifier).skip();
         if (mounted) {
           if (savedSession != null) {
-            context.go(
-              '${AppRoutes.workoutCelebration}/${savedSession.id}',
-              extra: savedSession,
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(context.tr.workoutSavedNotice)),
             );
-          } else {
-            context.go(AppRoutes.history);
           }
+          context.go(AppRoutes.history);
         }
       } else {
         await controller.updateCompletedWorkoutDetails(
@@ -2949,54 +3621,6 @@ class _RepStepperBox extends StatelessWidget {
       ),
     );
   }
-}
-
-class _ProgressionHintChip extends StatelessWidget {
-  const _ProgressionHintChip({required this.suggestion});
-
-  final ExerciseProgressionSuggestion suggestion;
-
-  @override
-  Widget build(BuildContext context) {
-    final tr = context.tr;
-    final label = switch (suggestion.kind) {
-      ProgressionSuggestionKind.increaseWeight =>
-        tr.progressionSuggestionWeight(
-          _formatKgLabel(suggestion.weightIncrementKg, isEnglish: tr.isEnglish),
-        ),
-      ProgressionSuggestionKind.increaseReps => tr.progressionSuggestionReps(
-        suggestion.repIncrement,
-      ),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: AppDecorations.iconTile(context, radius: 8),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.trending_up_rounded,
-            size: 13,
-            color: AppDecorations.accentGreenInk(context),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w900,
-              color: AppDecorations.accentGreenInk(context),
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-String _formatKgLabel(double value, {bool isEnglish = false}) {
-  return formatCompactLocaleNumber(value, decimals: 1, isEnglish: isEnglish);
 }
 
 String _formatRest(int seconds) {

@@ -654,7 +654,7 @@ class RoutineDetailPage extends ConsumerWidget {
                           instructions: const [],
                           commonMistakes: const [],
                           mediaLabel: '',
-                          imageAsset: 'assets/images/Pepe_flex.png',
+                          imageAsset: '',
                         )
                       : null);
               if (exercise == null) {
@@ -1025,9 +1025,8 @@ class _RoutineEditorPageState extends ConsumerState<RoutineEditorPage> {
                   );
                 },
                 itemCount: _items.length,
-                onReorder: (oldIndex, newIndex) {
+                onReorderItem: (oldIndex, newIndex) {
                   setState(() {
-                    if (newIndex > oldIndex) newIndex--;
                     final item = _items.removeAt(oldIndex);
                     _items.insert(newIndex, item);
                     _items = [
@@ -2738,6 +2737,7 @@ class _PremiumSearchField extends StatelessWidget {
         decoration: InputDecoration(
           hintText: hintText,
           prefixIcon: const Icon(Icons.search),
+          filled: false,
           border: InputBorder.none,
           enabledBorder: InputBorder.none,
           focusedBorder: InputBorder.none,

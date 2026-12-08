@@ -67,9 +67,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
           IconButton(
             tooltip: context.tr.hevyImportTitle,
             onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const HevyImportPage(),
-              ),
+              MaterialPageRoute<void>(builder: (_) => const HevyImportPage()),
             ),
             icon: const Icon(Icons.upload_file_rounded),
           ),
@@ -110,28 +108,36 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
           ),
         ],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(70),
+          preferredSize: const Size.fromHeight(94),
           child: Container(
-            margin: const EdgeInsets.fromLTRB(AppSpacing.lg, 12, AppSpacing.lg, 6),
+            margin: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              10,
+              AppSpacing.lg,
+              12,
+            ),
             decoration: AppDecorations.subtleBox(
               context,
-              color: isDark ? const Color(0xFF141414) : AppColors.lightSurface,
+              color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
               radius: 14,
             ),
             child: TabBar(
               controller: _tabController,
               indicator: BoxDecoration(
-                color: AppColors.primary,
+                color: AppDecorations.accentInk(context),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: isDark ? const Color(0xFF000000) : AppColors.ink,
+                  color: isDark ? AppColors.ink : AppColors.ink,
                   width: 1.5,
                 ),
               ),
               indicatorSize: TabBarIndicatorSize.tab,
-              labelColor: AppColors.ink,
+              labelColor: AppDecorations.onLime(context),
               unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
-              labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+              labelStyle: const TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
+              ),
               dividerColor: Colors.transparent,
               tabs: [
                 Tab(
@@ -198,8 +204,11 @@ class _WorkoutsHistoryView extends ConsumerWidget {
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: MetricCard(
-                  title: context.tr.isEnglish ? 'Weekly volume' : 'Volumen semana',
-                  value: '${state.weeklyVolume.round()} kg',
+                  title: context.tr.isEnglish
+                      ? 'Weekly volume'
+                      : 'Volumen semana',
+                  value:
+                      '${formatGroupedInt(state.weeklyVolume.round(), isEnglish: tr.isEnglish)} kg',
                   icon: Icons.bar_chart_outlined,
                 ),
               ),
@@ -209,10 +218,7 @@ class _WorkoutsHistoryView extends ConsumerWidget {
         ],
         WorkoutConsistencyHeatMap(sessions: sessions),
         const SizedBox(height: AppSpacing.md),
-        WeeklyMuscleHeatmapCard(
-          sessions: sessions,
-          exercises: state.exercises,
-        ),
+        WeeklyMuscleHeatmapCard(sessions: sessions, exercises: state.exercises),
         const SizedBox(height: AppSpacing.xl),
         if (sessions.isEmpty)
           EmptyState(
@@ -233,8 +239,11 @@ class _WorkoutsHistoryView extends ConsumerWidget {
               child: OutlinedButton.icon(
                 key: const ValueKey('history_delete_hevy_btn'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.error,
-                  side: const BorderSide(color: Color(0xFF424242), width: 1.5),
+                  foregroundColor: Theme.of(context).colorScheme.primary,
+                  side: BorderSide(
+                    color: AppDecorations.tokens(context).border,
+                    width: 1.5,
+                  ),
                 ),
                 onPressed: () => confirmAndDeleteHevyImports(context, ref),
                 icon: const Icon(Icons.delete_sweep_outlined, size: 18),
@@ -243,115 +252,150 @@ class _WorkoutsHistoryView extends ConsumerWidget {
             ),
           ],
           const SizedBox(height: AppSpacing.md),
-          ...sessions.map(
-            (session) {
-              final sessionPrs = sessionPersonalRecordsFor(session, sessions);
-              final isFromHevy =
-                  isHevyImportedSession(session, routines: state.routines);
-              return Card(
-                key: ValueKey('history_session_${session.id}'),
-                margin: const EdgeInsets.only(bottom: AppSpacing.md),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => context.push('/workout/summary/${session.id}'),
-                  child: Column(
-                    children: [
-                      if (session.photoPath.isNotEmpty)
-                        Image.file(
-                          File(session.photoPath),
-                          height: 140,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                        ),
-                      ListTile(
-                        title: Row(
-                          children: [
-                            Expanded(
+          ...sessions.map((session) {
+            final sessionPrs = sessionPersonalRecordsFor(session, sessions);
+            final isFromHevy = isHevyImportedSession(
+              session,
+              routines: state.routines,
+            );
+            return Card(
+              key: ValueKey('history_session_${session.id}'),
+              margin: const EdgeInsets.only(bottom: AppSpacing.md),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => context.push('/workout/summary/${session.id}'),
+                child: Column(
+                  children: [
+                    if (session.photoPath.isNotEmpty)
+                      Image.file(
+                        File(session.photoPath),
+                        height: 140,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    ListTile(
+                      title: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              session.routineName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (isFromHevy) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: AppDecorations.subtleBox(
+                                context,
+                                color: AppDecorations.tokens(
+                                  context,
+                                ).surfaceElevated,
+                                radius: 6,
+                              ),
                               child: Text(
-                                session.routineName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                                'Hevy',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w900,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
-                            if (isFromHevy) ...[
-                              const SizedBox(width: 6),
+                          ],
+                        ],
+                      ),
+                      subtitle: Text(
+                        '${session.startedAt.day}/${session.startedAt.month}/${session.startedAt.year} · ${formatDuration(session.elapsed)} · ${formatGroupedInt(session.totalVolume.round(), isEnglish: tr.isEnglish)} kg',
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
-                                decoration: AppDecorations.limePill(
-                                  context,
-                                  radius: 6,
-                                ),
-                                child: const Text(
-                                  'Hevy',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w900,
-                                    color: AppColors.ink,
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: AppColors.dataLime,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurface.withValues(alpha: 0.45),
+                                    width: 1,
                                   ),
                                 ),
                               ),
+                              const SizedBox(width: 5),
+                              Icon(
+                                Icons.emoji_events_outlined,
+                                size: 15,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                '${sessionPrs.length} PR',
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.onSurface,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
                             ],
-                          ],
-                        ),
-                        subtitle: Text(
-                          '${session.startedAt.day}/${session.startedAt.month}/${session.startedAt.year} · ${formatDuration(session.elapsed)} · ${session.totalVolume.round()} kg',
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '${sessionPrs.length} PR',
-                              style: const TextStyle(
-                                color: AppColors.primaryDark,
-                                fontWeight: FontWeight.w900,
-                              ),
+                          ),
+                          IconButton(
+                            key: ValueKey(
+                              'delete_history_session_${session.id}',
                             ),
-                            IconButton(
-                              key: ValueKey('delete_history_session_${session.id}'),
-                              tooltip: tr.deleteSessionAction,
-                              icon: const Icon(
-                                Icons.delete_outline_rounded,
-                                size: 20,
-                              ),
-                              onPressed: () => _confirmDeleteSingleSession(
-                                context,
-                                ref,
-                                session,
-                                tr,
-                              ),
+                            tooltip: tr.deleteSessionAction,
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 20,
                             ),
-                          ],
+                            onPressed: () => _confirmDeleteSingleSession(
+                              context,
+                              ref,
+                              session,
+                              tr,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (session.comment.trim().isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          0,
+                          AppSpacing.md,
+                          AppSpacing.md,
+                        ),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            session.comment,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
                         ),
                       ),
-                      if (session.comment.trim().isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.md,
-                            0,
-                            AppSpacing.md,
-                            AppSpacing.md,
-                          ),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              session.comment,
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
+                  ],
                 ),
-              );
-            },
-          ),
+              ),
+            );
+          }),
           const SizedBox(height: AppSpacing.xl),
           AppSectionHeader(
-              title: context.tr.isEnglish ? 'Personal records' : 'Récords personales'),
+            title: context.tr.isEnglish
+                ? 'Personal records'
+                : 'Récords personales',
+          ),
           const SizedBox(height: AppSpacing.md),
           ...state.exercises.map((exercise) {
             final pr = ref
@@ -365,7 +409,7 @@ class _WorkoutsHistoryView extends ConsumerWidget {
               contentPadding: EdgeInsets.zero,
               title: Text(exercise.nameForLanguage(language)),
               subtitle: Text(
-                '${context.tr.setVolumeShortLabel}: ${pr.volume.round()} kg',
+                '${context.tr.setVolumeShortLabel}: ${formatGroupedInt(pr.volume.round(), isEnglish: isEn)} kg',
               ),
               trailing: Text(
                 '${formatWeightKg(pr.weightKg, isEnglish: isEn)} × ${pr.reps}',
@@ -396,8 +440,8 @@ class _WorkoutsHistoryView extends ConsumerWidget {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.error,
-              foregroundColor: Colors.white,
+              backgroundColor: Theme.of(ctx).colorScheme.primary,
+              foregroundColor: Theme.of(ctx).colorScheme.onPrimary,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(tr.deleteSessionAction),
@@ -410,9 +454,9 @@ class _WorkoutsHistoryView extends ConsumerWidget {
         .read(trazofitControllerProvider.notifier)
         .deleteWorkoutSession(session.id);
     if (ok && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr.sessionDeletedSuccess)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(tr.sessionDeletedSuccess)));
     }
   }
 }
@@ -460,7 +504,7 @@ class WorkoutConsistencyHeatMap extends StatelessWidget {
         ? AppColors.darkSurfaceElevated
         : AppColors.lightProgressTrack;
     final futureCellColor = isDark
-        ? const Color(0xFF1E1E1E)
+        ? AppColors.darkSurface
         : AppColors.lightProgressTrack.withValues(alpha: 0.45);
 
     return Container(
@@ -483,7 +527,10 @@ class WorkoutConsistencyHeatMap extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: AppDecorations.limePill(context, radius: 999),
                 child: Text(
                   tr.workoutsIn3Months(trainedDaysCount),
@@ -509,7 +556,7 @@ class WorkoutConsistencyHeatMap extends StatelessWidget {
                     monthLabel: tr.shortMonthNames[months[m].month - 1],
                     today: today,
                     sessionsByDay: sessionsByDay,
-                    trainedColor: AppColors.primary,
+                    trainedColor: AppColors.dataLime,
                     restColor: restCellColor,
                     futureColor: futureCellColor,
                   ),
@@ -524,7 +571,7 @@ class WorkoutConsistencyHeatMap extends StatelessWidget {
                 width: 10,
                 height: 10,
                 decoration: BoxDecoration(
-                  color: AppColors.primary,
+                  color: AppColors.dataLime,
                   borderRadius: BorderRadius.circular(3),
                 ),
               ),
@@ -585,8 +632,7 @@ class _MonthHeatMapBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final daysInMonth =
-        DateTime(monthStart.year, monthStart.month + 1, 0).day;
+    final daysInMonth = DateTime(monthStart.year, monthStart.month + 1, 0).day;
     final leadingEmpty = monthStart.weekday - 1; // Lun=0 ... Dom=6
     final totalSlots = leadingEmpty + daysInMonth;
     final weekRows = (totalSlots / 7).ceil();
@@ -633,10 +679,7 @@ class _MonthHeatMapBlock extends StatelessWidget {
   }) {
     final dayNumber = slotIndex - leadingEmpty + 1;
     if (dayNumber < 1 || dayNumber > daysInMonth) {
-      return const AspectRatio(
-        aspectRatio: 1,
-        child: SizedBox.shrink(),
-      );
+      return const AspectRatio(aspectRatio: 1, child: SizedBox.shrink());
     }
 
     final cellDate = DateTime(monthStart.year, monthStart.month, dayNumber);
@@ -664,8 +707,10 @@ class _MonthHeatMapBlock extends StatelessWidget {
       return box;
     }
 
-    final routineNames =
-        daySessions.map((s) => s.routineName).toSet().join(', ');
+    final routineNames = daySessions
+        .map((s) => s.routineName)
+        .toSet()
+        .join(', ');
     final dateText =
         '${cellDate.day.toString().padLeft(2, '0')}/${cellDate.month.toString().padLeft(2, '0')}/${cellDate.year}';
     final message = '$dateText · $routineNames';
@@ -733,8 +778,10 @@ class WeeklyMuscleHeatmapCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: result.hasData
                     ? AppDecorations.limePill(context, radius: 999)
                     : AppDecorations.subtleBox(
@@ -876,6 +923,8 @@ class _BodyWeightHistoryViewState
     final state = ref.watch(trazofitControllerProvider);
     final controller = ref.read(trazofitControllerProvider.notifier);
     final bleState = ref.watch(okokScaleServiceProvider);
+    final notificationForeground = theme.colorScheme.onPrimary;
+    final notificationBackground = theme.colorScheme.primary;
 
     // Escuchar lecturas estabilizadas de la báscula BLE para guardado automático
     ref.listen<OkokScaleState>(okokScaleServiceProvider, (prev, next) async {
@@ -883,7 +932,8 @@ class _BodyWeightHistoryViewState
       final tr = context.tr;
       final messenger = ScaffoldMessenger.of(context);
 
-      if (next.status == OkokScaleStatus.stabilized && next.currentReading != null) {
+      if (next.status == OkokScaleStatus.stabilized &&
+          next.currentReading != null) {
         final weight = next.currentReading!.weightKg;
         await HapticFeedback.heavyImpact();
         await controller.addBodyWeight(
@@ -897,7 +947,11 @@ class _BodyWeightHistoryViewState
             SnackBar(
               content: Row(
                 children: [
-                  const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+                  Icon(
+                    Icons.check_circle_rounded,
+                    color: notificationForeground,
+                    size: 20,
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     tr.scaleWeightSaved(
@@ -907,10 +961,11 @@ class _BodyWeightHistoryViewState
                         isEnglish: tr.isEnglish,
                       ),
                     ),
+                    style: TextStyle(color: notificationForeground),
                   ),
                 ],
               ),
-              backgroundColor: const Color(0xFF10B981),
+              backgroundColor: notificationBackground,
               behavior: SnackBarBehavior.floating,
               duration: const Duration(seconds: 4),
             ),
@@ -940,7 +995,8 @@ class _BodyWeightHistoryViewState
     });
 
     // Métricas ordenadas cronológicamente
-    final allMetrics = [...state.bodyMetrics]..sort((a, b) => a.day.compareTo(b.day));
+    final allMetrics = [...state.bodyMetrics]
+      ..sort((a, b) => a.day.compareTo(b.day));
 
     final double? currentWeight = () {
       if (allMetrics.isNotEmpty) {
@@ -948,7 +1004,10 @@ class _BodyWeightHistoryViewState
         if (lastW > 0 && !lastW.isNaN && !lastW.isInfinite) return lastW;
       }
       final profileW = state.profile?.weightKg;
-      if (profileW != null && profileW > 0 && !profileW.isNaN && !profileW.isInfinite) {
+      if (profileW != null &&
+          profileW > 0 &&
+          !profileW.isNaN &&
+          !profileW.isInfinite) {
         return profileW;
       }
       return null;
@@ -1040,11 +1099,11 @@ class _BodyWeightHistoryViewState
                       Text(
                         filteredMetrics.isEmpty
                             ? (context.tr.isEnglish
-                                ? 'No weight records'
-                                : 'No hay registros de peso')
+                                  ? 'No weight records'
+                                  : 'No hay registros de peso')
                             : (context.tr.isEnglish
-                                ? 'Log at least 2 weights to see the curve'
-                                : 'Registra al menos 2 pesos para ver la curva'),
+                                  ? 'Log at least 2 weights to see the curve'
+                                  : 'Registra al menos 2 pesos para ver la curva'),
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 4),
@@ -1057,10 +1116,7 @@ class _BodyWeightHistoryViewState
                     ],
                   ),
                 )
-              : _WeightLineChart(
-                  metrics: filteredMetrics,
-                  isDark: isDark,
-                ),
+              : _WeightLineChart(metrics: filteredMetrics, isDark: isDark),
         ),
         const SizedBox(height: AppSpacing.xl),
 
@@ -1086,9 +1142,7 @@ class _BodyWeightHistoryViewState
         if (allMetrics.isEmpty)
           const Padding(
             padding: EdgeInsets.all(AppSpacing.xl),
-            child: Center(
-              child: Text('Aún no has registrado ningún peso.'),
-            ),
+            child: Center(child: Text('Aún no has registrado ningún peso.')),
           )
         else
           ...allMetrics.reversed.map((metric) {
@@ -1177,23 +1231,45 @@ class _BodyWeightHistoryViewState
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           final monthNamesEs = [
-            'ene', 'feb', 'mar', 'abr', 'may', 'jun',
-            'jul', 'ago', 'sep', 'oct', 'nov', 'dic'
+            'ene',
+            'feb',
+            'mar',
+            'abr',
+            'may',
+            'jun',
+            'jul',
+            'ago',
+            'sep',
+            'oct',
+            'nov',
+            'dic',
           ];
           final monthNamesEn = [
-            'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-            'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+            'Jan',
+            'Feb',
+            'Mar',
+            'Apr',
+            'May',
+            'Jun',
+            'Jul',
+            'Aug',
+            'Sep',
+            'Oct',
+            'Nov',
+            'Dec',
           ];
           final monthNames = context.tr.isEnglish ? monthNamesEn : monthNamesEs;
           final dateStr =
               '${selectedDate.day} ${monthNames[selectedDate.month - 1]} ${selectedDate.year}';
 
           return AlertDialog(
-            title: Text(isEditing
-                ? (context.tr.isEnglish ? 'Edit weight' : 'Editar peso')
-                : (context.tr.isEnglish
-                    ? 'Log body weight'
-                    : 'Registrar peso corporal')),
+            title: Text(
+              isEditing
+                  ? (context.tr.isEnglish ? 'Edit weight' : 'Editar peso')
+                  : (context.tr.isEnglish
+                        ? 'Log body weight'
+                        : 'Registrar peso corporal'),
+            ),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1201,8 +1277,9 @@ class _BodyWeightHistoryViewState
                 children: [
                   TextField(
                     controller: weightCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     autofocus: true,
                     decoration: InputDecoration(
                       labelText: context.tr.isEnglish
@@ -1229,11 +1306,11 @@ class _BodyWeightHistoryViewState
                     borderRadius: BorderRadius.circular(10),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 10),
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
                       decoration: BoxDecoration(
-                        color: Theme.of(ctx)
-                            .colorScheme
-                            .surfaceContainerHighest
+                        color: Theme.of(ctx).colorScheme.surfaceContainerHighest
                             .withValues(alpha: 0.35),
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -1244,8 +1321,12 @@ class _BodyWeightHistoryViewState
                             children: [
                               const Icon(Icons.calendar_today, size: 16),
                               const SizedBox(width: 8),
-                              Text(dateStr,
-                                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                              Text(
+                                dateStr,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ],
                           ),
                           const Icon(Icons.edit, size: 16),
@@ -1277,13 +1358,15 @@ class _BodyWeightHistoryViewState
                 onPressed: () async {
                   final weight =
                       double.tryParse(weightCtrl.text.replaceAll(',', '.')) ??
-                          0;
+                      0;
                   if (weight <= 20 || weight >= 350) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text(context.tr.isEnglish
-                            ? 'Please enter a valid weight.'
-                            : 'Por favor, indica un peso válido.'),
+                        content: Text(
+                          context.tr.isEnglish
+                              ? 'Please enter a valid weight.'
+                              : 'Por favor, indica un peso válido.',
+                        ),
                       ),
                     );
                     return;
@@ -1341,7 +1424,10 @@ class _BodyWeightHistoryViewState
             child: const Text('Cancelar'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.primary,
+              foregroundColor: Theme.of(ctx).colorScheme.onPrimary,
+            ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Eliminar'),
           ),
@@ -1394,16 +1480,22 @@ class _WeightHeroCard extends StatelessWidget {
       changeColor = theme.colorScheme.onSurfaceVariant;
       changeIcon = Icons.remove;
     } else if (weeklyChange! > 0) {
-      final changeStr =
-          formatLocaleDecimal(weeklyChange!, decimals: 1, isEnglish: isEn);
+      final changeStr = formatLocaleDecimal(
+        weeklyChange!,
+        decimals: 1,
+        isEnglish: isEn,
+      );
       changeText = isEn ? '+$changeStr kg this wk' : '+$changeStr kg esta sem.';
-      changeColor = const Color(0xFF3B82F6);
+      changeColor = theme.colorScheme.primary;
       changeIcon = Icons.arrow_upward_rounded;
     } else if (weeklyChange! < 0) {
-      final changeStr =
-          formatLocaleDecimal(weeklyChange!, decimals: 1, isEnglish: isEn);
+      final changeStr = formatLocaleDecimal(
+        weeklyChange!,
+        decimals: 1,
+        isEnglish: isEn,
+      );
       changeText = isEn ? '$changeStr kg this wk' : '$changeStr kg esta sem.';
-      changeColor = const Color(0xFF10B981);
+      changeColor = theme.colorScheme.primary;
       changeIcon = Icons.arrow_downward_rounded;
     } else {
       changeText = isEn ? 'No weekly change' : 'Sin cambio semanal';
@@ -1433,7 +1525,11 @@ class _WeightHeroCard extends StatelessWidget {
             children: [
               Text(
                 currentWeight != null
-                    ? formatLocaleDecimal(currentWeight!, decimals: 1, isEnglish: isEn)
+                    ? formatLocaleDecimal(
+                        currentWeight!,
+                        decimals: 1,
+                        isEnglish: isEn,
+                      )
                     : '--',
                 style: theme.textTheme.headlineLarge?.copyWith(
                   fontWeight: FontWeight.w900,
@@ -1487,7 +1583,9 @@ class _WeightHeroCard extends StatelessWidget {
                   onPressed: onToggleBle,
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 10),
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                     side: BorderSide(
                       color: isBleListening
                           ? AppColors.water
@@ -1527,7 +1625,9 @@ class _WeightHeroCard extends StatelessWidget {
                   onPressed: onAddWeight,
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 10),
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                   ),
                   icon: const Icon(Icons.add, size: 18),
                   label: Text(
@@ -1604,7 +1704,8 @@ class _BleScaleBanner extends StatelessWidget {
               )
             : '--';
         statusTitle = context.tr.scaleWeightSaved(weightStr);
-        statusSubtitle = bleState.currentReading?.impedance != null &&
+        statusSubtitle =
+            bleState.currentReading?.impedance != null &&
                 bleState.currentReading!.impedance > 0
             ? 'Impedancia: ${bleState.currentReading!.impedance} Ω'
             : null;
@@ -1636,9 +1737,7 @@ class _BleScaleBanner extends StatelessWidget {
       decoration: BoxDecoration(
         color: statusColor.withValues(alpha: isDark ? 0.12 : 0.08),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: statusColor.withValues(alpha: 0.35),
-        ),
+        border: Border.all(color: statusColor.withValues(alpha: 0.35)),
       ),
       child: Row(
         children: [
@@ -1709,17 +1808,14 @@ class _BleScaleBanner extends StatelessWidget {
 
 /// Gráfica de línea suavizada de peso con fl_chart
 class _WeightLineChart extends StatelessWidget {
-  const _WeightLineChart({
-    required this.metrics,
-    required this.isDark,
-  });
+  const _WeightLineChart({required this.metrics, required this.isDark});
 
   final List<BodyMetric> metrics;
   final bool isDark;
 
   @override
   Widget build(BuildContext context) {
-    final lineColor = Theme.of(context).colorScheme.primary;
+    final lineColor = AppColors.dataLime;
     final weights = metrics
         .map((m) => m.weightKg)
         .where((w) => !w.isNaN && !w.isInfinite && w > 0)
@@ -1749,10 +1845,7 @@ class _WeightLineChart extends StatelessWidget {
                 final m = metrics[index];
                 return LineTooltipItem(
                   '${m.day}\n',
-                  const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 11,
-                  ),
+                  const TextStyle(color: Colors.white70, fontSize: 11),
                   children: [
                     TextSpan(
                       text: formatWeightKg(
@@ -1774,8 +1867,12 @@ class _WeightLineChart extends StatelessWidget {
         ),
         titlesData: FlTitlesData(
           show: true,
-          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-          rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          topTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          rightTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
@@ -1804,7 +1901,9 @@ class _WeightLineChart extends StatelessWidget {
                 final day = metrics[index].day;
                 // Mostrar solo "DD/MM"
                 final parts = day.split('-');
-                final label = parts.length >= 3 ? '${parts[2]}/${parts[1]}' : day;
+                final label = parts.length >= 3
+                    ? '${parts[2]}/${parts[1]}'
+                    : day;
                 return Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
@@ -1881,8 +1980,18 @@ class _WeightRecordTile extends StatelessWidget {
     final theme = Theme.of(context);
     final date = DateTime.tryParse(metric.day);
     final monthNames = [
-      'ene', 'feb', 'mar', 'abr', 'may', 'jun',
-      'jul', 'ago', 'sep', 'oct', 'nov', 'dic'
+      'ene',
+      'feb',
+      'mar',
+      'abr',
+      'may',
+      'jun',
+      'jul',
+      'ago',
+      'sep',
+      'oct',
+      'nov',
+      'dic',
     ];
     final formattedDate = date != null
         ? '${date.day} ${monthNames[date.month - 1]} ${date.year}'
@@ -1890,7 +1999,10 @@ class _WeightRecordTile extends StatelessWidget {
 
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.xs),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 10),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: 10,
+      ),
       decoration: AppDecorations.subtleBox(
         context,
         color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
@@ -1915,7 +2027,10 @@ class _WeightRecordTile extends StatelessWidget {
               children: [
                 Text(
                   formattedDate,
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
                 ),
                 if (metric.notes.trim().isNotEmpty)
                   Text(
@@ -1943,7 +2058,11 @@ class _WeightRecordTile extends StatelessWidget {
             onPressed: onEdit,
           ),
           IconButton(
-            icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
+            icon: const Icon(
+              Icons.delete_outline,
+              size: 18,
+              color: AppColors.error,
+            ),
             tooltip: 'Eliminar',
             onPressed: onDelete,
           ),

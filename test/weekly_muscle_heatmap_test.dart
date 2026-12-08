@@ -80,336 +80,373 @@ void main() {
 
   group('calculateWeeklyMuscleHeatmap pure logic', () {
     test(
-        'weights +1.0 primary and +0.5 secondary, excludes warmups and excludes >7d sessions',
-        () {
-      final now = DateTime(2026, 12, 2, 18, 0);
+      'weights +1.0 primary and +0.5 secondary, excludes warmups and excludes >7d sessions',
+      () {
+        final now = DateTime(2026, 12, 2, 18, 0);
 
-      // Recent session (2 days ago): 2 warmup sets (ignored) + 4 working bench sets + 10 working row sets.
-      final recentSession = WorkoutSession(
-        id: 'recent_1',
-        routineId: 'r1',
-        routineName: 'Torso',
-        startedAt: now.subtract(const Duration(days: 2)),
-        completedAt: now.subtract(const Duration(days: 2, hours: -1)),
-        notes: '',
-        sets: [
-          // Warmup sets must be ignored!
-          for (var i = 1; i <= 2; i++)
-            WorkoutSetEntry(
-              id: 'w_$i',
-              exerciseId: 'ex_bench',
-              exerciseName: 'Press de banca',
-              setNumber: i,
-              isWarmup: true,
-              weightKg: 40,
-              reps: 12,
-              restSeconds: 60,
-              completed: true,
-              completedAt: now.subtract(const Duration(days: 2)),
-            ),
-          // 4 effective bench sets -> chest = 4.0 (medium), triceps = 2.0 (low), front delts = 2.0 (low)
-          for (var i = 1; i <= 4; i++)
-            WorkoutSetEntry(
-              id: 'b_$i',
-              exerciseId: 'ex_bench',
-              exerciseName: 'Press de banca',
-              setNumber: i,
-              isWarmup: false,
-              weightKg: 80,
-              reps: 8,
-              restSeconds: 120,
-              completed: true,
-              completedAt: now.subtract(const Duration(days: 2)),
-            ),
-          // 10 effective row sets -> lats = 10.0 (high), biceps = 5.0 (medium)
-          for (var i = 1; i <= 10; i++)
-            WorkoutSetEntry(
-              id: 'r_$i',
-              exerciseId: 'ex_row',
-              exerciseName: 'Remo con barra',
-              setNumber: i,
-              isWarmup: false,
-              weightKg: 70,
-              reps: 10,
-              restSeconds: 120,
-              completed: true,
-              completedAt: now.subtract(const Duration(days: 2)),
-            ),
-        ],
-      );
+        // Recent session (2 days ago): 2 warmup sets (ignored) + 4 working bench sets + 10 working row sets.
+        final recentSession = WorkoutSession(
+          id: 'recent_1',
+          routineId: 'r1',
+          routineName: 'Torso',
+          startedAt: now.subtract(const Duration(days: 2)),
+          completedAt: now.subtract(const Duration(days: 2, hours: -1)),
+          notes: '',
+          sets: [
+            // Warmup sets must be ignored!
+            for (var i = 1; i <= 2; i++)
+              WorkoutSetEntry(
+                id: 'w_$i',
+                exerciseId: 'ex_bench',
+                exerciseName: 'Press de banca',
+                setNumber: i,
+                isWarmup: true,
+                weightKg: 40,
+                reps: 12,
+                restSeconds: 60,
+                completed: true,
+                completedAt: now.subtract(const Duration(days: 2)),
+              ),
+            // 4 effective bench sets -> chest = 4.0 (medium), triceps = 2.0 (low), front delts = 2.0 (low)
+            for (var i = 1; i <= 4; i++)
+              WorkoutSetEntry(
+                id: 'b_$i',
+                exerciseId: 'ex_bench',
+                exerciseName: 'Press de banca',
+                setNumber: i,
+                isWarmup: false,
+                weightKg: 80,
+                reps: 8,
+                restSeconds: 120,
+                completed: true,
+                completedAt: now.subtract(const Duration(days: 2)),
+              ),
+            // 10 effective row sets -> lats = 10.0 (high), biceps = 5.0 (medium)
+            for (var i = 1; i <= 10; i++)
+              WorkoutSetEntry(
+                id: 'r_$i',
+                exerciseId: 'ex_row',
+                exerciseName: 'Remo con barra',
+                setNumber: i,
+                isWarmup: false,
+                weightKg: 70,
+                reps: 10,
+                restSeconds: 120,
+                completed: true,
+                completedAt: now.subtract(const Duration(days: 2)),
+              ),
+          ],
+        );
 
-      // Old session (8 days ago): must be excluded completely from 7-day window.
-      final oldSession = WorkoutSession(
-        id: 'old_1',
-        routineId: 'r1',
-        routineName: 'Pierna vieja',
-        startedAt: now.subtract(const Duration(days: 8)),
-        completedAt: now.subtract(const Duration(days: 8)),
-        notes: '',
-        sets: [
-          for (var i = 1; i <= 6; i++)
-            WorkoutSetEntry(
-              id: 'old_sq_$i',
-              exerciseId: 'ex_squat',
-              exerciseName: 'Sentadilla',
-              setNumber: i,
-              isWarmup: false,
-              weightKg: 100,
-              reps: 5,
-              restSeconds: 180,
-              completed: true,
-              completedAt: now.subtract(const Duration(days: 8)),
-            ),
-        ],
-      );
+        // Old session (8 days ago): must be excluded completely from 7-day window.
+        final oldSession = WorkoutSession(
+          id: 'old_1',
+          routineId: 'r1',
+          routineName: 'Pierna vieja',
+          startedAt: now.subtract(const Duration(days: 8)),
+          completedAt: now.subtract(const Duration(days: 8)),
+          notes: '',
+          sets: [
+            for (var i = 1; i <= 6; i++)
+              WorkoutSetEntry(
+                id: 'old_sq_$i',
+                exerciseId: 'ex_squat',
+                exerciseName: 'Sentadilla',
+                setNumber: i,
+                isWarmup: false,
+                weightKg: 100,
+                reps: 5,
+                restSeconds: 180,
+                completed: true,
+                completedAt: now.subtract(const Duration(days: 8)),
+              ),
+          ],
+        );
 
-      final result = calculateWeeklyMuscleHeatmap(
-        [recentSession, oldSession],
-        exercises: const [benchExercise, rowExercise],
-        now: now,
-        days: 7,
-      );
+        final result = calculateWeeklyMuscleHeatmap(
+          [recentSession, oldSession],
+          exercises: const [benchExercise, rowExercise],
+          now: now,
+          days: 7,
+        );
 
-      expect(result.sessionsCount, equals(1));
-      expect(result.effectiveSetsCount, equals(14));
-      expect(result.hasData, isTrue);
+        expect(result.sessionsCount, equals(1));
+        expect(result.effectiveSetsCount, equals(14));
+        expect(result.hasData, isTrue);
 
-      // Primary 1.0 & secondary 0.5 exact scores & thresholds
-      expect(result.regionLoads['back-latissimus-dorsi-l'], equals(10.0));
-      expect(
-        result.regionLevels['back-latissimus-dorsi-l'],
-        equals(MuscleHeatLevel.high),
-      );
+        // Primary 1.0 & secondary 0.5 exact scores & thresholds
+        expect(result.regionLoads['back-latissimus-dorsi-l'], equals(10.0));
+        expect(
+          result.regionLevels['back-latissimus-dorsi-l'],
+          equals(MuscleHeatLevel.high),
+        );
 
-      expect(result.regionLoads['front-biceps-brachii-l'], equals(5.0));
-      expect(
-        result.regionLevels['front-biceps-brachii-l'],
-        equals(MuscleHeatLevel.medium),
-      );
+        expect(result.regionLoads['front-biceps-brachii-l'], equals(5.0));
+        expect(
+          result.regionLevels['front-biceps-brachii-l'],
+          equals(MuscleHeatLevel.medium),
+        );
 
-      expect(result.regionLoads['front-pectoralis-major-r'], equals(4.0));
-      expect(
-        result.regionLevels['front-pectoralis-major-r'],
-        equals(MuscleHeatLevel.medium),
-      );
+        expect(result.regionLoads['front-pectoralis-major-r'], equals(4.0));
+        expect(
+          result.regionLevels['front-pectoralis-major-r'],
+          equals(MuscleHeatLevel.medium),
+        );
 
-      expect(result.regionLoads['back-triceps-lateral-l'], equals(2.0));
-      expect(
-        result.regionLevels['back-triceps-lateral-l'],
-        equals(MuscleHeatLevel.low),
-      );
+        expect(result.regionLoads['back-triceps-lateral-l'], equals(2.0));
+        expect(
+          result.regionLevels['back-triceps-lateral-l'],
+          equals(MuscleHeatLevel.low),
+        );
 
-      expect(result.regionLoads['front-deltoid-r'], equals(2.0));
-      expect(
-        result.regionLevels['front-deltoid-r'],
-        equals(MuscleHeatLevel.low),
-      );
+        expect(result.regionLoads['front-deltoid-r'], equals(2.0));
+        expect(
+          result.regionLevels['front-deltoid-r'],
+          equals(MuscleHeatLevel.low),
+        );
 
-      // Excluded >7d session (quads remain none)
-      expect(result.regionLoads['front-rectus-femoris-r'], isNull);
-      expect(
-        result.regionLevels['front-rectus-femoris-r'],
-        equals(MuscleHeatLevel.none),
-      );
+        // Excluded >7d session (quads remain none)
+        expect(result.regionLoads['front-rectus-femoris-r'], isNull);
+        expect(
+          result.regionLevels['front-rectus-femoris-r'],
+          equals(MuscleHeatLevel.none),
+        );
 
-      // Top groups sorted descending: Back (10.0), Biceps (5.0), Chest (4.0)
-      expect(result.topGroups.length, equals(3));
-      expect(result.topGroups[0].group, equals(MuscleGroup.back));
-      expect(result.topGroups[0].equivalentSets, equals(10.0));
-      expect(result.topGroups[1].group, equals(MuscleGroup.biceps));
-      expect(result.topGroups[2].group, equals(MuscleGroup.chest));
-      expect(result.underworkedGroups, contains(MuscleGroup.legs));
-    });
+        // Top groups sorted descending: Back (10.0), Biceps (5.0), Chest (4.0)
+        expect(result.topGroups.length, equals(3));
+        expect(result.topGroups[0].group, equals(MuscleGroup.back));
+        expect(result.topGroups[0].equivalentSets, equals(10.0));
+        expect(result.topGroups[1].group, equals(MuscleGroup.biceps));
+        expect(result.topGroups[2].group, equals(MuscleGroup.chest));
+        expect(result.underworkedGroups, contains(MuscleGroup.legs));
+      },
+    );
   });
 
   group('MuscleMapWidget heatmap SVG colors & HistoryPage rendering', () {
-    test('applyMuscleHeatmapColors renders 3 lime tones in light & dark themes',
-        () async {
-      final frontRaw =
-          await rootBundle.loadString(MuscleMapWidget.frontAssetPath);
+    test(
+      'applyMuscleHeatmapColors renders 3 distinct dataLime intensities with crisp dark outline in light and dark themes',
+      () async {
+        final frontRaw = await rootBundle.loadString(
+          MuscleMapWidget.frontAssetPath,
+        );
 
-      final levels = <String, MuscleHeatLevel>{
-        'front-pectoralis-major-r': MuscleHeatLevel.high,
-        'front-biceps-brachii-r': MuscleHeatLevel.medium,
-        'front-deltoid-r': MuscleHeatLevel.low,
-      };
+        final levels = <String, MuscleHeatLevel>{
+          'front-pectoralis-major-r': MuscleHeatLevel.high,
+          'front-biceps-brachii-r': MuscleHeatLevel.medium,
+          'front-deltoid-r': MuscleHeatLevel.low,
+        };
 
-      final lightSvg = applyMuscleHeatmapColors(
-        svgTemplate: frontRaw,
-        heatmapLevels: levels,
-        isDark: false,
-      );
-      final darkSvg = applyMuscleHeatmapColors(
-        svgTemplate: frontRaw,
-        heatmapLevels: levels,
-        isDark: true,
-      );
+        final lightSvg = applyMuscleHeatmapColors(
+          svgTemplate: frontRaw,
+          heatmapLevels: levels,
+          isDark: false,
+        );
+        final darkSvg = applyMuscleHeatmapColors(
+          svgTemplate: frontRaw,
+          heatmapLevels: levels,
+          isDark: true,
+        );
 
-      expect(lightSvg, isNot(contains('#SILHOUETTE_')));
-      expect(lightSvg, isNot(contains('#M_')));
-      expect(lightSvg, isNot(contains('#S_')));
-      expect(
-        lightSvg,
-        matches(RegExp(r'<path[^>]*id="front-pectoralis-major-r"[^>]*fill="#B4F72E"')),
-      );
-      expect(
-        lightSvg,
-        matches(RegExp(r'<path[^>]*id="front-biceps-brachii-r"[^>]*fill="#CEFA6E"')),
-      );
-      expect(
-        lightSvg,
-        matches(RegExp(r'<path[^>]*id="front-deltoid-r"[^>]*fill="#E4FCAD"')),
-      );
-      expect(
-        lightSvg,
-        matches(
-          RegExp(r'<path[^>]*id="front-rectus-abdominis-upper-r"[^>]*fill="#E5E2D9"'),
-        ),
-      );
+        expect(lightSvg, isNot(contains('#SILHOUETTE_')));
+        expect(lightSvg, isNot(contains('#M_')));
+        expect(lightSvg, isNot(contains('#S_')));
+        expect(lightSvg, contains('stroke="#0A0A0A"'));
 
-      expect(
-        darkSvg,
-        matches(RegExp(r'<path[^>]*id="front-pectoralis-major-r"[^>]*fill="#B4F72E"')),
-      );
-      expect(
-        darkSvg,
-        matches(RegExp(r'<path[^>]*id="front-biceps-brachii-r"[^>]*fill="#6FA31D"')),
-      );
-      expect(
-        darkSvg,
-        matches(RegExp(r'<path[^>]*id="front-deltoid-r"[^>]*fill="#3B5212"')),
-      );
-      expect(
-        darkSvg,
-        matches(
-          RegExp(r'<path[^>]*id="front-rectus-abdominis-upper-r"[^>]*fill="#242424"'),
-        ),
-      );
-    });
+        final lightLow = muscleHeatColorForLevel(MuscleHeatLevel.low, isDark: false);
+        final lightMedium = muscleHeatColorForLevel(MuscleHeatLevel.medium, isDark: false);
+        final lightHigh = muscleHeatColorForLevel(MuscleHeatLevel.high, isDark: false);
+        expect({lightLow, lightMedium, lightHigh}.length, equals(3));
+
+        expect(
+          lightSvg,
+          matches(
+            RegExp(
+              r'<path[^>]*id="front-pectoralis-major-r"[^>]*fill="#B4F000"[^>]*stroke="#0A0A0A"',
+            ),
+          ),
+        );
+        expect(
+          lightSvg,
+          matches(
+            RegExp(r'<path[^>]*id="front-biceps-brachii-r"[^>]*fill="#CEF542"'),
+          ),
+        );
+        expect(
+          lightSvg,
+          matches(RegExp(r'<path[^>]*id="front-deltoid-r"[^>]*fill="#E6FA9C"')),
+        );
+        expect(
+          lightSvg,
+          matches(
+            RegExp(
+              r'<path[^>]*id="front-rectus-abdominis-upper-r"[^>]*fill="#E7E5E4"',
+            ),
+          ),
+        );
+
+        final darkLow = muscleHeatColorForLevel(MuscleHeatLevel.low, isDark: true);
+        final darkMedium = muscleHeatColorForLevel(MuscleHeatLevel.medium, isDark: true);
+        final darkHigh = muscleHeatColorForLevel(MuscleHeatLevel.high, isDark: true);
+        expect({darkLow, darkMedium, darkHigh}.length, equals(3));
+
+        expect(darkSvg, contains('stroke="#A8A29E"'));
+        expect(
+          darkSvg,
+          matches(
+            RegExp(
+              r'<path[^>]*id="front-pectoralis-major-r"[^>]*fill="#B4F000"[^>]*stroke="#A8A29E"',
+            ),
+          ),
+        );
+        expect(
+          darkSvg,
+          matches(
+            RegExp(r'<path[^>]*id="front-biceps-brachii-r"[^>]*fill="#7FA808"'),
+          ),
+        );
+        expect(
+          darkSvg,
+          matches(RegExp(r'<path[^>]*id="front-deltoid-r"[^>]*fill="#4B610D"')),
+        );
+        expect(
+          darkSvg,
+          matches(
+            RegExp(
+              r'<path[^>]*id="front-rectus-abdominis-upper-r"[^>]*fill="#333333"',
+            ),
+          ),
+        );
+      },
+    );
 
     testWidgets(
-        'HistoryPage renders weekly muscle heatmap card with legend, top groups and empty state',
-        (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
-      await tester.runAsync(() => MuscleMapWidget.loadTemplates());
+      'HistoryPage renders weekly muscle heatmap card with legend, top groups and empty state',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+        await tester.runAsync(() => MuscleMapWidget.loadTemplates());
 
-      final now = DateTime.now();
-      final recentSession = WorkoutSession(
-        id: 'hist_recent',
-        routineId: 'r1',
-        routineName: 'Empuje',
-        startedAt: now.subtract(const Duration(days: 1)),
-        completedAt: now.subtract(const Duration(days: 1)),
-        notes: '',
-        sets: [
-          for (var i = 1; i <= 4; i++)
-            WorkoutSetEntry(
-              id: 'hb_$i',
-              exerciseId: 'ex_bench',
-              exerciseName: 'Press de banca',
-              setNumber: i,
-              isWarmup: false,
-              weightKg: 80,
-              reps: 8,
-              restSeconds: 120,
-              completed: true,
-              completedAt: now.subtract(const Duration(days: 1)),
+        final now = DateTime.now();
+        final recentSession = WorkoutSession(
+          id: 'hist_recent',
+          routineId: 'r1',
+          routineName: 'Empuje',
+          startedAt: now.subtract(const Duration(days: 1)),
+          completedAt: now.subtract(const Duration(days: 1)),
+          notes: '',
+          sets: [
+            for (var i = 1; i <= 4; i++)
+              WorkoutSetEntry(
+                id: 'hb_$i',
+                exerciseId: 'ex_bench',
+                exerciseName: 'Press de banca',
+                setNumber: i,
+                isWarmup: false,
+                weightKg: 80,
+                reps: 8,
+                restSeconds: 120,
+                completed: true,
+                completedAt: now.subtract(const Duration(days: 1)),
+              ),
+          ],
+        );
+
+        final repo = _InMemoryRepo(
+          AppState.seeded(
+            exercises: const [benchExercise, rowExercise],
+          ).copyWith(completedSessions: [recentSession]),
+        );
+        final controller = TrazofitController(
+          repository: repo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => controller),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const HistoryPage(),
             ),
-        ],
-      );
-
-      final repo = _InMemoryRepo(
-        AppState.seeded(exercises: const [benchExercise, rowExercise]).copyWith(
-          completedSessions: [recentSession],
-        ),
-      );
-      final controller = TrazofitController(
-        repository: repo,
-        notifications: _FakeNotificationService(),
-        supabaseClient: null,
-        authRedirectUrl: 'trazofit://auth',
-      );
-      await controller.load();
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            trazofitControllerProvider.overrideWith((ref) => controller),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.light(),
-            locale: const Locale('es'),
-            localizationsDelegates: const [
-              AppTranslations.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            supportedLocales: const [Locale('es'), Locale('en')],
-            home: const HistoryPage(),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Mapa muscular semanal (7 días)'), findsOneWidget);
-      expect(find.text('Baja'), findsOneWidget);
-      expect(find.text('Media'), findsOneWidget);
-      expect(find.text('Alta'), findsOneWidget);
-      expect(find.text('Pectorales · 4'), findsOneWidget);
-      expect(find.byType(SvgPicture), findsNWidgets(2));
-    });
+        expect(find.text('Mapa muscular semanal (7 días)'), findsOneWidget);
+        expect(find.text('Baja'), findsOneWidget);
+        expect(find.text('Media'), findsOneWidget);
+        expect(find.text('Alta'), findsOneWidget);
+        expect(find.text('Pectorales · 4'), findsOneWidget);
+        expect(find.byType(SvgPicture), findsNWidgets(2));
+      },
+    );
 
-    testWidgets('HistoryPage renders weekly muscle heatmap empty state in dark theme',
-        (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
-      await tester.runAsync(() => MuscleMapWidget.loadTemplates());
+    testWidgets(
+      'HistoryPage renders weekly muscle heatmap empty state in dark theme',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+        await tester.runAsync(() => MuscleMapWidget.loadTemplates());
 
-      final emptyRepo = _InMemoryRepo(
-        AppState.seeded(exercises: const [benchExercise, rowExercise])
-            .copyWith(completedSessions: const []),
-      );
-      final emptyController = TrazofitController(
-        repository: emptyRepo,
-        notifications: _FakeNotificationService(),
-        supabaseClient: null,
-        authRedirectUrl: 'trazofit://auth',
-      );
-      await emptyController.load();
+        final emptyRepo = _InMemoryRepo(
+          AppState.seeded(
+            exercises: const [benchExercise, rowExercise],
+          ).copyWith(completedSessions: const []),
+        );
+        final emptyController = TrazofitController(
+          repository: emptyRepo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await emptyController.load();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            trazofitControllerProvider.overrideWith((ref) => emptyController),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.dark(),
-            locale: const Locale('es'),
-            localizationsDelegates: const [
-              AppTranslations.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => emptyController),
             ],
-            supportedLocales: const [Locale('es'), Locale('en')],
-            home: const HistoryPage(),
+            child: MaterialApp(
+              theme: AppTheme.dark(),
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const HistoryPage(),
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Mapa muscular semanal (7 días)'), findsOneWidget);
-      expect(
-        find.text(
-          'Completa un entrenamiento en los últimos 7 días para ver tu carga muscular semanal.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.byType(SvgPicture), findsNWidgets(2));
-    });
+        expect(find.text('Mapa muscular semanal (7 días)'), findsOneWidget);
+        expect(
+          find.text(
+            'Completa un entrenamiento en los últimos 7 días para ver tu carga muscular semanal.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(SvgPicture), findsNWidgets(2));
+      },
+    );
   });
 }

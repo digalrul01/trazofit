@@ -1,9 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
-import '../../app/theme/app_theme.dart';
 import '../../core/models/app_models.dart';
-import 'app_components.dart';
 
 class ExerciseMediaImage extends StatelessWidget {
   const ExerciseMediaImage({
@@ -26,7 +24,7 @@ class ExerciseMediaImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(borderRadius ?? 16);
-    final child = _buildImage();
+    final child = _buildImage(context);
 
     return ClipRRect(
       borderRadius: radius,
@@ -38,25 +36,25 @@ class ExerciseMediaImage extends StatelessWidget {
     );
   }
 
-  Widget _buildImage() {
+  Widget _buildImage(BuildContext context) {
     if (showAnimation && exercise.hasRemoteAnimation) {
       return Image.network(
         exercise.animationUrl,
         fit: fit,
-        errorBuilder: (_, _, _) => _buildStaticImage(),
+        errorBuilder: (_, _, _) => _buildStaticImage(context),
         loadingBuilder: (context, child, progress) {
           if (progress == null) {
             return child;
           }
-          return _buildStaticImage();
+          return _buildStaticImage(context);
         },
       );
     }
 
-    return _buildStaticImage();
+    return _buildStaticImage(context);
   }
 
-  Widget _buildStaticImage() {
+  Widget _buildStaticImage(BuildContext context) {
     if (exercise.hasRemoteImage) {
       final isCompact = width.isFinite && width <= 72;
       return CachedNetworkImage(
@@ -64,36 +62,45 @@ class ExerciseMediaImage extends StatelessWidget {
         fit: fit,
         fadeInDuration: const Duration(milliseconds: 120),
         memCacheWidth: isCompact ? 160 : null,
-        placeholder: (_, _) =>
-            isCompact ? _compactPlaceholder() : _buildLocalAssetFallback(),
-        errorWidget: (_, _, _) => _buildLocalAssetFallback(),
+        placeholder: (context, _) => isCompact
+            ? _compactPlaceholder(context)
+            : _buildLocalAssetFallback(context),
+        errorWidget: (_, _, _) => _buildLocalAssetFallback(context),
       );
     }
 
-    return _buildLocalAssetFallback();
+    return _buildLocalAssetFallback(context);
   }
 
-  Widget _buildLocalAssetFallback() {
+  Widget _buildLocalAssetFallback(BuildContext context) {
+    if (exercise.imageAsset.toLowerCase().contains('pepe')) {
+      return _fallback(context);
+    }
     return Image.asset(
       exercise.imageAsset,
       fit: fit,
-      errorBuilder: (_, _, _) => _fallback(),
+      errorBuilder: (context, _, _) => _fallback(context),
     );
   }
 
-  Widget _compactPlaceholder() {
+  Widget _compactPlaceholder(BuildContext context) {
     return Container(
-      color: AppColors.primary.withValues(alpha: 0.08),
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
       alignment: Alignment.center,
-      child: const PepeMark(size: 32),
+      child: Icon(Icons.fitness_center_rounded,
+          size: 22, color: Theme.of(context).colorScheme.onSurfaceVariant),
     );
   }
 
-  Widget _fallback() {
+  Widget _fallback(BuildContext context) {
     return Container(
-      color: AppColors.primary.withValues(alpha: 0.08),
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
       alignment: Alignment.center,
-      child: PepeMark(size: width.isFinite && width <= 72 ? 32 : 58),
+      child: Icon(
+        Icons.fitness_center_rounded,
+        size: width.isFinite && width <= 72 ? 22 : 36,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
     );
   }
 }

@@ -8,6 +8,7 @@ import 'package:trazofit/core/localization/app_translations.dart';
 import 'package:trazofit/core/models/app_models.dart';
 import 'package:trazofit/core/supabase/supabase_sync_service.dart';
 import 'package:trazofit/features/home/presentation/controllers/app_controller.dart';
+import 'package:trazofit/features/home/presentation/pages/home_page.dart';
 import 'package:trazofit/features/nutrition/presentation/pages/nutrition_page.dart';
 import 'package:trazofit/features/nutrition/presentation/widgets/add_meal_sheet.dart';
 import 'package:trazofit/features/profile/presentation/pages/profile_page.dart';
@@ -170,7 +171,7 @@ void main() {
     // Displays water goal in Liters on ProfilePage
     expect(find.text('3,6 L'), findsOneWidget);
     // Tap calories MetricCard to open quick nutrition goal modal
-    await tester.tap(find.text('2500 kcal'));
+    await tester.tap(find.text('2.500 kcal'));
     await tester.pumpAndSettle();
 
     expect(find.text('Objetivos nutricionales'), findsOneWidget);
@@ -288,14 +289,14 @@ void main() {
     await tester.pumpAndSettle();
 
     final tabBar = tester.widget<TabBar>(find.byType(TabBar));
-    expect(tabBar.labelColor, AppColors.ink);
+    expect(tabBar.labelColor, AppColors.onPrimary);
     expect(find.text('Mis Comidas'), findsOneWidget);
     expect(find.text('Buscador'), findsOneWidget);
     expect(find.text('Rápido'), findsOneWidget);
 
     // Meal dropdown closed label uses high contrast ink instead of lime
     final dropdownText = tester.widgetList<Text>(find.text('Desayuno')).first;
-    expect(dropdownText.style?.color, AppColors.ink);
+    expect(dropdownText.style?.color, AppColors.onPrimary);
 
     // Quick log tab shows Carbs (g)
     await tester.tap(find.text('Rápido'));
@@ -310,4 +311,183 @@ void main() {
     expect(find.text('Carbs (g) (opc.)'), findsOneWidget);
     expect(find.text('Carbohidratos (opc)'), findsNothing);
   });
+
+  testWidgets(
+    'Nutrition +, SwitchTheme, and Profile card icons have high contrast in light & dark',
+    (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      for (final theme in [AppTheme.light(), AppTheme.dark()]) {
+        // SwitchTheme contrast in ON and OFF states
+        final switchTheme = theme.switchTheme;
+        final selectedThumb = switchTheme.thumbColor?.resolve({
+          WidgetState.selected,
+        });
+        final selectedTrack = switchTheme.trackColor?.resolve({
+          WidgetState.selected,
+        });
+        final offThumb = switchTheme.thumbColor?.resolve({});
+        final offTrack = switchTheme.trackColor?.resolve({});
+        expect(selectedThumb, isNot(equals(selectedTrack)));
+        expect(offThumb, isNot(equals(offTrack)));
+        expect(selectedThumb, theme.colorScheme.onPrimary);
+        expect(selectedTrack, theme.colorScheme.primary);
+
+        // Nutrition '+' circular buttons
+        final nutritionController = _TestController(AppState.seeded());
+        await tester.pumpWidget(
+          _wrapWithApp(
+            const NutritionPage(),
+            controller: nutritionController,
+            theme: theme,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final addIcons = tester.widgetList<Icon>(find.byIcon(Icons.add));
+        expect(addIcons, isNotEmpty);
+        for (final icon in addIcons) {
+          expect(icon.color, theme.colorScheme.onPrimary);
+        }
+        final firstAddMaterial = tester.widget<Material>(
+          find
+              .ancestor(
+                of: find.byIcon(Icons.add).first,
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        expect(firstAddMaterial.color, theme.colorScheme.primary);
+
+        // ProfilePage card icons use onSurface on light/dark neutral iconTile
+        final profileController = _TestController(AppState.seeded());
+        await tester.pumpWidget(
+          _wrapWithApp(
+            const ProfilePage(),
+            controller: profileController,
+            theme: theme,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        for (final iconData in [
+          Icons.menu_book_rounded,
+          Icons.translate_rounded,
+          Icons.star_rate_rounded,
+          Icons.download_rounded,
+          Icons.upload_rounded,
+          Icons.upload_file_rounded,
+        ]) {
+          final finder = find.byIcon(iconData);
+          await tester.scrollUntilVisible(
+            finder,
+            300,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.pumpAndSettle();
+          final icon = tester.widget<Icon>(finder);
+          expect(
+            icon.color,
+            theme.colorScheme.onSurface,
+            reason: 'Icon $iconData contrast in ${theme.brightness}',
+          );
+        }
+      }
+    },
+  );
+
+  testWidgets(
+    'HomePage and ProfilePage format calories and liters consistently in ES and EN',
+    (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final state = AppState.seeded().copyWith(
+        nutritionGoal: const NutritionGoal(
+          calories: 3032,
+          proteinG: 180,
+          carbsG: 360,
+          fatG: 85,
+          waterMl: 3360,
+        ),
+      );
+
+      for (final item in [
+        (
+          const Locale('es'),
+          ExerciseCatalogLanguage.spanish,
+          '3.032 kcal',
+          '3,36 L',
+          'comidas hoy',
+        ),
+        (
+          const Locale('en'),
+          ExerciseCatalogLanguage.english,
+          '3,032 kcal',
+          '3.36 L',
+          'meals today',
+        ),
+      ]) {
+        final localizedState = state.copyWith(
+          profile: state.profile!.copyWith(exerciseLanguage: item.$2),
+          deviceLanguage: item.$2,
+        );
+        final homeController = _TestController(localizedState);
+        await tester.pumpWidget(
+          ProviderScope(
+            key: ValueKey('home_${item.$1.languageCode}'),
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => homeController),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: item.$1,
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const HomePage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining(item.$3), findsAtLeastNWidgets(1));
+        expect(find.textContaining(item.$4), findsAtLeastNWidgets(1));
+        expect(find.text(item.$5), findsOneWidget);
+
+        final profileController = _TestController(localizedState);
+        await tester.pumpWidget(
+          ProviderScope(
+            key: ValueKey('profile_${item.$1.languageCode}'),
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => profileController),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: item.$1,
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const ProfilePage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(item.$3), findsOneWidget);
+        expect(find.text(item.$4), findsOneWidget);
+      }
+    },
+  );
 }

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../app/theme/app_theme.dart';
@@ -74,6 +76,121 @@ class PepeMark extends StatelessWidget {
   }
 }
 
+class TrazoFitWordmark extends StatelessWidget {
+  const TrazoFitWordmark({super.key, this.fontSize = 18, this.color});
+
+  final double fontSize;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    'TRAZOFIT',
+    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+      fontSize: fontSize,
+      color: color,
+      fontWeight: FontWeight.w900,
+      letterSpacing: 1.4,
+    ),
+  );
+}
+
+class InitialsAvatar extends StatelessWidget {
+  const InitialsAvatar({super.key, required this.name, this.size = 48});
+
+  final String name;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = AppDecorations.tokens(context);
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty);
+    final initials = parts.take(2).map((part) => part.characters.first).join();
+    return Semantics(
+      label: name.trim().isEmpty ? 'Profile' : name,
+      image: true,
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: tokens.surfaceElevated,
+          shape: BoxShape.circle,
+          border: Border.all(color: tokens.border, width: 1),
+        ),
+        child: Text(
+          initials.isEmpty ? '—' : initials.toUpperCase(),
+          style: TextStyle(
+            color: tokens.textPrimary,
+            fontSize: size * 0.34,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Renders the user's profile photo (local file or remote URL) with an
+/// automatic reactive fallback to [InitialsAvatar].
+class ProfileAvatar extends StatelessWidget {
+  const ProfileAvatar({
+    super.key,
+    required this.imagePathOrUrl,
+    required this.displayName,
+    this.size = 48,
+  });
+
+  final String imagePathOrUrl;
+  final String displayName;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final image = imagePathOrUrl.trim();
+    final borderRadius = BorderRadius.circular(size / 2);
+
+    if (image.isEmpty) {
+      return InitialsAvatar(name: displayName, size: size);
+    }
+
+    if (image.startsWith('http')) {
+      return ClipRRect(
+        borderRadius: borderRadius,
+        child: Image.network(
+          image,
+          key: ValueKey('profile_avatar_net_$image'),
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) =>
+              InitialsAvatar(name: displayName, size: size),
+        ),
+      );
+    }
+
+    final file = File(image);
+    if (file.existsSync()) {
+      return ClipRRect(
+        borderRadius: borderRadius,
+        child: Image.file(
+          file,
+          key: ValueKey('profile_avatar_file_$image'),
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) =>
+              InitialsAvatar(name: displayName, size: size),
+        ),
+      );
+    }
+
+    return InitialsAvatar(name: displayName, size: size);
+  }
+}
+
 /// A single, continuous movement line that anchors the TrazoFit wordmark.
 class TrazoMark extends StatelessWidget {
   const TrazoMark({super.key, this.size = 28});
@@ -82,9 +199,7 @@ class TrazoMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = AppDecorations.isDark(context)
-        ? AppColors.primary
-        : AppColors.primaryDark;
+    final color = AppDecorations.accentInk(context);
     return Semantics(
       label: 'TrazoFit',
       image: true,
@@ -255,11 +370,17 @@ class MetricCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.md),
-            Text(
-              value,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-                fontFeatures: const [FontFeature.tabularFigures()],
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                maxLines: 1,
+                softWrap: false,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.xs),
@@ -434,7 +555,11 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const PepeMark(size: 64),
+            Icon(
+              Icons.fitness_center_rounded,
+              size: 56,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
             const SizedBox(height: AppSpacing.lg),
             Text(title, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: AppSpacing.sm),

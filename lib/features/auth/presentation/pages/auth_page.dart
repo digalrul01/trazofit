@@ -11,10 +11,7 @@ import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 
 class AuthPage extends ConsumerStatefulWidget {
-  const AuthPage({
-    super.key,
-    this.initialRegisterMode = false,
-  });
+  const AuthPage({super.key, this.initialRegisterMode = false});
 
   final bool initialRegisterMode;
 
@@ -76,7 +73,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Center(child: PepeMark(size: 72)),
+                  const Center(child: TrazoFitWordmark(fontSize: 24)),
                   const SizedBox(height: AppSpacing.md),
                   Text(
                     _registerMode
@@ -94,8 +91,8 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                     _registerMode ? tr.signUpSubtitle : tr.signInSubtitle,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.xl),
                   AppTextField(
@@ -128,10 +125,14 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                     Container(
                       padding: const EdgeInsets.all(AppSpacing.md),
                       decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.08),
+                        color: AppDecorations.accentInk(
+                          context,
+                        ).withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(AppRadius.md),
                         border: Border.all(
-                          color: AppColors.primary.withValues(alpha: 0.2),
+                          color: AppDecorations.accentInk(
+                            context,
+                          ).withValues(alpha: 0.2),
                         ),
                       ),
                       child: Text(
@@ -168,19 +169,25 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                     Container(
                       padding: const EdgeInsets.all(AppSpacing.md),
                       decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.08),
+                        color: AppDecorations.accentInk(
+                          context,
+                        ).withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(AppRadius.md),
                         border: Border.all(
-                          color: AppColors.primary.withValues(alpha: 0.2),
+                          color: AppDecorations.accentInk(
+                            context,
+                          ).withValues(alpha: 0.2),
                         ),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Row(
+                          Row(
                             children: [
-                              Icon(Icons.mark_email_unread_outlined,
-                                  color: AppColors.primary),
+                              Icon(
+                                Icons.mark_email_unread_outlined,
+                                color: AppDecorations.accentInk(context),
+                              ),
                               SizedBox(width: AppSpacing.sm),
                               Text(
                                 'Verifica tu correo',
@@ -194,10 +201,11 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                           const SizedBox(height: AppSpacing.xs),
                           Text(
                             'Hemos enviado un enlace a ${state.pendingVerificationEmail ?? _emailController.text.trim()}. Ábrelo para activar tu cuenta.',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurfaceVariant,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
                                 ),
                           ),
                           const SizedBox(height: AppSpacing.md),
@@ -212,7 +220,9 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                               const SizedBox(width: AppSpacing.sm),
                               Expanded(
                                 child: FilledButton(
-                                  onPressed: _loading ? null : _refreshVerification,
+                                  onPressed: _loading
+                                      ? null
+                                      : _refreshVerification,
                                   child: const Text('Ya lo verifiqué'),
                                 ),
                               ),
@@ -236,9 +246,13 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                                 color: AppDecorations.onLime(context),
                               ),
                             )
-                          : Text(_registerMode
-                              ? (tr.isEnglish ? 'Create account' : 'Crear cuenta')
-                              : tr.logInAction),
+                          : Text(
+                              _registerMode
+                                  ? (tr.isEnglish
+                                        ? 'Create account'
+                                        : 'Crear cuenta')
+                                  : tr.logInAction,
+                            ),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
@@ -253,11 +267,11 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                     child: Text(
                       _registerMode
                           ? (tr.isEnglish
-                              ? 'Already have an account? Log in'
-                              : '¿Ya tienes una cuenta? Inicia sesión')
+                                ? 'Already have an account? Log in'
+                                : '¿Ya tienes una cuenta? Inicia sesión')
                           : (tr.isEnglish
-                              ? "Don't have an account? Sign up free"
-                              : '¿No tienes cuenta? Regístrate gratis'),
+                                ? "Don't have an account? Sign up free"
+                                : '¿No tienes cuenta? Regístrate gratis'),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
@@ -316,7 +330,9 @@ class _AuthPageState extends ConsumerState<AuthPage> {
 
   Future<void> _resendEmail() async {
     setState(() => _loading = true);
-    await ref.read(trazofitControllerProvider.notifier).resendVerificationEmail();
+    await ref
+        .read(trazofitControllerProvider.notifier)
+        .resendVerificationEmail();
     if (mounted) {
       setState(() => _loading = false);
     }
@@ -336,6 +352,8 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     if (!mounted || !state.isAuthenticated) {
       return;
     }
-    context.go(state.onboardingCompleted ? AppRoutes.home : AppRoutes.onboarding);
+    context.go(
+      state.onboardingCompleted ? AppRoutes.home : AppRoutes.onboarding,
+    );
   }
 }

@@ -594,6 +594,36 @@ String _normalizeMuscleToken(String value) {
 
 String _svgTokenSuffix(String id) => id.toUpperCase().replaceAll('-', '_');
 
+String _svgColorHex(Color color) {
+  final hex = color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2);
+  return '#${hex.toUpperCase()}';
+}
+
+/// Three single-hue `dataLime` intensity colors for heatmap levels (`<4`, `4–9`, `>=10` sets).
+Color muscleHeatColorForLevel(
+  MuscleHeatLevel level, {
+  required bool isDark,
+}) {
+  return switch (level) {
+    MuscleHeatLevel.low =>
+      isDark ? const Color(0xFF4B610D) : const Color(0xFFE6FA9C),
+    MuscleHeatLevel.medium =>
+      isDark ? const Color(0xFF7FA808) : const Color(0xFFCEF542),
+    MuscleHeatLevel.high => AppColors.dataLime,
+    MuscleHeatLevel.none =>
+      isDark ? const Color(0xFF333333) : AppColors.lightProgressTrack,
+  };
+}
+
+Color muscleSecondaryColor({required bool isDark}) =>
+    isDark ? const Color(0xFF7FA808) : const Color(0xFFCEF542);
+
+Color muscleOutlineColor({required bool isDark}) =>
+    isDark ? AppColors.darkTextSecondary : AppColors.ink;
+
+Color muscleSilhouetteStrokeColor({required bool isDark}) =>
+    isDark ? AppColors.darkTextSecondary : AppColors.ink;
+
 /// Replaces `#SILHOUETTE_FILL`, `#SILHOUETTE_STROKE`, `#MUSCLE_STROKE`, every
 /// `#M_<UPPER_SNAKE_ID>`, and every `#S_<UPPER_SNAKE_ID>` token in [svgTemplate]
 /// according to primary/secondary highlight sets and [isDark] theme palette.
@@ -603,12 +633,18 @@ String applyMuscleMapColors({
   required Set<String> secondaryIds,
   required bool isDark,
 }) {
-  const primaryHex = '#B4F72E';
-  final secondaryHex = isDark ? '#4D6B14' : '#D9F99D';
-  final inactiveHex = isDark ? '#242424' : '#E5E2D9';
-  final silhouetteFill = isDark ? '#141414' : '#F7F4EB';
-  final silhouetteStroke = isDark ? '#424242' : '#111111';
-  final muscleStroke = isDark ? '#424242' : '#111111';
+  final primaryHex = _svgColorHex(AppColors.dataLime);
+  final secondaryHex = _svgColorHex(muscleSecondaryColor(isDark: isDark));
+  final inactiveHex = _svgColorHex(
+    muscleHeatColorForLevel(MuscleHeatLevel.none, isDark: isDark),
+  );
+  final silhouetteFill = _svgColorHex(
+    isDark ? AppColors.darkSurface : AppColors.lightBackground,
+  );
+  final silhouetteStroke = _svgColorHex(
+    muscleSilhouetteStrokeColor(isDark: isDark),
+  );
+  final muscleStroke = _svgColorHex(muscleOutlineColor(isDark: isDark));
 
   var svg = svgTemplate
       .replaceAll('#SILHOUETTE_FILL', silhouetteFill)
@@ -643,7 +679,7 @@ String applyMuscleMapColors({
   return svg;
 }
 
-/// Replaces SVG fill/stroke placeholders using a 3-tier lime heatmap intensity
+/// Replaces SVG fill/stroke placeholders using a 3-tier `dataLime` heatmap
 /// scale ([MuscleHeatLevel.low], [MuscleHeatLevel.medium],
 /// [MuscleHeatLevel.high]) for light and dark themes.
 String applyMuscleHeatmapColors({
@@ -651,13 +687,25 @@ String applyMuscleHeatmapColors({
   required Map<String, MuscleHeatLevel> heatmapLevels,
   required bool isDark,
 }) {
-  final lowHex = isDark ? '#3B5212' : '#E4FCAD';
-  final mediumHex = isDark ? '#6FA31D' : '#CEFA6E';
-  const highHex = '#B4F72E';
-  final inactiveHex = isDark ? '#242424' : '#E5E2D9';
-  final silhouetteFill = isDark ? '#141414' : '#F7F4EB';
-  final silhouetteStroke = isDark ? '#424242' : '#111111';
-  final muscleStroke = isDark ? '#424242' : '#111111';
+  final lowHex = _svgColorHex(
+    muscleHeatColorForLevel(MuscleHeatLevel.low, isDark: isDark),
+  );
+  final mediumHex = _svgColorHex(
+    muscleHeatColorForLevel(MuscleHeatLevel.medium, isDark: isDark),
+  );
+  final highHex = _svgColorHex(
+    muscleHeatColorForLevel(MuscleHeatLevel.high, isDark: isDark),
+  );
+  final inactiveHex = _svgColorHex(
+    muscleHeatColorForLevel(MuscleHeatLevel.none, isDark: isDark),
+  );
+  final silhouetteFill = _svgColorHex(
+    isDark ? AppColors.darkSurface : AppColors.lightBackground,
+  );
+  final silhouetteStroke = _svgColorHex(
+    muscleSilhouetteStrokeColor(isDark: isDark),
+  );
+  final muscleStroke = _svgColorHex(muscleOutlineColor(isDark: isDark));
 
   var svg = svgTemplate
       .replaceAll('#SILHOUETTE_FILL', silhouetteFill)
@@ -713,21 +761,23 @@ class MuscleMapWidget extends StatefulWidget {
   static const String frontAssetPath = 'assets/svg/regions-front.svg';
   static const String backAssetPath = 'assets/svg/regions-back.svg';
 
-  static Future<({String front, String back})>? _cachedTemplatesFuture;
   static ({String front, String back})? _memoryTemplates;
 
   /// Preloads and caches raw SVG templates in memory so subsequent renders and
   /// share-card captures stay instant without async flicker.
   static Future<({String front, String back})> loadTemplates() {
-    return _cachedTemplatesFuture ??=
-        Future.wait([
-          rootBundle.loadString(frontAssetPath),
-          rootBundle.loadString(backAssetPath),
-        ]).then((values) {
-          final loaded = (front: values[0], back: values[1]);
-          _memoryTemplates = loaded;
-          return loaded;
-        });
+    final cached = _memoryTemplates;
+    if (cached != null) {
+      return Future.value(cached);
+    }
+    return Future.wait([
+      rootBundle.loadString(frontAssetPath),
+      rootBundle.loadString(backAssetPath),
+    ]).then((values) {
+      final loaded = (front: values[0], back: values[1]);
+      _memoryTemplates = loaded;
+      return loaded;
+    });
   }
 
   @override
@@ -798,15 +848,15 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
       );
     }
 
-    final secondaryColor = isDark
-        ? const Color(0xFF4D6B14)
-        : const Color(0xFFD9F99D);
-    final heatLowColor = isDark
-        ? const Color(0xFF3B5212)
-        : const Color(0xFFE4FCAD);
-    final heatMediumColor = isDark
-        ? const Color(0xFF6FA31D)
-        : const Color(0xFFCEFA6E);
+    final secondaryColor = muscleSecondaryColor(isDark: isDark);
+    final heatLowColor = muscleHeatColorForLevel(
+      MuscleHeatLevel.low,
+      isDark: isDark,
+    );
+    final heatMediumColor = muscleHeatColorForLevel(
+      MuscleHeatLevel.medium,
+      isDark: isDark,
+    );
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -899,7 +949,7 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
                       isDark: isDark,
                     ),
                     _LegendDot(
-                      color: AppColors.primary,
+                      color: AppColors.dataLime,
                       label: tr.muscleHeatHigh,
                       detailLabel: '≥10',
                       intensityBars: 3,
@@ -908,7 +958,7 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
                   ]
                 : [
                     _LegendDot(
-                      color: AppColors.primary,
+                      color: AppColors.dataLime,
                       label: tr.muscleLegendPrimary,
                       detailLabel: '100%',
                       isPrimaryRole: true,
@@ -949,7 +999,7 @@ class _LegendDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final outlineColor = isDark ? AppColors.darkHardShadow : AppColors.ink;
+    final outlineColor = muscleOutlineColor(isDark: isDark);
     return Semantics(
       label: '$label ($detailLabel)',
       child: Row(

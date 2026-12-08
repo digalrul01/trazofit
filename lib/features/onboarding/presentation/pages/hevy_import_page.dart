@@ -24,9 +24,9 @@ Future<bool> confirmAndDeleteHevyImports(
   final controller = ref.read(trazofitControllerProvider.notifier);
   final count = controller.hevyImportedSessionsCount;
   if (count <= 0) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(tr.noHevyImportsToDelete)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(tr.noHevyImportsToDelete)));
     return false;
   }
 
@@ -42,8 +42,8 @@ Future<bool> confirmAndDeleteHevyImports(
         ),
         FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: AppColors.error,
-            foregroundColor: Colors.white,
+            backgroundColor: Theme.of(ctx).colorScheme.primary,
+            foregroundColor: Theme.of(ctx).colorScheme.onPrimary,
           ),
           onPressed: () => Navigator.of(ctx).pop(true),
           child: Text(tr.deleteHevyImportsConfirmBtn),
@@ -121,8 +121,9 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
     final normalized = normalizeCsvText(rawContent);
     if (normalized.trim().isEmpty) return;
     _csvCtrl.text = normalized;
-    _loadedFilename =
-        (filename != null && filename.trim().isNotEmpty) ? filename.trim() : null;
+    _loadedFilename = (filename != null && filename.trim().isNotEmpty)
+        ? filename.trim()
+        : null;
     _analyzeContent(extension: extension, filename: _loadedFilename);
   }
 
@@ -162,9 +163,9 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
               _jsonPreview = null;
               _errorMessage = tr.importEmptyFileError;
             });
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(tr.importEmptyFileError)),
-            );
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(tr.importEmptyFileError)));
             return;
           }
           _csvCtrl.text = normalizeCsvText(content);
@@ -177,9 +178,9 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
         debugPrint('HevyImportPage picker error: $e');
         if (mounted) {
           setState(() => _errorMessage = tr.hevyFileReadError);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(tr.hevyFileReadError)),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(tr.hevyFileReadError)));
         }
       }
       return;
@@ -198,32 +199,29 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
           _jsonPreview = null;
           _errorMessage = tr.importEmptyFileError;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr.importEmptyFileError)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(tr.importEmptyFileError)));
         return;
       }
 
       _csvCtrl.text = picked.content;
       setState(() {
         _loadedFilename = picked.filename;
-        _analyzeContent(
-          extension: picked.extension,
-          filename: picked.filename,
-        );
+        _analyzeContent(extension: picked.extension, filename: picked.filename);
       });
       if (_errorMessage != null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_errorMessage!)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_errorMessage!)));
       }
     } catch (e) {
       debugPrint('HevyImportPage file read error: $e');
       if (mounted) {
         setState(() => _errorMessage = tr.hevyFileReadError);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr.hevyFileReadError)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(tr.hevyFileReadError)));
       }
     }
   }
@@ -240,7 +238,8 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
 
     final ext = (extension ?? '').trim().toLowerCase();
     final lowerName = (filename ?? _loadedFilename ?? '').trim().toLowerCase();
-    final treatAsJson = ext == 'json' ||
+    final treatAsJson =
+        ext == 'json' ||
         lowerName.endsWith('.json') ||
         looksLikeJsonPayload(raw);
 
@@ -293,7 +292,8 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
     final csvPreview = _preview;
     final jsonPreview = _jsonPreview;
     final canImportCsv = csvPreview != null && csvPreview.hasSessionsToImport;
-    final canImportJson = jsonPreview != null && jsonPreview.hasSessionsToImport;
+    final canImportJson =
+        jsonPreview != null && jsonPreview.hasSessionsToImport;
     if ((!canImportCsv && !canImportJson) || _importing) return;
 
     setState(() => _importing = true);
@@ -301,8 +301,9 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
     try {
       final controller = ref.read(trazofitControllerProvider.notifier);
       if (canImportCsv) {
-        final imported =
-            await controller.importHevyWorkoutSessions(csvPreview.newSessions);
+        final imported = await controller.importHevyWorkoutSessions(
+          csvPreview.newSessions,
+        );
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(tr.hevyImportedSuccess(imported))),
@@ -312,29 +313,31 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
       }
 
       if (jsonPreview!.kind == JsonImportKind.fullBackup) {
-        final ok =
-            await controller.importBackupJson(jsonPreview.normalizedBackupJson);
+        final ok = await controller.importBackupJson(
+          jsonPreview.normalizedBackupJson,
+        );
         if (!mounted) return;
         if (!ok) {
           setState(() => _errorMessage = tr.importInvalidJsonError);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(tr.importInvalidJsonError)),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(tr.importInvalidJsonError)));
           return;
         }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr.jsonBackupRestoredSuccess)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(tr.jsonBackupRestoredSuccess)));
         _finishNavigation();
         return;
       }
 
-      final imported =
-          await controller.importHevyWorkoutSessions(jsonPreview.newSessions);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr.hevyImportedSuccess(imported))),
+      final imported = await controller.importHevyWorkoutSessions(
+        jsonPreview.newSessions,
       );
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(tr.hevyImportedSuccess(imported))));
       _finishNavigation();
     } finally {
       if (mounted) {
@@ -386,7 +389,7 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Row(
                 children: [
-                  const PepeMark(size: 54),
+                  const TrazoFitWordmark(fontSize: 16),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Column(
@@ -421,19 +424,16 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFB4F72E),
+                  color: AppDecorations.tokens(context).surfaceElevated,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: const Color(0xFF424242),
-                    width: 1.5,
-                  ),
+                  border: Border.all(color: AppColors.lightBorder, width: 1.5),
                 ),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.description_outlined,
                       size: 16,
-                      color: Color(0xFF0D0D0D),
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -444,7 +444,7 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
-                          color: const Color(0xFF0D0D0D),
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
                     ),
@@ -457,25 +457,16 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
               Container(
                 padding: const EdgeInsets.all(AppSpacing.md),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFE5E5),
+                  color: AppColors.errorSurface,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: const Color(0xFF424242),
-                    width: 2,
-                  ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0xFF424242),
-                      offset: Offset(3, 3),
-                    ),
-                  ],
+                  border: Border.all(color: AppColors.lightBorder, width: 2),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Icon(
                       Icons.error_outline_rounded,
-                      color: Color(0xFFB3261E),
+                      color: AppColors.error,
                       size: 20,
                     ),
                     const SizedBox(width: 10),
@@ -485,7 +476,7 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
                         style: GoogleFonts.plusJakartaSans(
                           fontWeight: FontWeight.w700,
                           fontSize: 13,
-                          color: const Color(0xFF0D0D0D),
+                          color: AppColors.ink,
                         ),
                       ),
                     ),
@@ -505,21 +496,21 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
                       jsonPreview.kind == JsonImportKind.fullBackup
                           ? tr.jsonBackupPreviewTitle
                           : (jsonPreview.hasSessionsToImport
-                              ? tr.hevyPreviewSummary(
-                                  jsonPreview.newSessions.length,
-                                  jsonPreview.newSessions.fold<int>(
-                                    0,
-                                    (sum, s) => sum + s.sets.length,
-                                  ),
-                                  jsonPreview.duplicateSessionsCount,
-                                )
-                              : (jsonPreview.duplicateSessionsCount > 0
-                                  ? tr.hevyPreviewSummary(
+                                ? tr.hevyPreviewSummary(
+                                    jsonPreview.newSessions.length,
+                                    jsonPreview.newSessions.fold<int>(
                                       0,
-                                      0,
-                                      jsonPreview.duplicateSessionsCount,
-                                    )
-                                  : tr.hevyNothingToImport)),
+                                      (sum, s) => sum + s.sets.length,
+                                    ),
+                                    jsonPreview.duplicateSessionsCount,
+                                  )
+                                : (jsonPreview.duplicateSessionsCount > 0
+                                      ? tr.hevyPreviewSummary(
+                                          0,
+                                          0,
+                                          jsonPreview.duplicateSessionsCount,
+                                        )
+                                      : tr.hevyNothingToImport)),
                       style: GoogleFonts.plusJakartaSans(
                         fontWeight: FontWeight.w800,
                         fontSize: 14,
@@ -541,7 +532,9 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
                       ),
                     ] else if (jsonPreview.newSessions.isNotEmpty) ...[
                       const SizedBox(height: AppSpacing.sm),
-                      ...jsonPreview.newSessions.take(4).map(
+                      ...jsonPreview.newSessions
+                          .take(4)
+                          .map(
                             (session) => Padding(
                               padding: const EdgeInsets.only(bottom: 4),
                               child: Text(
@@ -571,12 +564,12 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
                               preview.duplicateSessionsCount,
                             )
                           : (preview.duplicateSessionsCount > 0
-                              ? tr.hevyPreviewSummary(
-                                  0,
-                                  0,
-                                  preview.duplicateSessionsCount,
-                                )
-                              : tr.hevyNothingToImport),
+                                ? tr.hevyPreviewSummary(
+                                    0,
+                                    0,
+                                    preview.duplicateSessionsCount,
+                                  )
+                                : tr.hevyNothingToImport),
                       style: GoogleFonts.plusJakartaSans(
                         fontWeight: FontWeight.w800,
                         fontSize: 14,
@@ -585,7 +578,9 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
                     ),
                     if (preview.hasSessionsToImport) ...[
                       const SizedBox(height: AppSpacing.sm),
-                      ...preview.newSessions.take(4).map(
+                      ...preview.newSessions
+                          .take(4)
+                          .map(
                             (session) => Padding(
                               padding: const EdgeInsets.only(bottom: 4),
                               child: Text(
@@ -638,22 +633,27 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
               OutlinedButton.icon(
                 key: const ValueKey('hevy_page_delete_imports_btn'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.error,
-                  side: const BorderSide(color: Color(0xFF424242), width: 1.5),
+                  foregroundColor: Theme.of(context).colorScheme.primary,
+                  side: BorderSide(
+                    color: AppDecorations.tokens(context).border,
+                    width: 1.5,
+                  ),
                 ),
                 onPressed: _importing
                     ? null
                     : () => confirmAndDeleteHevyImports(
-                          context,
-                          ref,
-                          onAfterDelete: () {
-                            if (_csvCtrl.text.trim().isNotEmpty && mounted) {
-                              setState(() => _analyzeContent());
-                            }
-                          },
-                        ),
+                        context,
+                        ref,
+                        onAfterDelete: () {
+                          if (_csvCtrl.text.trim().isNotEmpty && mounted) {
+                            setState(() => _analyzeContent());
+                          }
+                        },
+                      ),
                 icon: const Icon(Icons.delete_sweep_outlined),
-                label: Text('${tr.deleteHevyImportsAction} ($hevyImportedCount)'),
+                label: Text(
+                  '${tr.deleteHevyImportsAction} ($hevyImportedCount)',
+                ),
               ),
             ],
           ],
@@ -696,7 +696,8 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       alignment: Alignment.center,
                     ),
-                    onPressed: (!_importing &&
+                    onPressed:
+                        (!_importing &&
                             ((preview != null && preview.hasSessionsToImport) ||
                                 (jsonPreview != null &&
                                     jsonPreview.hasSessionsToImport)))

@@ -2,38 +2,40 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 abstract final class AppColors {
-  // Brand & accent tokens
-  static const primary = Color(0xFFB4F000); // High-energy Lime fill
-  static const primaryDark =
-      Color(0xFF3F7D00); // High-contrast dark green for text/links on light
-  static const ink = Color(0xFF0E0F12); // Primary crisp ink
-  static const onPrimary = Color(0xFF0E0F12);
+  static const primary = Color(0xFF0A0A0A);
+  static const primaryDark = primary;
+  static const ink = Color(0xFF0A0A0A);
+  static const onPrimary = Color(0xFFFFFFFF);
+  static const dataLime = Color(0xFFB4F000);
 
   // Light Theme tokens
   static const lightBackground = Color(0xFFFFFFFF);
-  static const lightSurface = Color(0xFFF5F6F8);
-  static const lightSurfaceElevated = Color(0xFFECEEF2);
-  static const lightProgressTrack = Color(0xFFE8EAEE);
-  static const lightBorder = Color(0xFFE8EAEE);
-  static const lightTextPrimary = Color(0xFF0E0F12);
-  static const lightTextSecondary = Color(0xFF6B7280);
+  static const lightSurface = Color(0xFFF5F5F4);
+  static const lightSurfaceElevated = Color(0xFFF5F5F4);
+  static const lightProgressTrack = Color(0xFFE7E5E4);
+  static const lightBorder = Color(0xFFE7E5E4);
+  static const lightTextPrimary = Color(0xFF0A0A0A);
+  static const lightTextSecondary = Color(0xFF57534E);
 
-  // Accessible Dark Theme tokens
-  static const darkBackground = Color(0xFF0E0F12);
-  static const darkSurface = Color(0xFF17191E);
-  static const darkSurfaceElevated = Color(0xFF21242B);
-  static const darkBorder = Color(0xFF2B2F38);
-  static const darkHardShadow = Color(0xFF2B2F38); // Legacy alias
-  static const darkTextPrimary = Color(0xFFF9FAFB);
-  static const darkTextSecondary = Color(0xFF9CA3AF);
+  static const darkBackground = Color(0xFF0A0A0A);
+  static const darkSurface = Color(0xFF171717);
+  static const darkSurfaceElevated = Color(0xFF262626);
+  static const darkBorder = Color(0xFF262626);
+  static const darkHardShadow = darkBorder;
+  static const darkTextPrimary = Color(0xFFFAFAFA);
+  static const darkTextSecondary = Color(0xFFA8A29E);
+  static const darkMacroSecondary = Color(0xFFD6D3D1);
 
-  // Macro & semantic accents
-  static const protein = Color(0xFFFF6B6B);
-  static const carbs = Color(0xFFFFB020);
-  static const fat = Color(0xFF4C8DFF);
-  static const water = Color(0xFF38BDF8);
-  static const warning = Color(0xFFFFB020);
-  static const error = Color(0xFFEF4444);
+  // Monochrome data and semantic tokens
+  static const protein = Color(0xFF0A0A0A);
+  static const carbs = Color(0xFF57534E);
+  static const fat = Color(0xFFA8A29E);
+  static const water = Color(0xFF57534E);
+  static const warning = Color(0xFF57534E);
+  static const error = Color(0xFF57534E);
+  static const destructive = Color(0xFFDC2626);
+  static const destructiveDark = Color(0xFFF87171);
+  static const errorSurface = Color(0xFFF5F5F4);
   static const success = primary;
   static const successGreen = primaryDark;
 
@@ -95,15 +97,15 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
     textPrimary: AppColors.lightTextPrimary,
     textSecondary: AppColors.lightTextSecondary,
     limeFill: AppColors.primary,
-    limeTextAccent: AppColors.primaryDark,
-    onLime: AppColors.ink,
+    limeTextAccent: AppColors.primary,
+    onLime: AppColors.onPrimary,
     protein: AppColors.protein,
     carbs: AppColors.carbs,
     fat: AppColors.fat,
-    floatingBarBackground: Color(0xFAFFFFFF),
+    floatingBarBackground: AppColors.lightBackground,
     floatingBarBorder: AppColors.lightBorder,
     floatingBarSelectedBackground: AppColors.primary,
-    floatingBarSelectedForeground: AppColors.ink,
+    floatingBarSelectedForeground: AppColors.onPrimary,
     floatingBarUnselectedForeground: AppColors.lightTextSecondary,
   );
 
@@ -114,16 +116,16 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
     border: AppColors.darkBorder,
     textPrimary: AppColors.darkTextPrimary,
     textSecondary: AppColors.darkTextSecondary,
-    limeFill: AppColors.primary,
-    limeTextAccent: AppColors.primary,
-    onLime: AppColors.ink,
-    protein: AppColors.protein,
-    carbs: AppColors.carbs,
-    fat: AppColors.fat,
-    floatingBarBackground: Color(0xF517191E),
+    limeFill: AppColors.darkTextPrimary,
+    limeTextAccent: AppColors.darkTextPrimary,
+    onLime: AppColors.darkBackground,
+    protein: AppColors.darkTextPrimary,
+    carbs: AppColors.darkMacroSecondary,
+    fat: AppColors.darkTextSecondary,
+    floatingBarBackground: AppColors.darkSurface,
     floatingBarBorder: AppColors.darkBorder,
-    floatingBarSelectedBackground: AppColors.primary,
-    floatingBarSelectedForeground: AppColors.ink,
+    floatingBarSelectedBackground: AppColors.darkTextPrimary,
+    floatingBarSelectedForeground: AppColors.darkBackground,
     floatingBarUnselectedForeground: AppColors.darkTextSecondary,
   );
 
@@ -168,7 +170,8 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
       floatingBarSelectedForeground:
           floatingBarSelectedForeground ?? this.floatingBarSelectedForeground,
       floatingBarUnselectedForeground:
-          floatingBarUnselectedForeground ?? this.floatingBarUnselectedForeground,
+          floatingBarUnselectedForeground ??
+          this.floatingBarUnselectedForeground,
     );
   }
 
@@ -178,8 +181,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
     return AppThemeTokens(
       background: Color.lerp(background, other.background, t)!,
       surface: Color.lerp(surface, other.surface, t)!,
-      surfaceElevated:
-          Color.lerp(surfaceElevated, other.surfaceElevated, t)!,
+      surfaceElevated: Color.lerp(surfaceElevated, other.surfaceElevated, t)!,
       border: Color.lerp(border, other.border, t)!,
       textPrimary: Color.lerp(textPrimary, other.textPrimary, t)!,
       textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
@@ -189,14 +191,26 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
       protein: Color.lerp(protein, other.protein, t)!,
       carbs: Color.lerp(carbs, other.carbs, t)!,
       fat: Color.lerp(fat, other.fat, t)!,
-      floatingBarBackground:
-          Color.lerp(floatingBarBackground, other.floatingBarBackground, t)!,
-      floatingBarBorder:
-          Color.lerp(floatingBarBorder, other.floatingBarBorder, t)!,
+      floatingBarBackground: Color.lerp(
+        floatingBarBackground,
+        other.floatingBarBackground,
+        t,
+      )!,
+      floatingBarBorder: Color.lerp(
+        floatingBarBorder,
+        other.floatingBarBorder,
+        t,
+      )!,
       floatingBarSelectedBackground: Color.lerp(
-          floatingBarSelectedBackground, other.floatingBarSelectedBackground, t)!,
+        floatingBarSelectedBackground,
+        other.floatingBarSelectedBackground,
+        t,
+      )!,
       floatingBarSelectedForeground: Color.lerp(
-          floatingBarSelectedForeground, other.floatingBarSelectedForeground, t)!,
+        floatingBarSelectedForeground,
+        other.floatingBarSelectedForeground,
+        t,
+      )!,
       floatingBarUnselectedForeground: Color.lerp(
         floatingBarUnselectedForeground,
         other.floatingBarUnselectedForeground,
@@ -225,10 +239,7 @@ abstract final class AppDecorations {
     return BoxDecoration(
       color: color ?? t.surface,
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(
-        color: t.border,
-        width: 1.0,
-      ),
+      border: Border.all(color: t.border, width: 1.0),
     );
   }
 
@@ -243,15 +254,11 @@ abstract final class AppDecorations {
     return BoxDecoration(
       color: color ?? (dark ? t.surfaceElevated : t.background),
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(
-        color: t.border,
-        width: 1.0,
-      ),
+      border: Border.all(color: t.border, width: 1.0),
     );
   }
 
-  /// Neutral icon holder for informational surfaces; lime stays reserved for
-  /// primary actions and selected states.
+  /// Neutral icon holder for informational surfaces.
   static BoxDecoration iconTile(
     BuildContext context, {
     double radius = AppRadius.md,
@@ -264,21 +271,15 @@ abstract final class AppDecorations {
     );
   }
 
-  /// Highlighted lime pill / badge with high-contrast #0E0F12 ink.
+  /// High-contrast primary pill / badge.
   static BoxDecoration limePill(
     BuildContext context, {
     double radius = AppRadius.pill,
   }) {
-    final dark = isDark(context);
     return BoxDecoration(
-      color: AppColors.primary,
+      color: Theme.of(context).colorScheme.primary,
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(
-        color: dark
-            ? Colors.white.withValues(alpha: 0.12)
-            : AppColors.ink.withValues(alpha: 0.08),
-        width: 1.0,
-      ),
+      border: Border.all(color: tokens(context).border, width: 1.0),
     );
   }
 
@@ -289,27 +290,36 @@ abstract final class AppDecorations {
         : AppColors.lightProgressTrack;
   }
 
-  /// High-contrast accent ink for icons/text on card surface.
+  /// Primary color for icons and links.
   static Color accentInk(BuildContext context) {
-    return isDark(context) ? AppColors.primary : AppColors.ink;
+    return Theme.of(context).colorScheme.primary;
   }
 
-  /// Accessible green accent color for text & links (#3F7D00 in light mode, #B4F000 in dark mode).
+  /// Primary color for text and links.
   static Color accentGreenInk(BuildContext context) {
-    return tokens(context).limeTextAccent;
+    return Theme.of(context).colorScheme.primary;
   }
 
-  /// High-contrast ink for icons/text placed directly on lime (#B4F000).
-  static Color onLime(BuildContext context) => AppColors.ink;
+  /// High-contrast destructive red for text and outlined discard actions.
+  static Color destructiveInk(BuildContext context) {
+    return isDark(context)
+        ? AppColors.destructiveDark
+        : AppColors.destructive;
+  }
+
+  /// High-contrast destructive red fill for confirm discard buttons (white text).
+  static Color destructiveFill(BuildContext context) => AppColors.destructive;
+
+  /// Foreground color for primary actions and selected states.
+  static Color onLime(BuildContext context) =>
+      Theme.of(context).colorScheme.onPrimary;
 
   /// Clean flat pill container wrapper (replaces heavy neobrutalist offset shadows).
   static BoxDecoration primaryButtonShadow(
     BuildContext context, {
     double radius = AppRadius.pill,
   }) {
-    return BoxDecoration(
-      borderRadius: BorderRadius.circular(radius),
-    );
+    return BoxDecoration(borderRadius: BorderRadius.circular(radius));
   }
 }
 
@@ -431,14 +441,14 @@ abstract final class AppTheme {
   static ThemeData dark() {
     const t = AppThemeTokens.dark;
     const colorScheme = ColorScheme.dark(
-      primary: AppColors.primary,
-      onPrimary: AppColors.onPrimary,
-      secondary: AppColors.primary,
-      onSecondary: AppColors.onPrimary,
-      primaryContainer: AppColors.primary,
-      onPrimaryContainer: AppColors.onPrimary,
-      secondaryContainer: AppColors.primary,
-      onSecondaryContainer: AppColors.onPrimary,
+      primary: AppColors.darkTextPrimary,
+      onPrimary: AppColors.darkBackground,
+      secondary: AppColors.darkTextPrimary,
+      onSecondary: AppColors.darkBackground,
+      primaryContainer: AppColors.darkTextPrimary,
+      onPrimaryContainer: AppColors.darkBackground,
+      secondaryContainer: AppColors.darkTextPrimary,
+      onSecondaryContainer: AppColors.darkBackground,
       surface: AppColors.darkSurface,
       surfaceContainer: AppColors.darkSurface,
       surfaceContainerHigh: AppColors.darkSurfaceElevated,
@@ -448,7 +458,7 @@ abstract final class AppTheme {
       outline: AppColors.darkBorder,
       outlineVariant: AppColors.darkBorder,
       error: AppColors.error,
-      onError: Color(0xFFFFFFFF),
+      onError: AppColors.lightBackground,
     );
 
     final textTheme = _buildTextTheme(
@@ -543,8 +553,8 @@ abstract final class AppTheme {
         ),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: AppColors.primary,
-        foregroundColor: AppColors.ink,
+        backgroundColor: AppColors.darkTextPrimary,
+        foregroundColor: AppColors.darkBackground,
         elevation: 0,
         shape: StadiumBorder(),
       ),
@@ -563,9 +573,7 @@ abstract final class AppTheme {
             }
             return t.textPrimary;
           }),
-          side: WidgetStatePropertyAll(
-            BorderSide(color: t.border, width: 1.0),
-          ),
+          side: WidgetStatePropertyAll(BorderSide(color: t.border, width: 1.0)),
           shape: const WidgetStatePropertyAll(StadiumBorder()),
           textStyle: WidgetStatePropertyAll(
             GoogleFonts.plusJakartaSans(
@@ -580,7 +588,7 @@ abstract final class AppTheme {
           if (states.contains(WidgetState.selected)) {
             return t.onLime;
           }
-          return t.textPrimary;
+          return t.textSecondary;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
@@ -588,7 +596,12 @@ abstract final class AppTheme {
           }
           return t.surfaceElevated;
         }),
-        trackOutlineColor: WidgetStatePropertyAll(t.border),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return t.limeFill;
+          }
+          return t.textSecondary;
+        }),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: t.surface,
@@ -621,7 +634,10 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: t.surface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
           borderSide: BorderSide(color: t.border, width: 1.0),
@@ -681,7 +697,7 @@ abstract final class AppTheme {
       outline: AppColors.lightBorder,
       outlineVariant: AppColors.lightBorder,
       error: AppColors.error,
-      onError: Color(0xFFFFFFFF),
+      onError: AppColors.lightBackground,
     );
 
     final textTheme = _buildTextTheme(
@@ -777,7 +793,7 @@ abstract final class AppTheme {
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
         backgroundColor: AppColors.primary,
-        foregroundColor: AppColors.ink,
+        foregroundColor: AppColors.onPrimary,
         elevation: 0,
         shape: StadiumBorder(),
       ),
@@ -790,10 +806,13 @@ abstract final class AppTheme {
             }
             return t.background;
           }),
-          foregroundColor: WidgetStatePropertyAll(t.textPrimary),
-          side: WidgetStatePropertyAll(
-            BorderSide(color: t.border, width: 1.0),
-          ),
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return t.onLime;
+            }
+            return t.textPrimary;
+          }),
+          side: WidgetStatePropertyAll(BorderSide(color: t.border, width: 1.0)),
           shape: const WidgetStatePropertyAll(StadiumBorder()),
           textStyle: WidgetStatePropertyAll(
             GoogleFonts.plusJakartaSans(
@@ -805,15 +824,23 @@ abstract final class AppTheme {
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
-          return t.textPrimary;
+          if (states.contains(WidgetState.selected)) {
+            return t.onLime;
+          }
+          return t.textSecondary;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return t.limeFill;
           }
-          return t.surfaceElevated;
+          return AppColors.lightProgressTrack;
         }),
-        trackOutlineColor: WidgetStatePropertyAll(t.border),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return t.limeFill;
+          }
+          return t.textSecondary;
+        }),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: t.background,
@@ -833,11 +860,9 @@ abstract final class AppTheme {
       snackBarTheme: SnackBarThemeData(
         backgroundColor: t.textPrimary,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         contentTextStyle: GoogleFonts.inter(
-          color: const Color(0xFFFFFFFF),
+          color: AppColors.lightBackground,
           fontWeight: FontWeight.w600,
           fontSize: 13,
         ),
@@ -845,7 +870,10 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: t.surface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
           borderSide: BorderSide(color: t.border, width: 1.0),

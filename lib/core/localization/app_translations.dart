@@ -80,8 +80,8 @@ class AppTranslations {
   String helloAthlete(String name) =>
       isEnglish ? 'Hello, $name' : 'Hola, $name';
   String get defaultGuidance => isEnglish
-      ? 'Pepe is ready for your next workout.'
-      : 'Pepe está listo para tu siguiente entreno.';
+      ? 'Ready for your next workout.'
+      : 'Todo listo para tu siguiente entreno.';
   String get workoutInProgress =>
       isEnglish ? 'Workout in progress' : 'Entreno en curso';
   String startRoutine(String name) =>
@@ -208,8 +208,7 @@ class AppTranslations {
   String foodEntriesCount(int count) => isEnglish
       ? '$count ${count == 1 ? 'food logged' : 'foods logged'}'
       : '$count ${count == 1 ? 'comida registrada' : 'comidas registradas'}';
-  String get foodEntriesLabel =>
-      isEnglish ? 'food entries today' : 'comidas registradas hoy';
+  String get foodEntriesLabel => isEnglish ? 'meals today' : 'comidas hoy';
   String get logFoodAction => isEnglish ? 'Log food' : 'Registrar comida';
   String get logBodyWeightAction => isEnglish ? 'Log weight' : 'Registrar peso';
   String get saveAction => isEnglish ? 'Save' : 'Guardar';
@@ -499,14 +498,14 @@ class AppTranslations {
   String get foodQualityModeNormal => 'Normal';
   String get foodQualityModeFitness => 'Fitness';
   String get foodQualityModeNormalDesc => isEnglish
-      ? 'Rates overall healthiness: penalises ultra-processed foods (NOVA 4), additives, sugar, salt and saturated fat; rewards fibre. Best for general well-being.'
-      : 'Valora la salud general: penaliza ultraprocesados (NOVA 4), aditivos, azúcar, sal y grasas saturadas; premia la fibra. Ideal para bienestar general.';
+      ? 'Rates overall nutritional quality: rewards real foods, lean protein, fibre and low sugar; penalises high sugar, salt, saturated fat and ultra-processed junk, without punishing partial data or few benign additives.'
+      : 'Valora la calidad nutricional global: premia comida real, proteína magra, fibra y bajo azúcar; penaliza azúcares altos, sal, grasas saturadas y ultraprocesados pobres, sin hundir la nota por datos parciales o aditivos menores.';
   String get foodQualityModeFitnessDesc => isEnglish
-      ? 'Same base, but rewards high-protein foods (≥ 15 g/100 g) and softens the penalty for minimally processed calorie-dense foods like oats, nuts or 100% peanut butter (NOVA 1–2). Best for performance goals.'
-      : 'La misma base, pero premia alimentos ricos en proteína (≥ 15 g/100 g) y suaviza la penalización en alimentos mínimamente procesados y calóricos como avena, frutos secos o crema de cacahuete 100% (NOVA 1–2). Ideal para objetivos de rendimiento.';
+      ? 'Adds a clear performance boost for high-protein, protein-dense and clean foods, softens calorie-density penalties on whole foods (NOVA 1–2) and penalises sugary low-protein snacks.'
+      : 'Suma un plus claro a alimentos ricos en proteína, alta densidad proteica y perfil limpio, suaviza la penalización calórica en comida real (NOVA 1–2) y penaliza snacks azucarados pobres en proteína.';
   String get foodQualityInfoExample => isEnglish
-      ? 'Example: 100% peanut butter scores ~5/10 in Normal mode (high fat, Nutri-Score D) but ~7/10 in Fitness mode (NOVA 1, high protein).'
-      : 'Ejemplo: la crema de cacahuete 100% puntúa ~5/10 en modo Normal (alta en grasa, Nutri-Score D) pero ~7/10 en modo Fitness (NOVA 1, rica en proteína).';
+      ? 'Example: 95% turkey breast scores ~7/10 in Normal and ~9.5/10 in Fitness; 100% peanut butter jumps from ~6.5/10 in Normal to ~9.5/10 in Fitness.'
+      : 'Ejemplo: una pechuga de pavo 95% puntúa ~7/10 en Normal y ~9,5/10 en Fitness; la crema de cacahuete 100% pasa de ~6,5/10 en Normal a ~9,5/10 en Fitness.';
   String get foodQualityNoData => isEnglish
       ? 'Not enough data to rate'
       : 'Sin datos suficientes para valorar';
@@ -516,8 +515,84 @@ class AppTranslations {
   String get nutritionalQuality =>
       isEnglish ? 'Nutritional quality' : 'Calidad nutricional';
   String get foodQualityNoDataDesc => isEnglish
-      ? 'NOVA group or Nutri-Score data is missing in Open Food Facts.'
-      : 'Faltan datos de grupo NOVA o Nutri-Score en Open Food Facts.';
+      ? 'Nutritional macros, NOVA group and Nutri-Score are missing in Open Food Facts.'
+      : 'Faltan macros, grupo NOVA y Nutri-Score en Open Food Facts.';
+  String get foodQualityReasonsTitle =>
+      isEnglish ? 'Why this score' : 'Por qué esta nota';
+  String get foodQualityRealFoodTag =>
+      isEnglish ? 'Real food · NOVA 1' : 'Comida real · NOVA 1';
+  String get foodQualityUltraProcessedTag =>
+      isEnglish ? 'Ultra-processed · NOVA 4' : 'Ultraprocesado · NOVA 4';
+  String get foodQualityHighProteinTag =>
+      isEnglish ? 'High protein' : 'Alto en proteína';
+  String foodQualityAdditivesTag(int count) =>
+      isEnglish ? '$count additives' : '$count aditivos';
+  String get foodQualityHighSugarTag =>
+      isEnglish ? 'High sugar' : 'Alto en azúcar';
+  String get foodQualityLowSugarTag =>
+      isEnglish ? 'Low sugar' : 'Bajo en azúcar';
+  String get foodQualityHighFiberTag =>
+      isEnglish ? 'High fibre' : 'Rico en fibra';
+  String get foodQualityHighSaltTag =>
+      isEnglish ? 'High salt' : 'Alto en sal';
+  String get foodQualityPartialBadge =>
+      isEnglish ? 'Partial data' : 'Datos parciales';
+  String get foodReasonRealFood =>
+      isEnglish ? 'Minimally processed (NOVA 1)' : 'Mínimamente procesado (NOVA 1)';
+  String get foodReasonProcessedNova3 =>
+      isEnglish ? 'Processed food (NOVA 3)' : 'Alimento procesado (NOVA 3)';
+  String get foodReasonUltraProcessedClean => isEnglish
+      ? 'Packaged processing (NOVA 4 · moderated)'
+      : 'Envasado (NOVA 4 · impacto moderado)';
+  String get foodReasonUltraProcessed =>
+      isEnglish ? 'Ultra-processed (NOVA 4)' : 'Ultraprocesado (NOVA 4)';
+  String foodReasonNutriScoreGood(String grade) => 'Nutri-Score $grade';
+  String foodReasonNutriScoreLow(String grade) => 'Nutri-Score $grade';
+  String foodReasonHighLeanProtein(int grams) => isEnglish
+      ? 'High lean protein ($grams g/100 g)'
+      : 'Alta proteína magra ($grams g/100 g)';
+  String foodReasonHighProtein(int grams) => isEnglish
+      ? 'Good protein ($grams g/100 g)'
+      : 'Buena proteína ($grams g/100 g)';
+  String get foodReasonFitnessProteinBoost => isEnglish
+      ? 'Fitness boost: high protein density'
+      : 'Extra Fitness: alta densidad proteica';
+  String get foodReasonFitnessCleanFuel => isEnglish
+      ? 'Fitness boost: clean macro profile'
+      : 'Extra Fitness: perfil limpio';
+  String get foodReasonLowSugar =>
+      isEnglish ? 'Low sugar' : 'Bajo en azúcar';
+  String get foodReasonHighFiber =>
+      isEnglish ? 'Good fibre content' : 'Buen aporte de fibra';
+  String get foodReasonHighSugar =>
+      isEnglish ? 'High sugar' : 'Azúcar elevado';
+  String get foodReasonModerateSugar =>
+      isEnglish ? 'Moderate sugar' : 'Azúcar moderado';
+  String get foodReasonHighSalt =>
+      isEnglish ? 'High salt content' : 'Sal elevada';
+  String get foodReasonModerateSalt =>
+      isEnglish ? 'Moderate-high salt' : 'Sal moderada-alta';
+  String get foodReasonHighSatFat =>
+      isEnglish ? 'High saturated fat' : 'Grasas saturadas altas';
+  String foodReasonAdditives(int count) => isEnglish
+      ? 'Contains $count additives'
+      : 'Contiene $count aditivos';
+  String get removeFavoriteTooltip =>
+      isEnglish ? 'Remove from favorites' : 'Quitar favorito';
+  String get saveFavoriteTooltip =>
+      isEnglish ? 'Save to favorites' : 'Guardar favorito';
+  String get incompleteOpenFoodFactsHint => isEnglish
+      ? 'Incomplete data in Open Food Facts. Adjust the values:'
+      : 'Datos incompletos en Open Food Facts. Ajusta los valores:';
+  String get foodReasonPartialNoNovaNoNs => isEnglish
+      ? 'Partial data: NOVA and Nutri-Score missing'
+      : 'Datos parciales: sin NOVA ni Nutri-Score';
+  String get foodReasonPartialNoNova => isEnglish
+      ? 'Partial data: NOVA group not reported'
+      : 'Datos parciales: sin grupo NOVA';
+  String get foodReasonPartialNoNs => isEnglish
+      ? 'Partial data: Nutri-Score not reported'
+      : 'Datos parciales: sin Nutri-Score';
   String get rate => isEnglish ? 'Rate' : 'Valorar';
   String get rateProduct => isEnglish ? 'Rate product' : 'Valorar producto';
   String get rateScannerHint => isEnglish
@@ -525,6 +600,15 @@ class AppTranslations {
       : 'Apunta a un código de barras para ver su valoración del 1 al 10.';
   String get scanAnother => isEnglish ? 'Scan another' : 'Escanear otro';
   String get addToDiary => isEnglish ? 'Add to diary' : 'Añadir al diario';
+  String get scanFromGalleryTooltip => isEnglish
+      ? 'Scan barcode from gallery'
+      : 'Escanear código desde galería';
+  String get scanningGalleryImageNotice => isEnglish
+      ? 'Reading barcode from image...'
+      : 'Leyendo código de barras en la imagen...';
+  String get barcodeNotFoundInImageNotice => isEnglish
+      ? 'No readable barcode found in the selected image.'
+      : 'No se detectó un código de barras legible en la imagen seleccionada.';
 
   // --- Welcome & Auth ---
   String get welcomeTagline =>
@@ -589,7 +673,7 @@ class AppTranslations {
   String get discardSession =>
       isEnglish ? 'Discard session' : 'Descartar sesión';
   String get discardWorkoutBtn =>
-      isEnglish ? 'Discard workout' : 'Descartar entreno';
+      isEnglish ? 'Discard workout' : 'Descartar entrenamiento';
   String get discardWorkoutConfirmTitle =>
       isEnglish ? 'Discard this workout?' : '¿Descartar este entrenamiento?';
   String get discardWorkoutConfirmMsg => isEnglish
@@ -624,6 +708,21 @@ class AppTranslations {
   String get workoutSummaryCopied => isEnglish
       ? 'Workout summary copied to clipboard.'
       : 'Resumen copiado al portapapeles.';
+  String get workoutSavedNotice => isEnglish
+      ? 'Workout saved to history.'
+      : 'Entrenamiento guardado en el historial.';
+  String get recordsLabel => isEnglish ? 'Records' : 'Récords';
+  String get firstTimeLabel => isEnglish ? 'First time' : 'Primera vez';
+  String get noRecordsLabel =>
+      isEnglish ? 'No records for this workout yet.' : 'Aún no hay récords.';
+  String recordMetricLabel(String type) => switch (type) {
+    'weight' => isEnglish ? 'Weight' : 'Peso',
+    'estimated_1rm' => isEnglish ? 'Estimated 1RM' : '1RM estimado',
+    'volume' => isEnglish ? 'Set volume' : 'Volumen de serie',
+    _ => isEnglish ? 'Record' : 'Récord',
+  };
+  String workoutSetProgress(int current, int total) =>
+      isEnglish ? 'Set $current of $total' : 'Serie $current de $total';
   String shareImageSaved(String path) => isEnglish
       ? 'Card image saved to $path'
       : 'Imagen de la tarjeta guardada en $path';
@@ -636,7 +735,13 @@ class AppTranslations {
   String get muscleViewBack => isEnglish ? 'Back' : 'Posterior';
   String get muscleLegendPrimary => isEnglish ? 'Primary' : 'Principal';
   String get muscleLegendSecondary => isEnglish ? 'Secondary' : 'Secundario';
+  String get muscleDistributionTitle =>
+      isEnglish ? 'Muscle distribution' : 'Distribución muscular';
+  String get muscleDistributionEmpty => isEnglish
+      ? 'Complete a set to see muscle distribution.'
+      : 'Completa una serie para ver la distribución muscular.';
   String get finishAction => isEnglish ? 'Finish' : 'Finalizar';
+  String get finishWorkoutAction => isEnglish ? 'Finish' : 'Terminar';
   String get finishWorkoutBtn =>
       isEnglish ? 'Finish workout' : 'Finalizar entrenamiento';
 
@@ -811,6 +916,22 @@ class AppTranslations {
       isEnglish ? 'Pre-created as W1, W2...' : 'Pre-creadas como C1, C2...';
   String get activeWorkoutTitle =>
       isEnglish ? 'Active workout' : 'Entrenamiento activo';
+  String get minimizeWorkoutAction =>
+      isEnglish ? 'Minimize workout' : 'Minimizar entrenamiento';
+  String get restSettingsTitle =>
+      isEnglish ? 'Rest settings' : 'Ajustes de descanso';
+  String get restSettingsDescription => isEnglish
+      ? 'Apply this rest time to every exercise in the workout.'
+      : 'Aplica este descanso a todos los ejercicios del entrenamiento.';
+  String get skipRestAction => isEnglish ? 'Skip' : 'Omitir';
+  String get searchExerciseAction =>
+      isEnglish ? 'Search exercise' : 'Buscar ejercicio';
+  String get previousColumnLabel => isEnglish ? 'PREVIOUS' : 'ANTERIOR';
+  String get setColumnLabel => isEnglish ? 'SET' : 'SERIE';
+  String get addExerciseToWorkout =>
+      isEnglish ? 'Add exercise' : 'Añadir ejercicio';
+  String get seriesDeleted => isEnglish ? 'Set deleted' : 'Serie eliminada';
+  String get undoAction => isEnglish ? 'Undo' : 'Deshacer';
   String get setTypeSheetTitle =>
       isEnglish ? 'Set options' : 'Opciones de la serie';
   String get switchToNormalSet =>
@@ -839,6 +960,11 @@ class AppTranslations {
       : 'Debe quedar al menos una serie';
   String get viewExerciseInfoTooltip =>
       isEnglish ? 'Exercise details & records' : 'Ver ficha y récords';
+  String get viewExerciseAnimationTooltip =>
+      isEnglish ? 'View exercise animation' : 'Ver animación del ejercicio';
+  String get exerciseAnimationLabel =>
+      isEnglish ? 'Exercise animation' : 'Animación del ejercicio';
+  String get closeAction => isEnglish ? 'Close' : 'Cerrar';
   String lastTimeReference(String weightKgLabel, int reps) => isEnglish
       ? 'Last time: $weightKgLabel kg × $reps'
       : 'Última vez: $weightKgLabel kg × $reps';
@@ -1341,6 +1467,12 @@ class AppTranslations {
   String enterValidRepsWithTargetError(String targetLabel) => isEnglish
       ? 'Enter reps (> 0) before completing. Target: $targetLabel'
       : 'Introduce repeticiones (> 0) antes de completar. Objetivo: $targetLabel';
+  String get enterValidWeightError => isEnglish
+      ? 'Enter a valid weight (> 0 kg) before completing the set.'
+      : 'Introduce un peso válido (> 0 kg) antes de completar la serie.';
+  String get completeSetFailedError => isEnglish
+      ? 'Could not complete the set. Check the values and try again.'
+      : 'No se pudo completar la serie. Revisa los datos e inténtalo de nuevo.';
   String useTargetRepsAction(int reps) =>
       isEnglish ? 'Use $reps reps' : 'Usar $reps reps';
   String get effectiveSetsHeroLabel => isEnglish ? 'Effective' : 'Efectivas';
@@ -1373,4 +1505,92 @@ class AppTranslations {
   String currentWeightFieldLabel(WeightUnit unit) => isEnglish
       ? 'Current weight (${unit.symbol})'
       : 'Peso actual (${unit.symbol})';
+
+  // --- Custom Food Product (Camera / Gallery & OCR) ---
+  String get newProductTitle => isEnglish ? 'New product' : 'Nuevo producto';
+  String get myProductsHeader => isEnglish ? 'My products' : 'Mis productos';
+  String get newProductSubtitle => isEnglish
+      ? 'Capture or choose two photos (front & nutrition table), check the data and save it to reuse.'
+      : 'Haz o elige dos fotos (frontal y tabla nutricional), revisa los datos y guárdalo para reutilizarlo.';
+  String get frontLabelTitle => isEnglish ? 'Front' : 'Frontal';
+  String get frontLabelSubtitle => isEnglish
+      ? 'Name & brand · Camera or gallery'
+      : 'Nombre y marca · Cámara o galería';
+  String get nutritionLabelTitle => isEnglish ? 'Nutrition' : 'Nutrición';
+  String get nutritionLabelSubtitle => isEnglish
+      ? 'Values table · Camera or gallery'
+      : 'Tabla de valores · Cámara o galería';
+  String get chooseImageSourceTitle =>
+      isEnglish ? 'Choose image source' : 'Elegir origen de la imagen';
+  String get changePhotoBadge => isEnglish ? 'Change' : 'Cambiar';
+  String get readingLabelBtn =>
+      isEnglish ? 'Reading label...' : 'Leyendo etiqueta...';
+  String get extractDataBtn =>
+      isEnglish ? 'Extract data' : 'Extraer datos';
+  String get productNameFieldLabel =>
+      isEnglish ? 'Product name' : 'Nombre del producto';
+  String get brandFieldLabel => isEnglish ? 'Brand' : 'Marca';
+  String get servingGramsFieldLabel =>
+      isEnglish ? 'Serving size in grams' : 'Porción en gramos';
+  String get valuesPer100gTitle =>
+      isEnglish ? 'Values per 100 g' : 'Valores por 100 g';
+  String get sugarsLabel => isEnglish ? 'Sugars' : 'Azúcares';
+  String get fiberLabel => isEnglish ? 'Fibre' : 'Fibra';
+  String get saltLabel => isEnglish ? 'Salt' : 'Sal';
+  String get sodiumLabel => isEnglish ? 'Sodium' : 'Sodio';
+  String get saveAndLogBtn =>
+      isEnglish ? 'Save & log' : 'Guardar y registrar';
+  String get ocrReadFailedSnack => isEnglish
+      ? 'Could not read the label. You can fill in the fields manually.'
+      : 'No se pudo leer la etiqueta. Puedes rellenarlo manualmente.';
+  String get ocrNoDataReadableSnack => isEnglish
+      ? 'No readable label data detected. You can enter or edit the values manually.'
+      : 'No se detectaron datos legibles en la imagen. Puedes introducir o editar los valores manualmente.';
+  String get invalidProductNameSnack => isEnglish
+      ? 'Add a valid product name.'
+      : 'Añade un nombre de producto válido.';
+  String get imagePickFailedSnack => isEnglish
+      ? 'Could not load the selected image.'
+      : 'No se pudo cargar la imagen seleccionada.';
+
+  // --- Saved Meals & Portions ---
+  String get addToMealLabel => isEnglish ? 'Add to:' : 'Añadir a:';
+  String get portionLabel => isEnglish ? 'Portion:' : 'Porción:';
+  String get quickAddPortionLabel =>
+      isEnglish ? 'Quick add:' : 'Añadir rápido:';
+  String get noSavedMealsTitle =>
+      isEnglish ? 'No saved meals yet' : 'No tienes comidas guardadas';
+  String get noSavedMealsSubtitle => isEnglish
+      ? 'Create templates for your daily dishes and log them in one tap.'
+      : 'Crea plantillas para tus platos diarios y añádelos con un solo toque.';
+  String get noSavedMealsLongSubtitle => isEnglish
+      ? 'Create templates for your usual meals (shakes, bowls, fixed dinners) to log them in one tap.'
+      : 'Crea plantillas de tus comidas habituales (batidos, boles, cenas fijas) para añadirlas en 1 toque.';
+  String get createSavedMealAction =>
+      isEnglish ? 'Create saved meal' : 'Crear comida guardada';
+  String get createMealAction =>
+      isEnglish ? 'Create meal' : 'Crear comida';
+  String get createFirstMealAction =>
+      isEnglish ? 'Create my first meal' : 'Crear mi primera comida';
+  String get newMealAction => isEnglish ? 'New meal' : 'Nueva comida';
+  String get searchMyMealsHint =>
+      isEnglish ? 'Search my meals...' : 'Buscar en mis comidas...';
+  String get noSearchResultsTitle =>
+      isEnglish ? 'No results found' : 'No se encontraron resultados';
+  String get noSearchResultsSubtitle => isEnglish
+      ? 'Try a different search term.'
+      : 'Intenta con otro término de búsqueda.';
+  String get manualTag => isEnglish ? 'Manual' : 'Manual';
+  String ingredientsShortCount(int count) =>
+      isEnglish ? '$count ingr.' : '$count ingr.';
+  String get proteinShortPill => isEnglish ? 'Prot' : 'Prot';
+  String get carbsShortPill => isEnglish ? 'Carb' : 'Carb';
+  String get fatShortPill => isEnglish ? 'Fat' : 'Grasa';
+  String addedPortionToMealSnack(
+    String mealName,
+    String portionStr,
+    MealType mealType,
+  ) => isEnglish
+      ? '$mealName ($portionStr×) added to ${mealTypeName(mealType)}'
+      : '$mealName ($portionStr×) añadido a ${mealTypeName(mealType)}';
 }

@@ -4,18 +4,10 @@ import 'dart:ui';
 import '../../../core/models/app_models.dart';
 
 /// Exercises enabled for the interactive 3D Pepe prototype viewer.
-enum Exercise3dType {
-  flatBenchPress,
-  inclineBenchPress,
-  barbellSquat,
-}
+enum Exercise3dType { flatBenchPress, inclineBenchPress, barbellSquat }
 
 /// Camera angle presets available in the 3D viewer.
-enum Exercise3dCameraPreset {
-  overview,
-  gripFocus,
-  sideProfile,
-}
+enum Exercise3dCameraPreset { overview, gripFocus, sideProfile }
 
 /// Minimal immutable 3D vector used for articulated skeleton & equipment poses.
 class Vec3 {
@@ -37,11 +29,8 @@ class Vec3 {
     return Vec3(x / len, y / len, z / len);
   }
 
-  static Vec3 lerp(Vec3 a, Vec3 b, double t) => Vec3(
-        a.x + (b.x - a.x) * t,
-        a.y + (b.y - a.y) * t,
-        a.z + (b.z - a.z) * t,
-      );
+  static Vec3 lerp(Vec3 a, Vec3 b, double t) =>
+      Vec3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
 }
 
 /// Orbit camera configuration for the 360º 3D viewer.
@@ -184,7 +173,8 @@ Exercise3dType? resolveExercise3dPrototype(Exercise exercise) {
     ...exercise.searchAliases,
   ].join(' ').toLowerCase();
 
-  final isInclineBench = (hay.contains('press inclinado con barra') ||
+  final isInclineBench =
+      (hay.contains('press inclinado con barra') ||
           hay.contains('press de banca inclinado') ||
           hay.contains('incline bench press') ||
           hay.contains('incline barbell press')) &&
@@ -194,7 +184,8 @@ Exercise3dType? resolveExercise3dPrototype(Exercise exercise) {
     return Exercise3dType.inclineBenchPress;
   }
 
-  final isFlatBenchExcluded = hay.contains('mancuerna') ||
+  final isFlatBenchExcluded =
+      hay.contains('mancuerna') ||
       hay.contains('dumbbell') ||
       hay.contains('inclinad') ||
       hay.contains('incline') ||
@@ -205,7 +196,8 @@ Exercise3dType? resolveExercise3dPrototype(Exercise exercise) {
       hay.contains('smith') ||
       hay.contains('maquina') ||
       hay.contains('máquina');
-  final isFlatBench = !isFlatBenchExcluded &&
+  final isFlatBench =
+      !isFlatBenchExcluded &&
       (hay.contains('press de banca con barra') ||
           hay.contains('press de banca') ||
           hay.contains('barbell bench press') ||
@@ -214,7 +206,8 @@ Exercise3dType? resolveExercise3dPrototype(Exercise exercise) {
     return Exercise3dType.flatBenchPress;
   }
 
-  final isSquatVariantExcluded = hay.contains('frontal') ||
+  final isSquatVariantExcluded =
+      hay.contains('frontal') ||
       hay.contains('front squat') ||
       hay.contains('hack') ||
       hay.contains('bulgarian') ||
@@ -222,7 +215,8 @@ Exercise3dType? resolveExercise3dPrototype(Exercise exercise) {
       hay.contains('jump') ||
       hay.contains('goblet') ||
       hay.contains('box squat');
-  final isBarbellSquat = !isSquatVariantExcluded &&
+  final isBarbellSquat =
+      !isSquatVariantExcluded &&
       (hay.contains('sentadilla con barra') ||
           hay.contains('sentadilla trasera') ||
           hay.contains('barbell full squat') ||
@@ -242,7 +236,7 @@ class SceneCylinder3d {
     required this.b,
     required this.radius,
     required this.color,
-    this.outline = const Color(0xFF0D0D0D),
+    this.outline = ExercisePosePalette.outline,
     this.roundCaps = true,
   });
 
@@ -260,7 +254,7 @@ class SceneSphere3d {
     required this.center,
     required this.radius,
     required this.color,
-    this.outline = const Color(0xFF0D0D0D),
+    this.outline = ExercisePosePalette.outline,
     this.isPepeHead = false,
   });
 
@@ -276,7 +270,7 @@ class SceneQuad3d {
   const SceneQuad3d({
     required this.corners,
     required this.color,
-    this.outline = const Color(0xFF0D0D0D),
+    this.outline = ExercisePosePalette.outline,
   });
 
   final List<Vec3> corners;
@@ -307,6 +301,20 @@ class Pepe3dSceneSnapshot {
   final Vec3 gripMidpoint;
 }
 
+abstract final class ExercisePosePalette {
+  static const outline = Color(0xFF0A0A0A);
+  static const highlight = Color(0xFF57534E);
+  static const skin = Color(0xFFD6D3D1);
+  static const shirt = Color(0xFF262626);
+  static const shorts = Color(0xFF57534E);
+  static const sneaker = Color(0xFF0A0A0A);
+  static const benchPad = Color(0xFF171717);
+  static const steel = Color(0xFFA8A29E);
+  static const plate = Color(0xFF262626);
+  static const floor = Color(0xFFF5F5F4);
+  static const floorOutline = Color(0xFFE7E5E4);
+}
+
 /// Builds a smooth 3D pose snapshot for [type] at cyclic animation [phase].
 Pepe3dSceneSnapshot buildPepe3dSceneSnapshot({
   required Exercise3dType type,
@@ -317,19 +325,21 @@ Pepe3dSceneSnapshot buildPepe3dSceneSnapshot({
   final repFactor = 0.5 - 0.5 * math.cos(clampedPhase * 2 * math.pi);
   return switch (type) {
     Exercise3dType.flatBenchPress => _buildBenchPressSnapshot(
-        clampedPhase,
-        repFactor,
-        type: Exercise3dType.flatBenchPress,
-        inclineDegrees: 0,
-      ),
+      clampedPhase,
+      repFactor,
+      type: Exercise3dType.flatBenchPress,
+      inclineDegrees: 0,
+    ),
     Exercise3dType.inclineBenchPress => _buildBenchPressSnapshot(
-        clampedPhase,
-        repFactor,
-        type: Exercise3dType.inclineBenchPress,
-        inclineDegrees: 36,
-      ),
-    Exercise3dType.barbellSquat =>
-      _buildBarbellSquatSnapshot(clampedPhase, repFactor),
+      clampedPhase,
+      repFactor,
+      type: Exercise3dType.inclineBenchPress,
+      inclineDegrees: 36,
+    ),
+    Exercise3dType.barbellSquat => _buildBarbellSquatSnapshot(
+      clampedPhase,
+      repFactor,
+    ),
   };
 }
 
@@ -339,14 +349,14 @@ Pepe3dSceneSnapshot _buildBenchPressSnapshot(
   required Exercise3dType type,
   required double inclineDegrees,
 }) {
-  const lime = Color(0xFFB4F72E);
-  const pepeSkin = Color(0xFFF6D5B0);
-  const teeColor = Color(0xFF1F242B);
-  const shortsColor = Color(0xFF333942);
-  const sneakerColor = Color(0xFF0D0D0D);
-  const benchPadColor = Color(0xFF23262D);
-  const steelColor = Color(0xFF6B7280);
-  const plateColor = Color(0xFF15171C);
+  const highlight = ExercisePosePalette.highlight;
+  const pepeSkin = ExercisePosePalette.skin;
+  const teeColor = ExercisePosePalette.shirt;
+  const shortsColor = ExercisePosePalette.shorts;
+  const sneakerColor = ExercisePosePalette.sneaker;
+  const benchPadColor = ExercisePosePalette.benchPad;
+  const steelColor = ExercisePosePalette.steel;
+  const plateColor = ExercisePosePalette.plate;
 
   final cylinders = <SceneCylinder3d>[];
   final spheres = <SceneSphere3d>[];
@@ -361,8 +371,8 @@ Pepe3dSceneSnapshot _buildBenchPressSnapshot(
         Vec3(0.75, 0.0, 0.75),
         Vec3(-0.75, 0.0, 0.75),
       ],
-      color: Color(0xFFF7F4EB),
-      outline: Color(0xFFE0DDD2),
+      color: ExercisePosePalette.floor,
+      outline: ExercisePosePalette.floorOutline,
     ),
   );
 
@@ -476,16 +486,18 @@ Pepe3dSceneSnapshot _buildBenchPressSnapshot(
   final barBottom = chest + const Vec3(0, 0.15, 0.07);
   final barCenter = Vec3.lerp(barTop, barBottom, rep);
 
-  // Pronated medium-wide grip (~1.4x shoulder width) highlighted in lime.
+  // Pronated medium-wide grip (~1.4x shoulder width) highlighted in gray.
   final handL = barCenter + const Vec3(-0.31, 0, 0);
   final handR = barCenter + const Vec3(0.31, 0, 0);
 
   // Elbows tuck ~45 degrees relative to torso (natural healthy bench mechanics).
-  final elbowTopL = Vec3.lerp(shoulderL, handL, 0.52) + const Vec3(-0.07, -0.04, 0.04);
+  final elbowTopL =
+      Vec3.lerp(shoulderL, handL, 0.52) + const Vec3(-0.07, -0.04, 0.04);
   final elbowBottomL = chest + const Vec3(-0.34, -0.05, 0.16);
   final elbowL = Vec3.lerp(elbowTopL, elbowBottomL, rep);
 
-  final elbowTopR = Vec3.lerp(shoulderR, handR, 0.52) + const Vec3(0.07, -0.04, 0.04);
+  final elbowTopR =
+      Vec3.lerp(shoulderR, handR, 0.52) + const Vec3(0.07, -0.04, 0.04);
   final elbowBottomR = chest + const Vec3(0.34, -0.05, 0.16);
   final elbowR = Vec3.lerp(elbowTopR, elbowBottomR, rep);
 
@@ -499,7 +511,7 @@ Pepe3dSceneSnapshot _buildBenchPressSnapshot(
       a: barCenter + const Vec3(-0.76, 0, 0),
       b: barCenter + const Vec3(0.76, 0, 0),
       radius: 0.020,
-      color: const Color(0xFF9CA3AF),
+      color: ExercisePosePalette.steel,
       roundCaps: false,
     ),
     // Lime grip rings showing exact hand grip width
@@ -507,17 +519,17 @@ Pepe3dSceneSnapshot _buildBenchPressSnapshot(
       a: handL + const Vec3(-0.045, 0, 0),
       b: handL + const Vec3(0.045, 0, 0),
       radius: 0.028,
-      color: lime,
+      color: highlight,
       roundCaps: false,
     ),
     SceneCylinder3d(
       a: handR + const Vec3(-0.045, 0, 0),
       b: handR + const Vec3(0.045, 0, 0),
       radius: 0.028,
-      color: lime,
+      color: highlight,
       roundCaps: false,
     ),
-    // Olympic weight plates + lime collars
+    // Olympic weight plates + highlighted collars
     SceneCylinder3d(
       a: barCenter + const Vec3(-0.63, 0, 0),
       b: barCenter + const Vec3(-0.57, 0, 0),
@@ -536,7 +548,7 @@ Pepe3dSceneSnapshot _buildBenchPressSnapshot(
       a: barCenter + const Vec3(-0.565, 0, 0),
       b: barCenter + const Vec3(-0.545, 0, 0),
       radius: 0.042,
-      color: lime,
+      color: highlight,
       roundCaps: false,
     ),
     SceneCylinder3d(
@@ -557,13 +569,18 @@ Pepe3dSceneSnapshot _buildBenchPressSnapshot(
       a: barCenter + const Vec3(0.545, 0, 0),
       b: barCenter + const Vec3(0.565, 0, 0),
       radius: 0.042,
-      color: lime,
+      color: highlight,
       roundCaps: false,
     ),
   ]);
 
   spheres.addAll([
-    SceneSphere3d(center: head, radius: 0.125, color: pepeSkin, isPepeHead: true),
+    SceneSphere3d(
+      center: head,
+      radius: 0.125,
+      color: pepeSkin,
+      isPepeHead: true,
+    ),
     SceneSphere3d(center: handL, radius: 0.045, color: pepeSkin),
     SceneSphere3d(center: handR, radius: 0.045, color: pepeSkin),
     SceneSphere3d(center: shoulderL, radius: 0.068, color: teeColor),
@@ -582,12 +599,12 @@ Pepe3dSceneSnapshot _buildBenchPressSnapshot(
 }
 
 Pepe3dSceneSnapshot _buildBarbellSquatSnapshot(double phase, double rep) {
-  const lime = Color(0xFFB4F72E);
-  const pepeSkin = Color(0xFFF6D5B0);
-  const teeColor = Color(0xFF1F242B);
-  const shortsColor = Color(0xFF333942);
-  const sneakerColor = Color(0xFF0D0D0D);
-  const plateColor = Color(0xFF15171C);
+  const highlight = ExercisePosePalette.highlight;
+  const pepeSkin = ExercisePosePalette.skin;
+  const teeColor = ExercisePosePalette.shirt;
+  const shortsColor = ExercisePosePalette.shorts;
+  const sneakerColor = ExercisePosePalette.sneaker;
+  const plateColor = ExercisePosePalette.plate;
 
   final cylinders = <SceneCylinder3d>[];
   final spheres = <SceneSphere3d>[];
@@ -601,8 +618,8 @@ Pepe3dSceneSnapshot _buildBarbellSquatSnapshot(double phase, double rep) {
         Vec3(0.75, 0.0, 0.75),
         Vec3(-0.75, 0.0, 0.75),
       ],
-      color: Color(0xFFF7F4EB),
-      outline: Color(0xFFE0DDD2),
+      color: ExercisePosePalette.floor,
+      outline: ExercisePosePalette.floorOutline,
     ),
   );
 
@@ -639,11 +656,9 @@ Pepe3dSceneSnapshot _buildBarbellSquatSnapshot(double phase, double rep) {
     const Vec3(0, 0.82, 0.01),
     rep,
   );
-  final head = chest + Vec3.lerp(
-    const Vec3(0, 0.23, 0.02),
-    const Vec3(0, 0.21, 0.09),
-    rep,
-  );
+  final head =
+      chest +
+      Vec3.lerp(const Vec3(0, 0.23, 0.02), const Vec3(0, 0.21, 0.09), rep);
 
   // Barbell rests on upper traps/rear delts, keeping vertical bar path over midfoot (z ~ -0.02).
   final barCenter = chest + const Vec3(0, 0.05, -0.06);
@@ -660,8 +675,18 @@ Pepe3dSceneSnapshot _buildBarbellSquatSnapshot(double phase, double rep) {
     SceneCylinder3d(a: hipR, b: kneeR, radius: 0.078, color: shortsColor),
     SceneCylinder3d(a: kneeL, b: ankleL, radius: 0.058, color: pepeSkin),
     SceneCylinder3d(a: kneeR, b: ankleR, radius: 0.058, color: pepeSkin),
-    const SceneCylinder3d(a: ankleL, b: toeL, radius: 0.048, color: sneakerColor),
-    const SceneCylinder3d(a: ankleR, b: toeR, radius: 0.048, color: sneakerColor),
+    const SceneCylinder3d(
+      a: ankleL,
+      b: toeL,
+      radius: 0.048,
+      color: sneakerColor,
+    ),
+    const SceneCylinder3d(
+      a: ankleR,
+      b: toeR,
+      radius: 0.048,
+      color: sneakerColor,
+    ),
     SceneCylinder3d(a: shoulderL, b: elbowL, radius: 0.056, color: pepeSkin),
     SceneCylinder3d(a: elbowL, b: handL, radius: 0.048, color: pepeSkin),
     SceneCylinder3d(a: shoulderR, b: elbowR, radius: 0.056, color: pepeSkin),
@@ -671,22 +696,22 @@ Pepe3dSceneSnapshot _buildBarbellSquatSnapshot(double phase, double rep) {
       a: barCenter + const Vec3(-0.82, 0, 0),
       b: barCenter + const Vec3(0.82, 0, 0),
       radius: 0.020,
-      color: const Color(0xFF9CA3AF),
+      color: ExercisePosePalette.steel,
       roundCaps: false,
     ),
-    // Lime grip rings beside shoulders
+    // Grip rings beside shoulders
     SceneCylinder3d(
       a: handL + const Vec3(-0.045, 0, 0),
       b: handL + const Vec3(0.045, 0, 0),
       radius: 0.028,
-      color: lime,
+      color: highlight,
       roundCaps: false,
     ),
     SceneCylinder3d(
       a: handR + const Vec3(-0.045, 0, 0),
       b: handR + const Vec3(0.045, 0, 0),
       radius: 0.028,
-      color: lime,
+      color: highlight,
       roundCaps: false,
     ),
     // Olympic weight plates + lime collars
@@ -708,7 +733,7 @@ Pepe3dSceneSnapshot _buildBarbellSquatSnapshot(double phase, double rep) {
       a: barCenter + const Vec3(-0.60, 0, 0),
       b: barCenter + const Vec3(-0.58, 0, 0),
       radius: 0.042,
-      color: lime,
+      color: highlight,
       roundCaps: false,
     ),
     SceneCylinder3d(
@@ -729,13 +754,18 @@ Pepe3dSceneSnapshot _buildBarbellSquatSnapshot(double phase, double rep) {
       a: barCenter + const Vec3(0.58, 0, 0),
       b: barCenter + const Vec3(0.60, 0, 0),
       radius: 0.042,
-      color: lime,
+      color: highlight,
       roundCaps: false,
     ),
   ]);
 
   spheres.addAll([
-    SceneSphere3d(center: head, radius: 0.125, color: pepeSkin, isPepeHead: true),
+    SceneSphere3d(
+      center: head,
+      radius: 0.125,
+      color: pepeSkin,
+      isPepeHead: true,
+    ),
     SceneSphere3d(center: handL, radius: 0.045, color: pepeSkin),
     SceneSphere3d(center: handR, radius: 0.045, color: pepeSkin),
     SceneSphere3d(center: shoulderL, radius: 0.068, color: teeColor),

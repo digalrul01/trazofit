@@ -428,6 +428,7 @@ void main() {
         expect(find.text('Informe mensual'), findsOneWidget);
         expect(find.text('Compartir'), findsOneWidget);
         expect(find.text('Evolución mensual'), findsOneWidget);
+        expect(find.textContaining('Noviembre · '), findsOneWidget);
 
         // Switch metric chip to Volumen
         await tester.tap(find.text('Volumen').last);
@@ -566,6 +567,130 @@ void main() {
             '2025-07',
           ]),
         );
+      },
+    );
+
+    test(
+      'AppState weeklyWorkoutsAt & weeklyVolumeAt align with rolling 7-day heatmap including same-day sessions',
+      () {
+        // Monday Dec 7, 2026 at 21:20
+        final refNow = DateTime(2026, 12, 7, 21, 20);
+        final todayMorning = buildCompletedSession(
+          id: 'dec_7_am',
+          start: DateTime(2026, 12, 7, 9, 0),
+          durationMinutes: 45,
+          benchKg: 80,
+        );
+        final prevDec = buildCompletedSession(
+          id: 'dec_4',
+          start: DateTime(2026, 12, 4, 18, 0),
+          durationMinutes: 50,
+          benchKg: 85,
+        );
+        final olderNov = buildCompletedSession(
+          id: 'nov_25',
+          start: DateTime(2026, 11, 25, 18, 0),
+          durationMinutes: 40,
+          benchKg: 70,
+        );
+
+        final state = AppState.seeded(
+          exercises: const [bench],
+        ).copyWith(completedSessions: [todayMorning, prevDec, olderNov]);
+
+        expect(state.weeklyWorkoutsAt(referenceDate: refNow), equals(2));
+        expect(
+          state.weeklyVolumeAt(referenceDate: refNow),
+          equals(todayMorning.totalVolume + prevDec.totalVolume),
+        );
+      },
+    );
+
+    testWidgets(
+      'MonthlyReportPage renders month pill and positive KPI delta badges (+4, +3h 26m) with contrasting colors',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final novSessions = [
+          buildCompletedSession(
+            id: 'nov_1',
+            start: DateTime(2026, 11, 3, 18, 0),
+            durationMinutes: 50,
+            benchKg: 80,
+          ),
+          buildCompletedSession(
+            id: 'nov_2',
+            start: DateTime(2026, 11, 10, 18, 0),
+            durationMinutes: 52,
+            benchKg: 82.5,
+          ),
+          buildCompletedSession(
+            id: 'nov_3',
+            start: DateTime(2026, 11, 17, 18, 0),
+            durationMinutes: 52,
+            benchKg: 85,
+          ),
+          buildCompletedSession(
+            id: 'nov_4',
+            start: DateTime(2026, 11, 24, 18, 0),
+            durationMinutes: 52,
+            benchKg: 87.5,
+          ),
+        ];
+
+        final state = AppState.seeded(
+          exercises: const [bench],
+        ).copyWith(completedSessions: novSessions);
+        final controller = TrazofitController(
+          repository: _InMemoryRepo(state),
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((_) => controller),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: MonthlyReportPage(initialMonth: DateTime(2026, 11, 1)),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('4'), findsWidgets);
+        expect(find.text('3h 26m'), findsOneWidget);
+
+        // Positive delta badges (+4 and +3h 26m) must use high-contrast text vs background
+        for (final deltaLabel in ['+4', '+3h 26m']) {
+          final text = tester.widget<Text>(find.text(deltaLabel));
+          final container = tester.widget<Container>(
+            find
+                .ancestor(
+                  of: find.text(deltaLabel),
+                  matching: find.byType(Container),
+                )
+                .first,
+          );
+          final box = container.decoration! as BoxDecoration;
+          expect(box.color, isNotNull);
+          expect(text.style?.color, isNotNull);
+          expect(box.color, isNot(equals(text.style?.color)));
+        }
       },
     );
   });

@@ -202,7 +202,7 @@ class _MonthlyReportPageState extends ConsumerState<MonthlyReportPage> {
                   context,
                   color: isDark
                       ? AppColors.darkSurface
-                      : const Color(0xFFF7F4EB),
+                      : AppColors.lightSurface,
                   radius: 20,
                 ),
                 child: Column(
@@ -224,7 +224,7 @@ class _MonthlyReportPageState extends ConsumerState<MonthlyReportPage> {
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 11,
                               fontWeight: FontWeight.w900,
-                              color: AppColors.ink,
+                              color: AppDecorations.onLime(context),
                             ),
                           ),
                         ),
@@ -459,13 +459,17 @@ class _ReportKpiTile extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final badgeBg = positive
-        ? AppColors.primary
+        ? AppColors.dataLime
         : (negative
-              ? AppColors.error.withValues(alpha: 0.18)
+              ? AppDecorations.destructiveInk(
+                  context,
+                ).withValues(alpha: isDark ? 0.18 : 0.12)
               : AppDecorations.progressTrack(context));
     final badgeText = positive
         ? AppColors.ink
-        : (negative ? AppColors.error : theme.colorScheme.onSurfaceVariant);
+        : (negative
+              ? AppDecorations.destructiveInk(context)
+              : theme.colorScheme.onSurfaceVariant);
 
     return Container(
       padding: const EdgeInsets.all(10),
@@ -473,7 +477,7 @@ class _ReportKpiTile extends StatelessWidget {
         color: isDark ? AppColors.darkSurfaceElevated : Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isDark ? AppColors.darkBorder : const Color(0xFF424242),
+          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
           width: 1.5,
         ),
       ),
@@ -516,7 +520,7 @@ class _ReportKpiTile extends StatelessWidget {
                   border: Border.all(
                     color: isDark
                         ? AppColors.darkBorder
-                        : const Color(0xFF424242),
+                        : AppColors.lightBorder,
                   ),
                 ),
                 child: Text(
@@ -633,7 +637,7 @@ class _YearlyTrendCard extends StatelessWidget {
                 radius: 8,
               ),
               child: Text(
-                '${tr.fullMonthName(selectedMonth)} · $selectedValueLabel',
+                '${_capitalizeMonthName(tr.fullMonthName(selectedMonth))} · $selectedValueLabel',
                 style: theme.textTheme.labelLarge?.copyWith(
                   fontWeight: FontWeight.w800,
                   fontFeatures: const [FontFeature.tabularFigures()],
@@ -698,7 +702,7 @@ class _YearlyTrendCard extends StatelessWidget {
                           width: 14,
                           borderRadius: BorderRadius.circular(5),
                           color: isSelected
-                              ? AppColors.primary
+                              ? AppDecorations.accentInk(context)
                               : theme.colorScheme.primary.withValues(
                                   alpha: .38,
                                 ),
@@ -779,7 +783,10 @@ class _MonthlyCalendarCard extends StatelessWidget {
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: AppDecorations.limePill(context, radius: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.dataLime,
+                  borderRadius: BorderRadius.circular(8),
+                ),
                 child: Text(
                   tr.bestStreakDaysLabel(report.longestStreakDays),
                   style: GoogleFonts.plusJakartaSans(
@@ -838,13 +845,13 @@ class _MonthlyCalendarCard extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: trained
-                      ? AppColors.primary
+                      ? AppColors.dataLime
                       : (isDark
                             ? AppColors.darkSurfaceElevated
                             : AppColors.lightProgressTrack),
                   borderRadius: BorderRadius.circular(8),
                   border: trained
-                      ? Border.all(color: const Color(0xFF0D0D0D), width: 1.5)
+                      ? Border.all(color: AppColors.ink, width: 1.5)
                       : null,
                 ),
                 child: Text(
@@ -976,7 +983,7 @@ class _CompactStatBox extends StatelessWidget {
       padding: const EdgeInsets.all(10),
       decoration: AppDecorations.subtleBox(
         context,
-        color: isDark ? AppColors.darkSurfaceElevated : const Color(0xFFF7F4EB),
+        color: isDark ? AppColors.darkSurfaceElevated : AppColors.lightSurface,
         radius: 12,
       ),
       child: Column(
@@ -1082,7 +1089,7 @@ class _MonthlyMuscleSectionCard extends StatelessWidget {
                         value: item.share.clamp(0.05, 1.0),
                         minHeight: 8,
                         backgroundColor: AppDecorations.progressTrack(context),
-                        color: AppColors.primary,
+                        color: AppDecorations.accentInk(context),
                       ),
                     ),
                   ],
@@ -1142,7 +1149,10 @@ class _MonthlyPrsCard extends StatelessWidget {
                         horizontal: 8,
                         vertical: 4,
                       ),
-                      decoration: AppDecorations.limePill(context, radius: 8),
+                      decoration: BoxDecoration(
+                        color: AppColors.dataLime,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                       child: const Icon(
                         Icons.emoji_events_rounded,
                         size: 16,
@@ -1220,8 +1230,8 @@ class _TopExercisesCard extends StatelessWidget {
               contentPadding: EdgeInsets.zero,
               leading: CircleAvatar(
                 radius: 14,
-                backgroundColor: AppColors.primary,
-                foregroundColor: AppColors.ink,
+                backgroundColor: AppDecorations.accentInk(context),
+                foregroundColor: AppDecorations.onLime(context),
                 child: Text(
                   '$idx',
                   style: const TextStyle(
@@ -1254,6 +1264,11 @@ class _TopExercisesCard extends StatelessWidget {
 String _signedInt(int value) {
   if (value > 0) return '+$value';
   return '$value';
+}
+
+String _capitalizeMonthName(String value) {
+  if (value.isEmpty) return value;
+  return value[0].toUpperCase() + value.substring(1);
 }
 
 String _formatDurationLabel(Duration duration) {

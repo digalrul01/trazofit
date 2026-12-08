@@ -16,6 +16,8 @@ class AppCacheEntry {
   DateTime updatedAt;
 }
 
+// Preserves generated-style Isar collection schema identifier referenced by IsarService.
+// ignore: constant_identifier_names
 const AppCacheEntrySchema = CollectionSchema<AppCacheEntry>(
   id: 420109001,
   name: 'AppCacheEntry',

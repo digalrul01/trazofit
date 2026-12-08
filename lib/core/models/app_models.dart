@@ -2223,21 +2223,32 @@ class AppState {
 
   bool get onboardingCompleted => profile?.onboardingCompleted ?? false;
 
-  double get weeklyVolume {
-    final now = DateTime.now();
-    final weekStart = now.subtract(Duration(days: now.weekday - 1));
-    return completedSessions
-        .where((session) => session.startedAt.isAfter(weekStart))
+  /// Sessions completed within the trailing 7-day calendar window ending today
+  /// (`[today - 6 days 00:00, today 23:59:59.999]`), aligned with [calculateWeeklyMuscleHeatmap].
+  List<WorkoutSession> weeklySessionsInWindow({DateTime? referenceDate}) {
+    final ref = (referenceDate ?? DateTime.now()).toLocal();
+    final windowEnd = DateTime(ref.year, ref.month, ref.day, 23, 59, 59, 999);
+    final windowStart =
+        DateTime(ref.year, ref.month, ref.day).subtract(const Duration(days: 6));
+    return completedSessions.where((session) {
+      if (!session.isCompleted) return false;
+      final dt = (session.completedAt ?? session.startedAt).toLocal();
+      return !dt.isBefore(windowStart) && !dt.isAfter(windowEnd);
+    }).toList();
+  }
+
+  double weeklyVolumeAt({DateTime? referenceDate}) {
+    return weeklySessionsInWindow(referenceDate: referenceDate)
         .fold<double>(0, (sum, session) => sum + session.totalVolume);
   }
 
-  int get weeklyWorkouts {
-    final now = DateTime.now();
-    final weekStart = now.subtract(Duration(days: now.weekday - 1));
-    return completedSessions
-        .where((session) => session.startedAt.isAfter(weekStart))
-        .length;
+  int weeklyWorkoutsAt({DateTime? referenceDate}) {
+    return weeklySessionsInWindow(referenceDate: referenceDate).length;
   }
+
+  double get weeklyVolume => weeklyVolumeAt();
+
+  int get weeklyWorkouts => weeklyWorkoutsAt();
 
   AppState copyWith({
     bool? bootstrapped,
