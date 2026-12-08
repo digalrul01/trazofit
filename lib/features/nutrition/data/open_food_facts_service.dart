@@ -117,16 +117,21 @@ class OpenFoodFactsService {
       servingLabel: json['serving_size']?.toString().trim().isNotEmpty ?? false
           ? json['serving_size'].toString()
           : '${servingQuantity.toStringAsFixed(0)} g',
-      sugarsPer100g: _number(nutriments, const ['sugars_100g', 'sugars']),
+      sugarsPer100g: _nullableNumber(
+        nutriments,
+        const ['sugars_100g', 'sugars'],
+      ),
       fiberPer100g: _number(nutriments, const ['fiber_100g', 'fiber']),
-      saltPer100g: _number(nutriments, const ['salt_100g', 'salt']),
+      saltPer100g: _nullableNumber(nutriments, const ['salt_100g', 'salt']),
       sodiumPer100g: _number(nutriments, const ['sodium_100g', 'sodium']),
       novaGroup: (json['nova_group'] as num?)?.toInt(),
       nutriscoreGrade: json['nutriscore_grade']?.toString().toLowerCase(),
       nutriscoreScore: (json['nutriscore_score'] as num?)?.toInt(),
       additivesCount: (json['additives_tags'] as List?)?.length ?? 0,
-      saturatedFatPer100g: _number(
-          nutriments, const ['saturated-fat_100g', 'saturated-fat']),
+      saturatedFatPer100g: _nullableNumber(
+        nutriments,
+        const ['saturated-fat_100g', 'saturated-fat'],
+      ),
     );
   }
 
@@ -153,20 +158,24 @@ class OpenFoodFactsService {
     return kj > 0 ? kj / 4.184 : 0;
   }
 
-  double _number(Map<String, dynamic> json, List<String> keys) {
+  double? _nullableNumber(Map<String, dynamic> json, List<String> keys) {
     for (final key in keys) {
       final value = json[key];
       if (value is num) {
         return value.toDouble();
       }
       if (value is String) {
-        final parsed = double.tryParse(value.replaceAll(',', '.'));
+        final parsed = double.tryParse(value.trim().replaceAll(',', '.'));
         if (parsed != null) {
           return parsed;
         }
       }
     }
-    return 0;
+    return null;
+  }
+
+  double _number(Map<String, dynamic> json, List<String> keys) {
+    return _nullableNumber(json, keys) ?? 0;
   }
 
   double _servingQuantity(Map<String, dynamic> json) {

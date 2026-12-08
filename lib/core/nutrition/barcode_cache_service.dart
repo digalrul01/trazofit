@@ -62,12 +62,17 @@ class BarcodeCacheEntry {
       'protein_per_100g': product.proteinPer100g < 0 ? 0.0 : product.proteinPer100g,
       'carbs_per_100g': product.carbsPer100g < 0 ? 0.0 : product.carbsPer100g,
       'fat_per_100g': product.fatPer100g < 0 ? 0.0 : product.fatPer100g,
-      'sugars_per_100g': product.sugarsPer100g < 0 ? 0.0 : product.sugarsPer100g,
+      'sugars_per_100g': (product.sugarsPer100g ?? 0) < 0
+          ? 0.0
+          : (product.sugarsPer100g ?? 0),
       'fiber_per_100g': product.fiberPer100g < 0 ? 0.0 : product.fiberPer100g,
-      'salt_per_100g': product.saltPer100g < 0 ? 0.0 : product.saltPer100g,
+      'salt_per_100g': (product.saltPer100g ?? 0) < 0
+          ? 0.0
+          : (product.saltPer100g ?? 0),
       'sodium_per_100g': product.sodiumPer100g < 0 ? 0.0 : product.sodiumPer100g,
-      'saturated_fat_per_100g':
-          product.saturatedFatPer100g < 0 ? 0.0 : product.saturatedFatPer100g,
+      'saturated_fat_per_100g': (product.saturatedFatPer100g ?? 0) < 0
+          ? 0.0
+          : (product.saturatedFatPer100g ?? 0),
       'serving_quantity_g':
           product.servingQuantityG > 0 ? product.servingQuantityG : 100.0,
       'serving_label': product.servingLabel.trim().isEmpty
@@ -102,12 +107,12 @@ class BarcodeCacheEntry {
       servingQuantityG: safeServingG,
       servingLabel:
           servingLabel.isNotEmpty ? servingLabel : '${safeServingG.round()} g',
-      sugarsPer100g: (row['sugars_per_100g'] as num?)?.toDouble() ?? 0,
+      sugarsPer100g: (row['sugars_per_100g'] as num?)?.toDouble(),
       fiberPer100g: (row['fiber_per_100g'] as num?)?.toDouble() ?? 0,
-      saltPer100g: (row['salt_per_100g'] as num?)?.toDouble() ?? 0,
+      saltPer100g: (row['salt_per_100g'] as num?)?.toDouble(),
       sodiumPer100g: (row['sodium_per_100g'] as num?)?.toDouble() ?? 0,
       saturatedFatPer100g:
-          (row['saturated_fat_per_100g'] as num?)?.toDouble() ?? 0,
+          (row['saturated_fat_per_100g'] as num?)?.toDouble(),
       novaGroup: (row['nova_group'] as num?)?.toInt(),
       nutriscoreGrade: row['nutriscore_grade']?.toString(),
       nutriscoreScore: (row['nutriscore_score'] as num?)?.toInt(),

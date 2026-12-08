@@ -2239,6 +2239,7 @@ class TrazofitController extends StateNotifier<AppState> {
             fiberPer100g: product.fiberPer100g,
             saltPer100g: product.saltPer100g,
             sodiumPer100g: product.sodiumPer100g,
+            saturatedFatPer100g: product.saturatedFatPer100g,
             isUserCreated: true,
             localFrontImagePath: product.localFrontImagePath,
             localNutritionImagePath: product.localNutritionImagePath,
