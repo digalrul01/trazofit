@@ -83,24 +83,24 @@ class _RoutinesPageState extends ConsumerState<RoutinesPage> {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: () => _showRoutineTemplatesSheet(context, ref),
-                      icon: const Icon(Icons.library_add_outlined, size: 18),
-                      label: Text(
-                        tr.templatesTabLabel,
-                        maxLines: 1,
-                        softWrap: false,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: FilledButton.icon(
                       onPressed: () => _openRoutineEditor(context),
                       icon: const Icon(Icons.add, size: 18),
                       label: Text(
                         tr.newRoutine,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _showRoutineTemplatesSheet(context, ref),
+                      icon: const Icon(Icons.library_add_outlined, size: 18),
+                      label: Text(
+                        tr.templatesTabLabel,
+                        maxLines: 1,
+                        softWrap: false,
                       ),
                     ),
                   ),
@@ -168,8 +168,19 @@ class _RoutinesPageState extends ConsumerState<RoutinesPage> {
               )
             else if (filtered.isEmpty)
               EmptyState(title: tr.noResultsTitle, message: tr.noResultsMsg)
-            else
+            else ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Text(
+                  tr.myRoutinesCountLabel(filtered.length),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
               ...filtered.map((routine) => _RoutineListCard(routine: routine)),
+            ],
           ],
         ),
       ),
@@ -186,6 +197,22 @@ class _RoutineListCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = context.tr;
     final theme = Theme.of(context);
+    final controller = ref.read(trazofitControllerProvider.notifier);
+    final state = ref.watch(trazofitControllerProvider);
+    final language = state.profile?.exerciseLanguage.code ?? 'es';
+    final previewNames = routine.exercises
+        .take(3)
+        .map(
+          (item) =>
+              controller.exerciseById(item.exerciseId)?.nameForLanguage(language) ??
+              '',
+        )
+        .where((name) => name.isNotEmpty)
+        .toList();
+    final countsLabel = tr.isEnglish
+        ? '${routine.exercises.length} exercises · ${routine.totalSets} sets'
+        : '${routine.exercises.length} ejercicios · ${routine.totalSets} series';
+
     return Container(
       key: ValueKey('routine_card_${routine.id}'),
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -228,9 +255,7 @@ class _RoutineListCard extends ConsumerWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            tr.isEnglish
-                                ? '${routine.exercises.length} exercises · ${routine.totalSets} sets'
-                                : '${routine.exercises.length} ejercicios · ${routine.totalSets} series',
+                            countsLabel,
                             style: theme.textTheme.bodySmall?.copyWith(
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
@@ -240,75 +265,31 @@ class _RoutineListCard extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    PopupMenuButton<String>(
+                    IconButton(
                       key: ValueKey('routine_menu_${routine.id}'),
                       tooltip: tr.routineActionsTooltip,
-                      icon: Icon(
-                        Icons.more_vert_rounded,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      onSelected: (value) async {
+                      onPressed: () {
                         unawaited(HapticFeedback.selectionClick());
-                        if (value == 'edit') {
-                          _openRoutineEditor(context, routineId: routine.id);
-                        } else if (value == 'duplicate') {
-                          await ref
-                              .read(trazofitControllerProvider.notifier)
-                              .duplicateRoutine(routine.id);
-                        } else if (value == 'delete') {
-                          await _confirmAndDeleteRoutine(context, ref, routine);
-                        }
+                        _showRoutineActionsSheet(context, ref, routine);
                       },
-                      itemBuilder: (_) {
-                        final destructiveColor = AppDecorations.isDark(context)
-                            ? AppColors.destructiveDark
-                            : AppColors.destructive;
-                        return [
-                          PopupMenuItem(
-                            value: 'edit',
-                            child: Row(
-                              children: [
-                                const Icon(Icons.edit_outlined, size: 18),
-                                const SizedBox(width: 8),
-                                Text(tr.edit),
-                              ],
-                            ),
-                          ),
-                          PopupMenuItem(
-                            value: 'duplicate',
-                            child: Row(
-                              children: [
-                                const Icon(Icons.copy_rounded, size: 18),
-                                const SizedBox(width: 8),
-                                Text(tr.duplicate),
-                              ],
-                            ),
-                          ),
-                          PopupMenuItem(
-                            value: 'delete',
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.delete_outline_rounded,
-                                  size: 18,
-                                  color: destructiveColor,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  tr.delete,
-                                  style: TextStyle(
-                                    color: destructiveColor,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ];
-                      },
+                      icon: Icon(
+                        Icons.more_horiz_rounded,
+                        color: theme.colorScheme.onSurface,
+                      ),
                     ),
                   ],
                 ),
+                if (previewNames.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    previewNames.join(', '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.md),
                 SizedBox(
                   width: double.infinity,
@@ -329,6 +310,154 @@ class _RoutineListCard extends ConsumerWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> _showRoutineActionsSheet(
+  BuildContext context,
+  WidgetRef ref,
+  Routine routine, {
+  VoidCallback? onDeleted,
+  VoidCallback? onDuplicated,
+}) async {
+  final tr = context.tr;
+  final theme = Theme.of(context);
+  final t = AppDecorations.tokens(context);
+  final destructiveColor = AppDecorations.destructiveInk(context);
+
+  final selected = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    useSafeArea: true,
+    builder: (sheetContext) => SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          0,
+          AppSpacing.lg,
+          AppSpacing.lg,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              routine.name,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Container(
+              decoration: BoxDecoration(
+                color: AppDecorations.isDark(sheetContext)
+                    ? t.surface
+                    : t.background,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                border: Border.all(color: t.border, width: 1),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _RoutineActionSheetRow(
+                    key: ValueKey('routine_sheet_edit_${routine.id}'),
+                    icon: Icons.edit_outlined,
+                    label: tr.editRoutineAction,
+                    color: t.textPrimary,
+                    onTap: () => Navigator.of(sheetContext).pop('edit'),
+                  ),
+                  Divider(height: 1, thickness: 1, color: t.border),
+                  _RoutineActionSheetRow(
+                    key: ValueKey('routine_sheet_duplicate_${routine.id}'),
+                    icon: Icons.copy_rounded,
+                    label: tr.duplicateRoutineAction,
+                    color: t.textPrimary,
+                    onTap: () => Navigator.of(sheetContext).pop('duplicate'),
+                  ),
+                  Divider(height: 1, thickness: 1, color: t.border),
+                  _RoutineActionSheetRow(
+                    key: ValueKey('routine_sheet_delete_${routine.id}'),
+                    icon: Icons.close_rounded,
+                    label: tr.deleteRoutineAction,
+                    color: destructiveColor,
+                    isDestructive: true,
+                    onTap: () => Navigator.of(sheetContext).pop('delete'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  if (selected == null || !context.mounted) return;
+  unawaited(HapticFeedback.selectionClick());
+  if (selected == 'edit') {
+    _openRoutineEditor(context, routineId: routine.id);
+  } else if (selected == 'duplicate') {
+    await ref
+        .read(trazofitControllerProvider.notifier)
+        .duplicateRoutine(routine.id);
+    if (context.mounted) {
+      onDuplicated?.call();
+    }
+  } else if (selected == 'delete') {
+    final deleted = await _confirmAndDeleteRoutine(context, ref, routine);
+    if (deleted && context.mounted) {
+      onDeleted?.call();
+    }
+  }
+}
+
+class _RoutineActionSheetRow extends StatelessWidget {
+  const _RoutineActionSheetRow({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+    this.isDestructive = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  final bool isDestructive;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: 15,
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: color),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: color,
+                  fontWeight: isDestructive ? FontWeight.w700 : FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -731,25 +860,31 @@ class RoutineDetailPage extends ConsumerWidget {
             onPressed: () => _openRoutineEditor(context, routineId: routine.id),
             icon: const Icon(Icons.edit_outlined),
           ),
-          PopupMenuButton<String>(
-            onSelected: (value) async {
+          IconButton(
+            tooltip: tr.routineActionsTooltip,
+            onPressed: () {
               unawaited(HapticFeedback.selectionClick());
-              if (value == 'duplicate') {
-                await controller.duplicateRoutine(routine.id);
-                if (context.mounted) context.pop();
-              } else if (value == 'delete') {
-                final deleted = await _confirmAndDeleteRoutine(
-                  context,
-                  ref,
-                  routine,
-                );
-                if (deleted && context.mounted) context.go(AppRoutes.routines);
-              }
+              _showRoutineActionsSheet(
+                context,
+                ref,
+                routine,
+                onDuplicated: () {
+                  if (GoRouter.maybeOf(context) != null) {
+                    context.pop();
+                  } else {
+                    Navigator.of(context).pop();
+                  }
+                },
+                onDeleted: () {
+                  if (GoRouter.maybeOf(context) != null) {
+                    context.go(AppRoutes.routines);
+                  } else {
+                    Navigator.of(context).pop();
+                  }
+                },
+              );
             },
-            itemBuilder: (_) => [
-              PopupMenuItem(value: 'duplicate', child: Text(tr.duplicate)),
-              PopupMenuItem(value: 'delete', child: Text(tr.delete)),
-            ],
+            icon: const Icon(Icons.more_horiz_rounded),
           ),
         ],
       ),

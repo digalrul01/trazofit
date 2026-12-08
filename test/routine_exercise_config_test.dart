@@ -152,7 +152,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // High contrast in light mode: '1 min 30s' uses #111111 ink, NOT lime green.
+    // High contrast in light mode: '1 min 30s' uses #0A0A0A ink, NOT lime green.
     final restText = tester.widget<Text>(find.text('1 min 30s'));
     expect(restText.style?.color, equals(AppColors.ink));
 

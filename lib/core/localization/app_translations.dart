@@ -1052,6 +1052,26 @@ class AppTranslations {
   String get weeklyMuscleHeatmapEmpty => isEnglish
       ? 'Complete a workout this week (Mon–Sun) to see your weekly muscle load.'
       : 'Completa un entrenamiento esta semana (Lun–Dom) para ver tu carga muscular semanal.';
+  String get weeklyMuscleHeatmapPastEmpty => isEnglish
+      ? 'No effective sets recorded in this Monday–Sunday week.'
+      : 'No hay series efectivas registradas en esta semana (Lun–Dom).';
+  String get weeklyVolumeTitle =>
+      isEnglish ? 'Weekly volume' : 'Volumen semana';
+  String get yourSessionsTitle => isEnglish ? 'Your sessions' : 'Tus sesiones';
+  String get yourSessionsSubtitle => isEnglish
+      ? 'Saved sessions with duration, volume and PRs.'
+      : 'Sesiones guardadas con duración, volumen y PRs.';
+  String allSessionsCountLabel(int count) =>
+      isEnglish ? '$count saved' : '$count guardadas';
+  String historyWeekCurrentBadge(String range) =>
+      isEnglish ? 'This week (Mon–Sun) · $range' : 'Esta semana (Lun–Dom) · $range';
+  String historyWeekPastBadge(String range) =>
+      isEnglish ? 'Mon–Sun · $range' : 'Lun–Dom · $range';
+  String get previousWeekTooltip =>
+      isEnglish ? 'Previous week' : 'Semana anterior';
+  String get nextWeekTooltip => isEnglish ? 'Next week' : 'Semana siguiente';
+  String get resetToCurrentWeekTooltip =>
+      isEnglish ? 'Back to current week' : 'Volver a esta semana';
   String get topMusclesThisWeek => isEnglish ? 'Most worked' : 'Más trabajados';
   String get unstimulatedMusclesThisWeek =>
       isEnglish ? 'No stimulus (this week)' : 'Sin estímulo (semana)';
@@ -1630,6 +1650,12 @@ class AppTranslations {
   // --- Routines List Quick Actions ---
   String get routineActionsTooltip =>
       isEnglish ? 'Routine actions' : 'Acciones de rutina';
+  String myRoutinesCountLabel(int count) =>
+      isEnglish ? 'My routines ($count)' : 'Mis rutinas ($count)';
+  String get duplicateRoutineAction =>
+      isEnglish ? 'Duplicate routine' : 'Duplicar rutina';
+  String get deleteRoutineAction =>
+      isEnglish ? 'Delete routine' : 'Eliminar rutina';
   String get deleteRoutineConfirmTitle =>
       isEnglish ? 'Delete routine?' : '¿Eliminar rutina?';
   String deleteRoutineConfirmBody(String name) => isEnglish

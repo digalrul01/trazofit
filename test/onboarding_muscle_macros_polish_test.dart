@@ -913,5 +913,142 @@ Empuje A,1 Dec 2026 18:00,1 Dec 2026 18:45,Barbell Bench Press,1,normal,80,8
         expect(find.text('Pectorales · 2'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'HistoryPage resets weekly summary every Monday while preserving all past sessions and supports week navigation',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+        await tester.runAsync(() => MuscleMapWidget.loadTemplates());
+
+        const chestExercise = Exercise(
+          id: 'ex_press',
+          name: 'Bench Press',
+          nameTranslations: {'es': 'Press de banca'},
+          muscleGroup: MuscleGroup.chest,
+          type: ExerciseType.strength,
+          description: '',
+          equipment: 'Barra',
+          target: 'pectorals',
+          instructions: [],
+          commonMistakes: [],
+          mediaLabel: '',
+          primaryMuscles: ['Pectorals'],
+        );
+
+        final thisWeekBounds = calendarWeekBounds(DateTime.now());
+        // Saturday 12:00 of the previous Mon–Sun week (strictly before Monday 00:00).
+        final previousWeekSaturday =
+            thisWeekBounds.start.subtract(const Duration(days: 2)).add(
+              const Duration(hours: 12),
+            );
+
+        final pastSession = WorkoutSession(
+          id: 'past_sat',
+          routineId: 'r_push',
+          routineName: 'Empuje sábado pasado',
+          startedAt: previousWeekSaturday,
+          completedAt: previousWeekSaturday.add(const Duration(minutes: 45)),
+          notes: '',
+          sets: [
+            for (var i = 1; i <= 4; i++)
+              WorkoutSetEntry(
+                id: 'ps_$i',
+                exerciseId: 'ex_press',
+                exerciseName: 'Press de banca',
+                setNumber: i,
+                isWarmup: false,
+                weightKg: 75,
+                reps: 8,
+                restSeconds: 90,
+                completed: true,
+                completedAt: previousWeekSaturday.add(Duration(minutes: i * 5)),
+              ),
+          ],
+        );
+
+        final controller = TrazofitController(
+          repository: _InMemoryRepo(
+            AppState.seeded(
+              exercises: const [chestExercise],
+            ).copyWith(completedSessions: [pastSession]),
+          ),
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => controller),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const HistoryPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Current week resets cleanly to 0 workouts, 0 kg and 0 effective sets
+        expect(find.byKey(const ValueKey('history_week_selector')), findsOneWidget);
+        expect(find.textContaining('Esta semana (Lun–Dom)'), findsOneWidget);
+        expect(find.text('0'), findsOneWidget);
+        expect(find.text('0 kg'), findsOneWidget);
+        expect(find.text('0 series efectivas'), findsOneWidget);
+
+        final listScrollable = find.descendant(
+          of: find.byKey(const ValueKey('history_workouts_list')),
+          matching: find.byType(Scrollable),
+        );
+
+        // Previous session remains saved & visible in History for consultation
+        await tester.scrollUntilVisible(
+          find.text('Empuje sábado pasado'),
+          200,
+          scrollable: listScrollable,
+        );
+        expect(find.text('Tus sesiones'), findsOneWidget);
+        expect(find.text('1 guardadas'), findsOneWidget);
+        expect(find.text('Empuje sábado pasado'), findsOneWidget);
+
+        await tester.scrollUntilVisible(
+          find.byKey(const ValueKey('history_week_selector')),
+          -200,
+          scrollable: listScrollable,
+        );
+
+        // Navigate back to previous Monday–Sunday week -> loads prior week metrics & muscles
+        await tester.tap(find.byKey(const ValueKey('history_prev_week_btn')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('1'), findsOneWidget);
+        expect(find.text('2.400 kg'), findsOneWidget);
+        expect(find.text('4 series efectivas'), findsOneWidget);
+        expect(find.text('Pectorales · 4'), findsOneWidget);
+
+        // Navigate forward returns cleanly to current Monday–Sunday week (reset)
+        await tester.tap(find.byKey(const ValueKey('history_next_week_btn')));
+        await tester.pumpAndSettle();
+        expect(find.text('0 series efectivas'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Empuje sábado pasado'),
+          200,
+          scrollable: listScrollable,
+        );
+        expect(find.text('Empuje sábado pasado'), findsOneWidget);
+      },
+    );
   });
 }

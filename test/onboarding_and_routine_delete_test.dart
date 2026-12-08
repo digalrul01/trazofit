@@ -470,7 +470,7 @@ void main() {
         // Open menu on first routine card & cancel -> keeps routine
         await tester.tap(find.byKey(const ValueKey('routine_menu_r_upper')));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Eliminar'));
+        await tester.tap(find.text('Eliminar rutina'));
         await tester.pumpAndSettle();
         expect(find.text('¿Eliminar rutina?'), findsOneWidget);
         await tester.tap(find.text('Cancelar'));
@@ -480,7 +480,7 @@ void main() {
         // Open menu again & confirm -> deletes directly from list & persists
         await tester.tap(find.byKey(const ValueKey('routine_menu_r_upper')));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Eliminar'));
+        await tester.tap(find.text('Eliminar rutina'));
         await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(FilledButton, 'Eliminar'));
         await tester.pumpAndSettle();

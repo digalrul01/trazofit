@@ -170,11 +170,32 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
 }
 
 /// Vista de Entrenamientos
-class _WorkoutsHistoryView extends ConsumerWidget {
+class _WorkoutsHistoryView extends ConsumerStatefulWidget {
   const _WorkoutsHistoryView();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_WorkoutsHistoryView> createState() =>
+      _WorkoutsHistoryViewState();
+}
+
+class _WorkoutsHistoryViewState extends ConsumerState<_WorkoutsHistoryView> {
+  int _weekOffset = 0;
+
+  String _formatWeekRange(DateTime start, DateTime end, AppTranslations tr) {
+    final sMonth = tr.shortMonthNames[start.month - 1];
+    final eMonth = tr.shortMonthNames[end.month - 1];
+    if (start.month == end.month) {
+      return tr.isEnglish
+          ? '$sMonth ${start.day}–${end.day}'
+          : '${start.day}–${end.day} $sMonth';
+    }
+    return tr.isEnglish
+        ? '$sMonth ${start.day} – $eMonth ${end.day}'
+        : '${start.day} $sMonth – ${end.day} $eMonth';
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(trazofitControllerProvider);
     final tr = ref.watch(appTranslationsProvider);
     final sessions = state.completedSessions;
@@ -182,44 +203,74 @@ class _WorkoutsHistoryView extends ConsumerWidget {
         .where((s) => isHevyImportedSession(s, routines: state.routines))
         .length;
     final language = state.profile?.exerciseLanguage.code ?? 'es';
+    final selectedRef = DateTime.now().add(Duration(days: _weekOffset * 7));
+    final bounds = calendarWeekBounds(selectedRef);
+    final rangeText = _formatWeekRange(bounds.start, bounds.end, tr);
+    final weekLabel = _weekOffset == 0
+        ? tr.historyWeekCurrentBadge(rangeText)
+        : tr.historyWeekPastBadge(rangeText);
+    final hasOlderSessions = sessions.any(
+      (s) => (s.completedAt ?? s.startedAt).toLocal().isBefore(bounds.start),
+    );
+    final displayedWorkouts = _weekOffset == 0
+        ? state.weeklyWorkouts
+        : state.weeklyWorkoutsAt(referenceDate: selectedRef);
+    final displayedVolume = _weekOffset == 0
+        ? state.weeklyVolume
+        : state.weeklyVolumeAt(referenceDate: selectedRef);
 
     return ListView(
+      key: const ValueKey('history_workouts_list'),
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
-        AppSpacing.lg,
+        AppSpacing.sm,
         AppSpacing.lg,
         120,
       ),
       children: [
         if (sessions.isNotEmpty) ...[
+          _HistoryWeekSelector(
+            label: weekLabel,
+            canGoPrevious: hasOlderSessions,
+            canGoNext: _weekOffset < 0,
+            onPrevious: () => setState(() => _weekOffset--),
+            onNext: () => setState(() => _weekOffset++),
+            onResetCurrent: _weekOffset < 0
+                ? () => setState(() => _weekOffset = 0)
+                : null,
+          ),
+          const SizedBox(height: AppSpacing.sm),
           Row(
             children: [
               Expanded(
                 child: MetricCard(
                   title: context.tr.weeklyWorkouts,
-                  value: '${state.weeklyWorkouts}',
+                  value: '$displayedWorkouts',
                   icon: Icons.calendar_month_outlined,
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: MetricCard(
-                  title: context.tr.isEnglish
-                      ? 'Weekly volume'
-                      : 'Volumen semana',
+                  title: tr.weeklyVolumeTitle,
                   value:
-                      '${formatGroupedInt(state.weeklyVolume.round(), isEnglish: tr.isEnglish)} kg',
+                      '${formatGroupedInt(displayedVolume.round(), isEnglish: tr.isEnglish)} kg',
                   icon: Icons.bar_chart_outlined,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.sm),
         ],
         WorkoutConsistencyHeatMap(sessions: sessions),
+        const SizedBox(height: AppSpacing.sm),
+        WeeklyMuscleHeatmapCard(
+          sessions: sessions,
+          exercises: state.exercises,
+          referenceDate: _weekOffset == 0 ? null : selectedRef,
+          isPastWeek: _weekOffset < 0,
+        ),
         const SizedBox(height: AppSpacing.md),
-        WeeklyMuscleHeatmapCard(sessions: sessions, exercises: state.exercises),
-        const SizedBox(height: AppSpacing.xl),
         if (sessions.isEmpty)
           EmptyState(
             title: context.tr.noWorkoutsTitle,
@@ -227,10 +278,26 @@ class _WorkoutsHistoryView extends ConsumerWidget {
           )
         else ...[
           AppSectionHeader(
-            title: tr.isEnglish ? 'Your sessions' : 'Tus sesiones',
-            subtitle: tr.isEnglish
-                ? 'Every workout is saved with duration, volume and PRs.'
-                : 'Cada entreno queda guardado con duración, volumen y PRs.',
+            title: tr.yourSessionsTitle,
+            subtitle: tr.yourSessionsSubtitle,
+            action: Container(
+              key: const ValueKey('history_all_sessions_count'),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: AppDecorations.subtleBox(
+                context,
+                color: AppDecorations.progressTrack(context),
+                radius: 999,
+              ),
+              child: Text(
+                tr.allSessionsCountLabel(sessions.length),
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
           ),
           if (hevyCount > 0) ...[
             const SizedBox(height: AppSpacing.sm),
@@ -251,7 +318,7 @@ class _WorkoutsHistoryView extends ConsumerWidget {
               ),
             ),
           ],
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.sm),
           ...sessions.map((session) {
             final sessionPrs = sessionPersonalRecordsFor(session, sessions);
             final isFromHevy = isHevyImportedSession(
@@ -735,6 +802,84 @@ class _MonthHeatMapBlock extends StatelessWidget {
   }
 }
 
+class _HistoryWeekSelector extends StatelessWidget {
+  const _HistoryWeekSelector({
+    required this.label,
+    required this.canGoPrevious,
+    required this.canGoNext,
+    required this.onPrevious,
+    required this.onNext,
+    this.onResetCurrent,
+  });
+
+  final String label;
+  final bool canGoPrevious;
+  final bool canGoNext;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+  final VoidCallback? onResetCurrent;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tr = context.tr;
+    return Padding(
+      key: const ValueKey('history_week_selector'),
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Row(
+        children: [
+          IconButton(
+            key: const ValueKey('history_prev_week_btn'),
+            tooltip: tr.previousWeekTooltip,
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            padding: EdgeInsets.zero,
+            iconSize: 20,
+            onPressed: canGoPrevious ? onPrevious : null,
+            icon: const Icon(Icons.chevron_left_rounded),
+          ),
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: onResetCurrent,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
+                child: Tooltip(
+                  message: onResetCurrent != null
+                      ? tr.resetToCurrentWeekTooltip
+                      : '',
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('history_next_week_btn'),
+            tooltip: tr.nextWeekTooltip,
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            padding: EdgeInsets.zero,
+            iconSize: 20,
+            onPressed: canGoNext ? onNext : null,
+            icon: const Icon(Icons.chevron_right_rounded),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Tarjeta neobrutalista de mapa de calor muscular semanal (Lun–Dom)
 class WeeklyMuscleHeatmapCard extends StatelessWidget {
   const WeeklyMuscleHeatmapCard({
@@ -742,11 +887,13 @@ class WeeklyMuscleHeatmapCard extends StatelessWidget {
     required this.sessions,
     required this.exercises,
     this.referenceDate,
+    this.isPastWeek = false,
   });
 
   final List<WorkoutSession> sessions;
   final List<Exercise> exercises;
   final DateTime? referenceDate;
+  final bool isPastWeek;
 
   @override
   Widget build(BuildContext context) {
@@ -821,7 +968,9 @@ class WeeklyMuscleHeatmapCard extends StatelessWidget {
                 radius: 12,
               ),
               child: Text(
-                tr.weeklyMuscleHeatmapEmpty,
+                isPastWeek
+                    ? tr.weeklyMuscleHeatmapPastEmpty
+                    : tr.weeklyMuscleHeatmapEmpty,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.w700,
@@ -1019,9 +1168,10 @@ class _BodyWeightHistoryViewState
     final filteredMetrics = _filterByRange(allMetrics, _rangeFilter);
 
     return ListView(
+      key: const ValueKey('history_workouts_list'),
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
-        AppSpacing.lg,
+        AppSpacing.sm,
         AppSpacing.lg,
         120,
       ),
@@ -1122,12 +1272,15 @@ class _BodyWeightHistoryViewState
 
         // 4. Historial de registros (con opción de editar y borrar)
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              '${context.tr.isEnglish ? 'Logged entries' : 'Registros guardados'} (${allMetrics.length})',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
+            Expanded(
+              child: Text(
+                '${context.tr.isEnglish ? 'Logged entries' : 'Registros guardados'} (${allMetrics.length})',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
             TextButton.icon(
