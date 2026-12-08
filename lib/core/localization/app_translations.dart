@@ -66,6 +66,8 @@ class AppTranslations {
   String get tabProfile => isEnglish ? 'Profile' : 'Perfil';
   String get activeWorkoutMiniBar =>
       isEnglish ? 'Workout in progress' : 'Entreno en curso';
+  String get openActiveWorkoutLabel =>
+      isEnglish ? 'Open active workout' : 'Abrir entrenamiento activo';
   String get resumeWorkout =>
       isEnglish ? 'Resume workout' : 'Volver al entreno';
 
