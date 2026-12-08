@@ -278,9 +278,6 @@ class _WorkoutsHistoryViewState extends ConsumerState<_WorkoutsHistoryView> {
     final state = ref.watch(trazofitControllerProvider);
     final tr = ref.watch(appTranslationsProvider);
     final sessions = state.completedSessions;
-    final hevyCount = sessions
-        .where((s) => isHevyImportedSession(s, routines: state.routines))
-        .length;
     final language = state.profile?.exerciseLanguage.code ?? 'es';
     final selectedRef = DateTime.now().add(Duration(days: _weekOffset * 7));
     final bounds = calendarWeekBounds(selectedRef);
@@ -378,27 +375,6 @@ class _WorkoutsHistoryViewState extends ConsumerState<_WorkoutsHistoryView> {
               ),
             ),
           ),
-          if (hevyCount > 0) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                key: const ValueKey('history_delete_hevy_btn'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.error,
-                  side: BorderSide(
-                    color: Theme.of(context).colorScheme.error.withValues(
-                      alpha: 0.45,
-                    ),
-                    width: 1.5,
-                  ),
-                ),
-                onPressed: () => confirmAndDeleteHevyImports(context, ref),
-                icon: const Icon(Icons.delete_sweep_outlined, size: 18),
-                label: Text('${tr.deleteHevyImportsAction} ($hevyCount)'),
-              ),
-            ),
-          ],
           const SizedBox(height: AppSpacing.sm),
           ...sessions.map((session) {
             final sessionPrs = sessionPersonalRecordsFor(session, sessions);

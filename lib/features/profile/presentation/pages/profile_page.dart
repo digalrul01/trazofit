@@ -180,52 +180,58 @@ class ProfilePage extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                key: const ValueKey('profile_water_goal'),
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                onTap: () => showQuickNutritionGoalSheet(context, ref),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.sm,
-                  ),
-                  decoration: AppDecorations.subtleBox(
-                    context,
-                    color: Theme.of(context).colorScheme.surfaceContainerLow,
-                    radius: AppRadius.md,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.water_drop_outlined,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          context.tr.recommendedWater,
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
+            Container(
+              decoration: _cleanSettingsCardDecoration(context),
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  key: const ValueKey('profile_water_goal'),
+                  onTap: () => showQuickNutritionGoalSheet(context, ref),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.water_drop_outlined,
+                          size: 20,
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
-                      ),
-                      Text(
-                        formatWaterLiters(
-                          nutritionGoal.waterMl,
-                          isEnglish: context.tr.isEnglish,
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Text(
+                            context.tr.recommendedWater,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
                         ),
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(
-                              fontWeight: FontWeight.w900,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      const Icon(Icons.edit_outlined, size: 18),
-                    ],
+                        Text(
+                          formatWaterLiters(
+                            nutritionGoal.waterMl,
+                            isEnglish: context.tr.isEnglish,
+                          ),
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
+                                fontWeight: FontWeight.w900,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 20,
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -237,11 +243,11 @@ class ProfilePage extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.md),
             Container(
-              decoration: AppDecorations.primaryCard(context),
+              decoration: _cleanSettingsCardDecoration(context),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.md,
-                  vertical: AppSpacing.sm,
+                  vertical: AppSpacing.xs,
                 ),
                 child: Column(
                   children: [
@@ -330,6 +336,16 @@ class ProfilePage extends ConsumerWidget {
   }
 }
 
+BoxDecoration _cleanSettingsCardDecoration(BuildContext context) {
+  final tokens = AppDecorations.tokens(context);
+  final isDark = AppDecorations.isDark(context);
+  return BoxDecoration(
+    color: isDark ? tokens.surface : AppColors.lightBackground,
+    borderRadius: BorderRadius.circular(16),
+    border: Border.all(color: tokens.border, width: 1.0),
+  );
+}
+
 class _SettingRow extends StatelessWidget {
   const _SettingRow({
     required this.icon,
@@ -391,7 +407,7 @@ class _DataSourcesSection extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         Container(
-          decoration: AppDecorations.primaryCard(context),
+          decoration: _cleanSettingsCardDecoration(context),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
@@ -945,9 +961,9 @@ class _BackupSection extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         Container(
-          decoration: AppDecorations.primaryCard(context),
+          decoration: _cleanSettingsCardDecoration(context),
           child: Material(
-            color: Theme.of(context).cardColor,
+            color: Colors.transparent,
             borderRadius: BorderRadius.circular(16),
             clipBehavior: Clip.antiAlias,
             child: Column(
@@ -957,21 +973,20 @@ class _BackupSection extends ConsumerWidget {
                     horizontal: AppSpacing.md,
                     vertical: AppSpacing.xs,
                   ),
-                  leading: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: AppDecorations.iconTile(context, radius: 10),
-                    child: Icon(
-                      Icons.download_rounded,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
+                  leading: Icon(
+                    Icons.download_rounded,
+                    size: 22,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                   title: Text(
                     context.tr.exportDataTitle,
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(context.tr.exportDataSubtitle),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: Icon(
+                    Icons.chevron_right_rounded,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                   onTap: () => showDataExportSheet(context, ref),
                 ),
                 const Divider(height: 1),
@@ -980,14 +995,10 @@ class _BackupSection extends ConsumerWidget {
                     horizontal: AppSpacing.md,
                     vertical: AppSpacing.xs,
                   ),
-                  leading: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: AppDecorations.iconTile(context, radius: 10),
-                    child: Icon(
-                      Icons.upload_rounded,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
+                  leading: Icon(
+                    Icons.upload_rounded,
+                    size: 22,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                   title: Text(
                     context.tr.isEnglish
@@ -1000,7 +1011,10 @@ class _BackupSection extends ConsumerWidget {
                         ? 'Restore your data from JSON text or file.'
                         : 'Restaura tus datos desde un texto o archivo JSON.',
                   ),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: Icon(
+                    Icons.chevron_right_rounded,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                   onTap: () => _importBackup(context, ref),
                 ),
                 const Divider(height: 1),
@@ -1009,21 +1023,20 @@ class _BackupSection extends ConsumerWidget {
                     horizontal: AppSpacing.md,
                     vertical: AppSpacing.xs,
                   ),
-                  leading: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: AppDecorations.iconTile(context, radius: 10),
-                    child: Icon(
-                      Icons.upload_file_rounded,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
+                  leading: Icon(
+                    Icons.upload_file_rounded,
+                    size: 22,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                   title: Text(
                     context.tr.hevyImportTitle,
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(context.tr.hevyLoadCsvFileAction),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: Icon(
+                    Icons.chevron_right_rounded,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const HevyImportPage(),
@@ -1212,11 +1225,12 @@ class _SupportGuideSection extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         Container(
-          decoration: AppDecorations.primaryCard(context),
+          decoration: _cleanSettingsCardDecoration(context),
           child: Material(
             color: Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+            clipBehavior: Clip.antiAlias,
             child: InkWell(
-              borderRadius: BorderRadius.circular(18),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => const UserHelpGuidePage(),
@@ -1226,14 +1240,10 @@ class _SupportGuideSection extends StatelessWidget {
                 padding: const EdgeInsets.all(AppSpacing.md),
                 child: Row(
                   children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: AppDecorations.iconTile(context, radius: 12),
-                      child: Icon(
-                        Icons.menu_book_rounded,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
+                    Icon(
+                      Icons.menu_book_rounded,
+                      size: 22,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
@@ -1290,7 +1300,7 @@ class _AppearanceSection extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         Container(
-          decoration: AppDecorations.primaryCard(context),
+          decoration: _cleanSettingsCardDecoration(context),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
@@ -1298,16 +1308,12 @@ class _AppearanceSection extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: AppDecorations.iconTile(context, radius: 12),
-                      child: Icon(
-                        currentMode == ThemeMode.dark
-                            ? Icons.dark_mode_rounded
-                            : Icons.light_mode_rounded,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
+                    Icon(
+                      currentMode == ThemeMode.dark
+                          ? Icons.dark_mode_rounded
+                          : Icons.light_mode_rounded,
+                      size: 22,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
@@ -1396,7 +1402,7 @@ class _LanguagePreferencesSection extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         Container(
-          decoration: AppDecorations.primaryCard(context),
+          decoration: _cleanSettingsCardDecoration(context),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
@@ -1404,14 +1410,10 @@ class _LanguagePreferencesSection extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: AppDecorations.iconTile(context, radius: 12),
-                      child: Icon(
-                        Icons.translate_rounded,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
+                    Icon(
+                      Icons.translate_rounded,
+                      size: 22,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
@@ -1497,17 +1499,10 @@ class _UnitsPreferencesSection extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: AppDecorations.iconTile(
-                        context,
-                        radius: AppRadius.md,
-                      ),
-                      child: Icon(
-                        AppIcons.units,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
+                    Icon(
+                      AppIcons.units,
+                      size: 22,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
@@ -1567,7 +1562,7 @@ class _FoodQualitySection extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         Container(
-          decoration: AppDecorations.primaryCard(context),
+          decoration: _cleanSettingsCardDecoration(context),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
@@ -1575,14 +1570,10 @@ class _FoodQualitySection extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: AppDecorations.iconTile(context, radius: 12),
-                      child: Icon(
-                        Icons.star_rate_rounded,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
+                    Icon(
+                      Icons.star_rate_rounded,
+                      size: 22,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
@@ -1636,11 +1627,13 @@ class _FoodQualitySection extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
+                const Divider(height: 1),
                 Material(
-                  color: Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.circular(12),
+                  color: Colors.transparent,
                   child: ExpansionTile(
                     tilePadding: EdgeInsets.zero,
+                    shape: const Border(),
+                    collapsedShape: const Border(),
                     title: Text(
                       context.tr.isEnglish
                           ? 'What does each mode do?'
@@ -1671,11 +1664,7 @@ class _FoodQualitySection extends ConsumerWidget {
                             const SizedBox(height: AppSpacing.sm),
                             Container(
                               padding: const EdgeInsets.all(AppSpacing.sm),
-                              decoration: AppDecorations.subtleBox(
-                                context,
-                                color: AppDecorations.progressTrack(context),
-                                radius: 10,
-                              ),
+                              decoration: _cleanSettingsCardDecoration(context),
                               child: Text(
                                 context.tr.foodQualityInfoExample,
                                 style: TextStyle(
@@ -1898,7 +1887,7 @@ class _CloudSyncSectionState extends ConsumerState<_CloudSyncSection> {
         ),
         const SizedBox(height: AppSpacing.md),
         Container(
-          decoration: AppDecorations.primaryCard(context),
+          decoration: _cleanSettingsCardDecoration(context),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
@@ -1907,20 +1896,20 @@ class _CloudSyncSectionState extends ConsumerState<_CloudSyncSection> {
                 Row(
                   children: [
                     Container(
-                      width: 44,
-                      height: 44,
+                      width: 40,
+                      height: 40,
                       decoration: hasCloudSession && syncError == null
                           ? AppDecorations.limePill(context, radius: 12)
-                          : AppDecorations.subtleBox(
-                              context,
-                              color:
-                                  (syncError != null
-                                          ? AppColors.error
-                                          : Theme.of(
-                                              context,
-                                            ).colorScheme.onSurfaceVariant)
-                                      .withValues(alpha: 0.12),
-                              radius: 12,
+                          : BoxDecoration(
+                              color: AppDecorations.isDark(context)
+                                  ? AppDecorations.tokens(context).surface
+                                  : AppColors.lightBackground,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: syncError != null
+                                    ? AppColors.error.withValues(alpha: 0.4)
+                                    : AppDecorations.tokens(context).border,
+                              ),
                             ),
                       child: isSyncing
                           ? Center(
@@ -2127,9 +2116,9 @@ class _NotificationsSection extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         Container(
-          decoration: AppDecorations.primaryCard(context),
+          decoration: _cleanSettingsCardDecoration(context),
           child: Material(
-            color: Theme.of(context).cardColor,
+            color: Colors.transparent,
             borderRadius: BorderRadius.circular(16),
             clipBehavior: Clip.antiAlias,
             child: Padding(

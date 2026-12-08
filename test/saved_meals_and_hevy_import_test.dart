@@ -28,6 +28,7 @@ import 'package:trazofit/features/nutrition/presentation/pages/nutrition_page.da
 import 'package:trazofit/features/nutrition/presentation/widgets/add_meal_sheet.dart';
 import 'package:trazofit/features/onboarding/presentation/pages/hevy_import_page.dart';
 import 'package:trazofit/features/profile/presentation/pages/profile_page.dart';
+import 'package:trazofit/features/workout_session/presentation/pages/workout_pages.dart';
 
 class _InMemoryRepo implements AppRepository {
   _InMemoryRepo(this.stored);
@@ -1392,20 +1393,16 @@ Hevy Legs,2 Dec 2026 18:00,2 Dec 2026 18:50,Barbell Bench Press,0,normal,90,6
       );
       await tester.pumpAndSettle();
 
-      final verticalScrollable = find.byWidgetPredicate(
-        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-      );
-      await tester.scrollUntilVisible(
+      // The bottom "Borrar importaciones de Hevy" button below "Tus sesiones"
+      // was removed; deleting Hevy imports stays available from the top menu.
+      expect(
         find.byKey(const ValueKey('history_delete_hevy_btn')),
-        250,
-        scrollable: verticalScrollable.first,
+        findsNothing,
       );
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('history_delete_hevy_btn')),
-      );
-      await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey('history_delete_hevy_btn')));
+      await tester.tap(find.byKey(const ValueKey('history_more_menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Borrar importaciones de Hevy'));
       await tester.pumpAndSettle();
       expect(find.text('¿Borrar sesiones importadas de Hevy?'), findsOneWidget);
 
@@ -1427,13 +1424,20 @@ Hevy Legs,2 Dec 2026 18:00,2 Dec 2026 18:50,Barbell Bench Press,0,normal,90,6
       );
 
       // Single-session delete on remaining manual workout
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('delete_history_session_manual_torso_2')),
+      final singleDeleteFinder = find.byKey(
+        const ValueKey('delete_history_session_manual_torso_2'),
       );
+      final verticalScrollable = find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+      );
+      await tester.scrollUntilVisible(
+        singleDeleteFinder,
+        250,
+        scrollable: verticalScrollable.first,
+      );
+      await tester.ensureVisible(singleDeleteFinder);
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('delete_history_session_manual_torso_2')),
-      );
+      await tester.tap(singleDeleteFinder);
       await tester.pumpAndSettle();
       expect(find.text('¿Eliminar sesión del historial?'), findsOneWidget);
       await tester.tap(find.text('Eliminar sesión'));
@@ -1668,6 +1672,205 @@ Push Day,"Dec 1, 2026, 6:00 PM","Dec 1, 2026, 7:00 PM",Incline Dumbbell Press,1,
         expect(reloaded!.completedSessions.length, equals(1));
         expect(reloaded.completedSessions.single.sets.length, equals(2));
         expect(reloaded.completedSessions.single.totalVolume, equals(1480.0));
+      },
+    );
+
+    test(
+      'parseJsonImportPreview groups flat row-per-set Hevy JSON (weights, reps, duration_seconds) with non-zero sets & volume',
+      () {
+        final flatRowsJson = jsonEncode([
+          {
+            'title': 'Pierna + Cardio',
+            'start_time': '1 dic 2026, 14:06',
+            'end_time': '1 dic 2026, 14:55',
+            'exercise_title': 'Sentadilla (Barra)',
+            'set_index': 0,
+            'set_type': 'normal',
+            'weight_kg': '20',
+            'reps': '6',
+          },
+          {
+            'title': 'Pierna + Cardio',
+            'start_time': '1 dic 2026, 14:06',
+            'end_time': '1 dic 2026, 14:55',
+            'exercise_title': 'Sentadilla (Barra)',
+            'set_index': 1,
+            'set_type': 'normal',
+            'weight_kg': '40',
+            'reps': '8',
+          },
+          {
+            'title': 'Pierna + Cardio',
+            'start_time': '1 dic 2026, 14:06',
+            'end_time': '1 dic 2026, 14:55',
+            'exercise_title': 'Bicicleta de Aire',
+            'set_index': 0,
+            'set_type': 'normal',
+            'duration_seconds': '270',
+            'distance_km': '1.2',
+          },
+        ]);
+
+        const squatCatalog = Exercise(
+          id: 'ex_squat',
+          name: 'Barbell Squat',
+          nameTranslations: {'es': 'Sentadilla con barra'},
+          muscleGroup: MuscleGroup.legs,
+          type: ExerciseType.strength,
+          description: '',
+          equipment: 'Barra',
+          instructions: [],
+          commonMistakes: [],
+          mediaLabel: '',
+          imageAsset: '',
+          primaryMuscles: ['quads', 'glutes'],
+        );
+
+        var seq = 0;
+        final preview = parseJsonImportPreview(
+          rawJson: flatRowsJson,
+          exercises: const [benchExercise, squatCatalog],
+          existingSessions: const [],
+          generateId: () => 'flat_${++seq}',
+        );
+
+        expect(preview.kind, equals(JsonImportKind.workoutSessions));
+        expect(preview.sessionsCount, equals(1));
+        expect(preview.totalSetsToImport, equals(3));
+
+        final session = preview.newSessions.single;
+        expect(session.routineName, equals('Pierna + Cardio'));
+        expect(session.startedAt.year, equals(2026));
+        expect(session.startedAt.month, equals(12));
+        expect(session.startedAt.day, equals(1));
+        expect(session.startedAt.hour, equals(14));
+        expect(session.startedAt.minute, equals(6));
+        expect(session.sets.length, equals(3));
+        expect(session.sets[0].exerciseId, equals('ex_squat'));
+        expect(session.sets[0].weightKg, equals(20.0));
+        expect(session.sets[0].reps, equals(6));
+        expect(session.sets[1].weightKg, equals(40.0));
+        expect(session.sets[1].reps, equals(8));
+        expect(session.sets[2].exerciseName, equals('Bicicleta de Aire'));
+        expect(session.sets[2].durationSeconds, equals(270));
+        expect(session.sets[2].distanceKm, equals(1.2));
+        expect(session.totalVolume, equals(20.0 * 6 + 40.0 * 8));
+
+        final metrics = computeWorkoutSummaryMetrics(session);
+        expect(metrics.totalVolumeKg, equals(440.0));
+        expect(metrics.completedSetsCount, equals(3));
+        expect(metrics.exercisesCount, equals(2));
+        expect(formatExerciseBestSet(metrics.exercises[1]), equals('4 min'));
+      },
+    );
+
+    testWidgets(
+      'TrazofitApp opens HevyImportPage directly from flat JSON file without staying on Inicio (ES & EN)',
+      (tester) async {
+        tester.view.physicalSize = const Size(960, 2000);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final flatJsonPayload = jsonEncode([
+          {
+            'title': 'Pierna Hevy',
+            'start_time': '1 dic 2026, 14:06',
+            'end_time': '1 dic 2026, 14:55',
+            'exercise_title': 'Sentadilla (Barra)',
+            'set_index': 0,
+            'set_type': 'normal',
+            'weight_kg': '20',
+            'reps': '6',
+          },
+          {
+            'title': 'Pierna Hevy',
+            'start_time': '1 dic 2026, 14:06',
+            'end_time': '1 dic 2026, 14:55',
+            'exercise_title': 'Bicicleta de Aire',
+            'set_index': 0,
+            'set_type': 'normal',
+            'duration_seconds': '270',
+          },
+        ]);
+
+        final baseState = AppState.seeded(exercises: const [benchExercise])
+            .copyWith(completedSessions: const []);
+        final repo = _InMemoryRepo(baseState);
+        final controller = TrazofitController(
+          repository: repo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        final incomingController = IncomingCsvController(autoInit: false)
+          ..receiveCsv(flatJsonPayload, filename: 'hevy_export.json');
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appConfigProvider.overrideWithValue(
+                const AppConfig.fromEnvironment(),
+              ),
+              trazofitControllerProvider.overrideWith((ref) => controller),
+              incomingCsvProvider.overrideWith((ref) => incomingController),
+              dismissedMonthlyReportsProvider.overrideWith(
+                (ref) => DismissedMonthlyReportsNotifier(loadFromPrefs: false),
+              ),
+            ],
+            child: const TrazofitApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(HevyImportPage), findsOneWidget);
+        expect(find.text('Archivo recibido: hevy_export.json'), findsOneWidget);
+        expect(
+          find.text('1 entrenos · 2 series listas (0 duplicados omitidos)'),
+          findsOneWidget,
+        );
+        expect(incomingController.state, isNull);
+
+        await tester.tap(find.text('Confirmar importación'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(HevyImportPage), findsNothing);
+        expect(controller.state.completedSessions.length, equals(1));
+        expect(controller.state.completedSessions.single.totalVolume, 120.0);
+        expect(
+          controller.state.exercises.any(
+            (e) =>
+                e.name == 'Bicicleta de Aire' && e.type == ExerciseType.cardio,
+          ),
+          isTrue,
+        );
+
+        // Switch app language to EN and deliver another warm JSON file while on Home.
+        await controller.setAppLanguage(ExerciseCatalogLanguage.english);
+        await tester.pumpAndSettle();
+
+        final enJsonPayload = jsonEncode([
+          {
+            'title': 'Upper EN',
+            'start_time': '2 Dec 2026 10:00',
+            'end_time': '2 Dec 2026 10:45',
+            'exercise_title': 'Barbell Bench Press',
+            'set_index': 0,
+            'set_type': 'normal',
+            'weight_lbs': '135',
+            'reps': '8',
+          },
+        ]);
+        incomingController.receiveCsv(enJsonPayload, filename: 'upper.json');
+        await tester.pumpAndSettle();
+
+        expect(find.byType(HevyImportPage), findsOneWidget);
+        expect(find.text('File received: upper.json'), findsOneWidget);
+        expect(
+          find.text('1 workouts · 1 sets ready (0 duplicates skipped)'),
+          findsOneWidget,
+        );
       },
     );
   });

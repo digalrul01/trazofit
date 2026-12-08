@@ -2469,7 +2469,11 @@ class ExerciseBreakdownItem {
 /// Calcula volumen total, series completadas, ejercicios y mejor serie por ejercicio.
 WorkoutSummaryMetrics computeWorkoutSummaryMetrics(WorkoutSession session) {
   final completedSets = session.sets
-      .where((item) => item.completed && item.reps > 0)
+      .where(
+        (item) =>
+            item.completed &&
+            (item.reps > 0 || item.durationSeconds > 0 || item.distanceKm > 0),
+      )
       .toList();
   final totalVolume = completedSets.fold<double>(
     0,
@@ -2546,6 +2550,14 @@ String formatExerciseBestSet(
 }) {
   final reps = item.bestSet.reps;
   final weight = item.bestSet.weightKg;
+  if (reps <= 0 && item.bestSet.durationSeconds > 0) {
+    final durLabel = formatSummaryDuration(
+      Duration(seconds: item.bestSet.durationSeconds),
+    );
+    return item.completedSets > 1
+        ? '${item.completedSets}×$durLabel'
+        : durLabel;
+  }
   if (weight <= 0) {
     return '${item.completedSets}×$reps';
   }

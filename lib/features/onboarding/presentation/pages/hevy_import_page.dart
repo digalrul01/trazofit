@@ -100,6 +100,11 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
     final initialText = widget.initialCsv;
     if (initialText != null && initialText.trim().isNotEmpty) {
       _applyIncomingContent(initialText, filename: widget.initialFilename);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref.read(incomingCsvProvider.notifier).consume();
+        }
+      });
     } else {
       final pending = ref.read(incomingCsvProvider);
       if (pending != null && pending.isNotEmpty) {
@@ -436,9 +441,14 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: AppDecorations.tokens(context).surfaceElevated,
+                  color: AppDecorations.isDark(context)
+                      ? AppDecorations.tokens(context).surface
+                      : AppColors.lightBackground,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.lightBorder, width: 1.5),
+                  border: Border.all(
+                    color: AppDecorations.tokens(context).border,
+                    width: 1.0,
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -510,10 +520,7 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
                           : (jsonPreview.hasSessionsToImport
                                 ? tr.hevyPreviewSummary(
                                     jsonPreview.newSessions.length,
-                                    jsonPreview.newSessions.fold<int>(
-                                      0,
-                                      (sum, s) => sum + s.sets.length,
-                                    ),
+                                    jsonPreview.totalSetsToImport,
                                     jsonPreview.duplicateSessionsCount,
                                   )
                                 : (jsonPreview.duplicateSessionsCount > 0

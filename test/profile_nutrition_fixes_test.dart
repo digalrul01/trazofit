@@ -490,4 +490,69 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'ProfilePage uses clean white grouped cards without gray box fills and keeps destructive actions red',
+    (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final controller = _TestController(AppState.seeded());
+      await tester.pumpWidget(
+        _wrapWithApp(
+          const ProfilePage(),
+          controller: controller,
+          theme: AppTheme.light(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Water goal row card uses clean white background rather than gray surfaceContainerLow.
+      final waterInkWell = find.byKey(const ValueKey('profile_water_goal'));
+      final waterContainer = tester
+          .widgetList<Container>(
+            find.ancestor(of: waterInkWell, matching: find.byType(Container)),
+          )
+          .firstWhere((c) => c.decoration is BoxDecoration);
+      final waterDecoration = waterContainer.decoration! as BoxDecoration;
+      expect(waterDecoration.color, equals(AppColors.lightBackground));
+
+      // Export & Hevy import rows live inside a clean white container with chevrons.
+      final mainScrollable = find.byType(Scrollable).first;
+      final exportTile = find.text('Exportar datos (JSON / CSV)');
+      await tester.scrollUntilVisible(
+        exportTile,
+        300,
+        scrollable: mainScrollable,
+      );
+      await tester.ensureVisible(exportTile);
+      await tester.pumpAndSettle();
+      final backupCard = tester
+          .widgetList<Container>(
+            find.ancestor(of: exportTile, matching: find.byType(Container)),
+          )
+          .firstWhere((c) => c.decoration is BoxDecoration);
+      final backupDecoration = backupCard.decoration! as BoxDecoration;
+      expect(backupDecoration.color, equals(AppColors.lightBackground));
+      expect(find.byIcon(Icons.chevron_right_rounded), findsAtLeastNWidgets(3));
+
+      // Delete account action stays destructive red.
+      final deleteBtnFinder = find.byKey(
+        const ValueKey('profile_delete_account_button'),
+      );
+      await tester.scrollUntilVisible(
+        deleteBtnFinder,
+        350,
+        scrollable: mainScrollable,
+      );
+      await tester.ensureVisible(deleteBtnFinder);
+      await tester.pumpAndSettle();
+      final deleteBtn = tester.widget<TextButton>(deleteBtnFinder);
+      expect(
+        deleteBtn.style?.foregroundColor?.resolve({}),
+        equals(AppColors.destructive),
+      );
+    },
+  );
 }

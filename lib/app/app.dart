@@ -74,9 +74,15 @@ class _TrazofitAppState extends ConsumerState<TrazofitApp> {
     }
 
     _navigatingToCsv = true;
+    WidgetsBinding.instance.scheduleFrame();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _navigatingToCsv = false;
       if (!mounted) return;
+      final latestState = ref.read(trazofitControllerProvider);
+      if (!latestState.bootstrapped ||
+          latestState.authMode != AuthMode.signedIn) {
+        return;
+      }
       final latestLoc = _currentLocation(router);
       if (blockedRoutes.contains(latestLoc)) return;
       final consumed = ref.read(incomingCsvProvider.notifier).consume();
@@ -84,6 +90,7 @@ class _TrazofitAppState extends ConsumerState<TrazofitApp> {
       router.push(
         AppRoutes.hevyImport,
         extra: {
+          'fromOnboarding': !latestState.onboardingCompleted,
           'initialCsv': consumed.csvContent,
           'filename': consumed.filename,
         },

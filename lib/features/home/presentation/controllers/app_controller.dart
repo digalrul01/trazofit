@@ -2135,14 +2135,18 @@ class TrazofitController extends StateNotifier<AppState> {
     for (final session in routineMerge.updatedSessions) {
       for (final set in session.sets) {
         if (existingExerciseIds.add(set.exerciseId)) {
+          final isCardio =
+              set.weightKg <= 0 &&
+              set.reps <= 0 &&
+              (set.durationSeconds > 0 || set.distanceKm > 0);
           addedExercises.add(
             Exercise(
               id: set.exerciseId,
               name: set.exerciseName,
               muscleGroup: MuscleGroup.fullBody,
-              type: ExerciseType.strength,
+              type: isCardio ? ExerciseType.cardio : ExerciseType.strength,
               description: '',
-              equipment: 'Barra',
+              equipment: isCardio ? 'Cardio' : 'Barra',
               instructions: const [],
               commonMistakes: const [],
               mediaLabel: '',

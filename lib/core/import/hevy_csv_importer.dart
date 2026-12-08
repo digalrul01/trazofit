@@ -302,6 +302,20 @@ HevyImportPreview parseHevyWorkoutsCsv({
     ['reps', 'repeticiones', 'repeticion', 'rep'],
     fuzzyMatch: (h) => h.startsWith('rep'),
   );
+  final durationCol = findCol([
+    'duration_seconds',
+    'duracion_segundos',
+    'duration',
+    'duracion',
+    'seconds',
+    'segundos',
+  ]);
+  final distanceCol = findCol([
+    'distance_km',
+    'distancia_km',
+    'distance',
+    'distancia',
+  ]);
   final notesCol = findCol([
     'description',
     'comment',
@@ -364,20 +378,14 @@ HevyImportPreview parseHevyWorkoutsCsv({
     }
 
     final reps = _parseCsvInt(cellAt(row, repsCol)) ?? 0;
-    final rawSetType = cellAt(row, setTypeCol).toLowerCase();
-    final isWarmup = rawSetType == 'true' ||
-        rawSetType == '1' ||
-        rawSetType.contains('warmup') ||
-        rawSetType.contains('warm_up') ||
-        rawSetType.contains('calentamiento') ||
-        rawSetType == 'w' ||
-        rawSetType == 'c';
+    final durationSeconds = _parseCsvInt(cellAt(row, durationCol)) ?? 0;
+    final distanceKm = _parseCsvDouble(cellAt(row, distanceCol)) ?? 0.0;
+    final isWarmup = _isWarmupLabel(cellAt(row, setTypeCol));
 
     final rawSetIndex = int.tryParse(cellAt(row, setIndexCol));
     final exerciseId = _resolveHevyExerciseId(exercises, exerciseName);
 
-    final groupKey =
-        '${parsedStart.year}-${parsedStart.month}-${parsedStart.day}_${parsedStart.hour}:${parsedStart.minute}_${title.toLowerCase()}';
+    final groupKey = _hevySessionGroupKey(parsedStart, title);
     final acc = groups.putIfAbsent(
       groupKey,
       () => _HevySessionAccumulator(
@@ -399,53 +407,22 @@ HevyImportPreview parseHevyWorkoutsCsv({
         weightKg: max<double>(0, double.parse(weightKg.toStringAsFixed(1))),
         reps: max(0, reps),
         completedAt: acc.completedAt,
+        durationSeconds: max(0, durationSeconds),
+        distanceKm: max<double>(0, distanceKm),
       ),
     );
     parsedCount++;
   }
 
-  final parsedSessions = <WorkoutSession>[];
-  for (final acc in groups.values) {
-    if (acc.rawEntries.isEmpty) continue;
-    final sets = _buildNormalizedSets(acc.rawEntries, generateId);
-    final rawId = generateId();
-    final hevyId = rawId.startsWith('hevy_') ? rawId : 'hevy_$rawId';
-    parsedSessions.add(
-      WorkoutSession(
-        id: hevyId,
-        routineId: 'hevy_import',
-        routineName: acc.title,
-        startedAt: acc.startedAt,
-        completedAt: acc.completedAt,
-        sets: sets,
-        notes: acc.comment,
-        comment: acc.comment,
-      ),
-    );
-  }
-
-  final nonDuplicates = <WorkoutSession>[];
-  var duplicateCount = 0;
-
-  for (final candidate in parsedSessions) {
-    final isDuplicate = existingSessions.any(
-      (existing) => isDuplicateWorkoutSession(candidate, existing),
-    );
-    if (isDuplicate) {
-      duplicateCount++;
-    } else {
-      nonDuplicates.add(candidate);
-    }
-  }
-
-  nonDuplicates.sort(
-    (a, b) => (b.completedAt ?? b.startedAt)
-        .compareTo(a.completedAt ?? a.startedAt),
+  final groupedResult = _buildSessionsFromGroups(
+    groups: groups,
+    existingSessions: existingSessions,
+    generateId: generateId,
   );
 
   return HevyImportPreview(
-    newSessions: nonDuplicates,
-    duplicateSessionsCount: duplicateCount,
+    newSessions: groupedResult.newSessions,
+    duplicateSessionsCount: groupedResult.duplicateCount,
     totalRowsParsed: parsedCount,
     skippedRowsCount: skipped,
   );
@@ -797,6 +774,72 @@ DateTime? parseHevyDateTime(String raw) {
   return null;
 }
 
+String _hevySessionGroupKey(DateTime startedAt, String title) {
+  return '${startedAt.year}-${startedAt.month}-${startedAt.day}_${startedAt.hour}:${startedAt.minute}_${title.toLowerCase()}';
+}
+
+bool _isWarmupLabel(String rawLabel) {
+  final rawSetType = rawLabel.trim().toLowerCase();
+  return rawSetType == 'true' ||
+      rawSetType == '1' ||
+      rawSetType.contains('warmup') ||
+      rawSetType.contains('warm_up') ||
+      rawSetType.contains('calentamiento') ||
+      rawSetType == 'w' ||
+      rawSetType == 'c';
+}
+
+({List<WorkoutSession> newSessions, int duplicateCount})
+_buildSessionsFromGroups({
+  required Map<String, _HevySessionAccumulator> groups,
+  required List<WorkoutSession> existingSessions,
+  required String Function() generateId,
+}) {
+  final parsedSessions = <WorkoutSession>[];
+  for (final acc in groups.values) {
+    if (acc.rawEntries.isEmpty) continue;
+    final sets = _buildNormalizedSets(acc.rawEntries, generateId);
+    final rawId = generateId();
+    final hevyId = rawId.startsWith('hevy_') ? rawId : 'hevy_$rawId';
+    parsedSessions.add(
+      WorkoutSession(
+        id: hevyId,
+        routineId: 'hevy_import',
+        routineName: acc.title,
+        startedAt: acc.startedAt,
+        completedAt: acc.completedAt,
+        sets: sets,
+        notes: acc.comment,
+        comment: acc.comment,
+      ),
+    );
+  }
+
+  final nonDuplicates = <WorkoutSession>[];
+  var duplicateCount = 0;
+
+  for (final candidate in parsedSessions) {
+    final isDuplicate = existingSessions.any(
+          (existing) => isDuplicateWorkoutSession(candidate, existing),
+        ) ||
+        nonDuplicates.any(
+          (pending) => isDuplicateWorkoutSession(candidate, pending),
+        );
+    if (isDuplicate) {
+      duplicateCount++;
+    } else {
+      nonDuplicates.add(candidate);
+    }
+  }
+
+  nonDuplicates.sort(
+    (a, b) => (b.completedAt ?? b.startedAt)
+        .compareTo(a.completedAt ?? a.startedAt),
+  );
+
+  return (newSessions: nonDuplicates, duplicateCount: duplicateCount);
+}
+
 List<WorkoutSetEntry> _buildNormalizedSets(
   List<_ParsedSetSeed> rawEntries,
   String Function() generateId,
@@ -826,6 +869,8 @@ List<WorkoutSetEntry> _buildNormalizedSets(
         restSeconds: 90,
         completed: true,
         completedAt: seed.completedAt,
+        durationSeconds: seed.durationSeconds,
+        distanceKm: seed.distanceKm,
       ),
     );
   }
@@ -846,6 +891,26 @@ String _resolveHevyExerciseId(List<Exercise> exercises, String exerciseName) {
     if ((en.isNotEmpty && (en.contains(norm) || norm.contains(en))) ||
         (es.isNotEmpty && (es.contains(norm) || norm.contains(es)))) {
       return ex.id;
+    }
+  }
+  const stopWords = {'con', 'de', 'del', 'la', 'el', 'en', 'with', 'the', 'on', 'in', 'a'};
+  final inputTokens = norm
+      .split(' ')
+      .where((t) => t.isNotEmpty && !stopWords.contains(t))
+      .toSet();
+  if (inputTokens.length >= 2) {
+    for (final ex in exercises) {
+      for (final candidateName in [ex.name, ex.nameForLanguage('es')]) {
+        final candTokens = _normalizeToken(candidateName)
+            .split(' ')
+            .where((t) => t.isNotEmpty && !stopWords.contains(t))
+            .toSet();
+        if (candTokens.isNotEmpty &&
+            (inputTokens.every(candTokens.contains) ||
+                candTokens.every(inputTokens.contains))) {
+          return ex.id;
+        }
+      }
     }
   }
   return 'hevy_${norm.isEmpty ? 'exercise' : norm.replaceAll(' ', '_')}';
@@ -940,6 +1005,8 @@ class _ParsedSetSeed {
     required this.weightKg,
     required this.reps,
     required this.completedAt,
+    this.durationSeconds = 0,
+    this.distanceKm = 0.0,
   });
 
   final String exerciseId;
@@ -949,6 +1016,8 @@ class _ParsedSetSeed {
   final double weightKg;
   final int reps;
   final DateTime completedAt;
+  final int durationSeconds;
+  final double distanceKm;
 }
 
 /// Type of JSON payload recognized by [parseJsonImportPreview].
@@ -980,6 +1049,9 @@ class JsonImportPreview {
   final int customMealsCount;
   final List<WorkoutSession> newSessions;
   final String normalizedBackupJson;
+
+  int get totalSetsToImport =>
+      newSessions.fold<int>(0, (sum, session) => sum + session.sets.length);
 
   bool get hasSessionsToImport =>
       kind == JsonImportKind.fullBackup || newSessions.isNotEmpty;
@@ -1038,12 +1110,17 @@ JsonImportPreview parseJsonImportPreview({
     };
     final hasWorkoutListKey = map.containsKey('workouts') ||
         map.containsKey('sessions') ||
-        map.containsKey('workout_sessions');
+        map.containsKey('workout_sessions') ||
+        map.containsKey('rows') ||
+        map.containsKey('data');
     final hasBackupKey = map.keys.any(backupKeys.contains);
 
     if (hasWorkoutListKey && !hasBackupKey) {
-      final rawList =
-          map['workouts'] ?? map['sessions'] ?? map['workout_sessions'];
+      final rawList = map['workouts'] ??
+          map['sessions'] ??
+          map['workout_sessions'] ??
+          map['rows'] ??
+          map['data'];
       if (rawList is! List) {
         throw const FormatException('Expected a workout list');
       }
@@ -1117,20 +1194,32 @@ JsonImportPreview _buildWorkoutListJsonPreview({
     throw const FormatException('Workout JSON list is empty');
   }
 
-  final parsedSessions = <WorkoutSession>[];
+  final maps = <Map<String, dynamic>>[];
   for (final item in rawList) {
     if (item is! Map) {
       throw const FormatException('Each workout entry must be a JSON object');
     }
-    final map = Map<String, dynamic>.from(item);
-    parsedSessions.add(
-      _parseSingleWorkoutSessionJson(
-        map: map,
-        exercises: exercises,
-        generateId: generateId,
-      ),
+    maps.add(Map<String, dynamic>.from(item));
+  }
+
+  if (_looksLikeFlatHevyRowList(maps)) {
+    return _parseFlatHevyRowJsonList(
+      rows: maps,
+      exercises: exercises,
+      existingSessions: existingSessions,
+      generateId: generateId,
     );
   }
+
+  final parsedSessions = maps
+      .map(
+        (map) => _parseSingleWorkoutSessionJson(
+          map: map,
+          exercises: exercises,
+          generateId: generateId,
+        ),
+      )
+      .toList();
 
   var duplicates = 0;
   final newSessions = <WorkoutSession>[];
@@ -1148,6 +1237,11 @@ JsonImportPreview _buildWorkoutListJsonPreview({
     }
   }
 
+  newSessions.sort(
+    (a, b) => (b.completedAt ?? b.startedAt)
+        .compareTo(a.completedAt ?? a.startedAt),
+  );
+
   return JsonImportPreview(
     kind: JsonImportKind.workoutSessions,
     routinesCount: 0,
@@ -1157,6 +1251,155 @@ JsonImportPreview _buildWorkoutListJsonPreview({
     foodLogsCount: 0,
     customMealsCount: 0,
     newSessions: newSessions,
+    normalizedBackupJson: '',
+  );
+}
+
+bool _looksLikeFlatHevyRowList(List<Map<String, dynamic>> maps) {
+  return maps.any((map) {
+    final hasNested = map['sets'] is List || map['exercises'] is List;
+    if (hasNested) return false;
+    return map.containsKey('exercise_title') ||
+        map.containsKey('exerciseTitle') ||
+        map.containsKey('exercise_name') ||
+        map.containsKey('exerciseName') ||
+        map.containsKey('exercise') ||
+        map.containsKey('ejercicio') ||
+        map.containsKey('nombre_del_ejercicio');
+  });
+}
+
+JsonImportPreview _parseFlatHevyRowJsonList({
+  required List<Map<String, dynamic>> rows,
+  required List<Exercise> exercises,
+  required List<WorkoutSession> existingSessions,
+  required String Function() generateId,
+}) {
+  final groups = <String, _HevySessionAccumulator>{};
+
+  for (final row in rows) {
+    final exerciseName = (row['exercise_title'] ??
+            row['exerciseTitle'] ??
+            row['exercise_name'] ??
+            row['exerciseName'] ??
+            row['exercise'] ??
+            row['ejercicio'] ??
+            row['nombre_del_ejercicio'] ??
+            '')
+        .toString()
+        .trim();
+    if (exerciseName.isEmpty) {
+      continue;
+    }
+
+    final rawTitle = (row['title'] ??
+            row['titulo'] ??
+            row['routineName'] ??
+            row['routine_name'] ??
+            row['workout_title'] ??
+            row['workout_name'] ??
+            row['name'] ??
+            '')
+        .toString()
+        .trim();
+    final title = rawTitle.isEmpty ? 'Hevy Workout' : rawTitle;
+
+    final rawStart = (row['start_time'] ??
+            row['startedAt'] ??
+            row['started_at'] ??
+            row['date'] ??
+            row['fecha_de_inicio'] ??
+            row['fecha_inicio'] ??
+            '')
+        .toString();
+    final parsedStart = parseHevyDateTime(rawStart) ??
+        DateTime.tryParse(rawStart)?.toLocal() ??
+        DateTime.now();
+
+    final rawEnd = (row['end_time'] ??
+            row['completedAt'] ??
+            row['completed_at'] ??
+            row['fecha_de_fin'] ??
+            row['fecha_de_finalizacion'] ??
+            row['hora_de_fin'] ??
+            row['hora_de_finalizacion'] ??
+            '')
+        .toString();
+    final parsedEnd = parseHevyDateTime(rawEnd) ??
+        DateTime.tryParse(rawEnd)?.toLocal() ??
+        parsedStart.add(const Duration(minutes: 45));
+
+    final notes = (row['workout_notes'] ??
+            row['description'] ??
+            row['notes'] ??
+            row['comment'] ??
+            row['exercise_notes'] ??
+            '')
+        .toString()
+        .trim();
+
+    final weightKg = _extractJsonWeightKg(row);
+    final reps = _extractJsonReps(row);
+    final durationSeconds = _extractJsonDurationSeconds(row);
+    final distanceKm = _extractJsonDistanceKm(row);
+    final isWarmup = row['isWarmup'] == true ||
+        row['is_warmup'] == true ||
+        _isWarmupLabel(
+          (row['set_type'] ?? row['setType'] ?? row['type'] ?? '').toString(),
+        );
+    final rawSetIndex = _parseCsvInt(
+      (row['set_index'] ??
+              row['setIndex'] ??
+              row['set_number'] ??
+              row['setNumber'] ??
+              '')
+          .toString(),
+    );
+
+    final exerciseId = _resolveHevyExerciseId(exercises, exerciseName);
+    final groupKey = _hevySessionGroupKey(parsedStart, title);
+    final acc = groups.putIfAbsent(
+      groupKey,
+      () => _HevySessionAccumulator(
+        title: title,
+        startedAt: parsedStart,
+        completedAt: parsedEnd.isBefore(parsedStart)
+            ? parsedStart.add(const Duration(minutes: 45))
+            : parsedEnd,
+        comment: notes,
+      ),
+    );
+
+    acc.rawEntries.add(
+      _ParsedSetSeed(
+        exerciseId: exerciseId,
+        exerciseName: exerciseName,
+        rawSetNumber: rawSetIndex ?? (acc.rawEntries.length + 1),
+        isWarmup: isWarmup,
+        weightKg: max<double>(0, double.parse(weightKg.toStringAsFixed(1))),
+        reps: max(0, reps),
+        completedAt: acc.completedAt,
+        durationSeconds: max(0, durationSeconds),
+        distanceKm: max<double>(0, distanceKm),
+      ),
+    );
+  }
+
+  final groupedResult = _buildSessionsFromGroups(
+    groups: groups,
+    existingSessions: existingSessions,
+    generateId: generateId,
+  );
+
+  return JsonImportPreview(
+    kind: JsonImportKind.workoutSessions,
+    routinesCount: 0,
+    sessionsCount: groupedResult.newSessions.length,
+    duplicateSessionsCount: groupedResult.duplicateCount,
+    bodyMetricsCount: 0,
+    foodLogsCount: 0,
+    customMealsCount: 0,
+    newSessions: groupedResult.newSessions,
     normalizedBackupJson: '',
   );
 }
@@ -1276,6 +1519,8 @@ WorkoutSession _parseSingleWorkoutSessionJson({
         (setMap['restSeconds'] as num?)?.toInt() ??
         (setMap['rest_seconds'] as num?)?.toInt() ??
         0;
+    final durationSeconds = _extractJsonDurationSeconds(setMap);
+    final distanceKm = _extractJsonDistanceKm(setMap);
 
     sets.add(
       WorkoutSetEntry(
@@ -1289,6 +1534,8 @@ WorkoutSession _parseSingleWorkoutSessionJson({
         restSeconds: restSeconds,
         completed: setMap['completed'] as bool? ?? true,
         completedAt: completedAt,
+        durationSeconds: max(0, durationSeconds),
+        distanceKm: max<double>(0, distanceKm),
       ),
     );
   }
@@ -1400,4 +1647,30 @@ int _extractJsonReps(Map<String, dynamic> setMap) {
     return rawReps.round();
   }
   return _parseCsvInt(rawReps.toString()) ?? 0;
+}
+
+int _extractJsonDurationSeconds(Map<String, dynamic> setMap) {
+  final raw =
+      setMap['durationSeconds'] ??
+      setMap['duration_seconds'] ??
+      setMap['duracion_segundos'] ??
+      setMap['duration'] ??
+      0;
+  if (raw is num) {
+    return raw.round();
+  }
+  return _parseCsvInt(raw.toString()) ?? 0;
+}
+
+double _extractJsonDistanceKm(Map<String, dynamic> setMap) {
+  final raw =
+      setMap['distanceKm'] ??
+      setMap['distance_km'] ??
+      setMap['distancia_km'] ??
+      setMap['distance'] ??
+      0;
+  if (raw is num) {
+    return raw.toDouble();
+  }
+  return _parseCsvDouble(raw.toString()) ?? 0.0;
 }

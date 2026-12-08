@@ -65,28 +65,53 @@ class _DataExportSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            _ExportFormatTile(
-              icon: Icons.data_object_rounded,
-              title: tr.exportFormatJsonTitle,
-              subtitle: tr.exportFormatJsonSubtitle,
-              onTap: () =>
-                  Navigator.of(context).pop(DataExportFormat.fullBackupJson),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            _ExportFormatTile(
-              icon: Icons.fitness_center_rounded,
-              title: tr.exportFormatWorkoutsCsvTitle,
-              subtitle: tr.exportFormatWorkoutsCsvSubtitle,
-              onTap: () =>
-                  Navigator.of(context).pop(DataExportFormat.workoutsCsv),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            _ExportFormatTile(
-              icon: Icons.monitor_weight_outlined,
-              title: tr.exportFormatWeightsCsvTitle,
-              subtitle: tr.exportFormatWeightsCsvSubtitle,
-              onTap: () =>
-                  Navigator.of(context).pop(DataExportFormat.bodyWeightsCsv),
+            Container(
+              decoration: BoxDecoration(
+                color: AppDecorations.isDark(context)
+                    ? AppDecorations.tokens(context).surface
+                    : AppColors.lightBackground,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: AppDecorations.tokens(context).border,
+                  width: 1,
+                ),
+              ),
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _ExportFormatTile(
+                      icon: Icons.data_object_rounded,
+                      title: tr.exportFormatJsonTitle,
+                      subtitle: tr.exportFormatJsonSubtitle,
+                      onTap: () => Navigator.of(context).pop(
+                        DataExportFormat.fullBackupJson,
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    _ExportFormatTile(
+                      icon: Icons.fitness_center_rounded,
+                      title: tr.exportFormatWorkoutsCsvTitle,
+                      subtitle: tr.exportFormatWorkoutsCsvSubtitle,
+                      onTap: () => Navigator.of(context).pop(
+                        DataExportFormat.workoutsCsv,
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    _ExportFormatTile(
+                      icon: Icons.monitor_weight_outlined,
+                      title: tr.exportFormatWeightsCsvTitle,
+                      subtitle: tr.exportFormatWeightsCsvSubtitle,
+                      onTap: () => Navigator.of(context).pop(
+                        DataExportFormat.bodyWeightsCsv,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
@@ -111,55 +136,31 @@ class _ExportFormatTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      decoration: AppDecorations.primaryCard(context),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: AppDecorations.limePill(context, radius: 12),
-                  child: Icon(icon, color: AppDecorations.onLime(context)),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ],
-            ),
-          ),
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.xs,
+      ),
+      leading: Icon(icon, size: 22, color: theme.colorScheme.onSurface),
+      title: Text(
+        title,
+        style: GoogleFonts.plusJakartaSans(
+          fontWeight: FontWeight.w700,
+          fontSize: 15,
+          color: theme.colorScheme.onSurface,
         ),
       ),
+      subtitle: Text(
+        subtitle,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+      trailing: Icon(
+        Icons.chevron_right_rounded,
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+      onTap: onTap,
     );
   }
 }

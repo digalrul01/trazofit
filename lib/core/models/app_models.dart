@@ -855,6 +855,8 @@ class WorkoutSetEntry {
     required this.restSeconds,
     required this.completed,
     required this.completedAt,
+    this.durationSeconds = 0,
+    this.distanceKm = 0.0,
   });
 
   final String id;
@@ -867,6 +869,8 @@ class WorkoutSetEntry {
   final int restSeconds;
   final bool completed;
   final DateTime? completedAt;
+  final int durationSeconds;
+  final double distanceKm;
 
   double get volume => completed ? weightKg * reps : 0;
 
@@ -882,6 +886,8 @@ class WorkoutSetEntry {
     bool? completed,
     DateTime? completedAt,
     bool clearCompletedAt = false,
+    int? durationSeconds,
+    double? distanceKm,
   }) {
     return WorkoutSetEntry(
       id: id ?? this.id,
@@ -894,6 +900,8 @@ class WorkoutSetEntry {
       restSeconds: restSeconds ?? this.restSeconds,
       completed: completed ?? this.completed,
       completedAt: clearCompletedAt ? null : completedAt ?? this.completedAt,
+      durationSeconds: durationSeconds ?? this.durationSeconds,
+      distanceKm: distanceKm ?? this.distanceKm,
     );
   }
 
@@ -909,6 +917,8 @@ class WorkoutSetEntry {
       'restSeconds': restSeconds,
       'completed': completed,
       'completedAt': completedAt?.toIso8601String(),
+      if (durationSeconds > 0) 'durationSeconds': durationSeconds,
+      if (distanceKm > 0) 'distanceKm': distanceKm,
     };
   }
 
@@ -925,6 +935,8 @@ class WorkoutSetEntry {
       completed: json['completed'] as bool? ?? false,
       completedAt:
           DateTime.tryParse(json['completedAt']?.toString() ?? '')?.toLocal(),
+      durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 0,
+      distanceKm: (json['distanceKm'] as num?)?.toDouble() ?? 0.0,
     );
   }
 }
