@@ -419,6 +419,31 @@ class AppTranslations {
   String get logOutConfirmMsg => isEnglish
       ? 'You will be logged out of this device and return to the login screen. Your cloud data remains backed up.'
       : 'Se cerrará tu sesión en este dispositivo y volverás a la pantalla de acceso. Tus datos en la nube seguirán respaldados.';
+  String get deleteAccount => isEnglish ? 'Delete account' : 'Eliminar cuenta';
+  String get deleteAccountConfirmTitle => isEnglish
+      ? 'Delete account permanently?'
+      : '¿Eliminar cuenta permanentemente?';
+  String get deleteAccountConfirmMsg => isEnglish
+      ? 'Your TrazoFit account, routines, workouts, nutrition logs and cloud backup will be permanently deleted. This action cannot be undone.'
+      : 'Se eliminarán permanentemente tu cuenta de TrazoFit, tus rutinas, entrenos, registros de nutrición y copia en la nube. Esta acción no se puede deshacer.';
+  String get deleteLocalAccountConfirmTitle => isEnglish
+      ? 'Delete local account data?'
+      : '¿Eliminar datos locales de la cuenta?';
+  String get deleteLocalAccountConfirmMsg => isEnglish
+      ? 'All routines, workouts, nutrition logs, body weights and preferences stored on this device will be permanently removed.'
+      : 'Se eliminarán de forma permanente tus rutinas, entrenos, registros de nutrición, pesos y preferencias guardados en este dispositivo.';
+  String get deleteAccountActionConfirm =>
+      isEnglish ? 'Delete permanently' : 'Eliminar definitivamente';
+  String get deletingAccount =>
+      isEnglish ? 'Deleting account...' : 'Eliminando cuenta...';
+  String get deleteAccountSuccess =>
+      isEnglish ? 'Account deleted.' : 'Cuenta eliminada.';
+  String get deleteAccountRpcMissingError => isEnglish
+      ? 'Complete deletion in Supabase Auth requires deploying the server RPC tf_delete_own_account. Your active session and data were kept intact.'
+      : 'La eliminación completa en Supabase Auth requiere tener configurada la función RPC tf_delete_own_account en el servidor. Tu sesión y tus datos se han mantenido intactos.';
+  String get deleteAccountFailedError => isEnglish
+      ? 'Could not complete account deletion. Your session and data remain intact.'
+      : 'No se pudo completar la eliminación de la cuenta. Tu sesión y tus datos siguen intactos.';
   String get cancel => isEnglish ? 'Cancel' : 'Cancelar';
 
   // ==========================================

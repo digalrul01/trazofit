@@ -539,14 +539,20 @@ class _HomeHeroCard extends StatelessWidget {
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
-                          CircularProgressIndicator(
-                            value: calorieProgress,
-                            strokeWidth: 8,
-                            strokeCap: StrokeCap.round,
-                            backgroundColor:
-                                theme.colorScheme.surfaceContainerHighest,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              AppDecorations.accentInk(context),
+                          SizedBox.expand(
+                            child: CircularProgressIndicator(
+                              value: calorieProgress,
+                              strokeWidth: 8,
+                              strokeCap: calorieProgress > 0
+                                  ? StrokeCap.round
+                                  : StrokeCap.butt,
+                              trackGap: 0,
+                              padding: EdgeInsets.zero,
+                              backgroundColor:
+                                  theme.colorScheme.surfaceContainerHighest,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                AppDecorations.accentInk(context),
+                              ),
                             ),
                           ),
                           Padding(
@@ -732,6 +738,9 @@ class _HomeProgressMetric extends StatelessWidget {
           child: LinearProgressIndicator(
             value: progress.clamp(0, 1).toDouble(),
             minHeight: 6,
+            stopIndicatorRadius: 0,
+            trackGap: 0,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
             backgroundColor: theme.colorScheme.surfaceContainerHighest,
             valueColor: AlwaysStoppedAnimation<Color>(color),
           ),

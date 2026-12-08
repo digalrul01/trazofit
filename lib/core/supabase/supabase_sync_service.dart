@@ -5,6 +5,24 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../features/workout_session/domain/workout_celebration_logic.dart';
 import '../models/app_models.dart';
 
+enum AccountDeletionStatus {
+  deleted,
+  authRpcUnavailable,
+  failed,
+}
+
+class AccountDeletionResult {
+  const AccountDeletionResult({
+    required this.status,
+    this.errorDetail,
+  });
+
+  final AccountDeletionStatus status;
+  final String? errorDetail;
+
+  bool get isSuccess => status == AccountDeletionStatus.deleted;
+}
+
 class SupabaseSyncService {
   const SupabaseSyncService(this._client);
 
@@ -595,7 +613,14 @@ class SupabaseSyncService {
         remoteProfile.photoUrl.isNotEmpty ||
         remoteUpdated != null;
 
-    if (localIsStrictlyNewer || (!localIsDefault && !remoteHasData)) {
+    final bool remoteUnfinishedLocalDraft = localProfile != null &&
+        !localIsDefault &&
+        !localProfile.onboardingCompleted &&
+        !remoteProfile.onboardingCompleted;
+
+    if (localIsStrictlyNewer ||
+        (!localIsDefault && !remoteHasData) ||
+        remoteUnfinishedLocalDraft) {
       return (
         profile: localProfile,
         goal: localGoal,
@@ -688,12 +713,16 @@ class SupabaseSyncService {
           (rawWeight != null && rawWeight > 0) ? rawWeight : fallbackWeightKg;
 
       final hasExplicitOnboarding = res['onboarding_completed'] is bool;
-      final hasMeaningfulProfile = res['updated_at'] != null &&
+      final isUntouchedTriggerStub = isUntouchedServerDefaultProfileRow(res);
+      final hasMeaningfulProfile = !isUntouchedTriggerStub &&
+          res['updated_at'] != null &&
           ((res['weight_kg'] as num?)?.toDouble() ?? 0) > 0 &&
           ((res['height_cm'] as num?)?.toDouble() ?? 0) > 0;
-      final resolvedOnboardingCompleted = hasExplicitOnboarding
-          ? res['onboarding_completed'] as bool
-          : hasMeaningfulProfile;
+      final resolvedOnboardingCompleted = isUntouchedTriggerStub
+          ? false
+          : (hasExplicitOnboarding
+              ? res['onboarding_completed'] as bool
+              : hasMeaningfulProfile);
 
       return UserProfile(
         id: userId,
@@ -1150,6 +1179,90 @@ class SupabaseSyncService {
       return list;
     } catch (_) {
       return local;
+    }
+  }
+
+  /// Detects rows created exclusively by the Postgres `handle_tf_new_user()`
+  /// trigger when `tf_profiles.onboarding_completed` still defaults to `true`
+  /// on un-migrated databases.
+  static bool isUntouchedServerDefaultProfileRow(Map<String, dynamic> row) {
+    if (row['onboarding_completed'] != true) return false;
+    if (row['nutrition_metadata'] != null) return false;
+    if ((row['bio'] ?? '').toString().trim().isNotEmpty) return false;
+    if ((row['photo_url'] ?? '').toString().trim().isNotEmpty) return false;
+
+    final createdAt = DateTime.tryParse(row['created_at']?.toString() ?? '');
+    final updatedAt = DateTime.tryParse(row['updated_at']?.toString() ?? '');
+    if (createdAt == null || updatedAt == null) return false;
+    if (updatedAt.difference(createdAt).abs().inSeconds > 2) return false;
+
+    final age = (row['age'] as num?)?.toInt();
+    final heightCm = (row['height_cm'] as num?)?.toDouble();
+    final weightKg = (row['weight_kg'] as num?)?.toDouble();
+    final trainingDays = (row['training_days_per_week'] as num?)?.toInt();
+    final caloriesGoal = (row['calories_goal'] as num?)?.toInt();
+    final proteinGoal = (row['protein_goal_g'] as num?)?.toInt();
+    final carbsGoal = (row['carbs_goal_g'] as num?)?.toInt();
+    final fatGoal = (row['fat_goal_g'] as num?)?.toInt();
+    final waterGoal = (row['water_goal_ml'] as num?)?.toInt();
+
+    return age == 28 &&
+        heightCm == 175 &&
+        weightKg == 70 &&
+        trainingDays == 4 &&
+        caloriesGoal == 2400 &&
+        proteinGoal == 150 &&
+        carbsGoal == 290 &&
+        fatGoal == 70 &&
+        waterGoal == 2600 &&
+        (row['sex'] == null || row['sex'] == 'other') &&
+        (row['goal'] == null || row['goal'] == 'recomposition') &&
+        (row['level'] == null || row['level'] == 'intermediate') &&
+        (row['activity_level'] == null || row['activity_level'] == 'moderate');
+  }
+
+  /// Returns whether a [PostgrestException] indicates that the
+  /// `tf_delete_own_account` RPC is not deployed or exposed in Supabase.
+  static bool isMissingDeleteAccountRpcError(PostgrestException error) {
+    if (error.code == 'PGRST202' || error.code == '42883') {
+      return true;
+    }
+    final msg = error.message.toLowerCase();
+    return msg.contains('tf_delete_own_account') &&
+        (msg.contains('could not find') || msg.contains('does not exist'));
+  }
+
+  /// Atomically deletes all cloud data and the authenticated `auth.users`
+  /// record via the `tf_delete_own_account` RPC without leaving partial state.
+  Future<AccountDeletionResult> deleteAccountAndData() async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      return const AccountDeletionResult(status: AccountDeletionStatus.deleted);
+    }
+
+    try {
+      await _client.rpc('tf_delete_own_account');
+      return const AccountDeletionResult(status: AccountDeletionStatus.deleted);
+    } on PostgrestException catch (e, st) {
+      debugPrint(
+        'SupabaseSyncService.deleteAccountAndData PostgrestException (${e.code}): ${e.message}\n$st',
+      );
+      if (isMissingDeleteAccountRpcError(e)) {
+        return AccountDeletionResult(
+          status: AccountDeletionStatus.authRpcUnavailable,
+          errorDetail: e.message,
+        );
+      }
+      return AccountDeletionResult(
+        status: AccountDeletionStatus.failed,
+        errorDetail: e.message,
+      );
+    } catch (e, st) {
+      debugPrint('SupabaseSyncService.deleteAccountAndData error: $e\n$st');
+      return AccountDeletionResult(
+        status: AccountDeletionStatus.failed,
+        errorDetail: e.toString(),
+      );
     }
   }
 

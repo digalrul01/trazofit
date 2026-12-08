@@ -208,7 +208,7 @@ class TrazofitController extends StateNotifier<AppState> {
         .where((m) => m.id != 'seed-meal-1' && m.id != 'seed-meal-2')
         .toList();
 
-    state = loaded.copyWith(
+    var nextState = loaded.copyWith(
       bootstrapped: true,
       authMode: initialAuthMode,
       profile: profile,
@@ -222,7 +222,11 @@ class TrazofitController extends StateNotifier<AppState> {
     );
 
     if (initialAuthMode == AuthMode.signedIn && _syncService != null) {
-      await syncWithSupabase();
+      nextState = await _syncDraftWithSupabase(nextState);
+    }
+    state = nextState;
+    if (initialAuthMode == AuthMode.signedIn && _syncService != null) {
+      await _repository.save(state);
     }
   }
 
@@ -280,31 +284,33 @@ class TrazofitController extends StateNotifier<AppState> {
       }
 
       // Isolate accounts: drop any residual local state before pulling
-      // only the authenticated user's records from Supabase.
+      // only the authenticated user's records from Supabase, and only commit
+      // signedIn state once sync resolves so AppRouter never flashes onboarding.
       await _repository.clear();
-      state = _cleanSignedOutSnapshot().copyWith(
+      var nextState = _cleanSignedOutSnapshot().copyWith(
         authMode: AuthMode.signedIn,
         clearPendingVerificationEmail: true,
         clearNotice: true,
         clearError: true,
       );
-      await syncWithSupabase();
-      if (state.profile == null) {
-        state = state.copyWith(
+      nextState = await _syncDraftWithSupabase(nextState);
+      if (nextState.profile == null) {
+        nextState = nextState.copyWith(
           profile: _newProfile(
             email: normalizedEmail,
             name: normalizedEmail.split('@').first,
-          ).copyWith(exerciseLanguage: state.deviceLanguage),
+          ).copyWith(exerciseLanguage: nextState.deviceLanguage),
         );
-        await _repository.save(state);
-      } else if (state.profile!.exerciseLanguage != state.deviceLanguage) {
-        state = state.copyWith(
-          profile: state.profile!.copyWith(
-            exerciseLanguage: state.deviceLanguage,
+      } else if (nextState.profile!.exerciseLanguage !=
+          nextState.deviceLanguage) {
+        nextState = nextState.copyWith(
+          profile: nextState.profile!.copyWith(
+            exerciseLanguage: nextState.deviceLanguage,
           ),
         );
-        await _repository.save(state);
       }
+      state = nextState;
+      await _repository.save(state);
     });
   }
 
@@ -345,10 +351,12 @@ class TrazofitController extends StateNotifier<AppState> {
           ).copyWith(
             id: signedUpUser?.id ?? _uuid.v4(),
             exerciseLanguage: state.deviceLanguage,
+            onboardingCompleted: false,
+            updatedAt: clock.now().toUtc(),
           );
       final nutritionGoal = calculateNutritionGoal(profile);
 
-      state = cleanBase.copyWith(
+      var nextState = cleanBase.copyWith(
         authMode: AuthMode.signedIn,
         profile: profile,
         nutritionGoal: nutritionGoal,
@@ -356,8 +364,9 @@ class TrazofitController extends StateNotifier<AppState> {
         clearNotice: true,
         clearError: true,
       );
+      nextState = await _syncDraftWithSupabase(nextState);
+      state = nextState;
       await _repository.save(state);
-      await syncWithSupabase();
     });
   }
 
@@ -398,22 +407,23 @@ class TrazofitController extends StateNotifier<AppState> {
       final email =
           user.email ?? state.pendingVerificationEmail ?? 'user@trazofit.local';
       await _repository.clear();
-      state = _cleanSignedOutSnapshot().copyWith(
+      var nextState = _cleanSignedOutSnapshot().copyWith(
         authMode: AuthMode.signedIn,
         clearPendingVerificationEmail: true,
         noticeMessage: 'Correo verificado. Ya puedes entrenar.',
         clearError: true,
       );
-      await syncWithSupabase();
-      if (state.profile == null) {
-        state = state.copyWith(
+      nextState = await _syncDraftWithSupabase(nextState);
+      if (nextState.profile == null) {
+        nextState = nextState.copyWith(
           profile: _newProfile(
             email: email,
             name: email.split('@').first,
-          ).copyWith(exerciseLanguage: state.deviceLanguage),
+          ).copyWith(exerciseLanguage: nextState.deviceLanguage),
         );
-        await _repository.save(state);
       }
+      state = nextState;
+      await _repository.save(state);
     }
   }
 
@@ -469,22 +479,70 @@ class TrazofitController extends StateNotifier<AppState> {
 
   Future<void> logout() => signOut();
 
+  /// Permanently deletes the Supabase user account and cloud data (via RPC
+  /// when signed in to Supabase) along with all local Isar and
+  /// SharedPreferences data.
+  ///
+  /// Stops before clearing local state or signing out if cloud deletion
+  /// fails so the active session is never left half-broken.
+  Future<AccountDeletionResult> deleteAccount() async {
+    final hasCloudUser =
+        _supabaseClient != null && _supabaseClient.auth.currentUser != null;
+    if (hasCloudUser) {
+      if (_syncService == null) {
+        return const AccountDeletionResult(
+          status: AccountDeletionStatus.authRpcUnavailable,
+        );
+      }
+      final result = await _syncService.deleteAccountAndData();
+      if (!result.isSuccess) {
+        return result;
+      }
+    }
+
+    _syncTimer?.cancel();
+    if (_supabaseClient != null) {
+      try {
+        await _supabaseClient.auth.signOut(scope: SignOutScope.local);
+      } catch (e, st) {
+        debugPrint(
+          'TrazofitController.deleteAccount local signOut error: $e\n$st',
+        );
+      }
+    }
+    await _repository.clear();
+    state = _cleanSignedOutSnapshot();
+    await _repository.save(state);
+    return const AccountDeletionResult(status: AccountDeletionStatus.deleted);
+  }
+
+  Future<AppState> _syncDraftWithSupabase(AppState baseState) async {
+    if (_syncService == null ||
+        (!baseState.isAuthenticated && !_syncService.hasActiveUser)) {
+      return baseState;
+    }
+    try {
+      final syncedState = await _syncService.sync(baseState);
+      return syncedState.copyWith(isSyncing: false, clearSyncError: true);
+    } catch (e, st) {
+      debugPrint('TrazofitController._syncDraftWithSupabase error: $e\n$st');
+      return baseState.copyWith(
+        isSyncing: false,
+        syncError: 'Error al sincronizar con la nube.',
+      );
+    }
+  }
+
   Future<void> syncWithSupabase() async {
     if (_syncService == null ||
         (!state.isAuthenticated && !_syncService.hasActiveUser)) {
       return;
     }
     state = state.copyWith(isSyncing: true, clearSyncError: true);
-    try {
-      final syncedState = await _syncService.sync(state);
-      state = syncedState.copyWith(isSyncing: false, clearSyncError: true);
+    final nextState = await _syncDraftWithSupabase(state);
+    state = nextState;
+    if (nextState.syncError == null) {
       await _repository.save(state);
-    } catch (e, st) {
-      debugPrint('TrazofitController.syncWithSupabase error: $e\n$st');
-      state = state.copyWith(
-        isSyncing: false,
-        syncError: 'Error al sincronizar con la nube.',
-      );
     }
   }
 

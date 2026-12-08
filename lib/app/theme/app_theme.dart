@@ -674,6 +674,11 @@ abstract final class AppTheme {
         ),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        stopIndicatorRadius: 0,
+        trackGap: 0,
+        circularTrackPadding: EdgeInsets.zero,
+      ),
     );
   }
 
@@ -909,6 +914,11 @@ abstract final class AppTheme {
           color: t.onLime,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        stopIndicatorRadius: 0,
+        trackGap: 0,
+        circularTrackPadding: EdgeInsets.zero,
       ),
     );
   }

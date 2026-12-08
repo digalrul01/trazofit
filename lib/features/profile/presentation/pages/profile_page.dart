@@ -18,6 +18,7 @@ import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/app_models.dart';
 import '../../../../core/nutrition/nutrition_engine.dart';
 import '../../../../core/providers/app_providers.dart';
+import '../../../../core/supabase/supabase_sync_service.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 import '../../../nutrition/presentation/widgets/quick_nutrition_goal_sheet.dart';
@@ -1709,11 +1710,120 @@ class _ModeDescRow extends StatelessWidget {
   }
 }
 
-class _CloudSyncSection extends ConsumerWidget {
+class _CloudSyncSection extends ConsumerStatefulWidget {
   const _CloudSyncSection();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_CloudSyncSection> createState() => _CloudSyncSectionState();
+}
+
+class _CloudSyncSectionState extends ConsumerState<_CloudSyncSection> {
+  bool _deletingAccount = false;
+
+  Future<void> _confirmAndDeleteAccount({required bool hasCloudSession}) async {
+    final tr = context.tr;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          hasCloudSession
+              ? tr.deleteAccountConfirmTitle
+              : tr.deleteLocalAccountConfirmTitle,
+        ),
+        content: Text(
+          hasCloudSession
+              ? tr.deleteAccountConfirmMsg
+              : tr.deleteLocalAccountConfirmMsg,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(tr.cancel),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppDecorations.destructiveInk(ctx),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(tr.deleteAccountActionConfirm),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+
+    setState(() => _deletingAccount = true);
+    final result =
+        await ref.read(trazofitControllerProvider.notifier).deleteAccount();
+    if (!mounted) return;
+    setState(() => _deletingAccount = false);
+
+    if (result.isSuccess) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr.deleteAccountSuccess)),
+      );
+      context.go(AppRoutes.welcome);
+      return;
+    }
+
+    final errorMessage =
+        result.status == AccountDeletionStatus.authRpcUnavailable
+            ? tr.deleteAccountRpcMissingError
+            : tr.deleteAccountFailedError;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr.deleteAccount),
+        content: Text(errorMessage),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDeleteAccountButton(
+    BuildContext context, {
+    required bool hasCloudSession,
+    required bool busy,
+  }) {
+    final destructiveColor = AppDecorations.destructiveInk(context);
+    return SizedBox(
+      width: double.infinity,
+      child: TextButton.icon(
+        key: const ValueKey('profile_delete_account_button'),
+        style: TextButton.styleFrom(
+          foregroundColor: destructiveColor,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        ),
+        onPressed: busy
+            ? null
+            : () => _confirmAndDeleteAccount(hasCloudSession: hasCloudSession),
+        icon: _deletingAccount
+            ? SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: destructiveColor,
+                ),
+              )
+            : const Icon(Icons.delete_forever_outlined, size: 18),
+        label: Text(
+          _deletingAccount
+              ? context.tr.deletingAccount
+              : context.tr.deleteAccount,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(trazofitControllerProvider);
     final supabaseClient = ref.watch(supabaseClientProvider);
     final cloudUser = supabaseClient?.auth.currentUser;
@@ -1849,7 +1959,7 @@ class _CloudSyncSection extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.md),
                 const Divider(height: 1),
                 const SizedBox(height: AppSpacing.md),
-                if (hasCloudSession)
+                if (hasCloudSession) ...[
                   Row(
                     children: [
                       Expanded(
@@ -1857,7 +1967,7 @@ class _CloudSyncSection extends ConsumerWidget {
                           style: FilledButton.styleFrom(
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                           ),
-                          onPressed: isSyncing
+                          onPressed: (isSyncing || _deletingAccount)
                               ? null
                               : () => ref
                                     .read(trazofitControllerProvider.notifier)
@@ -1876,36 +1986,41 @@ class _CloudSyncSection extends ConsumerWidget {
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       OutlinedButton.icon(
+                        key: const ValueKey('profile_logout_button'),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                         ),
-                        onPressed: () async {
-                          final confirm = await showDialog<bool>(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              title: Text(context.tr.logOutConfirmTitle),
-                              content: Text(context.tr.logOutConfirmMsg),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.of(ctx).pop(false),
-                                  child: Text(context.tr.cancel),
-                                ),
-                                FilledButton(
-                                  onPressed: () => Navigator.of(ctx).pop(true),
-                                  child: Text(context.tr.logOut),
-                                ),
-                              ],
-                            ),
-                          );
-                          if (confirm == true && context.mounted) {
-                            await ref
-                                .read(trazofitControllerProvider.notifier)
-                                .signOut();
-                            if (context.mounted) {
-                              context.go(AppRoutes.welcome);
-                            }
-                          }
-                        },
+                        onPressed: _deletingAccount
+                            ? null
+                            : () async {
+                                final confirm = await showDialog<bool>(
+                                  context: context,
+                                  builder: (ctx) => AlertDialog(
+                                    title: Text(context.tr.logOutConfirmTitle),
+                                    content: Text(context.tr.logOutConfirmMsg),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.of(ctx).pop(false),
+                                        child: Text(context.tr.cancel),
+                                      ),
+                                      FilledButton(
+                                        onPressed: () =>
+                                            Navigator.of(ctx).pop(true),
+                                        child: Text(context.tr.logOut),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                                if (confirm == true && context.mounted) {
+                                  await ref
+                                      .read(trazofitControllerProvider.notifier)
+                                      .signOut();
+                                  if (context.mounted) {
+                                    context.go(AppRoutes.welcome);
+                                  }
+                                }
+                              },
                         icon: const Icon(Icons.logout, size: 18),
                         label: Text(
                           context.tr.logOut,
@@ -1915,20 +2030,39 @@ class _CloudSyncSection extends ConsumerWidget {
                         ),
                       ),
                     ],
-                  )
-                else
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  const Divider(height: 1),
+                  const SizedBox(height: AppSpacing.xs),
+                  _buildDeleteAccountButton(
+                    context,
+                    hasCloudSession: true,
+                    busy: isSyncing || _deletingAccount,
+                  ),
+                ] else ...[
                   Container(
                     width: double.infinity,
                     decoration: AppDecorations.primaryButtonShadow(context),
                     child: FilledButton.icon(
-                      onPressed: () => context.push(
-                        AppRoutes.auth,
-                        extra: {'register': false},
-                      ),
+                      onPressed: _deletingAccount
+                          ? null
+                          : () => context.push(
+                                AppRoutes.auth,
+                                extra: {'register': false},
+                              ),
                       icon: const Icon(Icons.login_rounded),
                       label: Text(context.tr.logInAction),
                     ),
                   ),
+                  if (state.authMode == AuthMode.signedIn) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    _buildDeleteAccountButton(
+                      context,
+                      hasCloudSession: false,
+                      busy: _deletingAccount,
+                    ),
+                  ],
+                ],
               ],
             ),
           ),
