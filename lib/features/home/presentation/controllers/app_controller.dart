@@ -723,6 +723,29 @@ class TrazofitController extends StateNotifier<AppState> {
     return routine;
   }
 
+  Future<List<Routine>> saveGeneratedRoutines(List<Routine> routines) async {
+    if (routines.isEmpty) return const [];
+    final now = DateTime.now();
+    final created = routines
+        .map(
+          (routine) => routine.copyWith(
+            id: _uuid.v4(),
+            isTemplate: false,
+            updatedAt: now,
+            exercises: routine.exercises
+                .map((item) => item.copyWith(id: _uuid.v4()))
+                .toList(),
+          ),
+        )
+        .toList();
+    state = state.copyWith(
+      routines: [...state.routines, ...created],
+      clearError: true,
+    );
+    await _persist();
+    return created;
+  }
+
   Future<Routine?> importStructuredRoutine(String rawText) async {
     final isEnglish =
         (state.profile?.exerciseLanguage ?? state.deviceLanguage) ==

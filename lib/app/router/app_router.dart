@@ -21,6 +21,7 @@ import '../../features/onboarding/presentation/pages/onboarding_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/recipes/presentation/pages/recipes_pages.dart';
 import '../../features/reports/presentation/pages/monthly_report_page.dart';
+import '../../features/routines/presentation/pages/routine_generator_page.dart';
 import '../../features/routines/presentation/pages/routines_pages.dart';
 import '../../features/workout_session/presentation/pages/workout_pages.dart';
 
@@ -37,6 +38,7 @@ abstract final class AppRoutes {
   static const recipes = '/recipes';
   static const exercises = '/exercises';
   static const newRoutine = '/routines/new';
+  static const generateRoutine = '/routines/generate';
   static const activeWorkout = '/workout/active';
   static const foodScanner = '/nutrition/scan';
   static const foodSearch = '/nutrition/search';
@@ -183,6 +185,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.newRoutine,
         builder: (context, state) => const RoutineEditorPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.generateRoutine,
+        builder: (context, state) => const RoutineGeneratorPage(),
       ),
       GoRoute(
         path: '/routines/:routineId',

@@ -17,6 +17,7 @@ import '../../../../shared/widgets/exercise_media_image.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 import '../../../workout_session/presentation/pages/workout_pages.dart';
 import '../../domain/routine_templates.dart';
+import 'routine_generator_page.dart';
 
 class RoutinesPage extends ConsumerStatefulWidget {
   const RoutinesPage({super.key});
@@ -105,6 +106,16 @@ class _RoutinesPageState extends ConsumerState<RoutinesPage> {
                   ),
                 ],
               ),
+              const SizedBox(height: AppSpacing.sm),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('routines_open_generator_btn'),
+                  onPressed: () => _openRoutineGenerator(context),
+                  icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
+                  label: Text(tr.generateAdaptedRoutineAction),
+                ),
+              ),
             ],
             const SizedBox(height: AppSpacing.lg),
             if (!state.bootstrapped)
@@ -118,6 +129,12 @@ class _RoutinesPageState extends ConsumerState<RoutinesPage> {
                   runSpacing: AppSpacing.sm,
                   alignment: WrapAlignment.center,
                   children: [
+                    OutlinedButton.icon(
+                      key: const ValueKey('routines_open_generator_btn'),
+                      onPressed: () => _openRoutineGenerator(context),
+                      icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
+                      label: Text(tr.generateAdaptedRoutineAction),
+                    ),
                     OutlinedButton.icon(
                       onPressed: () => _showRoutineTemplatesSheet(context, ref),
                       icon: const Icon(Icons.library_add_outlined, size: 18),
@@ -362,6 +379,18 @@ void _openRoutineEditor(BuildContext context, {String? routineId}) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => RoutineEditorPage(routineId: routineId),
+      ),
+    );
+  }
+}
+
+void _openRoutineGenerator(BuildContext context) {
+  if (GoRouter.maybeOf(context) != null) {
+    context.push(AppRoutes.generateRoutine);
+  } else {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const RoutineGeneratorPage(),
       ),
     );
   }

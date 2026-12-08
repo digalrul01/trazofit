@@ -1670,4 +1670,48 @@ class AppTranslations {
       : '¿Vienes de Hevy? Importar datos';
   String get backAction => isEnglish ? 'Back' : 'Atrás';
   String get nextAction => isEnglish ? 'Next' : 'Siguiente';
+
+  // --- Adapted Routine Generator ---
+  String get generateAdaptedRoutineAction =>
+      isEnglish ? 'Generate tailored routine' : 'Generar rutina adaptada';
+  String get generatorTitle =>
+      isEnglish ? 'Tailored routine generator' : 'Generador de rutinas';
+  String get generatorSubtitle => isEnglish
+      ? 'Build editable routines matched to your schedule, level, and equipment.'
+      : 'Crea rutinas editables adaptadas a tus días, tiempo y material disponible.';
+  String get generatorDaysLabel =>
+      isEnglish ? 'Days per week' : 'Días a la semana';
+  String get generatorSessionTimeLabel =>
+      isEnglish ? 'Time per session' : 'Tiempo por sesión';
+  String generatorMinutesOption(int minutes) => '$minutes min';
+  String get generatorExperienceLabel =>
+      isEnglish ? 'Training experience' : 'Experiencia';
+  String get generatorExpLt6m => isEnglish ? '< 6 months' : '< 6 meses';
+  String get generatorExp6to24m =>
+      isEnglish ? '6–24 months' : '6–24 meses';
+  String get generatorExpGt2y => isEnglish ? '> 2 years' : '> 2 años';
+  String get generatorEquipmentLabel =>
+      isEnglish ? 'Available equipment' : 'Equipamiento disponible';
+  String get generatorEquipBodyweight =>
+      isEnglish ? 'Bodyweight' : 'Peso corporal';
+  String get generatorEquipDumbbells => isEnglish ? 'Dumbbells' : 'Mancuernas';
+  String get generatorEquipBarbell => isEnglish ? 'Barbell' : 'Barra';
+  String get generatorEquipMachines =>
+      isEnglish ? 'Machines & cables' : 'Máquinas y poleas';
+  String get generatorEquipBandsKb =>
+      isEnglish ? 'Bands / Kettlebell' : 'Bandas / Kettlebell';
+  String get generatorPresetFullGym =>
+      isEnglish ? 'Full gym' : 'Gimnasio completo';
+  String get generatorPresetHome => isEnglish ? 'Home basic' : 'Casa básico';
+  String get generatorPreviewHeader =>
+      isEnglish ? 'Generated plan preview' : 'Vista previa del plan';
+  String generatorRoutineSummary(int exercises, int sets, int minutes) =>
+      isEnglish
+      ? '$exercises exercises · $sets sets · ~$minutes min'
+      : '$exercises ejercicios · $sets series · ~$minutes min';
+  String get generatorSaveRoutinesAction =>
+      isEnglish ? 'Save to My Routines' : 'Guardar en mis rutinas';
+  String generatorSavedBanner(int count) => isEnglish
+      ? '$count editable ${count == 1 ? 'routine' : 'routines'} added to your list.'
+      : '${count == 1 ? '1 rutina editable añadida' : '$count rutinas editables añadidas'} a tu lista.';
 }
