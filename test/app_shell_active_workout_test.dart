@@ -10,7 +10,6 @@ import 'package:trazofit/core/data/app_repository.dart';
 import 'package:trazofit/core/localization/app_translations.dart';
 import 'package:trazofit/core/models/app_models.dart';
 import 'package:trazofit/core/notifications/notification_service.dart';
-import 'package:trazofit/core/providers/app_providers.dart';
 import 'package:trazofit/features/home/presentation/controllers/app_controller.dart';
 import 'package:trazofit/features/home/presentation/pages/app_shell.dart';
 
