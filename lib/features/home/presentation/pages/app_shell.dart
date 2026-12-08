@@ -294,7 +294,6 @@ class _ActiveWorkoutMiniBarState extends ConsumerState<_ActiveWorkoutMiniBar> {
           borderRadius: BorderRadius.circular(AppRadius.card),
           side: BorderSide(color: tokens.border, width: 1),
         ),
-        borderRadius: BorderRadius.circular(AppRadius.card),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.card),
           onTap: widget.onTap,

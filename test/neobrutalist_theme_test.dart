@@ -545,6 +545,92 @@ void main() {
 
       expect(nutritionRect.bottom, lessThan(navRect.top));
       expect(weightRect.bottom, lessThan(navRect.top));
+
+      final scrollWidget = tester.widget<SingleChildScrollView>(
+        find.byKey(const ValueKey('home_scroll_view')),
+      );
+      expect(scrollWidget.physics, isA<NeverScrollableScrollPhysics>());
+
+      // Also verify with an active workout mini-bar AND monthly banner present.
+      final now = DateTime.now();
+      final prevMonth = DateTime(now.year, now.month - 1, 10, 18);
+      final seeded = AppState.seeded();
+      final activeController = TrazofitController(
+        repository: _InMemoryRepo(
+          seeded.copyWith(
+            completedSessions: [
+              WorkoutSession(
+                id: 'shell_prev_session',
+                routineId: 'r_torso',
+                routineName: 'Torso',
+                startedAt: prevMonth,
+                completedAt: prevMonth.add(const Duration(minutes: 45)),
+                notes: '',
+                sets: [
+                  WorkoutSetEntry(
+                    id: 'shell_prev_s1',
+                    exerciseId: 'ex_bench',
+                    exerciseName: 'Press de banca',
+                    setNumber: 1,
+                    isWarmup: false,
+                    weightKg: 80,
+                    reps: 8,
+                    restSeconds: 90,
+                    completed: true,
+                    completedAt: prevMonth.add(const Duration(minutes: 10)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        notifications: _NoopNotifications(),
+        supabaseClient: null,
+        authRedirectUrl: 'trazofit://auth',
+      );
+      await activeController.load();
+      await activeController.startWorkout(seeded.routines.first.id);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('shell_with_active_mini_bar'),
+          overrides: [
+            trazofitControllerProvider.overrideWith((ref) => activeController),
+          ],
+          child: MaterialApp.router(
+            theme: AppTheme.light(),
+            locale: const Locale('es'),
+            localizationsDelegates: const [
+              AppTranslations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('es'), Locale('en')],
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      final miniBarFinder = find.byKey(
+        const ValueKey('active_workout_mini_status'),
+      );
+      expect(miniBarFinder, findsOneWidget);
+      final miniBarTop = tester.getRect(miniBarFinder).top;
+      final nutritionWithMini = tester.getRect(
+        find.byKey(const ValueKey('home_nutrition_card')),
+      );
+      final weightWithMini = tester.getRect(
+        find.byKey(const ValueKey('home_weight_card')),
+      );
+      expect(nutritionWithMini.bottom, lessThan(miniBarTop));
+      expect(weightWithMini.bottom, lessThan(miniBarTop));
+      final scrollWithMini = tester.widget<SingleChildScrollView>(
+        find.byKey(const ValueKey('home_scroll_view')),
+      );
+      expect(scrollWithMini.physics, isA<NeverScrollableScrollPhysics>());
     },
   );
 }

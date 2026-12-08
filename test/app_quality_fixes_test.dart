@@ -944,6 +944,7 @@ void main() {
             required AppState state,
             required Locale locale,
             required ThemeMode themeMode,
+            double textScale = 1.0,
           }) async {
             tester.view.physicalSize = logicalSize;
             tester.view.devicePixelRatio = 1.0;
@@ -959,7 +960,7 @@ void main() {
             await tester.pumpWidget(
               ProviderScope(
                 key: ValueKey(
-                  '${logicalSize.width}_${logicalSize.height}_${locale.languageCode}_${themeMode.name}_${state.completedSessions.length}',
+                  '${logicalSize.width}_${logicalSize.height}_${locale.languageCode}_${themeMode.name}_${state.completedSessions.length}_$textScale',
                 ),
                 overrides: [
                   trazofitControllerProvider.overrideWith((ref) => controller),
@@ -976,11 +977,36 @@ void main() {
                     GlobalCupertinoLocalizations.delegate,
                   ],
                   supportedLocales: const [Locale('es'), Locale('en')],
+                  builder: (context, child) => MediaQuery(
+                    data: MediaQuery.of(
+                      context,
+                    ).copyWith(textScaler: TextScaler.linear(textScale)),
+                    child: child!,
+                  ),
                   home: const HomePage(),
                 ),
               ),
             );
             await tester.pumpAndSettle();
+          }
+
+          Future<void> expectHomeScrollBlocked() async {
+            final scrollFinder = find.byKey(const ValueKey('home_scroll_view'));
+            final scrollWidget = tester.widget<SingleChildScrollView>(
+              scrollFinder,
+            );
+            expect(scrollWidget.physics, isA<NeverScrollableScrollPhysics>());
+
+            final scrollable = tester.state<ScrollableState>(
+              find.descendant(
+                of: scrollFinder,
+                matching: find.byType(Scrollable),
+              ),
+            );
+            expect(scrollable.position.maxScrollExtent, equals(0.0));
+            await tester.drag(scrollFinder, const Offset(0, -250));
+            await tester.pumpAndSettle();
+            expect(scrollable.position.pixels, equals(0.0));
           }
 
           // 1. Standard 412x915 without monthly report banner (ES light)
@@ -991,6 +1017,7 @@ void main() {
             themeMode: ThemeMode.light,
           );
           expect(tester.takeException(), isNull);
+          await expectHomeScrollBlocked();
           expect(
             find.byKey(const ValueKey('home_monthly_report_banner')),
             findsNothing,
@@ -1052,6 +1079,7 @@ void main() {
             themeMode: ThemeMode.dark,
           );
           expect(tester.takeException(), isNull);
+          await expectHomeScrollBlocked();
           expect(
             find.byKey(const ValueKey('home_monthly_report_banner')),
             findsOneWidget,
@@ -1075,7 +1103,28 @@ void main() {
             moreOrLessEquals(weightBanner.height, epsilon: 0.1),
           );
 
-          // 3. Compact 360x640 viewport WITH banner (EN dark) — scrollable & overflow-free
+          // 3a. Compact 360x640 viewport WITHOUT banner (EN dark) — fits without scroll & overflow-free
+          await pumpHome(
+            logicalSize: const Size(360, 640),
+            state: AppState.seeded(),
+            locale: const Locale('en'),
+            themeMode: ThemeMode.dark,
+          );
+          expect(tester.takeException(), isNull);
+          await expectHomeScrollBlocked();
+          final nutritionSmallNoBanner = tester.getRect(
+            find.byKey(const ValueKey('home_nutrition_card')),
+          );
+          final weightSmallNoBanner = tester.getRect(
+            find.byKey(const ValueKey('home_weight_card')),
+          );
+          expect(nutritionSmallNoBanner.bottom, lessThanOrEqualTo(640));
+          expect(
+            nutritionSmallNoBanner.height,
+            moreOrLessEquals(weightSmallNoBanner.height, epsilon: 0.1),
+          );
+
+          // 3b. Compact 360x640 viewport WITH banner (EN dark) — unlocks scroll if content exceeds viewport
           await pumpHome(
             logicalSize: const Size(360, 640),
             state: stateWithBanner,
@@ -1093,9 +1142,33 @@ void main() {
           final weightSmall = tester.getRect(
             find.byKey(const ValueKey('home_weight_card')),
           );
+          expect(nutritionSmall.bottom, lessThanOrEqualTo(640));
           expect(
             nutritionSmall.height,
             moreOrLessEquals(weightSmall.height, epsilon: 0.1),
+          );
+
+          // 4. Compact 360x640 with banner + large accessibility text scale unlocks scroll fallback
+          // instead of silently clipping bottom cards.
+          await pumpHome(
+            logicalSize: const Size(360, 640),
+            state: stateWithBanner,
+            locale: const Locale('en'),
+            themeMode: ThemeMode.dark,
+            textScale: 1.6,
+          );
+          expect(tester.takeException(), isNull);
+          final largeTextScroll = tester.widget<SingleChildScrollView>(
+            find.byKey(const ValueKey('home_scroll_view')),
+          );
+          expect(largeTextScroll.physics, isA<ClampingScrollPhysics>());
+          await tester.ensureVisible(
+            find.byKey(const ValueKey('home_nutrition_card')),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            tester.getRect(find.byKey(const ValueKey('home_nutrition_card'))).bottom,
+            lessThanOrEqualTo(640),
           );
         },
       );
