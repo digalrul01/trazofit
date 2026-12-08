@@ -289,7 +289,7 @@ class _HomeAdaptiveScrollViewState extends State<_HomeAdaptiveScrollView> {
   bool _allowOverflowScroll = false;
 
   void _syncOverflowState(ScrollMetrics metrics) {
-    final needsScroll = metrics.maxScrollExtent > 1.0;
+    final needsScroll = metrics.maxScrollExtent > 0.5;
     if (needsScroll == _allowOverflowScroll) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _allowOverflowScroll != needsScroll) {
