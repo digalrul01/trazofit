@@ -1418,6 +1418,7 @@ class FoodLogEditorPage extends ConsumerStatefulWidget {
 
 class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
   final _grams = TextEditingController();
+  final _gramsFocusNode = FocusNode();
   final _servings = TextEditingController(text: '1');
   final _nameCtrl = TextEditingController();
   final _calPer100 = TextEditingController();
@@ -1448,11 +1449,11 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
     _isUserCorrected = widget.isUserCorrected;
     final p = widget.product;
     final serving = p?.servingQuantityG ?? 100;
-    _grams.text = serving.toStringAsFixed(0);
+    final isEnglish = ref.read(appTranslationsProvider).isEnglish;
+    _grams.text = formatCompactLocaleNumber(serving, isEnglish: isEnglish);
 
     if (p != null) {
       _nameCtrl.text = p.name;
-      final isEnglish = ref.read(appTranslationsProvider).isEnglish;
       _calPer100.text = formatLocaleDecimal(
         p.caloriesPer100g,
         decimals: 0,
@@ -1565,6 +1566,7 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
   @override
   void dispose() {
     _grams.dispose();
+    _gramsFocusNode.dispose();
     _servings.dispose();
     _nameCtrl.dispose();
     _calPer100.dispose();
@@ -1750,9 +1752,10 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: Text(
-                          _servingsCount % 1 == 0
-                              ? _servingsCount.toInt().toString()
-                              : _servingsCount.toStringAsFixed(1),
+                          formatCompactLocaleNumber(
+                            _servingsCount,
+                            isEnglish: context.tr.isEnglish,
+                          ),
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
@@ -1775,65 +1778,93 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
                 ),
                 const SizedBox(width: 12),
 
-                // Badge editable con los gramos (ej. 490 g)
+                // Badge editable con los gramos (ej. 100 g)
                 Expanded(
-                  child: Container(
-                    height: 44,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(
-                      color: trackBg,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: cardBorder, width: 1),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _grams,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _gramsFocusNode.requestFocus(),
+                    child: Container(
+                      height: 44,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        color: trackBg,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: cardBorder, width: 1),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: 32,
+                              maxWidth: 110,
                             ),
-                            textAlign: TextAlign.right,
+                            child: IntrinsicWidth(
+                              child: TextField(
+                                key: const ValueKey('food_editor_grams_field'),
+                                controller: _grams,
+                                focusNode: _gramsFocusNode,
+                                enableInteractiveSelection: false,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                textAlign: TextAlign.center,
+                                textAlignVertical: TextAlignVertical.center,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                  color: theme.colorScheme.onSurface,
+                                ),
+                                decoration: const InputDecoration(
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  disabledBorder: InputBorder.none,
+                                  filled: false,
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.symmetric(
+                                    vertical: 10,
+                                    horizontal: 2,
+                                  ),
+                                ),
+                                onChanged: (val) {
+                                  final g =
+                                      double.tryParse(
+                                        val.replaceAll(',', '.'),
+                                      ) ??
+                                      0;
+                                  final servingG = max(
+                                    1.0,
+                                    product.servingQuantityG,
+                                  );
+                                  final s = g / servingG;
+                                  final isEnglish = ref
+                                      .read(appTranslationsProvider)
+                                      .isEnglish;
+                                  _servings.text = formatCompactLocaleNumber(
+                                    s,
+                                    isEnglish: isEnglish,
+                                  );
+                                  setState(() {});
+                                },
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'g',
                             style: GoogleFonts.plusJakartaSans(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                              color: theme.colorScheme.onSurface,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
-                            decoration: const InputDecoration(
-                              border: InputBorder.none,
-                              isDense: true,
-                              contentPadding: EdgeInsets.zero,
-                            ),
-                            onChanged: (val) {
-                              final g =
-                                  double.tryParse(val.replaceAll(',', '.')) ??
-                                  0;
-                              final servingG = max(
-                                1.0,
-                                product.servingQuantityG,
-                              );
-                              final s = g / servingG;
-                              _servings.text = s.toStringAsFixed(
-                                s % 1 == 0 ? 0 : 1,
-                              );
-                              setState(() {});
-                            },
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'g',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -2281,9 +2312,14 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
     final servingG = max(1.0, product.servingQuantityG);
     final current = _servingsCount;
     final next = current > 1.0 ? current - 1.0 : (current > 0.5 ? 0.5 : 0.5);
+    final isEnglish = ref.read(appTranslationsProvider).isEnglish;
     setState(() {
-      _servings.text = next.toStringAsFixed(next % 1 == 0 ? 0 : 1);
-      _grams.text = (next * servingG).round().toString();
+      _servings.text = formatCompactLocaleNumber(next, isEnglish: isEnglish);
+      _grams.text = formatCompactLocaleNumber(
+        (next * servingG).round(),
+        decimals: 0,
+        isEnglish: isEnglish,
+      );
     });
   }
 
@@ -2291,9 +2327,14 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
     final servingG = max(1.0, product.servingQuantityG);
     final current = _servingsCount;
     final next = current + 1.0;
+    final isEnglish = ref.read(appTranslationsProvider).isEnglish;
     setState(() {
-      _servings.text = next.toStringAsFixed(next % 1 == 0 ? 0 : 1);
-      _grams.text = (next * servingG).round().toString();
+      _servings.text = formatCompactLocaleNumber(next, isEnglish: isEnglish);
+      _grams.text = formatCompactLocaleNumber(
+        (next * servingG).round(),
+        decimals: 0,
+        isEnglish: isEnglish,
+      );
     });
   }
 
@@ -2304,9 +2345,10 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
   void _setGrams(double grams) {
     final servingG = max(1.0, product.servingQuantityG);
     final s = grams / servingG;
+    final isEnglish = ref.read(appTranslationsProvider).isEnglish;
     setState(() {
-      _grams.text = grams.toStringAsFixed(grams % 1 == 0 ? 0 : 1);
-      _servings.text = s.toStringAsFixed(s % 1 == 0 ? 0 : 1);
+      _grams.text = formatCompactLocaleNumber(grams, isEnglish: isEnglish);
+      _servings.text = formatCompactLocaleNumber(s, isEnglish: isEnglish);
     });
   }
 }

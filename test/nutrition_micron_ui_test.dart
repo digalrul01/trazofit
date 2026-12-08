@@ -351,6 +351,26 @@ void main() {
       expect(find.byIcon(Icons.remove_rounded), findsOneWidget);
       expect(find.byIcon(Icons.add_rounded), findsOneWidget);
       expect(find.text('150'), findsOneWidget);
+      final gramsField = tester.widget<TextField>(
+        find.byKey(const ValueKey('food_editor_grams_field')),
+      );
+      expect(gramsField.enableInteractiveSelection, isFalse);
+      expect(gramsField.decoration?.filled, isFalse);
+      expect(gramsField.decoration?.border, InputBorder.none);
+      expect(gramsField.decoration?.enabledBorder, InputBorder.none);
+      expect(gramsField.decoration?.focusedBorder, InputBorder.none);
+
+      // Quick amount chip uses localized AppNumberFormat & editing keeps unit aligned
+      await tester.tap(find.text('100 g'));
+      await tester.pumpAndSettle();
+      expect(find.text('100'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('food_editor_grams_field')),
+        '125,5',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('125,5'), findsOneWidget);
+      expect(tester.takeException(), isNull);
 
       // Verify Macronutrients section
       expect(find.text('Macronutrientes'), findsOneWidget);

@@ -1040,8 +1040,9 @@ void main() {
             nutritionLight.bottom,
             moreOrLessEquals(weightLight.bottom, epsilon: 0.1),
           );
-          // On a 915dp viewport, bottom cards fill downward without excessive empty gap
-          expect(nutritionLight.bottom, greaterThan(720));
+          // On a 915dp viewport, bottom cards fill downward proportionally without stretching
+          expect(nutritionLight.bottom, greaterThan(685));
+          expect(nutritionLight.height, lessThan(230));
 
           // 2. Standard 412x915 WITH monthly report banner (EN dark)
           final now = DateTime.now();

@@ -113,43 +113,43 @@ class HomePage extends ConsumerWidget {
             final viewportH = constraints.maxHeight;
             final comfortableThreshold = hasBanner ? 700.0 : 645.0;
             final naturalHeight = hasBanner ? 605.0 : 515.0;
-            const bottomSafetyGap = 32.0;
+            const bottomSafetyGap = 36.0;
             final ramp = ((viewportH - comfortableThreshold) / 70.0)
                 .clamp(0.0, 1.0);
             final extraSpace =
                 (viewportH - naturalHeight - bottomSafetyGap).clamp(
                   0.0,
-                  hasBanner ? 175.0 : 275.0,
+                  hasBanner ? 150.0 : 225.0,
                 ) *
                 ramp;
             final tightness = ((comfortableThreshold - viewportH) / 70.0)
                 .clamp(0.0, 1.0);
 
             final topPadding =
-                AppSpacing.sm + (extraSpace * 0.10) - (tightness * 4.0);
+                AppSpacing.sm + (extraSpace * 0.13) - (tightness * 4.0);
             final headerGap =
                 AppSpacing.md +
-                (extraSpace * (hasBanner ? 0.08 : 0.10)) -
+                (extraSpace * (hasBanner ? 0.09 : 0.13)) -
                 (tightness * 8.0);
             final sectionGap =
                 AppSpacing.md +
-                (extraSpace * (hasBanner ? 0.10 : 0.14)) -
+                (extraSpace * (hasBanner ? 0.11 : 0.16)) -
                 (tightness * 8.0);
             final heroPadding =
-                AppSpacing.md + (extraSpace * 0.08) - (tightness * 5.0);
+                AppSpacing.md + (extraSpace * 0.04) - (tightness * 5.0);
             final heroMetricGap =
-                AppSpacing.md + (extraSpace * 0.05) - (tightness * 5.0);
+                AppSpacing.md + (extraSpace * 0.03) - (tightness * 5.0);
             final heroCtaGap =
-                AppSpacing.md + (extraSpace * 0.08) - (tightness * 6.0);
+                AppSpacing.md + (extraSpace * 0.04) - (tightness * 6.0);
             final heroRingSize =
-                (106.0 + (extraSpace * 0.04) - (tightness * 10.0)).clamp(
+                (106.0 + (extraSpace * 0.035) - (tightness * 10.0)).clamp(
                   96.0,
-                  116.0,
+                  114.0,
                 );
             final summaryCardMinHeight =
-                172.0 + (extraSpace * 0.34) - (tightness * 40.0);
+                172.0 + (extraSpace * 0.19) - (tightness * 40.0);
             final summaryCardPadding =
-                AppSpacing.md + (extraSpace * 0.02) - (tightness * 5.0);
+                AppSpacing.md + (extraSpace * 0.015) - (tightness * 5.0);
             final bottomPadding = AppSpacing.md - (tightness * 6.0);
 
             return _HomeAdaptiveScrollView(
@@ -888,7 +888,7 @@ class _HomeInfoCard extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: AppSpacing.md),
+                      SizedBox(height: cardPadding),
                       Text(
                         value,
                         key: valueKey,
