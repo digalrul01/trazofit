@@ -12,6 +12,7 @@ import '../../../../core/models/app_models.dart';
 import '../../../../core/nutrition/nutrition_recommendations.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
+import 'hevy_import_page.dart';
 
 class OnboardingPage extends ConsumerStatefulWidget {
   const OnboardingPage({super.key});
@@ -344,8 +345,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _PepeHeroBanner(
-          assetPath: 'assets/images/Pepe_pesa.png',
+        AppSectionHeader(
           title: tr.personalizeTitle,
           subtitle: tr.onboardingBasicSubtitle,
         ),
@@ -561,12 +561,17 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         const SizedBox(height: AppSpacing.lg),
         DropdownButtonFormField<TrainingLevel>(
           initialValue: _level,
+          isExpanded: true,
           decoration: InputDecoration(labelText: tr.level),
           items: TrainingLevel.values
               .map(
                 (item) => DropdownMenuItem(
                   value: item,
-                  child: Text(tr.trainingLevelName(item)),
+                  child: Text(
+                    tr.trainingLevelName(item),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               )
               .toList(),
@@ -575,12 +580,17 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         const SizedBox(height: AppSpacing.md),
         DropdownButtonFormField<ActivityLevel>(
           initialValue: _activityLevel,
+          isExpanded: true,
           decoration: InputDecoration(labelText: tr.dailyActivityOutOfGymLabel),
           items: ActivityLevel.values
               .map(
                 (item) => DropdownMenuItem(
                   value: item,
-                  child: Text(tr.activityLevelName(item)),
+                  child: Text(
+                    tr.activityLevelName(item),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               )
               .toList(),
@@ -661,20 +671,20 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         Row(
           children: [
             Expanded(
-              child: AppTextField(
+              child: _OnboardingMacroField(
                 key: const ValueKey('onboarding_calories_field'),
                 controller: _caloriesCtrl,
-                label: tr.targetCalories,
+                label: tr.onboardingCaloriesFieldLabel,
                 keyboardType: TextInputType.number,
                 onChanged: (_) => setState(() => _editedGoals = true),
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
-              child: AppTextField(
+              child: _OnboardingMacroField(
                 key: const ValueKey('onboarding_protein_field'),
                 controller: _proteinCtrl,
-                label: '${tr.targetProtein} (g)',
+                label: tr.onboardingProteinFieldLabel,
                 keyboardType: TextInputType.number,
                 onChanged: (_) => setState(() => _editedGoals = true),
               ),
@@ -685,20 +695,20 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         Row(
           children: [
             Expanded(
-              child: AppTextField(
+              child: _OnboardingMacroField(
                 key: const ValueKey('onboarding_carbs_field'),
                 controller: _carbsCtrl,
-                label: '${tr.targetCarbs} (g)',
+                label: tr.onboardingCarbsFieldLabel,
                 keyboardType: TextInputType.number,
                 onChanged: (_) => setState(() => _editedGoals = true),
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
-              child: AppTextField(
+              child: _OnboardingMacroField(
                 key: const ValueKey('onboarding_fat_field'),
                 controller: _fatCtrl,
-                label: '${tr.targetFats} (g)',
+                label: tr.onboardingFatsFieldLabel,
                 keyboardType: TextInputType.number,
                 onChanged: (_) => setState(() => _editedGoals = true),
               ),
@@ -706,7 +716,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
           ],
         ),
         const SizedBox(height: AppSpacing.md),
-        AppTextField(
+        _OnboardingMacroField(
           key: const ValueKey('onboarding_water_field'),
           controller: _waterCtrl,
           label: tr.waterLitersFieldLabel,
@@ -722,7 +732,14 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
             });
           },
           icon: const Icon(Icons.refresh_rounded, size: 18),
-          label: Text(tr.recalculateFromDataAction),
+          label: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              tr.recalculateFromDataAction,
+              maxLines: 1,
+              textAlign: TextAlign.center,
+            ),
+          ),
         ),
       ],
     );
@@ -759,24 +776,6 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        Center(
-          child: Container(
-            width: 156,
-            height: 156,
-            decoration: AppDecorations.subtleBox(context, radius: 28),
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            child: Image.asset(
-              'assets/images/Pepe_flex.png',
-              fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => Icon(
-                Icons.fitness_center_rounded,
-                size: 56,
-                color: theme.colorScheme.primary,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.lg),
         Text(
           tr.onboardingFinishTitle(name),
           textAlign: TextAlign.center,
@@ -847,7 +846,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
           width: double.infinity,
           child: FilledButton(
             key: const ValueKey('onboarding_continue_to_app_btn'),
-            onPressed: _saving ? null : () => _completeAndExit(goToHevy: false),
+            onPressed: _saving ? null : _completeAndExit,
             child: _saving
                 ? SizedBox(
                     width: 20,
@@ -862,7 +861,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         ),
         const SizedBox(height: AppSpacing.xs),
         TextButton(
-          onPressed: _saving ? null : () => _completeAndExit(goToHevy: true),
+          key: const ValueKey('onboarding_import_hevy_btn'),
+          onPressed: _saving ? null : _openHevyImport,
           child: Text(tr.importFromHevyOptionalAction),
         ),
       ],
@@ -913,7 +913,21 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     }
   }
 
-  Future<void> _completeAndExit({required bool goToHevy}) async {
+  void _openHevyImport() {
+    if (_saving) return;
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.push(AppRoutes.hevyImport, extra: const {'fromOnboarding': true});
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const HevyImportPage(fromOnboarding: true),
+      ),
+    );
+  }
+
+  Future<void> _completeAndExit() async {
     if (_saving) return;
     setState(() => _saving = true);
     final appState = ref.read(trazofitControllerProvider);
@@ -942,11 +956,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     setState(() => _saving = false);
     final router = GoRouter.maybeOf(context);
     if (router != null) {
-      if (goToHevy) {
-        router.go(AppRoutes.hevyImport, extra: const {'fromOnboarding': true});
-      } else {
-        router.go(AppRoutes.home);
-      }
+      router.go(AppRoutes.home);
     }
   }
 
@@ -955,62 +965,32 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   }
 }
 
-class _PepeHeroBanner extends StatelessWidget {
-  const _PepeHeroBanner({
-    required this.assetPath,
-    required this.title,
-    required this.subtitle,
+class _OnboardingMacroField extends StatelessWidget {
+  const _OnboardingMacroField({
+    super.key,
+    required this.controller,
+    required this.label,
+    this.keyboardType,
+    this.onChanged,
   });
 
-  final String assetPath;
-  final String title;
-  final String subtitle;
+  final TextEditingController controller;
+  final String label;
+  final TextInputType? keyboardType;
+  final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: AppDecorations.primaryCard(context),
-      child: Row(
-        children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: AppDecorations.subtleBox(context, radius: 16),
-            padding: const EdgeInsets.all(4),
-            child: Image.asset(
-              assetPath,
-              fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => Icon(
-                Icons.fitness_center_rounded,
-                size: 28,
-                color: theme.colorScheme.primary,
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+    return TextField(
+      controller: controller,
+      keyboardType: keyboardType,
+      onChanged: onChanged,
+      decoration: InputDecoration(
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(label, maxLines: 1, softWrap: false),
+        ),
       ),
     );
   }

@@ -1667,19 +1667,34 @@ class AppTranslations {
   String get onboardingMacrosTitle =>
       isEnglish ? 'Your daily macro plan' : 'Tu plan diario calculado';
   String get onboardingMacrosSubtitle => isEnglish
-      ? 'Calculated from your weight, details, and goal. You can fine-tune any target.'
-      : 'Calculado según tu peso, datos y objetivo. Puedes editar cualquier objetivo antes de seguir.';
+      ? 'Calculated from your details and goal. You can fine-tune each target before continuing.'
+      : 'Calculado según tus datos y objetivo. Puedes ajustar cada valor antes de seguir.';
   String onboardingFormulaSummary(
     String bmr,
     String tdee,
     String adjustmentLabel,
     String proteinPerKg,
   ) => isEnglish
-      ? 'BMR $bmr kcal · TDEE $tdee kcal · Adjustment $adjustmentLabel · Protein $proteinPerKg g/kg'
+      ? 'BMR $bmr kcal · TDEE $tdee kcal · Adj. $adjustmentLabel · Protein $proteinPerKg g/kg'
       : 'TMB $bmr kcal · Gasto $tdee kcal · Ajuste $adjustmentLabel · Proteína $proteinPerKg g/kg';
+  String get onboardingCaloriesFieldLabel =>
+      isEnglish ? 'Calories (kcal)' : 'Calorías (kcal)';
+  String get onboardingProteinFieldLabel =>
+      isEnglish ? 'Protein (g)' : 'Proteína (g)';
+  String get onboardingCarbsFieldLabel =>
+      isEnglish ? 'Carbs (g)' : 'Carbohidratos (g)';
+  String get onboardingFatsFieldLabel => isEnglish ? 'Fats (g)' : 'Grasas (g)';
   String get recalculateFromDataAction =>
       isEnglish ? 'Recalculate from my details' : 'Recalcular según mis datos';
   String get waterLitersFieldLabel => isEnglish ? 'Water (L)' : 'Agua (L)';
+  String get dailyMacrosMetTitle => isEnglish
+      ? 'Daily macro targets completed'
+      : 'Objetivos de macros del día cumplidos';
+  String get dailyMacrosMetSubtitle => isEnglish
+      ? 'You reached your protein, carbs and fat goals for today.'
+      : 'Has alcanzado tus metas de proteína, carbohidratos y grasas de hoy.';
+  String get muscleViewMale => isEnglish ? 'Male' : 'Hombre';
+  String get muscleViewFemale => isEnglish ? 'Female' : 'Mujer';
   String get confirmPlanAction =>
       isEnglish ? 'Confirm plan' : 'Confirmar plan';
   String get onboardingFinishBadge => isEnglish ? 'PLAN READY' : 'PLAN LISTO';

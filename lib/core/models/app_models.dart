@@ -2008,6 +2008,24 @@ class FoodMacroTotals {
   );
 }
 
+/// Returns `true` when logged daily totals satisfy all positive macro goals
+/// (`proteinG`, `carbsG`, `fatG`) with at least one logged entry for the day.
+bool areDailyMacroTargetsMet({
+  required FoodMacroTotals totals,
+  required NutritionGoal goal,
+  int loggedEntriesCount = 1,
+}) {
+  if (loggedEntriesCount <= 0) return false;
+  final hasMacroTarget =
+      goal.proteinG > 0 || goal.carbsG > 0 || goal.fatG > 0;
+  if (!hasMacroTarget) return false;
+  final proteinMet =
+      goal.proteinG <= 0 || totals.proteinG.round() >= goal.proteinG;
+  final carbsMet = goal.carbsG <= 0 || totals.carbsG.round() >= goal.carbsG;
+  final fatMet = goal.fatG <= 0 || totals.fatG.round() >= goal.fatG;
+  return proteinMet && carbsMet && fatMet;
+}
+
 class CustomMealIngredient {
   const CustomMealIngredient({
     required this.id,

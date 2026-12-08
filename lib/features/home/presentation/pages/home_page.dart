@@ -208,6 +208,11 @@ class HomePage extends ConsumerWidget {
                     targetCalories: state.nutritionGoal.calories,
                     todayProtein: todayTotals.proteinG,
                     targetProtein: state.nutritionGoal.proteinG,
+                    dailyMacrosMet: areDailyMacroTargetsMet(
+                      totals: todayTotals,
+                      goal: state.nutritionGoal,
+                      loggedEntriesCount: todayFoodLogs.length,
+                    ),
                     todayWaterMl: controller.waterForDay(DateTime.now()),
                     targetWaterMl: state.nutritionGoal.waterMl,
                     weeklyWorkouts: state.weeklyWorkouts,
@@ -460,6 +465,7 @@ class _HomeHeroCard extends StatelessWidget {
     required this.targetCalories,
     required this.todayProtein,
     required this.targetProtein,
+    this.dailyMacrosMet = false,
     required this.todayWaterMl,
     required this.targetWaterMl,
     required this.weeklyWorkouts,
@@ -479,6 +485,7 @@ class _HomeHeroCard extends StatelessWidget {
   final int targetCalories;
   final double todayProtein;
   final int targetProtein;
+  final bool dailyMacrosMet;
   final int todayWaterMl;
   final int targetWaterMl;
   final int weeklyWorkouts;
@@ -645,6 +652,52 @@ class _HomeHeroCard extends StatelessWidget {
                           : weeklyWorkouts / targetWorkouts,
                       color: AppDecorations.tokens(context).carbs,
                     ),
+                    if (dailyMacrosMet) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        key: const ValueKey('home_daily_macros_met_badge'),
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.dataLime.withValues(
+                            alpha: AppDecorations.isDark(context) ? 0.14 : 0.24,
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: AppColors.dataLime.withValues(
+                              alpha: AppDecorations.isDark(context)
+                                  ? 0.45
+                                  : 0.70,
+                            ),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.check_circle_outline_rounded,
+                              size: 13,
+                              color: AppDecorations.accentInk(context),
+                            ),
+                            const SizedBox(width: 5),
+                            Expanded(
+                              child: Text(
+                                tr.dailyMacrosMetTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: theme.colorScheme.onSurface,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

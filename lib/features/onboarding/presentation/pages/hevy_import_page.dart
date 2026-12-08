@@ -135,7 +135,19 @@ class _HevyImportPageState extends ConsumerState<HevyImportPage> {
 
   void _finishNavigation() {
     final router = GoRouter.maybeOf(context);
+    final onboardingCompleted =
+        ref.read(trazofitControllerProvider).onboardingCompleted;
     if (widget.fromOnboarding) {
+      if (!onboardingCompleted) {
+        if (router != null && router.canPop()) {
+          router.pop();
+        } else if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        } else if (router != null) {
+          router.go(AppRoutes.onboarding);
+        }
+        return;
+      }
       if (router != null) {
         router.go(AppRoutes.home);
       } else {

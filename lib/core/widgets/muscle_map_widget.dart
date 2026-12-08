@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../features/home/presentation/controllers/app_controller.dart';
 import '../localization/app_translations.dart';
 import '../models/app_models.dart';
+import 'muscle_map_anatomy.dart';
+
+export 'muscle_map_anatomy.dart' show AnatomySlug, MuscleBodyGender, MuscleBodySide;
 
 /// Weekly workload intensity bucket for anatomical muscle heatmap rendering.
 enum MuscleHeatLevel { none, low, medium, high }
@@ -737,7 +742,202 @@ String applyMuscleHeatmapColors({
   return svg;
 }
 
-/// Reusable neobrutalist side-by-side anatomical front & back SVG muscle map.
+const Set<AnatomySlug> _hiddenSubGroupSlugs = {
+  AnatomySlug.hipFlexors,
+  AnatomySlug.upperChest,
+  AnatomySlug.lowerChest,
+  AnatomySlug.innerQuad,
+  AnatomySlug.outerQuad,
+  AnatomySlug.upperAbs,
+  AnatomySlug.lowerAbs,
+  AnatomySlug.frontDeltoid,
+  AnatomySlug.rearDeltoid,
+  AnatomySlug.upperTrapezius,
+  AnatomySlug.lowerTrapezius,
+  AnatomySlug.serratus,
+};
+
+const Set<AnatomySlug> _overlayRegionSlugs = {AnatomySlug.rhomboids};
+
+/// Maps user profile [Sex] onto the anatomical [MuscleBodyGender] silhouette.
+MuscleBodyGender muscleBodyGenderForSex(Sex? sex) =>
+    sex == Sex.female ? MuscleBodyGender.female : MuscleBodyGender.male;
+
+/// Maps any TrazoFit SVG region ID (`front-*` / `back-*`) to the matching
+/// [AnatomySlug] from `assets/muscles`.
+AnatomySlug? anatomySlugForSvgId(String svgId) {
+  if (svgId.contains('sternocleidomastoid') || svgId.contains('posterior-neck')) {
+    return AnatomySlug.neck;
+  }
+  if (svgId.contains('trapezius')) return AnatomySlug.trapezius;
+  if (svgId.contains('pectoralis')) return AnatomySlug.chest;
+  if (svgId.contains('deltoid')) return AnatomySlug.deltoids;
+  if (svgId.contains('biceps-brachii')) return AnatomySlug.biceps;
+  if (svgId.contains('triceps')) return AnatomySlug.triceps;
+  if (svgId.contains('brachioradialis') || svgId.contains('forearm')) {
+    return AnatomySlug.forearm;
+  }
+  if (svgId.contains('latissimus')) return AnatomySlug.upperBack;
+  if (svgId.contains('rhomboid')) return AnatomySlug.rhomboids;
+  if (svgId.contains('rectus-abdominis')) return AnatomySlug.abs;
+  if (svgId.contains('external-oblique')) return AnatomySlug.obliques;
+  if (svgId.contains('lumbar') ||
+      svgId.contains('quadratus') ||
+      svgId.contains('multifidus')) {
+    return AnatomySlug.lowerBack;
+  }
+  if (svgId.contains('rectus-femoris') ||
+      svgId.contains('vastus-') ||
+      svgId.contains('sartorius') ||
+      svgId.contains('tensor-fasciae') ||
+      svgId.contains('iliopsoas')) {
+    return AnatomySlug.quadriceps;
+  }
+  if (svgId.contains('adductor') || svgId.contains('gracilis')) {
+    return AnatomySlug.adductors;
+  }
+  if (svgId.contains('gluteus')) return AnatomySlug.gluteal;
+  if (svgId.contains('biceps-femoris') ||
+      svgId.contains('semitendinosus') ||
+      svgId.contains('semimembranosus')) {
+    return AnatomySlug.hamstring;
+  }
+  if (svgId.contains('tibialis') || svgId.contains('anterior-extensors')) {
+    return AnatomySlug.tibialis;
+  }
+  if (svgId.contains('calf') ||
+      svgId.contains('soleus') ||
+      svgId.contains('gastrocnemius')) {
+    return AnatomySlug.calves;
+  }
+  if (svgId.contains('ankle')) return AnatomySlug.ankles;
+  return null;
+}
+
+/// Collapses region-level [MuscleHeatLevel]s into [AnatomySlug] buckets using the
+/// strongest intensity recorded for each muscle group.
+Map<AnatomySlug, MuscleHeatLevel> anatomyHeatmapLevelsFromSvgLevels(
+  Map<String, MuscleHeatLevel> svgLevels,
+) {
+  final result = <AnatomySlug, MuscleHeatLevel>{};
+  for (final entry in svgLevels.entries) {
+    final slug = anatomySlugForSvgId(entry.key);
+    if (slug == null) continue;
+    final prev = result[slug] ?? MuscleHeatLevel.none;
+    if (entry.value.index > prev.index) {
+      result[slug] = entry.value;
+    }
+  }
+  return result;
+}
+
+/// Converts a set of SVG region IDs into anatomical [AnatomySlug]s.
+Set<AnatomySlug> anatomySlugsFromSvgIds(Set<String> svgIds) {
+  final result = <AnatomySlug>{};
+  for (final id in svgIds) {
+    final slug = anatomySlugForSvgId(id);
+    if (slug != null) {
+      result.add(slug);
+    }
+  }
+  return result;
+}
+
+/// Builds an SVG document for the selected [gender] and [side] using the
+/// anatomical vector paths ported from `assets/muscles`, painting worked muscles
+/// in TrazoFit green (`AppColors.dataLime`).
+String buildAnatomyMuscleSvg({
+  required MuscleBodyGender gender,
+  required MuscleBodySide side,
+  required bool isDark,
+  Map<AnatomySlug, MuscleHeatLevel>? heatmapLevels,
+  Set<AnatomySlug> primarySlugs = const {},
+  Set<AnatomySlug> secondarySlugs = const {},
+}) {
+  final viewBox =
+      anatomyViewBoxes[(gender, side)] ?? anatomyViewBoxes.values.first;
+  final parts = anatomyPartsFor(gender, side);
+
+  final primaryHex = _svgColorHex(AppColors.dataLime);
+  final secondaryHex = _svgColorHex(muscleSecondaryColor(isDark: isDark));
+  final inactiveHex = _svgColorHex(
+    muscleHeatColorForLevel(MuscleHeatLevel.none, isDark: isDark),
+  );
+  final outlineHex = _svgColorHex(muscleOutlineColor(isDark: isDark));
+  final headHex = _svgColorHex(
+    isDark ? const Color(0xFF2A2A2A) : const Color(0xFFE5E5E4),
+  );
+  final hairHex = _svgColorHex(
+    isDark ? const Color(0xFF141414) : const Color(0xFF292524),
+  );
+
+  final buffer = StringBuffer()
+    ..write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="$viewBox">');
+
+  for (final part in parts) {
+    final slug = part.slug;
+    if (_hiddenSubGroupSlugs.contains(slug)) continue;
+
+    String? highlightHex;
+    if (heatmapLevels != null) {
+      final level = heatmapLevels[slug] ?? MuscleHeatLevel.none;
+      if (level != MuscleHeatLevel.none) {
+        highlightHex = _svgColorHex(
+          muscleHeatColorForLevel(level, isDark: isDark),
+        );
+      } else if (slug == AnatomySlug.rotatorCuff) {
+        final hostLevel =
+            heatmapLevels[AnatomySlug.upperBack] ?? MuscleHeatLevel.none;
+        if (hostLevel != MuscleHeatLevel.none) {
+          highlightHex = _svgColorHex(
+            muscleHeatColorForLevel(hostLevel, isDark: isDark),
+          );
+        }
+      }
+    } else {
+      if (primarySlugs.contains(slug)) {
+        highlightHex = primaryHex;
+      } else if (secondarySlugs.contains(slug)) {
+        highlightHex = secondaryHex;
+      } else if (slug == AnatomySlug.rotatorCuff) {
+        if (primarySlugs.contains(AnatomySlug.upperBack)) {
+          highlightHex = primaryHex;
+        } else if (secondarySlugs.contains(AnatomySlug.upperBack)) {
+          highlightHex = secondaryHex;
+        }
+      }
+    }
+
+    if (_overlayRegionSlugs.contains(slug) && highlightHex == null) {
+      continue;
+    }
+
+    final String fillHex;
+    final String strokeAttr;
+    if (slug == AnatomySlug.hair) {
+      fillHex = hairHex;
+      strokeAttr = 'stroke="none"';
+    } else if (slug == AnatomySlug.head) {
+      fillHex = headHex;
+      strokeAttr =
+          'stroke="$outlineHex" stroke-width="1.6" stroke-linejoin="round"';
+    } else {
+      fillHex = highlightHex ?? inactiveHex;
+      strokeAttr =
+          'stroke="$outlineHex" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
+    }
+
+    for (final pathData in part.paths) {
+      buffer.write('<path d="$pathData" fill="$fillHex" $strokeAttr/>');
+    }
+  }
+
+  buffer.write('</svg>');
+  return buffer.toString();
+}
+
+/// Reusable anatomical front & back muscle map adapted from `assets/muscles`
+/// (male & female silhouettes) highlighted in TrazoFit green.
 class MuscleMapWidget extends StatefulWidget {
   const MuscleMapWidget({
     super.key,
@@ -748,6 +948,8 @@ class MuscleMapWidget extends StatefulWidget {
     this.height = 175,
     this.showLegend = true,
     this.showViewLabels = true,
+    this.bodyGender,
+    this.showGenderToggle,
   });
 
   final List<String> primaryMuscles;
@@ -757,14 +959,16 @@ class MuscleMapWidget extends StatefulWidget {
   final double height;
   final bool showLegend;
   final bool showViewLabels;
+  final MuscleBodyGender? bodyGender;
+  final bool? showGenderToggle;
 
   static const String frontAssetPath = 'assets/svg/regions-front.svg';
   static const String backAssetPath = 'assets/svg/regions-back.svg';
 
   static ({String front, String back})? _memoryTemplates;
 
-  /// Preloads and caches raw SVG templates in memory so subsequent renders and
-  /// share-card captures stay instant without async flicker.
+  /// Preloads and caches raw legacy SVG templates in memory for tests or
+  /// callers inspecting legacy region IDs.
   static Future<({String front, String back})> loadTemplates() {
     final cached = _memoryTemplates;
     if (cached != null) {
@@ -785,31 +989,65 @@ class MuscleMapWidget extends StatefulWidget {
 }
 
 class _MuscleMapWidgetState extends State<MuscleMapWidget> {
-  ({String front, String back})? _templates;
+  MuscleBodyGender? _manualGender;
+
+  bool _canWatchController(BuildContext context) {
+    final hasScope = context
+            .getElementForInheritedWidgetOfExactType<
+              UncontrolledProviderScope
+            >() !=
+        null;
+    if (!hasScope) return false;
+    try {
+      ProviderScope.containerOf(context, listen: false)
+          .read(trazofitControllerProvider);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
-  void initState() {
-    super.initState();
-    _templates = MuscleMapWidget._memoryTemplates;
-    if (_templates == null) {
-      MuscleMapWidget.loadTemplates().then((loaded) {
-        if (mounted) {
-          setState(() => _templates = loaded);
-        }
-      });
+  void didUpdateWidget(covariant MuscleMapWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.bodyGender != widget.bodyGender) {
+      _manualGender = null;
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (widget.bodyGender == null && _canWatchController(context)) {
+      return Consumer(
+        builder: (context, ref, _) {
+          final profileSex = ref.watch(
+            trazofitControllerProvider.select((s) => s.profile?.sex),
+          );
+          return _buildContent(
+            context,
+            profileGender: muscleBodyGenderForSex(profileSex),
+          );
+        },
+      );
+    }
+    return _buildContent(
+      context,
+      profileGender: widget.bodyGender ?? MuscleBodyGender.male,
+    );
+  }
+
+  Widget _buildContent(
+    BuildContext context, {
+    required MuscleBodyGender profileGender,
+  }) {
     final theme = Theme.of(context);
     final isDark = AppDecorations.isDark(context);
     final tr = context.tr;
-
-    final templates = _templates;
-    if (templates == null) {
-      return SizedBox(height: widget.height + (widget.showLegend ? 32 : 0));
-    }
+    final effectiveGender =
+        widget.bodyGender ?? _manualGender ?? profileGender;
+    final showToggle =
+        widget.showGenderToggle ??
+        (widget.showLegend && widget.showViewLabels);
 
     final heatmap = widget.heatmapLevels;
     final isHeatmap = heatmap != null;
@@ -817,15 +1055,18 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
     final String frontSvg;
     final String backSvg;
     if (isHeatmap) {
-      frontSvg = applyMuscleHeatmapColors(
-        svgTemplate: templates.front,
-        heatmapLevels: heatmap,
+      final slugLevels = anatomyHeatmapLevelsFromSvgLevels(heatmap);
+      frontSvg = buildAnatomyMuscleSvg(
+        gender: effectiveGender,
+        side: MuscleBodySide.front,
         isDark: isDark,
+        heatmapLevels: slugLevels,
       );
-      backSvg = applyMuscleHeatmapColors(
-        svgTemplate: templates.back,
-        heatmapLevels: heatmap,
+      backSvg = buildAnatomyMuscleSvg(
+        gender: effectiveGender,
+        side: MuscleBodySide.back,
         isDark: isDark,
+        heatmapLevels: slugLevels,
       );
     } else {
       final primaryIds = mapMuscleNamesToSvgIds(
@@ -834,17 +1075,22 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
       );
       final rawSecondaryIds = mapMuscleNamesToSvgIds(widget.secondaryMuscles);
       final secondaryIds = rawSecondaryIds.difference(primaryIds);
-      frontSvg = applyMuscleMapColors(
-        svgTemplate: templates.front,
-        primaryIds: primaryIds,
-        secondaryIds: secondaryIds,
+      final primarySlugs = anatomySlugsFromSvgIds(primaryIds);
+      final secondarySlugs =
+          anatomySlugsFromSvgIds(secondaryIds).difference(primarySlugs);
+      frontSvg = buildAnatomyMuscleSvg(
+        gender: effectiveGender,
+        side: MuscleBodySide.front,
         isDark: isDark,
+        primarySlugs: primarySlugs,
+        secondarySlugs: secondarySlugs,
       );
-      backSvg = applyMuscleMapColors(
-        svgTemplate: templates.back,
-        primaryIds: primaryIds,
-        secondaryIds: secondaryIds,
+      backSvg = buildAnatomyMuscleSvg(
+        gender: effectiveGender,
+        side: MuscleBodySide.back,
         isDark: isDark,
+        primarySlugs: primarySlugs,
+        secondarySlugs: secondarySlugs,
       );
     }
 
@@ -861,7 +1107,9 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
+        Stack(
+          children: [
+            Row(
           children: [
             Expanded(
               child: Column(
@@ -924,6 +1172,19 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
                 ],
               ),
             ),
+          ],
+        ),
+            if (showToggle && widget.bodyGender == null)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: _GenderSilhouetteToggle(
+                  selectedGender: effectiveGender,
+                  maleLabel: tr.muscleViewMale,
+                  femaleLabel: tr.muscleViewFemale,
+                  onSelect: (g) => setState(() => _manualGender = g),
+                ),
+              ),
           ],
         ),
         if (widget.showLegend) ...[
@@ -1091,6 +1352,66 @@ class _LegendDot extends StatelessWidget {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GenderSilhouetteToggle extends StatelessWidget {
+  const _GenderSilhouetteToggle({
+    required this.selectedGender,
+    required this.maleLabel,
+    required this.femaleLabel,
+    required this.onSelect,
+  });
+
+  final MuscleBodyGender selectedGender;
+  final String maleLabel;
+  final String femaleLabel;
+  final ValueChanged<MuscleBodyGender> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = AppDecorations.tokens(context);
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: tokens.surfaceElevated,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: tokens.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final g in MuscleBodyGender.values)
+            Tooltip(
+              message: g == MuscleBodyGender.male ? maleLabel : femaleLabel,
+              child: GestureDetector(
+                key: ValueKey('muscle_map_gender_${g.name}'),
+                onTap: () => onSelect(g),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: selectedGender == g
+                        ? theme.colorScheme.primary
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                  child: Text(
+                    g == MuscleBodyGender.male ? '♂' : '♀',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: selectedGender == g
+                          ? theme.colorScheme.onPrimary
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

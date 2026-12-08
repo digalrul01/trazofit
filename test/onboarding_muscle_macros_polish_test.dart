@@ -1,0 +1,498 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:trazofit/app/app.dart';
+import 'package:trazofit/app/config/app_config.dart';
+import 'package:trazofit/app/theme/app_theme.dart';
+import 'package:trazofit/core/data/app_repository.dart';
+import 'package:trazofit/core/import/import_file_service.dart';
+import 'package:trazofit/core/localization/app_translations.dart';
+import 'package:trazofit/core/models/app_models.dart';
+import 'package:trazofit/core/notifications/notification_service.dart';
+import 'package:trazofit/core/providers/app_providers.dart';
+import 'package:trazofit/core/widgets/muscle_map_widget.dart';
+import 'package:trazofit/features/home/presentation/controllers/app_controller.dart';
+import 'package:trazofit/features/home/presentation/pages/home_page.dart';
+import 'package:trazofit/features/nutrition/presentation/pages/nutrition_page.dart';
+import 'package:trazofit/features/onboarding/presentation/pages/hevy_import_page.dart';
+import 'package:trazofit/features/onboarding/presentation/pages/onboarding_page.dart';
+
+class _InMemoryRepo implements AppRepository {
+  _InMemoryRepo(this.stored);
+
+  AppState stored;
+
+  @override
+  Future<AppState> load() async => stored;
+
+  @override
+  Future<void> save(AppState state) async {
+    stored = state;
+  }
+
+  @override
+  Future<void> clear() async {
+    stored = AppState.cleanSignedOut();
+  }
+}
+
+class _FakeNotificationService implements NotificationService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  GoogleFonts.config.allowRuntimeFetching = false;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  group('Onboarding Steps 1, 3, 4 & Hevy flow', () {
+    testWidgets(
+      'Steps 1 and 4 omit Pepe image, Step 3 shows complete non-truncated ES/EN labels, and Hevy import stays inside onboarding until user finishes',
+      (tester) async {
+        tester.view.physicalSize = const Size(720, 1480); // 360dp wide x 740dp tall
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final baseProfile = const UserProfile(
+          id: 'u-onboard',
+          email: 'athlete@trazofit.app',
+          displayName: 'Sofia',
+          username: 'sofia',
+          bio: '',
+          photoUrl: '',
+          sex: Sex.female,
+          age: 26,
+          heightCm: 166,
+          weightKg: 60,
+          goal: FitnessGoal.fatLoss,
+          level: TrainingLevel.intermediate,
+          activityLevel: ActivityLevel.moderate,
+          trainingDaysPerWeek: 4,
+          trainingTime: '18:30',
+          isPrivate: true,
+          onboardingCompleted: false,
+        );
+        final repo = _InMemoryRepo(
+          AppState.seeded().copyWith(
+            authMode: AuthMode.signedIn,
+            bootstrapped: true,
+            profile: baseProfile,
+            completedSessions: const [],
+          ),
+        );
+        final controller = TrazofitController(
+          repository: repo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        const sampleCsv = '''
+title,start_time,end_time,exercise_title,set_index,set_type,weight_kg,reps
+Empuje A,1 Dec 2026 18:00,1 Dec 2026 18:45,Barbell Bench Press,0,warmup,40,10
+Empuje A,1 Dec 2026 18:00,1 Dec 2026 18:45,Barbell Bench Press,1,normal,80,8
+''';
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appConfigProvider.overrideWithValue(
+                const AppConfig(
+                  supabaseUrl: '',
+                  supabaseAnonKey: '',
+                  authRedirectUrl: 'trazofit://auth',
+                  environment: 'test',
+                ),
+              ),
+              trazofitControllerProvider.overrideWith((ref) => controller),
+              importFilePickerProvider.overrideWithValue(({
+                List<String> allowedExtensions = const ['csv', 'json'],
+              }) async {
+                return const PickedImportFile(
+                  filename: 'workouts.csv',
+                  content: sampleCsv,
+                  extension: 'csv',
+                );
+              }),
+            ],
+            child: const TrazofitApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Step 1: No Pepe image banner, clean Personaliza TrazoFit header
+        expect(find.byType(OnboardingPage), findsOneWidget);
+        expect(find.text('Personaliza TrazoFit'), findsOneWidget);
+        expect(find.byType(Image), findsNothing);
+
+        await tester.tap(find.byKey(const ValueKey('onboarding_next_btn_0')));
+        await tester.pumpAndSettle();
+
+        // Step 2 -> Step 3
+        await tester.tap(find.byKey(const ValueKey('onboarding_next_btn_1')));
+        await tester.pumpAndSettle();
+
+        // Step 3: Clean full labels (never "Proteína objetivo (g)")
+        expect(find.text('Calorías (kcal)'), findsOneWidget);
+        expect(find.text('Proteína (g)'), findsOneWidget);
+        expect(find.text('Carbohidratos (g)'), findsOneWidget);
+        expect(find.text('Grasas (g)'), findsOneWidget);
+        expect(find.text('Proteína objetivo (g)'), findsNothing);
+        expect(find.text('Recalcular según mis datos'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(find.byKey(const ValueKey('onboarding_next_btn_2')));
+        await tester.pumpAndSettle();
+
+        // Step 4: No Pepe_flex image, onboarding still active
+        expect(
+          find.byKey(const ValueKey('onboarding_finish_step')),
+          findsOneWidget,
+        );
+        expect(find.byType(Image), findsNothing);
+        expect(controller.state.onboardingCompleted, isFalse);
+
+        // Tap "¿Vienes de Hevy? Importar datos": MUST open HevyImportPage
+        // WITHOUT completing onboarding or jumping prematurely to HomePage!
+        final hevyBtn = find.byKey(const ValueKey('onboarding_import_hevy_btn'));
+        await tester.ensureVisible(hevyBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(hevyBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(HevyImportPage), findsOneWidget);
+        expect(find.byType(HomePage), findsNothing);
+        expect(controller.state.onboardingCompleted, isFalse);
+
+        // Pick & import Hevy file -> returns cleanly to Step 4 of OnboardingPage
+        final loadFileBtn = find.byIcon(Icons.upload_file_rounded);
+        await tester.ensureVisible(loadFileBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(loadFileBtn);
+        await tester.pumpAndSettle();
+        final confirmBtn = find.byIcon(Icons.check_circle_outline);
+        await tester.ensureVisible(confirmBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(confirmBtn);
+        await tester.pumpAndSettle();
+
+        expect(controller.state.completedSessions.length, equals(1));
+        expect(controller.state.onboardingCompleted, isFalse);
+        expect(
+          find.byKey(const ValueKey('onboarding_finish_step')),
+          findsOneWidget,
+        );
+        expect(find.byType(HomePage), findsNothing);
+
+        // Explicitly finish onboarding -> now arrives at HomePage
+        await tester.tap(
+          find.byKey(const ValueKey('onboarding_continue_to_app_btn')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(controller.state.onboardingCompleted, isTrue);
+        expect(find.byType(HomePage), findsOneWidget);
+      },
+    );
+
+    test('EN translations expose complete Step 3 labels without truncation copy', () {
+      final en = AppTranslations(ExerciseCatalogLanguage.english);
+      final es = AppTranslations(ExerciseCatalogLanguage.spanish);
+
+      expect(en.onboardingCaloriesFieldLabel, equals('Calories (kcal)'));
+      expect(en.onboardingProteinFieldLabel, equals('Protein (g)'));
+      expect(en.onboardingCarbsFieldLabel, equals('Carbs (g)'));
+      expect(en.onboardingFatsFieldLabel, equals('Fats (g)'));
+      expect(en.recalculateFromDataAction, equals('Recalculate from my details'));
+
+      expect(es.onboardingCaloriesFieldLabel, equals('Calorías (kcal)'));
+      expect(es.onboardingProteinFieldLabel, equals('Proteína (g)'));
+      expect(es.onboardingCarbsFieldLabel, equals('Carbohidratos (g)'));
+      expect(es.onboardingFatsFieldLabel, equals('Grasas (g)'));
+      expect(es.dailyMacrosMetTitle, isNotEmpty);
+      expect(en.dailyMacrosMetTitle, isNotEmpty);
+    });
+  });
+
+  group('Male & Female anatomical MuscleMap (assets/muscles + TrazoFit green)', () {
+    test('buildAnatomyMuscleSvg generates male & female SVGs and colors worked muscles in TrazoFit green', () {
+      final maleFront = buildAnatomyMuscleSvg(
+        gender: MuscleBodyGender.male,
+        side: MuscleBodySide.front,
+        isDark: false,
+        primarySlugs: const {AnatomySlug.chest},
+      );
+      final femaleFront = buildAnatomyMuscleSvg(
+        gender: MuscleBodyGender.female,
+        side: MuscleBodySide.front,
+        isDark: false,
+        primarySlugs: const {AnatomySlug.chest},
+      );
+      final femaleBack = buildAnatomyMuscleSvg(
+        gender: MuscleBodyGender.female,
+        side: MuscleBodySide.back,
+        isDark: true,
+        heatmapLevels: const {
+          AnatomySlug.upperBack: MuscleHeatLevel.high,
+          AnatomySlug.gluteal: MuscleHeatLevel.low,
+        },
+      );
+
+      expect(maleFront, contains('viewBox="0 95 727 1280"'));
+      expect(femaleFront, contains('viewBox="0 0 650 1450"'));
+      expect(femaleBack, contains('viewBox="823 0 650 1450"'));
+      expect(maleFront, contains('fill="#B4F000"'));
+      expect(femaleFront, contains('fill="#B4F000"'));
+      expect(femaleBack, contains('fill="#B4F000"'));
+      expect(femaleBack, contains('fill="#4B610D"'));
+      expect(femaleFront, isNot(equals(maleFront)));
+    });
+
+    testWidgets(
+      'MuscleMapWidget selects silhouette from profile Sex and allows toggling male/female',
+      (tester) async {
+        final femaleState = AppState.seeded().copyWith(
+          profile: AppState.seeded().profile!.copyWith(sex: Sex.female),
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith(
+                (ref) => TrazofitController(
+                  repository: _InMemoryRepo(femaleState),
+                  notifications: _FakeNotificationService(),
+                  supabaseClient: null,
+                  authRedirectUrl: 'trazofit://auth',
+                )..load(),
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const Scaffold(
+                body: MuscleMapWidget(
+                  primaryMuscles: ['Glúteos'],
+                  secondaryMuscles: ['Isquiotibiales'],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SvgPicture), findsNWidgets(2));
+        expect(find.byKey(const ValueKey('muscle_map_gender_male')), findsOneWidget);
+        expect(find.byKey(const ValueKey('muscle_map_gender_female')), findsOneWidget);
+
+        // Female silhouette auto-selected from profile.sex == Sex.female
+        String currentFrontBytes() {
+          final pics = tester.widgetList<SvgPicture>(find.byType(SvgPicture)).toList();
+          final loader = pics.first.bytesLoader as SvgStringLoader;
+          return loader.provideSvg(null);
+        }
+
+        expect(currentFrontBytes(), contains('viewBox="0 0 650 1450"'));
+
+        // User toggles to male silhouette
+        await tester.tap(find.byKey(const ValueKey('muscle_map_gender_male')));
+        await tester.pumpAndSettle();
+        expect(currentFrontBytes(), contains('viewBox="0 95 727 1280"'));
+      },
+    );
+  });
+
+  group('Daily macro goals completed notification', () {
+    test('areDailyMacroTargetsMet checks logged meals and all positive macro goals', () {
+      const goal = NutritionGoal(
+        calories: 2200,
+        proteinG: 150,
+        carbsG: 220,
+        fatG: 70,
+        waterMl: 2500,
+      );
+
+      expect(
+        areDailyMacroTargetsMet(
+          totals: const FoodMacroTotals(
+            calories: 2250,
+            proteinG: 160,
+            carbsG: 230,
+            fatG: 75,
+          ),
+          goal: goal,
+          loggedEntriesCount: 0,
+        ),
+        isFalse,
+      );
+      expect(
+        areDailyMacroTargetsMet(
+          totals: const FoodMacroTotals(
+            calories: 2100,
+            proteinG: 150,
+            carbsG: 210,
+            fatG: 70,
+          ),
+          goal: goal,
+          loggedEntriesCount: 2,
+        ),
+        isFalse,
+      );
+      expect(
+        areDailyMacroTargetsMet(
+          totals: const FoodMacroTotals(
+            calories: 2210,
+            proteinG: 150,
+            carbsG: 220,
+            fatG: 70,
+          ),
+          goal: goal,
+          loggedEntriesCount: 2,
+        ),
+        isTrue,
+      );
+    });
+
+    testWidgets(
+      'NutritionPage displays macro targets completed banner when met and hides it after editing or deleting a meal',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final state = AppState.seeded().copyWith(
+          authMode: AuthMode.signedIn,
+          bootstrapped: true,
+          foodLogs: const [],
+          nutritionGoal: const NutritionGoal(
+            calories: 2000,
+            proteinG: 100,
+            carbsG: 150,
+            fatG: 50,
+            waterMl: 2500,
+          ),
+        );
+        final controller = TrazofitController(
+          repository: _InMemoryRepo(state),
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => controller),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const NutritionPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('nutrition_daily_macros_met_banner')),
+          findsNothing,
+        );
+
+        // Log meal reaching protein >= 100, carbs >= 150, fat >= 50
+        await controller.logFood(
+          product: const FoodProduct(
+            id: 'complete-bowl',
+            barcode: '',
+            name: 'Bol completo',
+            brand: '',
+            imageUrl: '',
+            caloriesPer100g: 1450,
+            proteinPer100g: 105,
+            carbsPer100g: 155,
+            fatPer100g: 52,
+            servingQuantityG: 100,
+            servingLabel: '100 g',
+          ),
+          mealType: MealType.lunch,
+          quantityGrams: 100,
+          servings: 1,
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('nutrition_daily_macros_met_banner')),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Objetivos de macros del día cumplidos'),
+          findsOneWidget,
+        );
+
+        // Edit meal below target -> banner disappears automatically
+        final loggedId = controller.state.foodLogs.single.id;
+        await controller.updateFoodLogEntry(
+          id: loggedId,
+          quantityGrams: 80,
+          calories: 1000,
+          proteinG: 80,
+          carbsG: 155,
+          fatG: 52,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('nutrition_daily_macros_met_banner')),
+          findsNothing,
+        );
+
+        // Edit back above target, then delete -> appears and disappears cleanly
+        await controller.updateFoodLogEntry(
+          id: loggedId,
+          quantityGrams: 100,
+          calories: 1450,
+          proteinG: 105,
+          carbsG: 155,
+          fatG: 52,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('nutrition_daily_macros_met_banner')),
+          findsOneWidget,
+        );
+
+        await controller.deleteFoodLog(loggedId);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('nutrition_daily_macros_met_banner')),
+          findsNothing,
+        );
+      },
+    );
+  });
+}

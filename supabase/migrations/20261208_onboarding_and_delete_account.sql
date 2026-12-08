@@ -53,14 +53,45 @@ BEGIN
     RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '42501';
   END IF;
 
-  DELETE FROM public.tf_workout_sets WHERE user_id = v_uid;
-  DELETE FROM public.tf_workout_sessions WHERE user_id = v_uid;
-  DELETE FROM public.tf_food_logs WHERE user_id = v_uid;
-  DELETE FROM public.tf_custom_meals WHERE user_id = v_uid;
-  DELETE FROM public.tf_water_logs WHERE user_id = v_uid;
-  DELETE FROM public.tf_body_weights WHERE user_id = v_uid;
-  DELETE FROM public.tf_routines WHERE user_id = v_uid;
-  DELETE FROM public.tf_profiles WHERE user_id = v_uid;
+  IF to_regclass('public.tf_barcode_cache') IS NOT NULL THEN
+    UPDATE public.tf_barcode_cache SET updated_by = NULL WHERE updated_by = v_uid;
+  END IF;
+
+  IF to_regclass('public.tf_workout_sets') IS NOT NULL THEN
+    DELETE FROM public.tf_workout_sets WHERE user_id = v_uid;
+  END IF;
+  IF to_regclass('public.tf_workout_sessions') IS NOT NULL THEN
+    DELETE FROM public.tf_workout_sessions WHERE user_id = v_uid;
+  END IF;
+  IF to_regclass('public.tf_food_logs') IS NOT NULL THEN
+    DELETE FROM public.tf_food_logs WHERE user_id = v_uid;
+  END IF;
+  IF to_regclass('public.tf_custom_meals') IS NOT NULL THEN
+    DELETE FROM public.tf_custom_meals WHERE user_id = v_uid;
+  END IF;
+  IF to_regclass('public.tf_water_logs') IS NOT NULL THEN
+    DELETE FROM public.tf_water_logs WHERE user_id = v_uid;
+  END IF;
+  IF to_regclass('public.tf_body_weights') IS NOT NULL THEN
+    DELETE FROM public.tf_body_weights WHERE user_id = v_uid;
+  END IF;
+  IF to_regclass('public.tf_routines') IS NOT NULL THEN
+    DELETE FROM public.tf_routines WHERE user_id = v_uid;
+  END IF;
+  IF to_regclass('public.tf_profiles') IS NOT NULL THEN
+    DELETE FROM public.tf_profiles WHERE user_id = v_uid;
+  END IF;
+
+  -- Tablas de compatibilidad heredadas si existen en el proyecto remoto
+  IF to_regclass('public.body_weight_entries') IS NOT NULL THEN
+    DELETE FROM public.body_weight_entries WHERE user_id = v_uid;
+  END IF;
+  IF to_regclass('public.weight_logs') IS NOT NULL THEN
+    DELETE FROM public.weight_logs WHERE user_id = v_uid;
+  END IF;
+  IF to_regclass('public.profiles') IS NOT NULL THEN
+    DELETE FROM public.profiles WHERE user_id = v_uid;
+  END IF;
 
   DELETE FROM auth.users WHERE id = v_uid;
 END;
@@ -68,3 +99,5 @@ $$;
 
 REVOKE ALL ON FUNCTION public.tf_delete_own_account() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.tf_delete_own_account() TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
