@@ -49,3 +49,28 @@ Official Gym visual references:
 
 - License: <https://gymvisual.com/content/9-license>
 - Terms and conditions: <https://gymvisual.com/content/3-terms-and-conditions-of-use>
+
+## MuscleMap anatomical silhouettes (MIT License)
+
+TrazoFit's male and female front/back anatomical muscle silhouettes
+([lib/core/widgets/muscle_map_anatomy.dart](../lib/core/widgets/muscle_map_anatomy.dart)
+and [lib/core/widgets/muscle_map_widget.dart](../lib/core/widgets/muscle_map_widget.dart))
+are adapted from **MuscleMap** (`assets/muscles`), licensed under the MIT
+License:
+
+> MIT License
+>
+> Copyright (c) 2026 Melih Colpan
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+
+Notice & license text are surfaced in-app inside **Profile & Settings -> Data
+sources & credits** and via Flutter's `LicenseRegistry` (`View third-party licenses`).

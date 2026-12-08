@@ -121,30 +121,49 @@ class _RoutinesPageState extends ConsumerState<RoutinesPage> {
             if (!state.bootstrapped)
               const _RoutineSkeletonList()
             else if (routines.isEmpty)
-              EmptyState(
-                title: tr.noRoutinesTitle,
-                message: tr.noRoutinesMsg,
-                action: Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.sm,
-                  alignment: WrapAlignment.center,
-                  children: [
-                    OutlinedButton.icon(
-                      key: const ValueKey('routines_open_generator_btn'),
-                      onPressed: () => _openRoutineGenerator(context),
-                      icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
-                      label: Text(tr.generateAdaptedRoutineAction),
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.sm),
+                child: EmptyState(
+                  title: tr.noRoutinesTitle,
+                  message: tr.noRoutinesMsg,
+                  action: Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.sm),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 320),
+                      child: Column(
+                        key: const ValueKey('routines_empty_actions_column'),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          OutlinedButton.icon(
+                            key: const ValueKey('routines_open_generator_btn'),
+                            onPressed: () => _openRoutineGenerator(context),
+                            icon: const Icon(
+                              Icons.auto_fix_high_rounded,
+                              size: 18,
+                            ),
+                            label: Text(tr.generateAdaptedRoutineAction),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          OutlinedButton.icon(
+                            key: const ValueKey('routines_load_template_btn'),
+                            onPressed: () =>
+                                _showRoutineTemplatesSheet(context, ref),
+                            icon: const Icon(
+                              Icons.library_add_outlined,
+                              size: 18,
+                            ),
+                            label: Text(tr.loadTemplateAction),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          FilledButton(
+                            key: const ValueKey('routines_create_empty_btn'),
+                            onPressed: () => _openRoutineEditor(context),
+                            child: Text(tr.createRoutine),
+                          ),
+                        ],
+                      ),
                     ),
-                    OutlinedButton.icon(
-                      onPressed: () => _showRoutineTemplatesSheet(context, ref),
-                      icon: const Icon(Icons.library_add_outlined, size: 18),
-                      label: Text(tr.loadTemplateAction),
-                    ),
-                    FilledButton(
-                      onPressed: () => _openRoutineEditor(context),
-                      child: Text(tr.createRoutine),
-                    ),
-                  ],
+                  ),
                 ),
               )
             else if (filtered.isEmpty)

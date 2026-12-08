@@ -297,14 +297,19 @@ class AppTranslations {
   String get dataSourcesTitle =>
       isEnglish ? 'Data sources & credits' : 'Fuentes y atribuciones';
   String get dataSourcesSubtitle => isEnglish
-      ? 'Open data and exercise media credits.'
-      : 'Datos abiertos y créditos de medios de ejercicio.';
+      ? 'Open data, anatomical silhouettes and exercise media credits.'
+      : 'Datos abiertos, siluetas anatómicas y créditos de medios de ejercicio.';
   String get openFoodFactsAttribution => isEnglish
       ? 'Food product data: Open Food Facts, available under ODbL 1.0; individual database contents under DbCL. Product images have their own CC BY-SA terms. Source: world.openfoodfacts.org.'
       : 'Datos de productos: Open Food Facts, disponibles bajo ODbL 1.0; los contenidos individuales bajo DbCL. Las imágenes de producto tienen sus propias condiciones CC BY-SA. Fuente: world.openfoodfacts.org.';
   String get gymVisualAttribution => isEnglish
       ? 'Exercise media attribution: © Gym visual — gymvisual.com. Use only assets covered by the applicable license; confirm each bundled or remotely loaded asset before release.'
       : 'Atribución de medios de ejercicio: © Gym visual — gymvisual.com. Usa solo recursos cubiertos por la licencia aplicable y verifica cada recurso local o remoto antes de publicar.';
+  String get muscleMapAttribution => isEnglish
+      ? 'Anatomical muscle map silhouettes: Adapted from MuscleMap (Copyright © 2026 Melih Colpan), under the MIT License.'
+      : 'Siluetas anatómicas del mapa muscular: Adaptado de MuscleMap (Copyright © 2026 Melih Colpan), bajo Licencia MIT.';
+  String get openSourceLicensesAction =>
+      isEnglish ? 'View third-party licenses' : 'Ver licencias de terceros';
   String get editDetailsAndGoals =>
       isEnglish ? 'Edit details and goals' : 'Editar datos y objetivos';
   String get dailyNutritionGoalsTitle =>
@@ -444,6 +449,9 @@ class AppTranslations {
   String get deleteAccountFailedError => isEnglish
       ? 'Could not complete account deletion. Your session and data remain intact.'
       : 'No se pudo completar la eliminación de la cuenta. Tu sesión y tus datos siguen intactos.';
+  String deleteAccountFailedWithDetail(String detail) => isEnglish
+      ? '$deleteAccountFailedError\n\nDetail: $detail'
+      : '$deleteAccountFailedError\n\nDetalle: $detail';
   String get cancel => isEnglish ? 'Cancel' : 'Cancelar';
 
   // ==========================================
@@ -1693,8 +1701,6 @@ class AppTranslations {
   String get dailyMacrosMetSubtitle => isEnglish
       ? 'You reached your protein, carbs and fat goals for today.'
       : 'Has alcanzado tus metas de proteína, carbohidratos y grasas de hoy.';
-  String get muscleViewMale => isEnglish ? 'Male' : 'Hombre';
-  String get muscleViewFemale => isEnglish ? 'Female' : 'Mujer';
   String get confirmPlanAction =>
       isEnglish ? 'Confirm plan' : 'Confirmar plan';
   String get onboardingFinishBadge => isEnglish ? 'PLAN READY' : 'PLAN LISTO';

@@ -649,5 +649,67 @@ void main() {
         expect(find.text('WELCOME_ROUTE'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'ProfilePage displays error detail cleanly when account deletion fails without clearing session',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final controller = _ProfileActionFakeController(
+          AppState.seeded().copyWith(
+            authMode: AuthMode.signedIn,
+            bootstrapped: true,
+          ),
+          onDeleteAccount: () async => const AccountDeletionResult(
+            status: AccountDeletionStatus.failed,
+            errorDetail: '42703: column user_id does not exist',
+          ),
+        );
+
+        final router = GoRouter(
+          initialLocation: AppRoutes.profile,
+          routes: [
+            GoRoute(
+              path: AppRoutes.profile,
+              builder: (_, _) => const ProfilePage(),
+            ),
+            GoRoute(
+              path: AppRoutes.welcome,
+              builder: (_, _) => const Scaffold(body: Text('WELCOME_ROUTE')),
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          _wrapWithAppRouter(controller: controller, router: router),
+        );
+        await tester.pumpAndSettle();
+
+        final deleteBtn = find.byKey(
+          const ValueKey('profile_delete_account_button'),
+        );
+        await tester.scrollUntilVisible(
+          deleteBtn,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(deleteBtn);
+        await tester.pumpAndSettle();
+
+        await tester.tap(deleteBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Eliminar definitivamente'));
+        await tester.pumpAndSettle();
+
+        expect(controller.deleteCalls, equals(1));
+        expect(
+          find.textContaining('42703: column user_id does not exist'),
+          findsOneWidget,
+        );
+        expect(controller.state.authMode, equals(AuthMode.signedIn));
+      },
+    );
   });
 }

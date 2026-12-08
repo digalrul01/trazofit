@@ -1240,10 +1240,57 @@ class SupabaseSyncService {
       return const AccountDeletionResult(status: AccountDeletionStatus.deleted);
     }
 
-    try {
+    Future<void> invokeRpc() async {
       await _client.rpc('tf_delete_own_account');
+    }
+
+    try {
+      if (_client.auth.currentSession?.isExpired == true) {
+        try {
+          await _client.auth.refreshSession();
+        } catch (e) {
+          debugPrint(
+            'SupabaseSyncService.deleteAccountAndData refreshSession warning: $e',
+          );
+        }
+      }
+      await invokeRpc();
       return const AccountDeletionResult(status: AccountDeletionStatus.deleted);
     } on PostgrestException catch (e, st) {
+      if (e.code == 'PGRST301') {
+        try {
+          await _client.auth.refreshSession();
+          await invokeRpc();
+          return const AccountDeletionResult(
+            status: AccountDeletionStatus.deleted,
+          );
+        } on PostgrestException catch (retryErr, retrySt) {
+          debugPrint(
+            'SupabaseSyncService.deleteAccountAndData retry PostgrestException (${retryErr.code}): ${retryErr.message}\n$retrySt',
+          );
+          if (isMissingDeleteAccountRpcError(retryErr)) {
+            return AccountDeletionResult(
+              status: AccountDeletionStatus.authRpcUnavailable,
+              errorDetail: retryErr.message,
+            );
+          }
+          final detail = (retryErr.code != null && retryErr.code!.isNotEmpty)
+              ? '${retryErr.code}: ${retryErr.message}'
+              : retryErr.message;
+          return AccountDeletionResult(
+            status: AccountDeletionStatus.failed,
+            errorDetail: detail,
+          );
+        } catch (retryOther, retrySt) {
+          debugPrint(
+            'SupabaseSyncService.deleteAccountAndData retry error: $retryOther\n$retrySt',
+          );
+          return AccountDeletionResult(
+            status: AccountDeletionStatus.failed,
+            errorDetail: retryOther.toString(),
+          );
+        }
+      }
       debugPrint(
         'SupabaseSyncService.deleteAccountAndData PostgrestException (${e.code}): ${e.message}\n$st',
       );
@@ -1253,9 +1300,12 @@ class SupabaseSyncService {
           errorDetail: e.message,
         );
       }
+      final detail = (e.code != null && e.code!.isNotEmpty)
+          ? '${e.code}: ${e.message}'
+          : e.message;
       return AccountDeletionResult(
         status: AccountDeletionStatus.failed,
-        errorDetail: e.message,
+        errorDetail: detail,
       );
     } catch (e, st) {
       debugPrint('SupabaseSyncService.deleteAccountAndData error: $e\n$st');

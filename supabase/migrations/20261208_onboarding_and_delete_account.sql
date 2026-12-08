@@ -48,6 +48,7 @@ SET search_path = public, auth
 AS $$
 DECLARE
   v_uid uuid := auth.uid();
+  fk_rec record;
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '42501';
@@ -82,16 +83,42 @@ BEGIN
     DELETE FROM public.tf_profiles WHERE user_id = v_uid;
   END IF;
 
-  -- Tablas de compatibilidad heredadas si existen en el proyecto remoto
-  IF to_regclass('public.body_weight_entries') IS NOT NULL THEN
-    DELETE FROM public.body_weight_entries WHERE user_id = v_uid;
-  END IF;
-  IF to_regclass('public.weight_logs') IS NOT NULL THEN
-    DELETE FROM public.weight_logs WHERE user_id = v_uid;
-  END IF;
-  IF to_regclass('public.profiles') IS NOT NULL THEN
-    DELETE FROM public.profiles WHERE user_id = v_uid;
-  END IF;
+  -- Limpia dinámicamente cualquier tabla adicional en public (p. ej. profiles(id),
+  -- weight_logs, body_weight_entries) que referencie a auth.users(id), sin fallar
+  -- por nombres de columna heredados ni restricciones sin CASCADE.
+  FOR fk_rec IN
+    SELECT
+      n.nspname AS schema_name,
+      c.relname AS table_name,
+      a.attname AS column_name,
+      con.confdeltype AS del_action
+    FROM pg_constraint con
+    JOIN pg_class c ON c.oid = con.conrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = con.conkey[1]
+    WHERE con.contype = 'f'
+      AND con.confrelid = 'auth.users'::regclass
+      AND n.nspname = 'public'
+      AND c.relname <> 'tf_barcode_cache'
+      AND array_length(con.conkey, 1) = 1
+  LOOP
+    IF fk_rec.del_action = 'n' THEN
+      EXECUTE format(
+        'UPDATE %I.%I SET %I = NULL WHERE %I = $1',
+        fk_rec.schema_name,
+        fk_rec.table_name,
+        fk_rec.column_name,
+        fk_rec.column_name
+      ) USING v_uid;
+    ELSE
+      EXECUTE format(
+        'DELETE FROM %I.%I WHERE %I = $1',
+        fk_rec.schema_name,
+        fk_rec.table_name,
+        fk_rec.column_name
+      ) USING v_uid;
+    END IF;
+  END LOOP;
 
   DELETE FROM auth.users WHERE id = v_uid;
 END;

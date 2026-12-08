@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +21,8 @@ import 'package:trazofit/features/home/presentation/pages/home_page.dart';
 import 'package:trazofit/features/nutrition/presentation/pages/nutrition_page.dart';
 import 'package:trazofit/features/onboarding/presentation/pages/hevy_import_page.dart';
 import 'package:trazofit/features/onboarding/presentation/pages/onboarding_page.dart';
+import 'package:trazofit/features/profile/presentation/pages/profile_page.dart';
+import 'package:trazofit/features/routines/presentation/pages/routines_pages.dart';
 
 class _InMemoryRepo implements AppRepository {
   _InMemoryRepo(this.stored);
@@ -261,23 +264,23 @@ Empuje A,1 Dec 2026 18:00,1 Dec 2026 18:45,Barbell Bench Press,1,normal,80,8
     });
 
     testWidgets(
-      'MuscleMapWidget selects silhouette from profile Sex and allows toggling male/female',
+      'MuscleMapWidget selects silhouette automatically from profile Sex without manual toggle',
       (tester) async {
         final femaleState = AppState.seeded().copyWith(
           profile: AppState.seeded().profile!.copyWith(sex: Sex.female),
         );
+        final controller = TrazofitController(
+          repository: _InMemoryRepo(femaleState),
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
 
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              trazofitControllerProvider.overrideWith(
-                (ref) => TrazofitController(
-                  repository: _InMemoryRepo(femaleState),
-                  notifications: _FakeNotificationService(),
-                  supabaseClient: null,
-                  authRedirectUrl: 'trazofit://auth',
-                )..load(),
-              ),
+              trazofitControllerProvider.overrideWith((ref) => controller),
             ],
             child: MaterialApp(
               theme: AppTheme.light(),
@@ -301,22 +304,170 @@ Empuje A,1 Dec 2026 18:00,1 Dec 2026 18:45,Barbell Bench Press,1,normal,80,8
         await tester.pumpAndSettle();
 
         expect(find.byType(SvgPicture), findsNWidgets(2));
-        expect(find.byKey(const ValueKey('muscle_map_gender_male')), findsOneWidget);
-        expect(find.byKey(const ValueKey('muscle_map_gender_female')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('muscle_map_gender_male')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('muscle_map_gender_female')),
+          findsNothing,
+        );
 
-        // Female silhouette auto-selected from profile.sex == Sex.female
         String currentFrontBytes() {
-          final pics = tester.widgetList<SvgPicture>(find.byType(SvgPicture)).toList();
+          final pics =
+              tester.widgetList<SvgPicture>(find.byType(SvgPicture)).toList();
           final loader = pics.first.bytesLoader as SvgStringLoader;
           return loader.provideSvg(null);
         }
 
+        // Female silhouette auto-selected from profile.sex == Sex.female
         expect(currentFrontBytes(), contains('viewBox="0 0 650 1450"'));
 
-        // User toggles to male silhouette
-        await tester.tap(find.byKey(const ValueKey('muscle_map_gender_male')));
+        // Changing profile sex to male or other automatically switches to male silhouette
+        await controller.updateProfile(
+          controller.state.profile!.copyWith(sex: Sex.male),
+        );
         await tester.pumpAndSettle();
         expect(currentFrontBytes(), contains('viewBox="0 95 727 1280"'));
+
+        await controller.updateProfile(
+          controller.state.profile!.copyWith(sex: Sex.other),
+        );
+        await tester.pumpAndSettle();
+        expect(currentFrontBytes(), contains('viewBox="0 95 727 1280"'));
+      },
+    );
+
+    test('registerMuscleMapLicense exposes MuscleMap MIT license in LicenseRegistry', () async {
+      registerMuscleMapLicense();
+      final entries = await LicenseRegistry.licenses.toList();
+      final match = entries.where(
+        (entry) => entry.packages.contains('MuscleMap'),
+      );
+      expect(match, isNotEmpty);
+      final body = match.first.paragraphs.map((p) => p.text).join('\n');
+      expect(body, contains('Copyright (c) 2026 Melih Colpan'));
+      expect(body, contains('MIT License'));
+    });
+
+    testWidgets(
+      'RoutinesPage empty state spaces action buttons vertically with zero overflow on 360dp phones',
+      (tester) async {
+        tester.view.physicalSize = const Size(720, 1280);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final emptyState = AppState.seeded().copyWith(
+          authMode: AuthMode.signedIn,
+          bootstrapped: true,
+          routines: const [],
+        );
+        final controller = TrazofitController(
+          repository: _InMemoryRepo(emptyState),
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => controller),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const RoutinesPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final genBtn = find.byKey(const ValueKey('routines_open_generator_btn'));
+        final tplBtn = find.byKey(const ValueKey('routines_load_template_btn'));
+        final createBtn = find.byKey(const ValueKey('routines_create_empty_btn'));
+        expect(genBtn, findsOneWidget);
+        expect(tplBtn, findsOneWidget);
+        expect(createBtn, findsOneWidget);
+
+        final r1 = tester.getRect(genBtn);
+        final r2 = tester.getRect(tplBtn);
+        final r3 = tester.getRect(createBtn);
+        expect(r2.top - r1.bottom, greaterThanOrEqualTo(15.0));
+        expect(r3.top - r2.bottom, greaterThanOrEqualTo(15.0));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'ProfilePage displays MuscleMap MIT attribution and third-party licenses action',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final state = AppState.seeded().copyWith(
+          authMode: AuthMode.signedIn,
+          bootstrapped: true,
+        );
+        final controller = TrazofitController(
+          repository: _InMemoryRepo(state),
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              supabaseClientProvider.overrideWithValue(null),
+              trazofitControllerProvider.overrideWith((ref) => controller),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const ProfilePage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final attributionFinder = find.byKey(
+          const ValueKey('profile_muscle_map_attribution'),
+        );
+        await tester.scrollUntilVisible(
+          attributionFinder,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(attributionFinder);
+        await tester.pumpAndSettle();
+
+        expect(attributionFinder, findsOneWidget);
+        expect(find.textContaining('Melih Colpan'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('profile_open_licenses_btn')),
+          findsOneWidget,
+        );
       },
     );
   });

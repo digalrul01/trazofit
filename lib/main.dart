@@ -7,9 +7,11 @@ import 'core/database/isar_service.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/providers/app_providers.dart';
 import 'core/supabase/supabase_service.dart';
+import 'core/widgets/muscle_map_widget.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerMuscleMapLicense();
 
   const config = AppConfig.fromEnvironment();
   await SupabaseService.initialize(config);

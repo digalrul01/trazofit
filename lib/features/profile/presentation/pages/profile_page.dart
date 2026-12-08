@@ -19,6 +19,7 @@ import '../../../../core/models/app_models.dart';
 import '../../../../core/nutrition/nutrition_engine.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../core/supabase/supabase_sync_service.dart';
+import '../../../../core/widgets/muscle_map_widget.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 import '../../../nutrition/presentation/widgets/quick_nutrition_goal_sheet.dart';
@@ -406,6 +407,34 @@ class _DataSourcesSection extends StatelessWidget {
                 Text(
                   tr.gymVisualAttribution,
                   style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                const Divider(height: 1),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  tr.muscleMapAttribution,
+                  key: const ValueKey('profile_muscle_map_attribution'),
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const ValueKey('profile_open_licenses_btn'),
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: () {
+                      registerMuscleMapLicense();
+                      showLicensePage(
+                        context: context,
+                        applicationName: tr.appTitle,
+                      );
+                    },
+                    icon: const Icon(Icons.description_outlined, size: 17),
+                    label: Text(tr.openSourceLicensesAction),
+                  ),
                 ),
               ],
             ),
@@ -1767,10 +1796,15 @@ class _CloudSyncSectionState extends ConsumerState<_CloudSyncSection> {
       return;
     }
 
-    final errorMessage =
-        result.status == AccountDeletionStatus.authRpcUnavailable
-            ? tr.deleteAccountRpcMissingError
-            : tr.deleteAccountFailedError;
+    final detail = result.errorDetail?.trim() ?? '';
+    final String errorMessage;
+    if (result.status == AccountDeletionStatus.authRpcUnavailable) {
+      errorMessage = tr.deleteAccountRpcMissingError;
+    } else if (detail.isNotEmpty) {
+      errorMessage = tr.deleteAccountFailedWithDetail(detail);
+    } else {
+      errorMessage = tr.deleteAccountFailedError;
+    }
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(

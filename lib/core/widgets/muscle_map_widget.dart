@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -936,9 +937,49 @@ String buildAnatomyMuscleSvg({
   return buffer.toString();
 }
 
+bool _muscleMapLicenseRegistered = false;
+
+/// Registers the MIT License attribution for the anatomical MuscleMap paths
+/// in Flutter's [LicenseRegistry] once per app lifecycle.
+void registerMuscleMapLicense() {
+  if (_muscleMapLicenseRegistered) return;
+  _muscleMapLicenseRegistered = true;
+  LicenseRegistry.addLicense(() {
+    return Stream<LicenseEntry>.value(
+      const LicenseEntryWithLineBreaks(
+        <String>['MuscleMap'],
+        '''
+MIT License
+
+Copyright (c) 2026 Melih Colpan
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+''',
+      ),
+    );
+  });
+}
+
 /// Reusable anatomical front & back muscle map adapted from `assets/muscles`
-/// (male & female silhouettes) highlighted in TrazoFit green.
-class MuscleMapWidget extends StatefulWidget {
+/// (male & female silhouettes) automatically selected from the user's profile
+/// gender and highlighted in TrazoFit green.
+class MuscleMapWidget extends StatelessWidget {
   const MuscleMapWidget({
     super.key,
     this.primaryMuscles = const [],
@@ -949,7 +990,6 @@ class MuscleMapWidget extends StatefulWidget {
     this.showLegend = true,
     this.showViewLabels = true,
     this.bodyGender,
-    this.showGenderToggle,
   });
 
   final List<String> primaryMuscles;
@@ -960,7 +1000,6 @@ class MuscleMapWidget extends StatefulWidget {
   final bool showLegend;
   final bool showViewLabels;
   final MuscleBodyGender? bodyGender;
-  final bool? showGenderToggle;
 
   static const String frontAssetPath = 'assets/svg/regions-front.svg';
   static const String backAssetPath = 'assets/svg/regions-back.svg';
@@ -984,23 +1023,19 @@ class MuscleMapWidget extends StatefulWidget {
     });
   }
 
-  @override
-  State<MuscleMapWidget> createState() => _MuscleMapWidgetState();
-}
-
-class _MuscleMapWidgetState extends State<MuscleMapWidget> {
-  MuscleBodyGender? _manualGender;
-
   bool _canWatchController(BuildContext context) {
-    final hasScope = context
+    final hasScope =
+        context
             .getElementForInheritedWidgetOfExactType<
               UncontrolledProviderScope
             >() !=
         null;
     if (!hasScope) return false;
     try {
-      ProviderScope.containerOf(context, listen: false)
-          .read(trazofitControllerProvider);
+      ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(trazofitControllerProvider);
       return true;
     } catch (_) {
       return false;
@@ -1008,16 +1043,8 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
   }
 
   @override
-  void didUpdateWidget(covariant MuscleMapWidget oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.bodyGender != widget.bodyGender) {
-      _manualGender = null;
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    if (widget.bodyGender == null && _canWatchController(context)) {
+    if (bodyGender == null && _canWatchController(context)) {
       return Consumer(
         builder: (context, ref, _) {
           final profileSex = ref.watch(
@@ -1025,37 +1052,29 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
           );
           return _buildContent(
             context,
-            profileGender: muscleBodyGenderForSex(profileSex),
+            effectiveGender: muscleBodyGenderForSex(profileSex),
           );
         },
       );
     }
     return _buildContent(
       context,
-      profileGender: widget.bodyGender ?? MuscleBodyGender.male,
+      effectiveGender: bodyGender ?? MuscleBodyGender.male,
     );
   }
 
   Widget _buildContent(
     BuildContext context, {
-    required MuscleBodyGender profileGender,
+    required MuscleBodyGender effectiveGender,
   }) {
     final theme = Theme.of(context);
     final isDark = AppDecorations.isDark(context);
     final tr = context.tr;
-    final effectiveGender =
-        widget.bodyGender ?? _manualGender ?? profileGender;
-    final showToggle =
-        widget.showGenderToggle ??
-        (widget.showLegend && widget.showViewLabels);
-
-    final heatmap = widget.heatmapLevels;
-    final isHeatmap = heatmap != null;
 
     final String frontSvg;
     final String backSvg;
-    if (isHeatmap) {
-      final slugLevels = anatomyHeatmapLevelsFromSvgLevels(heatmap);
+    if (heatmapLevels != null) {
+      final slugLevels = anatomyHeatmapLevelsFromSvgLevels(heatmapLevels!);
       frontSvg = buildAnatomyMuscleSvg(
         gender: effectiveGender,
         side: MuscleBodySide.front,
@@ -1070,10 +1089,10 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
       );
     } else {
       final primaryIds = mapMuscleNamesToSvgIds(
-        widget.primaryMuscles,
-        fallbackGroup: widget.fallbackMuscleGroup,
+        primaryMuscles,
+        fallbackGroup: fallbackMuscleGroup,
       );
-      final rawSecondaryIds = mapMuscleNamesToSvgIds(widget.secondaryMuscles);
+      final rawSecondaryIds = mapMuscleNamesToSvgIds(secondaryMuscles);
       final secondaryIds = rawSecondaryIds.difference(primaryIds);
       final primarySlugs = anatomySlugsFromSvgIds(primaryIds);
       final secondarySlugs =
@@ -1103,20 +1122,19 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
       MuscleHeatLevel.medium,
       isDark: isDark,
     );
+    final isHeatmap = heatmapLevels != null;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Stack(
-          children: [
-            Row(
+        Row(
           children: [
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SizedBox(
-                    height: widget.height,
+                    height: height,
                     child: Semantics(
                       image: true,
                       label: tr.muscleViewFront,
@@ -1127,7 +1145,7 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
                       ),
                     ),
                   ),
-                  if (widget.showViewLabels) ...[
+                  if (showViewLabels) ...[
                     const SizedBox(height: 4),
                     Text(
                       tr.muscleViewFront,
@@ -1147,7 +1165,7 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SizedBox(
-                    height: widget.height,
+                    height: height,
                     child: Semantics(
                       image: true,
                       label: tr.muscleViewBack,
@@ -1158,7 +1176,7 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
                       ),
                     ),
                   ),
-                  if (widget.showViewLabels) ...[
+                  if (showViewLabels) ...[
                     const SizedBox(height: 4),
                     Text(
                       tr.muscleViewBack,
@@ -1174,20 +1192,7 @@ class _MuscleMapWidgetState extends State<MuscleMapWidget> {
             ),
           ],
         ),
-            if (showToggle && widget.bodyGender == null)
-              Positioned(
-                top: 0,
-                right: 0,
-                child: _GenderSilhouetteToggle(
-                  selectedGender: effectiveGender,
-                  maleLabel: tr.muscleViewMale,
-                  femaleLabel: tr.muscleViewFemale,
-                  onSelect: (g) => setState(() => _manualGender = g),
-                ),
-              ),
-          ],
-        ),
-        if (widget.showLegend) ...[
+        if (showLegend) ...[
           const SizedBox(height: 8),
           Wrap(
             spacing: 12,
@@ -1352,66 +1357,6 @@ class _LegendDot extends StatelessWidget {
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _GenderSilhouetteToggle extends StatelessWidget {
-  const _GenderSilhouetteToggle({
-    required this.selectedGender,
-    required this.maleLabel,
-    required this.femaleLabel,
-    required this.onSelect,
-  });
-
-  final MuscleBodyGender selectedGender;
-  final String maleLabel;
-  final String femaleLabel;
-  final ValueChanged<MuscleBodyGender> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tokens = AppDecorations.tokens(context);
-    return Container(
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-        color: tokens.surfaceElevated,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: tokens.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final g in MuscleBodyGender.values)
-            Tooltip(
-              message: g == MuscleBodyGender.male ? maleLabel : femaleLabel,
-              child: GestureDetector(
-                key: ValueKey('muscle_map_gender_${g.name}'),
-                onTap: () => onSelect(g),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: selectedGender == g
-                        ? theme.colorScheme.primary
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                  child: Text(
-                    g == MuscleBodyGender.male ? '♂' : '♀',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: selectedGender == g
-                          ? theme.colorScheme.onPrimary
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );
