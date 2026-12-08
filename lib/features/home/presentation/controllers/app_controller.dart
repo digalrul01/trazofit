@@ -2593,6 +2593,7 @@ class RestTimerController extends StateNotifier<RestTimerState> {
     } on UnimplementedError {
       return;
     }
+    _notifications.updateTranslations(tr);
     final weight = nextSet.weightKg > 0
         ? '${nextSet.weightKg == nextSet.weightKg.roundToDouble() ? nextSet.weightKg.toInt() : nextSet.weightKg.toStringAsFixed(1)} kg'
         : tr.bodyweightBadge;
