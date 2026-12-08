@@ -1510,5 +1510,165 @@ Push Day,"Dec 1, 2026, 6:00 PM","Dec 1, 2026, 7:00 PM",Incline Dumbbell Press,1,
         expect(enSession.totalVolume, greaterThan(800));
       },
     );
+
+    test(
+      'parseJsonImportPreview handles nested Hevy exercises/sets (kg, lbs, warmup) and decodeCsvBytes handles UTF-16LE BOM',
+      () {
+        final hevyJson = jsonEncode({
+          'workouts': [
+            {
+              'title': 'Upper Body Hevy JSON',
+              'start_time': '2026-11-20T18:00:00Z',
+              'end_time': '2026-11-20T19:00:00Z',
+              'exercises': [
+                {
+                  'title': 'Barbell Bench Press',
+                  'sets': [
+                    {'type': 'warmup', 'weight_kg': 40, 'reps': 10},
+                    {'type': 'normal', 'weight_kg': 82.5, 'reps': 8},
+                    {'type': 'normal', 'weight_lbs': 200, 'reps': 6},
+                  ],
+                },
+              ],
+            },
+          ],
+        });
+
+        var seq = 0;
+        final preview = parseJsonImportPreview(
+          rawJson: hevyJson,
+          exercises: const [benchExercise],
+          existingSessions: const [],
+          generateId: () => 'json_nested_${++seq}',
+        );
+
+        expect(preview.kind, equals(JsonImportKind.workoutSessions));
+        expect(preview.sessionsCount, equals(1));
+        final session = preview.newSessions.single;
+        expect(session.id, startsWith('hevy_'));
+        expect(session.sets.length, equals(3));
+        expect(session.sets[0].isWarmup, isTrue);
+        expect(session.sets[0].weightKg, equals(40.0));
+        expect(session.sets[0].reps, equals(10));
+        expect(session.sets[1].isWarmup, isFalse);
+        expect(session.sets[1].weightKg, equals(82.5));
+        expect(session.sets[2].weightKg, closeTo(90.7, 0.2));
+        expect(session.totalVolume, greaterThan(1500));
+
+        const utf16CsvText =
+            'title,start_time,hora_de_finalizacion,exercise_title,set_index,set_type,weight_kg,reps\n'
+            'Torso UTF16,2026-11-21 18:00,2026-11-21 18:55,Barbell Bench Press,0,normal,75,8\n';
+        final utf16LeBytes = <int>[0xFF, 0xFE];
+        for (final unit in utf16CsvText.codeUnits) {
+          utf16LeBytes
+            ..add(unit & 0xFF)
+            ..add((unit >> 8) & 0xFF);
+        }
+        final decoded = decodeCsvBytes(utf16LeBytes);
+        final utf16Preview = parseHevyWorkoutsCsv(
+          rawCsv: decoded,
+          exercises: const [benchExercise],
+          existingSessions: const [],
+          generateId: () => 'utf16_${++seq}',
+        );
+        expect(utf16Preview.newSessions.length, equals(1));
+        expect(utf16Preview.totalSetsToImport, equals(1));
+        expect(utf16Preview.newSessions.single.totalVolume, equals(600.0));
+      },
+    );
+
+    testWidgets(
+      'HevyImportPage persists imported nested JSON sets and non-zero volume through controller reload',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final repo = SharedPrefsAppRepository();
+        final controller = TrazofitController(
+          repository: repo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await tester.runAsync(() async {
+          await repo.save(
+            AppState.seeded(exercises: const [benchExercise]).copyWith(
+              completedSessions: const [],
+            ),
+          );
+          await controller.load();
+        });
+
+        final nestedHevyJson = jsonEncode({
+          'workouts': [
+            {
+              'title': 'Push Persist',
+              'start_time': '2026-11-22T17:30:00Z',
+              'end_time': '2026-11-22T18:30:00Z',
+              'exercises': [
+                {
+                  'exercise_title': 'Barbell Bench Press',
+                  'sets': [
+                    {'type': 'normal', 'weight_kg': 80, 'reps': 10},
+                    {'type': 'normal', 'weight_kg': 85, 'reps': 8},
+                  ],
+                },
+              ],
+            },
+          ],
+        });
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => controller),
+              importFilePickerProvider.overrideWithValue(
+                ({List<String> allowedExtensions = const ['csv', 'json']}) async =>
+                    PickedImportFile(
+                  filename: 'hevy_workouts.json',
+                  content: nestedHevyJson,
+                  extension: 'json',
+                ),
+              ),
+            ],
+            child: MaterialApp(
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const HevyImportPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Cargar archivo (.csv / .json)'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('1 entrenos · 2 series listas (0 duplicados omitidos)'),
+          findsOneWidget,
+        );
+
+        await tester.ensureVisible(find.text('Confirmar importación'));
+        await tester.tap(find.text('Confirmar importación'));
+        await tester.pumpAndSettle();
+
+        expect(controller.state.completedSessions.length, equals(1));
+        expect(
+          controller.state.completedSessions.single.totalVolume,
+          equals(80.0 * 10 + 85.0 * 8),
+        );
+
+        // Verify persistence after reloading from repository.
+        final reloaded = await tester.runAsync(() => repo.load());
+        expect(reloaded, isNotNull);
+        expect(reloaded!.completedSessions.length, equals(1));
+        expect(reloaded.completedSessions.single.sets.length, equals(2));
+        expect(reloaded.completedSessions.single.totalVolume, equals(1480.0));
+      },
+    );
   });
 }

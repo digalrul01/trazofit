@@ -611,6 +611,23 @@ class _WorkoutsHistoryViewState extends ConsumerState<_WorkoutsHistoryView> {
 }
 
 /// Tarjeta Heat Map de constancia de gimnasio (últimos 3 meses)
+Map<String, List<WorkoutSession>> _groupSessionsByLocalDay(
+  List<WorkoutSession> sessions,
+  DateTime periodStart,
+  DateTime periodEnd,
+) {
+  final sessionsByDay = <String, List<WorkoutSession>>{};
+  for (final session in sessions) {
+    final d = session.startedAt.toLocal();
+    final localDay = DateTime(d.year, d.month, d.day);
+    if (!localDay.isBefore(periodStart) && !localDay.isAfter(periodEnd)) {
+      final key = dateKey(localDay);
+      sessionsByDay.putIfAbsent(key, () => []).add(session);
+    }
+  }
+  return sessionsByDay;
+}
+
 class WorkoutConsistencyHeatMap extends StatelessWidget {
   const WorkoutConsistencyHeatMap({
     super.key,
@@ -636,17 +653,11 @@ class WorkoutConsistencyHeatMap extends StatelessWidget {
     });
     final periodStart = months.first;
     final periodEnd = DateTime(months.last.year, months.last.month + 1, 0);
-
-    // Agrupar sesiones por día local ('yyyy-MM-dd')
-    final sessionsByDay = <String, List<WorkoutSession>>{};
-    for (final session in sessions) {
-      final d = session.startedAt.toLocal();
-      final localDay = DateTime(d.year, d.month, d.day);
-      if (!localDay.isBefore(periodStart) && !localDay.isAfter(periodEnd)) {
-        final key = dateKey(localDay);
-        sessionsByDay.putIfAbsent(key, () => []).add(session);
-      }
-    }
+    final sessionsByDay = _groupSessionsByLocalDay(
+      sessions,
+      periodStart,
+      periodEnd,
+    );
 
     final trainedDaysCount = sessionsByDay.length;
     final restCellColor = isDark
@@ -656,104 +667,426 @@ class WorkoutConsistencyHeatMap extends StatelessWidget {
         ? AppColors.darkSurface
         : AppColors.lightProgressTrack.withValues(alpha: 0.45);
 
-    return Container(
-      decoration: AppDecorations.primaryCard(context),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  tr.consistencyTitle,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: const ValueKey('consistency_heatmap_card'),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => _WorkoutConsistencyCalendarPage(
+                sessions: sessions,
+                referenceDate: referenceDate,
               ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: AppDecorations.limePill(context, radius: 999),
-                child: Text(
-                  tr.workoutsIn3Months(trainedDaysCount),
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                    color: AppDecorations.onLime(context),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
+            ),
+          );
+        },
+        child: Container(
+          decoration: AppDecorations.primaryCard(context),
+          padding: const EdgeInsets.all(16),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (var m = 0; m < months.length; m++) ...[
-                if (m > 0) const SizedBox(width: 10),
-                Expanded(
-                  child: _MonthHeatMapBlock(
-                    monthStart: months[m],
-                    monthLabel: tr.shortMonthNames[months[m].month - 1],
-                    today: today,
-                    sessionsByDay: sessionsByDay,
-                    trainedColor: AppColors.dataLime,
-                    restColor: restCellColor,
-                    futureColor: futureCellColor,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      tr.consistencyTitle,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
                   ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: AppDecorations.limePill(context, radius: 999),
+                    child: Text(
+                      tr.workoutsIn3Months(trainedDaysCount),
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: AppDecorations.onLime(context),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var m = 0; m < months.length; m++) ...[
+                    if (m > 0) const SizedBox(width: 10),
+                    Expanded(
+                      child: _MonthHeatMapBlock(
+                        monthStart: months[m],
+                        monthLabel: tr.shortMonthNames[months[m].month - 1],
+                        today: today,
+                        sessionsByDay: sessionsByDay,
+                        trainedColor: AppColors.dataLime,
+                        restColor: restCellColor,
+                        futureColor: futureCellColor,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _ConsistencyLegendRow(
+                      trainedColor: AppColors.dataLime,
+                      restColor: restCellColor,
+                    ),
+                  ),
+                  Text(
+                    tr.consistencyExploreAction,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ConsistencyLegendRow extends StatelessWidget {
+  const _ConsistencyLegendRow({
+    required this.trainedColor,
+    required this.restColor,
+  });
+
+  final Color trainedColor;
+  final Color restColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tr = context.tr;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            color: trainedColor,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          tr.trainedLegend,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(width: 14),
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            color: restColor,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          tr.restLegend,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _WorkoutConsistencyCalendarPage extends StatefulWidget {
+  const _WorkoutConsistencyCalendarPage({
+    required this.sessions,
+    this.referenceDate,
+  });
+
+  final List<WorkoutSession> sessions;
+  final DateTime? referenceDate;
+
+  @override
+  State<_WorkoutConsistencyCalendarPage> createState() =>
+      _WorkoutConsistencyCalendarPageState();
+}
+
+class _WorkoutConsistencyCalendarPageState
+    extends State<_WorkoutConsistencyCalendarPage> {
+  late int _selectedYear;
+  late int _minYear;
+  late int _maxYear;
+  late List<int> _yearChips;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = widget.referenceDate ?? DateTime.now();
+    final sessionYears = widget.sessions
+        .map((s) => s.startedAt.toLocal().year)
+        .toSet();
+    final earliestYear = sessionYears.isEmpty
+        ? now.year - 2
+        : sessionYears.reduce((a, b) => a < b ? a : b);
+    final latestYear = sessionYears.isEmpty
+        ? now.year
+        : sessionYears.reduce((a, b) => a > b ? a : b);
+
+    _maxYear = latestYear > now.year ? latestYear : now.year;
+    _minYear = earliestYear < now.year - 5 ? earliestYear : now.year - 5;
+    _selectedYear = now.year;
+    _yearChips = {...sessionYears, now.year}.toList()
+      ..sort((a, b) => b.compareTo(a));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final tr = context.tr;
+    final now = widget.referenceDate ?? DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    final periodStart = DateTime(_selectedYear, 1, 1);
+    final periodEnd = DateTime(_selectedYear, 12, 31);
+    final sessionsByDay = _groupSessionsByLocalDay(
+      widget.sessions,
+      periodStart,
+      periodEnd,
+    );
+    final trainedDaysCount = sessionsByDay.length;
+
+    final restCellColor = isDark
+        ? AppColors.darkSurfaceElevated
+        : AppColors.lightProgressTrack;
+    final futureCellColor = isDark
+        ? AppColors.darkSurface
+        : AppColors.lightProgressTrack.withValues(alpha: 0.45);
+    final months = List.generate(
+      12,
+      (index) => DateTime(_selectedYear, index + 1, 1),
+    );
+
+    return Scaffold(
+      key: const ValueKey('consistency_calendar_page'),
+      appBar: AppBar(title: Text(tr.consistencyTitle)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        children: [
+          Container(
+            decoration: AppDecorations.primaryCard(context),
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    IconButton(
+                      key: const ValueKey('consistency_prev_year'),
+                      tooltip: tr.previousYearTooltip,
+                      onPressed: _selectedYear > _minYear
+                          ? () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _selectedYear--);
+                            }
+                          : null,
+                      icon: const Icon(Icons.chevron_left_rounded),
+                    ),
+                    Text(
+                      '$_selectedYear',
+                      key: const ValueKey('consistency_selected_year'),
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('consistency_next_year'),
+                      tooltip: tr.nextYearTooltip,
+                      onPressed: _selectedYear < _maxYear
+                          ? () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _selectedYear++);
+                            }
+                          : null,
+                      icon: const Icon(Icons.chevron_right_rounded),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: AppDecorations.limePill(context, radius: 999),
+                      child: Text(
+                        tr.workoutsInYear(trainedDaysCount, _selectedYear),
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: AppDecorations.onLime(context),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_yearChips.length > 1) ...[
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < _yearChips.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 8),
+                          _YearChoiceChip(
+                            year: _yearChips[i],
+                            selected: _yearChips[i] == _selectedYear,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _selectedYear = _yearChips[i]);
+                            },
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                _ConsistencyLegendRow(
+                  trainedColor: AppColors.dataLime,
+                  restColor: restCellColor,
                 ),
               ],
-            ],
+            ),
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  color: AppColors.dataLime,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                tr.trainedLegend,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  color: restCellColor,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                tr.restLegend,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
+          const SizedBox(height: 14),
+          Container(
+            decoration: AppDecorations.primaryCard(context),
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var row = 0; row < 4; row++) ...[
+                  if (row > 0) const SizedBox(height: 16),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (var col = 0; col < 3; col++) ...[
+                        if (col > 0) const SizedBox(width: 12),
+                        Expanded(
+                          child: _MonthHeatMapBlock(
+                            monthStart: months[row * 3 + col],
+                            monthLabel: tr.shortMonthNames[row * 3 + col],
+                            today: today,
+                            sessionsByDay: sessionsByDay,
+                            trainedColor: AppColors.dataLime,
+                            restColor: restCellColor,
+                            futureColor: futureCellColor,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+                if (trainedDaysCount == 0) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    tr.noWorkoutsInYear(_selectedYear),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _YearChoiceChip extends StatelessWidget {
+  const _YearChoiceChip({
+    required this.year,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final int year;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final bgColor = selected
+        ? (isDark ? AppColors.darkTextPrimary : AppColors.primary)
+        : (isDark
+              ? AppColors.darkSurfaceElevated
+              : theme.colorScheme.surfaceContainerLow);
+    final fgColor = selected
+        ? (isDark ? AppColors.ink : AppColors.onPrimary)
+        : theme.colorScheme.onSurface;
+    return InkWell(
+      key: ValueKey('consistency_year_chip_$year'),
+      borderRadius: BorderRadius.circular(999),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected
+                ? bgColor
+                : theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
+          ),
+        ),
+        child: Text(
+          '$year',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            fontFeatures: const [FontFeature.tabularFigures()],
+            color: fgColor,
+          ),
+        ),
       ),
     );
   }

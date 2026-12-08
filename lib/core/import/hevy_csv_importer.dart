@@ -4,10 +4,10 @@ import 'dart:math';
 
 import '../models/app_models.dart';
 
-/// Strips UTF-8 BOM (and Latin-1 misdecoded BOM) and normalizes CRLF/CR line
+/// Strips UTF-8/UTF-16 BOM, stray null bytes and normalizes CRLF/CR line
 /// endings to LF so pasted or Android-shared CSV files parse cleanly.
 String normalizeCsvText(String rawCsv) {
-  var text = rawCsv;
+  var text = rawCsv.replaceAll('\u0000', '');
   while (text.startsWith('\uFEFF')) {
     text = text.substring(1);
   }
@@ -17,11 +17,25 @@ String normalizeCsvText(String rawCsv) {
   return text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
 }
 
-/// Decodes raw CSV bytes handling UTF-8 BOM `[0xEF, 0xBB, 0xBF]`, UTF-8, and
+/// Decodes raw CSV bytes handling UTF-8 BOM, UTF-16 LE/BE BOM, UTF-8, and
 /// Latin-1 fallback for files exported by spreadsheets or mobile apps.
 String decodeCsvBytes(List<int> bytes, {bool allowMalformed = false}) {
   if (bytes.isEmpty) {
     return '';
+  }
+  if (bytes.length >= 2) {
+    final isUtf16Le = bytes[0] == 0xFF && bytes[1] == 0xFE;
+    final isUtf16Be = bytes[0] == 0xFE && bytes[1] == 0xFF;
+    if (isUtf16Le || isUtf16Be) {
+      final codeUnits = <int>[];
+      for (var i = 2; i + 1 < bytes.length; i += 2) {
+        final unit = isUtf16Le
+            ? (bytes[i] | (bytes[i + 1] << 8))
+            : ((bytes[i] << 8) | bytes[i + 1]);
+        codeUnits.add(unit);
+      }
+      return normalizeCsvText(String.fromCharCodes(codeUnits));
+    }
   }
   final slice = (bytes.length >= 3 &&
           bytes[0] == 0xEF &&
@@ -222,8 +236,10 @@ HevyImportPreview parseHevyWorkoutsCsv({
     'end_time',
     'completed_at',
     'fecha_de_fin',
+    'fecha_de_finalizacion',
     'fecha_fin',
     'hora_de_fin',
+    'hora_de_finalizacion',
     'fin',
   ]);
   final exerciseCol = findCol(
@@ -1020,12 +1036,14 @@ JsonImportPreview parseJsonImportPreview({
       'favoriteFoods',
       'customFoods',
     };
-    final hasWorkoutListKey =
-        map.containsKey('workouts') || map.containsKey('sessions');
+    final hasWorkoutListKey = map.containsKey('workouts') ||
+        map.containsKey('sessions') ||
+        map.containsKey('workout_sessions');
     final hasBackupKey = map.keys.any(backupKeys.contains);
 
     if (hasWorkoutListKey && !hasBackupKey) {
-      final rawList = map['workouts'] ?? map['sessions'];
+      final rawList =
+          map['workouts'] ?? map['sessions'] ?? map['workout_sessions'];
       if (rawList is! List) {
         throw const FormatException('Expected a workout list');
       }
@@ -1038,6 +1056,18 @@ JsonImportPreview parseJsonImportPreview({
     }
 
     if (!hasBackupKey) {
+      final looksLikeSingleWorkout = map.containsKey('exercises') ||
+          map.containsKey('sets') ||
+          map.containsKey('start_time') ||
+          map.containsKey('startedAt');
+      if (looksLikeSingleWorkout) {
+        return _buildWorkoutListJsonPreview(
+          rawList: [map],
+          exercises: exercises,
+          existingSessions: existingSessions,
+          generateId: generateId,
+        );
+      }
       throw const FormatException('Unrecognized JSON backup structure');
     }
 
@@ -1140,6 +1170,7 @@ WorkoutSession _parseSingleWorkoutSessionJson({
       map.containsKey('title') ||
       map.containsKey('name') ||
       map.containsKey('sets') ||
+      map.containsKey('exercises') ||
       map.containsKey('startedAt') ||
       map.containsKey('start_time') ||
       map.containsKey('date');
@@ -1171,69 +1202,202 @@ WorkoutSession _parseSingleWorkoutSessionJson({
       DateTime.tryParse(rawEnd) ??
       startedAt.add(const Duration(minutes: 45));
 
+  final rawExercises = map['exercises'];
+  if (rawExercises != null && rawExercises is! List) {
+    throw const FormatException('Workout exercises must be a JSON list');
+  }
+
   final rawSets = map['sets'];
   if (rawSets != null && rawSets is! List) {
     throw const FormatException('Workout sets must be a JSON list');
   }
 
   final sets = <WorkoutSetEntry>[];
-  if (rawSets is List) {
-    for (var i = 0; i < rawSets.length; i++) {
-      final item = rawSets[i];
-      if (item is! Map) {
-        throw const FormatException('Each set entry must be a JSON object');
+  final warmupsByExercise = <String, int>{};
+  final workingByExercise = <String, int>{};
+
+  void addJsonSet(
+    dynamic item, {
+    String? fallbackExerciseName,
+  }) {
+    if (item is! Map) {
+      throw const FormatException('Each set entry must be a JSON object');
+    }
+    final setMap = Map<String, dynamic>.from(item);
+    if (setMap.containsKey('exerciseId') && setMap.containsKey('exerciseName')) {
+      sets.add(WorkoutSetEntry.fromJson(setMap));
+      return;
+    }
+    final exerciseName = (setMap['exerciseName'] ??
+            setMap['exercise_title'] ??
+            setMap['exercise'] ??
+            setMap['title'] ??
+            fallbackExerciseName ??
+            '')
+        .toString()
+        .trim();
+    if (exerciseName.isEmpty) {
+      throw const FormatException('Set entry missing exercise name');
+    }
+    final exerciseId = _resolveHevyExerciseId(exercises, exerciseName);
+    final weightKg = _extractJsonWeightKg(setMap);
+    final reps = _extractJsonReps(setMap);
+    final rawSetType =
+        (setMap['type'] ?? setMap['set_type'] ?? setMap['setType'] ?? '')
+            .toString()
+            .trim()
+            .toLowerCase();
+    final isWarmup = setMap['isWarmup'] == true ||
+        setMap['is_warmup'] == true ||
+        rawSetType == 'true' ||
+        rawSetType == '1' ||
+        rawSetType.contains('warmup') ||
+        rawSetType.contains('warm_up') ||
+        rawSetType.contains('calentamiento') ||
+        rawSetType == 'w' ||
+        rawSetType == 'c';
+
+    final explicitSetNumber =
+        (setMap['setNumber'] as num?)?.toInt() ??
+        _parseCsvInt((setMap['set_number'] ?? '').toString());
+    final int setNum;
+    if (explicitSetNumber != null && explicitSetNumber > 0) {
+      setNum = explicitSetNumber;
+    } else if (isWarmup) {
+      setNum = (warmupsByExercise[exerciseId] ?? 0) + 1;
+      warmupsByExercise[exerciseId] = setNum;
+    } else {
+      setNum = (workingByExercise[exerciseId] ?? 0) + 1;
+      workingByExercise[exerciseId] = setNum;
+    }
+
+    final rawSetId = setMap['id']?.toString().trim() ?? '';
+    final restSeconds =
+        (setMap['restSeconds'] as num?)?.toInt() ??
+        (setMap['rest_seconds'] as num?)?.toInt() ??
+        0;
+
+    sets.add(
+      WorkoutSetEntry(
+        id: rawSetId.isNotEmpty ? rawSetId : generateId(),
+        exerciseId: exerciseId,
+        exerciseName: exerciseName,
+        setNumber: setNum,
+        isWarmup: isWarmup,
+        weightKg: max<double>(0, double.parse(weightKg.toStringAsFixed(1))),
+        reps: max(0, reps),
+        restSeconds: restSeconds,
+        completed: setMap['completed'] as bool? ?? true,
+        completedAt: completedAt,
+      ),
+    );
+  }
+
+  if (rawExercises is List) {
+    for (final exerciseItem in rawExercises) {
+      if (exerciseItem is! Map) {
+        throw const FormatException('Each exercise entry must be a JSON object');
       }
-      final setMap = Map<String, dynamic>.from(item);
-      if (setMap.containsKey('exerciseId') && setMap.containsKey('exerciseName')) {
-        sets.add(WorkoutSetEntry.fromJson(setMap));
-        continue;
-      }
-      final exerciseName = (setMap['exerciseName'] ??
-              setMap['exercise_title'] ??
-              setMap['exercise'] ??
+      final exerciseMap = Map<String, dynamic>.from(exerciseItem);
+      final exerciseName = (exerciseMap['exerciseName'] ??
+              exerciseMap['exercise_title'] ??
+              exerciseMap['title'] ??
+              exerciseMap['name'] ??
+              exerciseMap['exercise'] ??
               '')
           .toString()
           .trim();
-      if (exerciseName.isEmpty) {
-        throw const FormatException('Set entry missing exercise name');
+      final nestedSets = exerciseMap['sets'];
+      if (nestedSets == null) continue;
+      if (nestedSets is! List) {
+        throw const FormatException('Exercise sets must be a JSON list');
       }
-      final weightRaw = setMap['weightKg'] ?? setMap['weight_kg'] ?? setMap['weight'] ?? 0;
-      final weightKg = weightRaw is num
-          ? weightRaw.toDouble()
-          : (double.tryParse(weightRaw.toString().replaceAll(',', '.')) ?? 0);
-      final repsRaw = setMap['reps'] ?? 0;
-      final reps = repsRaw is num
-          ? repsRaw.toInt()
-          : (int.tryParse(repsRaw.toString()) ?? 0);
-      sets.add(
-        WorkoutSetEntry(
-          id: (setMap['id']?.toString().trim().isNotEmpty ?? false)
-              ? setMap['id'].toString()
-              : generateId(),
-          exerciseId: _resolveHevyExerciseId(exercises, exerciseName),
-          exerciseName: exerciseName,
-          setNumber: (setMap['setNumber'] as num?)?.toInt() ?? (i + 1),
-          isWarmup: setMap['isWarmup'] == true,
-          weightKg: weightKg,
-          reps: reps,
-          restSeconds: (setMap['restSeconds'] as num?)?.toInt() ?? 0,
-          completed: setMap['completed'] as bool? ?? true,
-          completedAt: completedAt,
-        ),
-      );
+      for (final nestedSet in nestedSets) {
+        addJsonSet(nestedSet, fallbackExerciseName: exerciseName);
+      }
     }
   }
 
+  if (rawSets is List) {
+    for (final item in rawSets) {
+      addJsonSet(item);
+    }
+  }
+
+  final isHevyStyleJson =
+      map.containsKey('exercises') || map.containsKey('start_time');
+  final rawSessionId = map['id']?.toString().trim() ?? '';
+  final resolvedSessionId = rawSessionId.isNotEmpty
+      ? rawSessionId
+      : (isHevyStyleJson ? 'hevy_${generateId()}' : generateId());
+
   return WorkoutSession(
-    id: (map['id']?.toString().trim().isNotEmpty ?? false)
-        ? map['id'].toString()
-        : generateId(),
-    routineId: map['routineId']?.toString() ?? 'json_import',
+    id: resolvedSessionId,
+    routineId: map['routineId']?.toString() ??
+        (isHevyStyleJson ? 'hevy_import' : 'json_import'),
     routineName: title.isEmpty ? 'Workout' : title,
     startedAt: startedAt,
-    completedAt: completedAt,
+    completedAt: completedAt.isBefore(startedAt)
+        ? startedAt.add(const Duration(minutes: 45))
+        : completedAt,
     sets: sets,
-    notes: map['notes']?.toString() ?? '',
-    comment: map['comment']?.toString() ?? map['notes']?.toString() ?? '',
+    notes: map['notes']?.toString() ?? map['description']?.toString() ?? '',
+    comment: map['comment']?.toString() ??
+        map['notes']?.toString() ??
+        map['description']?.toString() ??
+        '',
   );
+}
+
+double _extractJsonWeightKg(Map<String, dynamic> setMap) {
+  final rawKg =
+      setMap['weightKg'] ??
+      setMap['weight_kg'] ??
+      setMap['weight'] ??
+      setMap['peso_kg'] ??
+      setMap['peso'];
+  if (rawKg != null) {
+    if (rawKg is num) {
+      if (rawKg > 0) return rawKg.toDouble();
+    } else {
+      final rawText = rawKg.toString().trim();
+      final parsed = _parseCsvDouble(rawText);
+      if (parsed != null && parsed > 0) {
+        final hasLbsSuffix = RegExp(
+          r'(?:^|\d|\s)lbs?\b',
+          caseSensitive: false,
+        ).hasMatch(rawText);
+        return hasLbsSuffix ? parsed * 0.45359237 : parsed;
+      }
+    }
+  }
+
+  final rawLbs =
+      setMap['weightLbs'] ??
+      setMap['weight_lbs'] ??
+      setMap['lbs'] ??
+      setMap['peso_lbs'];
+  if (rawLbs != null) {
+    final parsedLbs = rawLbs is num
+        ? rawLbs.toDouble()
+        : _parseCsvDouble(rawLbs.toString());
+    if (parsedLbs != null && parsedLbs > 0) {
+      return parsedLbs * 0.45359237;
+    }
+  }
+
+  return 0.0;
+}
+
+int _extractJsonReps(Map<String, dynamic> setMap) {
+  final rawReps =
+      setMap['reps'] ??
+      setMap['rep'] ??
+      setMap['repeticiones'] ??
+      setMap['repetitions'] ??
+      0;
+  if (rawReps is num) {
+    return rawReps.round();
+  }
+  return _parseCsvInt(rawReps.toString()) ?? 0;
 }

@@ -786,6 +786,17 @@ class AppTranslations {
   String workoutsIn3Months(int count) => isEnglish
       ? '$count ${count == 1 ? 'workout' : 'workouts'} in 3 months'
       : '$count ${count == 1 ? 'entreno' : 'entrenos'} en 3 meses';
+  String workoutsInYear(int count, int year) => isEnglish
+      ? '$count ${count == 1 ? 'workout' : 'workouts'} in $year'
+      : '$count ${count == 1 ? 'entreno' : 'entrenos'} en $year';
+  String get consistencyExploreAction =>
+      isEnglish ? 'View full year' : 'Ver año completo';
+  String get previousYearTooltip =>
+      isEnglish ? 'Previous year' : 'Año anterior';
+  String get nextYearTooltip => isEnglish ? 'Next year' : 'Año siguiente';
+  String noWorkoutsInYear(int year) => isEnglish
+      ? 'No workouts recorded in $year.'
+      : 'Sin entrenos registrados en $year.';
   List<String> get shortMonthNames => isEnglish
       ? const [
           'Jan',
