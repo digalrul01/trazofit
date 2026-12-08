@@ -1047,14 +1047,14 @@ class AppTranslations {
   String get muscleHeatMedium => isEnglish ? 'Medium' : 'Media';
   String get muscleHeatHigh => isEnglish ? 'High' : 'Alta';
   String get weeklyMuscleHeatmapTitle => isEnglish
-      ? 'Weekly muscle heatmap (7 days)'
-      : 'Mapa muscular semanal (7 días)';
+      ? 'Weekly muscle heatmap (Mon–Sun)'
+      : 'Mapa muscular semanal (Lun–Dom)';
   String get weeklyMuscleHeatmapEmpty => isEnglish
-      ? 'Complete a workout in the last 7 days to see your weekly muscle load.'
-      : 'Completa un entrenamiento en los últimos 7 días para ver tu carga muscular semanal.';
+      ? 'Complete a workout this week (Mon–Sun) to see your weekly muscle load.'
+      : 'Completa un entrenamiento esta semana (Lun–Dom) para ver tu carga muscular semanal.';
   String get topMusclesThisWeek => isEnglish ? 'Most worked' : 'Más trabajados';
   String get unstimulatedMusclesThisWeek =>
-      isEnglish ? 'No stimulus (7d)' : 'Sin estímulo (7d)';
+      isEnglish ? 'No stimulus (this week)' : 'Sin estímulo (semana)';
   String effectiveSetsCountLabel(int count) => isEnglish
       ? '$count ${count == 1 ? 'effective set' : 'effective sets'}'
       : '$count ${count == 1 ? 'serie efectiva' : 'series efectivas'}';
@@ -1157,11 +1157,11 @@ class AppTranslations {
       ? 'If every working set in your previous completed session reached the upper limit of your rep range, TrazoFit suggests +2.5 kg on barbells/machines or +1 rep on bodyweight and light dumbbells. You can adjust the target rep range live mid-workout.'
       : 'Si en la sesión anterior completaste el límite superior del rango en todas las series efectivas, TrazoFit sugiere +2,5 kg en barra/máquina o +1 rep en peso corporal o mancuerna ligera. Puedes ajustar el rango en directo.';
   String get faqQ3Advanced => isEnglish
-      ? 'How does the 7-day muscle heatmap score volume?'
-      : '¿Cómo interpreta el mapa de calor muscular los últimos 7 días?';
+      ? 'How does the weekly (Mon–Sun) muscle heatmap score volume?'
+      : '¿Cómo interpreta el mapa de calor muscular la semana (Lun–Dom)?';
   String get faqA3Advanced => isEnglish
-      ? 'Each completed effective set adds 1.0 point to primary target muscles and 0.5 points to secondary muscles over the trailing 7 days: < 4 eq. sets (Low), 4–9 (Medium), ≥ 10 (High).'
-      : 'Cada serie efectiva completada en los últimos 7 días suma 1,0 punto al músculo principal y 0,5 a los secundarios: < 4 series eq. (Baja), 4–9 (Media) y ≥ 10 (Alta).';
+      ? 'Each completed effective set adds 1.0 point to primary target muscles and 0.5 points to secondary muscles during the current week (Monday to Sunday): < 4 eq. sets (Low), 4–9 (Medium), ≥ 10 (High).'
+      : 'Cada serie efectiva completada esta semana (de lunes a domingo) suma 1,0 punto al músculo principal y 0,5 a los secundarios: < 4 series eq. (Baja), 4–9 (Media) y ≥ 10 (Alta).';
 
   String get faqProfileBusyTitle => isEnglish ? 'Short on time' : 'Poco tiempo';
   String get faqProfileBusySubtitle => isEnglish

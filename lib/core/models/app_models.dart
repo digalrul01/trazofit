@@ -923,7 +923,8 @@ class WorkoutSetEntry {
       reps: (json['reps'] as num?)?.toInt() ?? 0,
       restSeconds: (json['restSeconds'] as num?)?.toInt() ?? 90,
       completed: json['completed'] as bool? ?? false,
-      completedAt: DateTime.tryParse(json['completedAt']?.toString() ?? ''),
+      completedAt:
+          DateTime.tryParse(json['completedAt']?.toString() ?? '')?.toLocal(),
     );
   }
 }
@@ -1084,9 +1085,11 @@ class WorkoutSession {
       id: json['id']?.toString() ?? '',
       routineId: json['routineId']?.toString() ?? '',
       routineName: json['routineName']?.toString() ?? 'Entrenamiento',
-      startedAt: DateTime.tryParse(json['startedAt']?.toString() ?? '') ??
+      startedAt: DateTime.tryParse(json['startedAt']?.toString() ?? '')
+              ?.toLocal() ??
           DateTime.now(),
-      completedAt: DateTime.tryParse(json['completedAt']?.toString() ?? ''),
+      completedAt:
+          DateTime.tryParse(json['completedAt']?.toString() ?? '')?.toLocal(),
       sets: (json['sets'] as List? ?? const [])
           .map((item) => WorkoutSetEntry.fromJson(Map<String, dynamic>.from(item)))
           .toList(),
@@ -2241,17 +2244,14 @@ class AppState {
 
   bool get onboardingCompleted => profile?.onboardingCompleted ?? false;
 
-  /// Sessions completed within the trailing 7-day calendar window ending today
-  /// (`[today - 6 days 00:00, today 23:59:59.999]`), aligned with [calculateWeeklyMuscleHeatmap].
+  /// Sessions completed within the current Monday–Sunday calendar week
+  /// (`[Monday 00:00, Sunday 23:59:59.999]`), aligned with [calculateWeeklyMuscleHeatmap].
   List<WorkoutSession> weeklySessionsInWindow({DateTime? referenceDate}) {
-    final ref = (referenceDate ?? DateTime.now()).toLocal();
-    final windowEnd = DateTime(ref.year, ref.month, ref.day, 23, 59, 59, 999);
-    final windowStart =
-        DateTime(ref.year, ref.month, ref.day).subtract(const Duration(days: 6));
+    final bounds = calendarWeekBounds(referenceDate);
     return completedSessions.where((session) {
       if (!session.isCompleted) return false;
       final dt = (session.completedAt ?? session.startedAt).toLocal();
-      return !dt.isBefore(windowStart) && !dt.isAfter(windowEnd);
+      return !dt.isBefore(bounds.start) && !dt.isAfter(bounds.end);
     }).toList();
   }
 
@@ -4113,4 +4113,26 @@ NutritionGoal calculateNutritionGoal(UserProfile profile) {
 /// Formats a hydration volume stored in milliliters cleanly in liters (`0,0 L`, `1,25 L`, `3,6 L` in ES).
 String formatWaterLiters(int ml, {bool isEnglish = false}) {
   return formatWaterLitersNumber(ml, isEnglish: isEnglish);
+}
+
+/// Returns the local Monday 00:00:00.000 through Sunday 23:59:59.999
+/// calendar week bounds containing [referenceDate] (default: now).
+/// Resets cleanly every Monday at 00:00 local time.
+({DateTime start, DateTime end}) calendarWeekBounds([DateTime? referenceDate]) {
+  final ref = (referenceDate ?? DateTime.now()).toLocal();
+  final todayStart = DateTime(ref.year, ref.month, ref.day);
+  final weekStart = todayStart.subtract(
+    Duration(days: todayStart.weekday - DateTime.monday),
+  );
+  final sunday = weekStart.add(const Duration(days: 6));
+  final weekEnd = DateTime(
+    sunday.year,
+    sunday.month,
+    sunday.day,
+    23,
+    59,
+    59,
+    999,
+  );
+  return (start: weekStart, end: weekEnd);
 }

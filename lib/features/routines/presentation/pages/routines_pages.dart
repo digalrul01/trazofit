@@ -1530,12 +1530,15 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
                   0,
                 ),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      tr.isEnglish ? 'Search exercise' : 'Buscar ejercicio',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
+                    Expanded(
+                      child: Text(
+                        tr.isEnglish ? 'Search exercise' : 'Buscar ejercicio',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                     IconButton(
@@ -1575,7 +1578,10 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
               const SizedBox(height: AppSpacing.sm),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: 2,
+                ),
                 child: Row(
                   children: [
                     Padding(
@@ -1607,6 +1613,7 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.lg,
+                    vertical: 2,
                   ),
                   child: Row(
                     children: [
@@ -1788,88 +1795,120 @@ class _ExercisePickerTile extends StatelessWidget {
               width: 1.0,
             ),
           ),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AnimatedContainer(
-                  key: ValueKey('exercise_accent_bar_${exercise.id}'),
-                  duration: const Duration(milliseconds: 160),
-                  width: isHighlighted ? 5 : 0,
-                  color: isHighlighted ? t.limeFill : Colors.transparent,
-                ),
-                Expanded(
-                  child: ListTile(
-                    onTap: onConfigure,
-                    leading: _ExerciseAvatar(exercise: exercise),
-                    title: Text(
-                      exercise.nameForLanguage(language),
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+          child: Stack(
+            children: [
+              InkWell(
+                key: ValueKey('exercise_picker_tile_${exercise.id}'),
+                onTap: onConfigure,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    isHighlighted ? 17 : 14,
+                    12,
+                    10,
+                    12,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      _ExerciseAvatar(exercise: exercise),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              exercise.nameForLanguage(language),
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                height: 1.22,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${exercise.muscleGroup.label} · ${exercise.equipment}',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontSize: 13,
+                                height: 1.25,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    subtitle: Text(
-                      '${exercise.muscleGroup.label} · ${exercise.equipment}',
-                      style: theme.textTheme.bodySmall?.copyWith(fontSize: 13),
-                    ),
-                    trailing: isAdded
-                        ? InkWell(
-                            onTap: onConfigure,
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              decoration: AppDecorations.limePill(
-                                context,
-                                radius: 999,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.check_rounded,
-                                    size: 15,
+                      const SizedBox(width: 8),
+                      if (isAdded)
+                        InkWell(
+                          onTap: onConfigure,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: AppDecorations.limePill(
+                              context,
+                              radius: 999,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.check_rounded,
+                                  size: 15,
+                                  color: AppDecorations.onLime(context),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${addedItem!.workingSets}×${addedItem!.targetRepsLabel}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
                                     color: AppDecorations.onLime(context),
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
                                   ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    '${addedItem!.workingSets}×${addedItem!.targetRepsLabel}',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppDecorations.onLime(context),
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )
-                        : IconButton(
-                            key: ValueKey('batch_select_${exercise.id}'),
-                            constraints: const BoxConstraints(
-                              minWidth: 48,
-                              minHeight: 48,
-                            ),
-                            onPressed: onToggleBatchSelect,
-                            icon: Icon(
-                              isBatchSelected
-                                  ? Icons.check_circle_rounded
-                                  : Icons.add_circle_outline_rounded,
-                              color: isBatchSelected
-                                  ? AppDecorations.accentGreenInk(context)
-                                  : t.textSecondary,
-                              size: 24,
+                                ),
+                              ],
                             ),
                           ),
+                        )
+                      else
+                        IconButton(
+                          key: ValueKey('batch_select_${exercise.id}'),
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          onPressed: onToggleBatchSelect,
+                          icon: Icon(
+                            isBatchSelected
+                                ? Icons.check_circle_rounded
+                                : Icons.add_circle_outline_rounded,
+                            color: isBatchSelected
+                                ? AppDecorations.accentGreenInk(context)
+                                : t.textSecondary,
+                            size: 24,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                child: IgnorePointer(
+                  child: AnimatedContainer(
+                    key: ValueKey('exercise_accent_bar_${exercise.id}'),
+                    duration: const Duration(milliseconds: 160),
+                    width: isHighlighted ? 5 : 0,
+                    color: isHighlighted ? t.limeFill : Colors.transparent,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

@@ -167,7 +167,6 @@ void main() {
           [recentSession, oldSession],
           exercises: const [benchExercise, rowExercise],
           now: now,
-          days: 7,
         );
 
         expect(result.sessionsCount, equals(1));
@@ -329,12 +328,15 @@ void main() {
         await tester.runAsync(() => MuscleMapWidget.loadTemplates());
 
         final now = DateTime.now();
+        final inWeekDate = calendarWeekBounds(
+          now,
+        ).start.add(const Duration(hours: 12));
         final recentSession = WorkoutSession(
           id: 'hist_recent',
           routineId: 'r1',
           routineName: 'Empuje',
-          startedAt: now.subtract(const Duration(days: 1)),
-          completedAt: now.subtract(const Duration(days: 1)),
+          startedAt: inWeekDate,
+          completedAt: inWeekDate,
           notes: '',
           sets: [
             for (var i = 1; i <= 4; i++)
@@ -348,7 +350,7 @@ void main() {
                 reps: 8,
                 restSeconds: 120,
                 completed: true,
-                completedAt: now.subtract(const Duration(days: 1)),
+                completedAt: inWeekDate,
               ),
           ],
         );
@@ -387,7 +389,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Mapa muscular semanal (7 días)'), findsOneWidget);
+        expect(find.text('Mapa muscular semanal (Lun–Dom)'), findsOneWidget);
         expect(find.text('Baja'), findsOneWidget);
         expect(find.text('Media'), findsOneWidget);
         expect(find.text('Alta'), findsOneWidget);
@@ -438,10 +440,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Mapa muscular semanal (7 días)'), findsOneWidget);
+        expect(find.text('Mapa muscular semanal (Lun–Dom)'), findsOneWidget);
         expect(
           find.text(
-            'Completa un entrenamiento en los últimos 7 días para ver tu carga muscular semanal.',
+            'Completa un entrenamiento esta semana (Lun–Dom) para ver tu carga muscular semanal.',
           ),
           findsOneWidget,
         );

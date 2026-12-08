@@ -661,18 +661,26 @@ abstract final class AppTheme {
         shape: const StadiumBorder(),
         backgroundColor: t.surface,
         selectedColor: t.limeFill,
+        checkmarkColor: t.onLime,
         side: BorderSide(color: t.border, width: 1.0),
-        labelStyle: GoogleFonts.plusJakartaSans(
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-          color: t.textPrimary,
+        labelStyle: WidgetStateTextStyle.resolveWith(
+          (states) => GoogleFonts.plusJakartaSans(
+            fontSize: 13,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w800
+                : FontWeight.w700,
+            color: states.contains(WidgetState.selected)
+                ? t.onLime
+                : t.textPrimary,
+          ),
         ),
         secondaryLabelStyle: GoogleFonts.plusJakartaSans(
           fontSize: 13,
           fontWeight: FontWeight.w800,
           color: t.onLime,
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       ),
       progressIndicatorTheme: const ProgressIndicatorThemeData(
         stopIndicatorRadius: 0,
@@ -902,18 +910,26 @@ abstract final class AppTheme {
         shape: const StadiumBorder(),
         backgroundColor: t.surface,
         selectedColor: t.limeFill,
+        checkmarkColor: t.onLime,
         side: BorderSide(color: t.border, width: 1.0),
-        labelStyle: GoogleFonts.plusJakartaSans(
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-          color: t.textPrimary,
+        labelStyle: WidgetStateTextStyle.resolveWith(
+          (states) => GoogleFonts.plusJakartaSans(
+            fontSize: 13,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w800
+                : FontWeight.w700,
+            color: states.contains(WidgetState.selected)
+                ? t.onLime
+                : t.textPrimary,
+          ),
         ),
         secondaryLabelStyle: GoogleFonts.plusJakartaSans(
           fontSize: 13,
           fontWeight: FontWeight.w800,
           color: t.onLime,
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       ),
       progressIndicatorTheme: const ProgressIndicatorThemeData(
         stopIndicatorRadius: 0,

@@ -581,29 +581,28 @@ _WorkoutMuscleDistribution _workoutMuscleDistribution(
 
   for (final set in session.sets.where((item) => item.completed)) {
     final exercise = controller.exerciseById(set.exerciseId);
-    if (exercise == null) continue;
-
-    final primaryNames = exercise.primaryMuscles.isNotEmpty
-        ? exercise.primaryMuscles
-        : [
-            exercise.target.trim().isNotEmpty
-                ? exercise.target
-                : exercise.muscleGroup.name,
-          ];
-    final primaryIds = mapMuscleNamesToSvgIds(
-      primaryNames,
-      fallbackGroup: exercise.muscleGroup,
+    final (:primaryIds, :secondaryIds) = resolveSetSvgRegions(
+      set: set,
+      exercise: exercise,
     );
-    final secondaryNames = exercise.secondaryMuscles
-        .where(
-          (name) => !primaryNames.any(
-            (primary) => primary.toLowerCase() == name.toLowerCase(),
-          ),
-        )
-        .toList();
-    final secondaryIds = mapMuscleNamesToSvgIds(
-      secondaryNames,
-    ).difference(primaryIds);
+    final primaryNames = exercise != null
+        ? (exercise.primaryMuscles.isNotEmpty
+              ? exercise.primaryMuscles
+              : [
+                  exercise.target.trim().isNotEmpty
+                      ? exercise.target
+                      : exercise.muscleGroup.label,
+                ])
+        : [resolveExerciseMuscleGroup(set, null).label];
+    final secondaryNames = exercise == null
+        ? const <String>[]
+        : exercise.secondaryMuscles
+              .where(
+                (name) => !primaryNames.any(
+                  (primary) => primary.toLowerCase() == name.toLowerCase(),
+                ),
+              )
+              .toList();
 
     for (final name in primaryNames) {
       addMuscle(name, 1);
@@ -2733,8 +2732,9 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
         ? AppColors.darkBorder
         : AppColors.ink.withValues(alpha: 0.14);
     final onLimeColor = AppDecorations.onLime(context);
+    final localStarted = session.startedAt.toLocal();
     final dateText =
-        '${session.startedAt.day.toString().padLeft(2, '0')}/${session.startedAt.month.toString().padLeft(2, '0')}/${session.startedAt.year}';
+        '${localStarted.day.toString().padLeft(2, '0')}/${localStarted.month.toString().padLeft(2, '0')}/${localStarted.year}';
 
     return Scaffold(
       appBar: AppBar(title: Text(tr.workoutSummaryTitle)),

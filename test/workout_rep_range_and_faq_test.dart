@@ -717,7 +717,10 @@ void main() {
         await tester.tap(find.text('Advanced'));
         await tester.pumpAndSettle();
         expect(find.textContaining('Epley'), findsOneWidget);
-        expect(find.textContaining('7-day muscle heatmap'), findsOneWidget);
+        expect(
+          find.textContaining('weekly (Mon–Sun) muscle heatmap'),
+          findsOneWidget,
+        );
       },
     );
   });

@@ -312,7 +312,7 @@ class _WorkoutsHistoryView extends ConsumerWidget {
                         ],
                       ),
                       subtitle: Text(
-                        '${session.startedAt.day}/${session.startedAt.month}/${session.startedAt.year} · ${formatDuration(session.elapsed)} · ${formatGroupedInt(session.totalVolume.round(), isEnglish: tr.isEnglish)} kg',
+                        '${session.startedAt.toLocal().day}/${session.startedAt.toLocal().month}/${session.startedAt.toLocal().year} · ${formatDuration(session.elapsed)} · ${formatGroupedInt(session.totalVolume.round(), isEnglish: tr.isEnglish)} kg',
                       ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -735,7 +735,7 @@ class _MonthHeatMapBlock extends StatelessWidget {
   }
 }
 
-/// Tarjeta neobrutalista de mapa de calor muscular semanal (últimos 7 días)
+/// Tarjeta neobrutalista de mapa de calor muscular semanal (Lun–Dom)
 class WeeklyMuscleHeatmapCard extends StatelessWidget {
   const WeeklyMuscleHeatmapCard({
     super.key,

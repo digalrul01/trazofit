@@ -74,7 +74,13 @@ void main() {
     expect(find.text('Buscar ejercicio'), findsOneWidget);
 
     // 3. Find first exercise tile in the search modal and tap it
-    final firstTile = find.byType(ListTile).first;
+    final firstTile = find.byWidgetPredicate(
+      (widget) =>
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>).value.startsWith(
+            'exercise_picker_tile_',
+          ),
+    ).first;
     await tester.tap(firstTile);
     await tester.pumpAndSettle();
 
@@ -135,7 +141,15 @@ void main() {
     await tester.tap(find.text('Añadir primer ejercicio'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byType(ListTile).first);
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget.key is ValueKey<String> &&
+            (widget.key! as ValueKey<String>).value.startsWith(
+              'exercise_picker_tile_',
+            ),
+      ).first,
+    );
     await tester.pumpAndSettle();
 
     // High contrast in light mode: '1 min 30s' uses #111111 ink, NOT lime green.

@@ -364,20 +364,21 @@ class SupabaseSyncService {
     final setPayloads = <Map<String, dynamic>>[];
 
     for (final session in sessions) {
+      final elapsedSeconds = session.elapsed.inSeconds;
       sessionPayloads.add({
         'id': session.id,
         'user_id': userId,
         'routine_id': session.routineId,
         'routine_name': session.routineName,
-        'started_at': session.startedAt.toIso8601String(),
-        'completed_at': session.completedAt?.toIso8601String(),
-        'duration_seconds': session.elapsed.inSeconds,
+        'started_at': session.startedAt.toUtc().toIso8601String(),
+        'completed_at': session.completedAt?.toUtc().toIso8601String(),
+        'duration_seconds': elapsedSeconds < 0 ? 0 : elapsedSeconds,
         'total_volume_kg': session.totalVolume,
         'notes': session.notes,
         'photo_path': session.photoPath,
         'privacy': session.privacy.name,
         'updated_at':
-            (session.completedAt ?? session.startedAt).toIso8601String(),
+            (session.completedAt ?? session.startedAt).toUtc().toIso8601String(),
       });
 
       for (final set in session.sets) {
@@ -394,10 +395,10 @@ class SupabaseSyncService {
           'completed': set.completed,
           'rest_seconds': set.restSeconds,
           'total_volume_kg': set.volume,
-          'completed_at': set.completedAt?.toIso8601String(),
-          'created_at': session.startedAt.toIso8601String(),
+          'completed_at': set.completedAt?.toUtc().toIso8601String(),
+          'created_at': session.startedAt.toUtc().toIso8601String(),
           'updated_at':
-              (set.completedAt ?? session.startedAt).toIso8601String(),
+              (set.completedAt ?? session.startedAt).toUtc().toIso8601String(),
         });
       }
     }
@@ -952,6 +953,7 @@ class SupabaseSyncService {
             ? pulledSets
             : (localById[id]?.sets ?? const <WorkoutSetEntry>[]);
 
+        final existingLocal = localById[id];
         remoteSessions.add(WorkoutSession(
           id: id,
           routineId: row['routine_id'] as String? ?? '',
@@ -965,7 +967,10 @@ class SupabaseSyncService {
           sets: preservedSets,
           notes: row['notes'] as String? ?? '',
           photoPath: row['photo_path'] as String? ?? '',
+          comment: existingLocal?.comment ?? '',
           privacy: privacy,
+          exerciseRepRanges: existingLocal?.exerciseRepRanges ?? const {},
+          weightedExerciseIds: existingLocal?.weightedExerciseIds ?? const [],
         ));
       }
 

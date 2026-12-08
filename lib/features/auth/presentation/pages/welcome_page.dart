@@ -7,7 +7,6 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/localization/app_translations.dart';
-import '../../../../core/models/app_models.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 
@@ -17,8 +16,6 @@ class WelcomePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = context.tr;
-    final state = ref.watch(trazofitControllerProvider);
-    final weightUnit = state.weightUnit;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
@@ -61,16 +58,6 @@ class WelcomePage extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
                 child: Column(
                   children: [
-                    const SizedBox(height: AppSpacing.sm),
-                    Align(
-                      alignment: Alignment.topRight,
-                      child: _WelcomeUnitPillSelector(
-                        selected: weightUnit,
-                        onSelected: (unit) => ref
-                            .read(trazofitControllerProvider.notifier)
-                            .setWeightUnit(unit),
-                      ),
-                    ),
                     const Spacer(),
                     const TrazoFitWordmark(fontSize: 30, color: Colors.white),
                     const SizedBox(height: AppSpacing.xl),
@@ -191,61 +178,6 @@ class WelcomePage extends ConsumerWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _WelcomeUnitPillSelector extends StatelessWidget {
-  const _WelcomeUnitPillSelector({
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final WeightUnit selected;
-  final ValueChanged<WeightUnit> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      key: const ValueKey('welcome_units_selector'),
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: AppColors.darkSurface.withValues(alpha: 0.86),
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: AppColors.darkBorder, width: 1.0),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: WeightUnit.values.map((unit) {
-          final isSelected = unit == selected;
-          return GestureDetector(
-            onTap: () => onSelected(unit),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              curve: Curves.easeOutCubic,
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 36),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? AppDecorations.accentInk(context)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                unit.symbol,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 12.5,
-                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                  color: isSelected
-                      ? AppColors.ink
-                      : AppColors.darkTextSecondary,
-                ),
-              ),
-            ),
-          );
-        }).toList(),
       ),
     );
   }

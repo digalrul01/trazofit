@@ -113,5 +113,7 @@ void main() {
     expect(find.text('Continuar en modo local'), findsOneWidget);
     expect(find.text('¿Ya tienes cuenta? '), findsOneWidget);
     expect(find.text('Iniciar sesión'), findsOneWidget);
+    expect(find.byKey(const ValueKey('welcome_units_selector')), findsNothing);
+    expect(find.text('lbs'), findsNothing);
   });
 }

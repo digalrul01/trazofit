@@ -16,6 +16,8 @@ import 'package:trazofit/core/models/app_models.dart';
 import 'package:trazofit/core/notifications/notification_service.dart';
 import 'package:trazofit/core/providers/app_providers.dart';
 import 'package:trazofit/core/widgets/muscle_map_widget.dart';
+import 'package:trazofit/core/workout/muscle_heatmap_logic.dart';
+import 'package:trazofit/features/history/presentation/pages/history_page.dart';
 import 'package:trazofit/features/home/presentation/controllers/app_controller.dart';
 import 'package:trazofit/features/home/presentation/pages/home_page.dart';
 import 'package:trazofit/features/nutrition/presentation/pages/nutrition_page.dart';
@@ -643,6 +645,272 @@ Empuje A,1 Dec 2026 18:00,1 Dec 2026 18:45,Barbell Bench Press,1,normal,80,8
           find.byKey(const ValueKey('nutrition_daily_macros_met_banner')),
           findsNothing,
         );
+      },
+    );
+  });
+
+  group('Routine exercise picker contrast and non-clipping layout', () {
+    test(
+      'AppTheme ChipThemeData resolves high-contrast label color when selected in light and dark modes',
+      () {
+        for (final theme in [AppTheme.light(), AppTheme.dark()]) {
+          final chipTheme = theme.chipTheme;
+          final resolver =
+              chipTheme.labelStyle! as WidgetStateProperty<TextStyle>;
+          final unselected = resolver.resolve(<WidgetState>{});
+          final selected = resolver.resolve({WidgetState.selected});
+          expect(unselected.color, isNotNull);
+          expect(selected.color, isNotNull);
+          expect(selected.color, isNot(equals(chipTheme.selectedColor)));
+          expect(chipTheme.checkmarkColor, equals(selected.color));
+        }
+      },
+    );
+
+    testWidgets(
+      'RoutineEditorPage exercise search renders long exercise titles without overlap and keeps filter chips readable',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2220);
+        tester.view.devicePixelRatio = 3.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        const longExercise = Exercise(
+          id: 'ex_long_incline',
+          name: 'Incline Dumbbell Chest Press Heavy Bench Variation',
+          nameTranslations: {
+            'es':
+                'Press inclinado con mancuernas en banco ajustable a treinta grados',
+          },
+          muscleGroup: MuscleGroup.chest,
+          type: ExerciseType.strength,
+          description: '',
+          equipment: 'Mancuernas',
+          target: 'pectorals',
+          instructions: [],
+          commonMistakes: [],
+          mediaLabel: '',
+          primaryMuscles: ['Pectorals'],
+        );
+
+        final state = AppState.seeded(
+          exercises: const [longExercise],
+        ).copyWith(authMode: AuthMode.signedIn, bootstrapped: true);
+        final controller = TrazofitController(
+          repository: _InMemoryRepo(state),
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => controller),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.dark(),
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const RoutineEditorPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Añadir primer ejercicio'));
+        await tester.pumpAndSettle();
+
+        final titleFinder = find.text(longExercise.nameForLanguage('es'));
+        final subtitleFinder = find.text(
+          '${MuscleGroup.chest.label} · Mancuernas',
+        );
+        expect(titleFinder, findsOneWidget);
+        expect(subtitleFinder, findsOneWidget);
+
+        final titleRect = tester.getRect(titleFinder);
+        final subtitleRect = tester.getRect(subtitleFinder);
+        expect(titleRect.bottom, lessThanOrEqualTo(subtitleRect.top));
+
+        // Tap equipment FilterChip and ensure selected state stays legible and free of overflows
+        await tester.tap(find.widgetWithText(FilterChip, 'Mancuernas'));
+        await tester.pumpAndSettle();
+        expect(titleFinder, findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
+
+  group('Post-workout heatmap & Monday–Sunday week reset', () {
+    test(
+      'calculateWeeklyMuscleHeatmap resets every Monday and maps accented Spanish fallback exercise names',
+      () {
+        final benchSetSession = WorkoutSession(
+          id: 'sun_prev',
+          routineId: 'r1',
+          routineName: 'Domingo anterior',
+          startedAt: DateTime(2026, 12, 6, 19, 0),
+          completedAt: DateTime(2026, 12, 6, 19, 45),
+          notes: '',
+          sets: [
+            WorkoutSetEntry(
+              id: 's_prev_1',
+              exerciseId: 'unknown_triceps',
+              exerciseName: 'Extensión de tríceps en polea',
+              setNumber: 1,
+              isWarmup: false,
+              weightKg: 25,
+              reps: 12,
+              restSeconds: 90,
+              completed: true,
+              completedAt: DateTime(2026, 12, 6, 19, 30),
+            ),
+          ],
+        );
+        final mondaySession = WorkoutSession(
+          id: 'mon_curr',
+          routineId: 'r1',
+          routineName: 'Lunes actual',
+          startedAt: DateTime(2026, 12, 7, 8, 30),
+          completedAt: DateTime(2026, 12, 7, 9, 15),
+          notes: '',
+          sets: [
+            WorkoutSetEntry(
+              id: 's_curr_1',
+              exerciseId: 'unknown_triceps',
+              exerciseName: 'Extensión de tríceps en polea',
+              setNumber: 1,
+              isWarmup: false,
+              weightKg: 30,
+              reps: 10,
+              restSeconds: 90,
+              completed: true,
+              completedAt: DateTime(2026, 12, 7, 9, 0),
+            ),
+          ],
+        );
+
+        // On Sunday night, Sunday workout is in week
+        final sundayResult = calculateWeeklyMuscleHeatmap(
+          [benchSetSession, mondaySession],
+          now: DateTime(2026, 12, 6, 22, 0),
+        );
+        expect(sundayResult.effectiveSetsCount, equals(1));
+        expect(sundayResult.topGroups.first.group, equals(MuscleGroup.triceps));
+
+        // On Monday morning, previous Sunday resets cleanly and Monday session counts
+        final mondayResult = calculateWeeklyMuscleHeatmap(
+          [benchSetSession, mondaySession],
+          now: DateTime(2026, 12, 7, 10, 0),
+        );
+        expect(mondayResult.effectiveSetsCount, equals(1));
+        expect(mondayResult.sessionsCount, equals(1));
+        expect(mondayResult.topGroups.first.group, equals(MuscleGroup.triceps));
+
+        // UTC serialized session dates convert cleanly back to local DateTime
+        final parsed = WorkoutSession.fromJson({
+          ...mondaySession.toJson(),
+          'startedAt': mondaySession.startedAt.toUtc().toIso8601String(),
+          'completedAt': mondaySession.completedAt!.toUtc().toIso8601String(),
+        });
+        expect(parsed.startedAt.isUtc, isFalse);
+        expect(parsed.completedAt?.isUtc, isFalse);
+      },
+    );
+
+    testWidgets(
+      'Completing a workout immediately updates HistoryPage weekly heatmap with effective sets',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+        await tester.runAsync(() => MuscleMapWidget.loadTemplates());
+
+        const chestExercise = Exercise(
+          id: 'ex_press',
+          name: 'Bench Press',
+          nameTranslations: {'es': 'Press de banca'},
+          muscleGroup: MuscleGroup.chest,
+          type: ExerciseType.strength,
+          description: '',
+          equipment: 'Barra',
+          target: 'pectorals',
+          instructions: [],
+          commonMistakes: [],
+          mediaLabel: '',
+          primaryMuscles: ['Pectorals'],
+        );
+        final routine = Routine(
+          id: 'r_push',
+          name: 'Empuje rápido',
+          notes: '',
+          isTemplate: false,
+          updatedAt: DateTime(2026, 12, 7),
+          exercises: const [
+            RoutineExercise(
+              id: 're_1',
+              exerciseId: 'ex_press',
+              order: 0,
+              warmupSets: 0,
+              workingSets: 2,
+              targetReps: 8,
+              targetRepsMin: 8,
+              targetRepsMax: 8,
+              restSeconds: 90,
+              notes: '',
+            ),
+          ],
+        );
+
+        final controller = TrazofitController(
+          repository: _InMemoryRepo(
+            AppState.seeded(
+              exercises: const [chestExercise],
+            ).copyWith(routines: [routine], completedSessions: const []),
+          ),
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+        final active = await controller.startWorkout('r_push');
+        expect(active, isNotNull);
+        for (final set in active!.sets) {
+          await controller.completeWorkoutSet(set.id, 60, 8);
+        }
+        final finished = await controller.finishWorkout();
+        expect(finished, isNotNull);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => controller),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const HistoryPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Mapa muscular semanal (Lun–Dom)'), findsOneWidget);
+        expect(find.text('2 series efectivas'), findsOneWidget);
+        expect(find.text('Pectorales · 2'), findsOneWidget);
       },
     );
   });
