@@ -40,6 +40,68 @@ class _AppTranslationsDelegate extends LocalizationsDelegate<AppTranslations> {
   bool shouldReload(_AppTranslationsDelegate old) => false;
 }
 
+class NotificationStrings {
+  const NotificationStrings({
+    required this.languageCode,
+    required this.activeWorkoutChannelName,
+    required this.activeWorkoutChannelDescription,
+    required this.restChannelName,
+    required this.restChannelDescription,
+    required this.restWindowsSubtitle,
+    required this.remindersChannelName,
+    required this.remindersChannelDescription,
+    required this.reminderWindowsSubtitle,
+    required this.restFinishedTitle,
+    required this.restFinishedBody,
+  });
+
+  final String languageCode;
+  final String activeWorkoutChannelName;
+  final String activeWorkoutChannelDescription;
+  final String restChannelName;
+  final String restChannelDescription;
+  final String restWindowsSubtitle;
+  final String remindersChannelName;
+  final String remindersChannelDescription;
+  final String reminderWindowsSubtitle;
+  final String restFinishedTitle;
+  final String restFinishedBody;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        other is NotificationStrings &&
+            other.languageCode == languageCode &&
+            other.activeWorkoutChannelName == activeWorkoutChannelName &&
+            other.activeWorkoutChannelDescription ==
+                activeWorkoutChannelDescription &&
+            other.restChannelName == restChannelName &&
+            other.restChannelDescription == restChannelDescription &&
+            other.restWindowsSubtitle == restWindowsSubtitle &&
+            other.remindersChannelName == remindersChannelName &&
+            other.remindersChannelDescription ==
+                remindersChannelDescription &&
+            other.reminderWindowsSubtitle == reminderWindowsSubtitle &&
+            other.restFinishedTitle == restFinishedTitle &&
+            other.restFinishedBody == restFinishedBody;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    languageCode,
+    activeWorkoutChannelName,
+    activeWorkoutChannelDescription,
+    restChannelName,
+    restChannelDescription,
+    restWindowsSubtitle,
+    remindersChannelName,
+    remindersChannelDescription,
+    reminderWindowsSubtitle,
+    restFinishedTitle,
+    restFinishedBody,
+  );
+}
+
 /// Diccionario completo de traducciones español/inglés para TrazoFit
 class AppTranslations {
   final ExerciseCatalogLanguage language;
@@ -400,6 +462,24 @@ class AppTranslations {
       : 'Recordatorios de hábitos y entrenamientos';
   String get reminderWindowsSubtitle =>
       isEnglish ? 'Reminder' : 'Recordatorio';
+  String get notificationPermissionDeniedWorkoutNotice => isEnglish
+      ? 'Notifications are disabled. Enable them in Settings to see rest and active workout alerts.'
+      : 'Las notificaciones están desactivadas. Actívalas en Ajustes para ver los avisos de descanso y entreno.';
+  String get openSettingsAction => isEnglish ? 'Settings' : 'Ajustes';
+
+  NotificationStrings get notificationStrings => NotificationStrings(
+    languageCode: isEnglish ? 'en' : 'es',
+    activeWorkoutChannelName: activeWorkoutChannelName,
+    activeWorkoutChannelDescription: activeWorkoutChannelDescription,
+    restChannelName: restChannelName,
+    restChannelDescription: restChannelDescription,
+    restWindowsSubtitle: restWindowsSubtitle,
+    remindersChannelName: remindersChannelName,
+    remindersChannelDescription: remindersChannelDescription,
+    reminderWindowsSubtitle: reminderWindowsSubtitle,
+    restFinishedTitle: restFinishedTitle,
+    restFinishedBody: restFinishedBody,
+  );
 
   String get languageSectionTitle =>
       isEnglish ? 'Language and Preferences' : 'Idioma y Preferencias';

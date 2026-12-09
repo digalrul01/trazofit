@@ -82,6 +82,15 @@ class TrazofitController extends StateNotifier<AppState> {
   final String _authRedirectUrl;
   final _uuid = const Uuid();
   Timer? _syncTimer;
+  bool _notificationPermissionDeniedAlerted = false;
+
+  Future<void> _cancelOrphanActiveWorkoutNotification() async {
+    try {
+      await _notifications.cancelActiveWorkout();
+    } catch (error) {
+      debugPrint('Could not cancel orphan active workout notification: $error');
+    }
+  }
 
   static const _deviceLanguagePrefKey = 'trazofit_app_language';
   static const _weightUnitPrefKey = 'trazofit_weight_unit';
@@ -176,6 +185,7 @@ class TrazofitController extends StateNotifier<AppState> {
         weightUnit: effectiveWeightUnit,
         distanceUnit: effectiveDistanceUnit,
       );
+      unawaited(_cancelOrphanActiveWorkoutNotification());
       return;
     }
 
@@ -207,10 +217,16 @@ class TrazofitController extends StateNotifier<AppState> {
 
     // Emit local state immediately so the first useful screen renders without waiting for cloud sync.
     state = nextState;
+    if (nextState.activeSession == null) {
+      unawaited(_cancelOrphanActiveWorkoutNotification());
+    }
     if (initialAuthMode == AuthMode.signedIn && _syncService != null) {
       final syncedState = await _syncDraftWithSupabase(nextState);
       state = syncedState;
       await _repository.save(state);
+      if (syncedState.activeSession == null) {
+        unawaited(_cancelOrphanActiveWorkoutNotification());
+      }
     }
   }
 
@@ -449,6 +465,7 @@ class TrazofitController extends StateNotifier<AppState> {
   /// SharedPreferences, and resets Riverpod state while keeping device prefs.
   Future<void> signOut() async {
     _syncTimer?.cancel();
+    _notificationPermissionDeniedAlerted = false;
     if (_supabaseClient != null) {
       try {
         await _supabaseClient.auth.signOut();
@@ -485,6 +502,7 @@ class TrazofitController extends StateNotifier<AppState> {
     }
 
     _syncTimer?.cancel();
+    _notificationPermissionDeniedAlerted = false;
     if (_supabaseClient != null) {
       try {
         await _supabaseClient.auth.signOut(scope: SignOutScope.local);
@@ -811,11 +829,19 @@ class TrazofitController extends StateNotifier<AppState> {
     if (routine == null) {
       return null;
     }
+    var permissionDeniedNotice = false;
     try {
       await _notifications.requestWorkoutNotificationPermission();
     } catch (error) {
       debugPrint('Could not request workout notification permission: $error');
     }
+    try {
+      if (!_notifications.lastWorkoutNotificationPermissionGranted &&
+          !_notificationPermissionDeniedAlerted) {
+        _notificationPermissionDeniedAlerted = true;
+        permissionDeniedNotice = true;
+      }
+    } catch (_) {}
     final sets = <WorkoutSetEntry>[];
     final exerciseRepRanges = <String, WorkoutRepRange>{};
     final exerciseLanguage = state.profile?.exerciseLanguage.code ?? 'es';
@@ -879,7 +905,13 @@ class TrazofitController extends StateNotifier<AppState> {
       notes: '',
       exerciseRepRanges: exerciseRepRanges,
     );
-    state = state.copyWith(activeSession: session, clearError: true);
+    state = state.copyWith(
+      activeSession: session,
+      clearError: true,
+      notificationPermissionPromptCount: permissionDeniedNotice
+          ? state.notificationPermissionPromptCount + 1
+          : state.notificationPermissionPromptCount,
+    );
     await _persist();
     return session;
   }

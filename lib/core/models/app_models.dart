@@ -2278,6 +2278,7 @@ class AppState {
     this.lastSyncedAt,
     this.syncError,
     this.dismissedNutritionSuggestionKey,
+    this.notificationPermissionPromptCount = 0,
   });
 
   final bool bootstrapped;
@@ -2312,6 +2313,7 @@ class AppState {
   final DateTime? lastSyncedAt;
   final String? syncError;
   final String? dismissedNutritionSuggestionKey;
+  final int notificationPermissionPromptCount;
 
   bool get isAuthenticated => authMode == AuthMode.signedIn;
 
@@ -2382,6 +2384,7 @@ class AppState {
     bool clearSyncError = false,
     String? dismissedNutritionSuggestionKey,
     bool clearDismissedNutritionSuggestionKey = false,
+    int? notificationPermissionPromptCount,
   }) {
     return AppState(
       bootstrapped: bootstrapped ?? this.bootstrapped,
@@ -2423,6 +2426,9 @@ class AppState {
           ? null
           : dismissedNutritionSuggestionKey ??
               this.dismissedNutritionSuggestionKey,
+      notificationPermissionPromptCount:
+          notificationPermissionPromptCount ??
+          this.notificationPermissionPromptCount,
     );
   }
 
