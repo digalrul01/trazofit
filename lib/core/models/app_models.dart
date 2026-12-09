@@ -1,3 +1,5 @@
+import 'package:clock/clock.dart';
+
 import '../formatting/app_number_format.dart';
 import '../nutrition/nutrition_recommendations.dart';
 
@@ -4131,16 +4133,16 @@ String formatWaterLiters(int ml, {bool isEnglish = false}) {
 /// calendar week bounds containing [referenceDate] (default: now).
 /// Resets cleanly every Monday at 00:00 local time.
 ({DateTime start, DateTime end}) calendarWeekBounds([DateTime? referenceDate]) {
-  final ref = (referenceDate ?? DateTime.now()).toLocal();
-  final todayStart = DateTime(ref.year, ref.month, ref.day);
-  final weekStart = todayStart.subtract(
-    Duration(days: todayStart.weekday - DateTime.monday),
+  final ref = (referenceDate ?? clock.now()).toLocal();
+  final weekStart = DateTime(
+    ref.year,
+    ref.month,
+    ref.day - (ref.weekday - DateTime.monday),
   );
-  final sunday = weekStart.add(const Duration(days: 6));
   final weekEnd = DateTime(
-    sunday.year,
-    sunday.month,
-    sunday.day,
+    weekStart.year,
+    weekStart.month,
+    weekStart.day + 6,
     23,
     59,
     59,

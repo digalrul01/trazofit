@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:clock/clock.dart';
+
 import '../models/app_models.dart';
 import '../widgets/muscle_map_widget.dart';
 
@@ -71,7 +73,7 @@ WeeklyMuscleHeatmapResult calculateWeeklyMuscleHeatmap(
   DateTime? now,
   int? days,
 }) {
-  final reference = (now ?? DateTime.now()).toLocal();
+  final reference = (now ?? clock.now()).toLocal();
   final DateTime windowStart;
   final DateTime windowEnd;
   if (days != null && days != 7) {
@@ -85,8 +87,11 @@ WeeklyMuscleHeatmapResult calculateWeeklyMuscleHeatmap(
       59,
       999,
     );
-    windowStart = DateTime(reference.year, reference.month, reference.day)
-        .subtract(Duration(days: safeDays - 1));
+    windowStart = DateTime(
+      reference.year,
+      reference.month,
+      reference.day - (safeDays - 1),
+    );
   } else {
     final bounds = calendarWeekBounds(reference);
     windowStart = bounds.start;

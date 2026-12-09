@@ -272,23 +272,29 @@ void main() {
       await tester.tap(discardAction);
       await _pumpWorkoutAnimations(tester);
 
+      final confirmDiscardBtn = find.byKey(
+        const ValueKey('confirm_discard_active_workout_button'),
+      );
+      final cancelDiscardBtn = find.byKey(
+        const ValueKey('cancel_discard_workout_button'),
+      );
+      expect(confirmDiscardBtn, findsOneWidget);
+      expect(cancelDiscardBtn, findsOneWidget);
       expect(
-        find.widgetWithText(FilledButton, 'Seguir entrenando'),
+        find.descendant(
+          of: confirmDiscardBtn,
+          matching: find.text('Descartar Entreno'),
+        ),
         findsOneWidget,
       );
       expect(
         find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.widgetWithText(
-            TextButton,
-            'Descartar entrenamiento',
-          ),
+          of: cancelDiscardBtn,
+          matching: find.text('Cancelar'),
         ),
         findsOneWidget,
       );
-      await tester.tap(
-        find.widgetWithText(FilledButton, 'Seguir entrenando'),
-      );
+      await tester.tap(cancelDiscardBtn);
       await _pumpWorkoutAnimations(tester);
       expect(controller.state.activeSession, isNotNull);
     },

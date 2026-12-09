@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -448,6 +449,105 @@ void main() {
           findsOneWidget,
         );
         expect(find.byType(SvgPicture), findsNWidgets(2));
+      },
+    );
+
+    testWidgets(
+      'HistoryPage shows 0 workouts in 7–13 Dic when last session was Sat 5 Dic and navigates back to previous week',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+        await tester.runAsync(() => MuscleMapWidget.loadTemplates());
+
+        await withClock(Clock.fixed(DateTime(2026, 12, 9, 12, 0)), () async {
+          final dec5Session = WorkoutSession(
+            id: 'dec5_session',
+            routineId: 'r1',
+            routineName: 'Torso Sábado',
+            startedAt: DateTime(2026, 12, 5, 17, 0),
+            completedAt: DateTime(2026, 12, 5, 18, 0),
+            notes: '',
+            sets: [
+              for (var i = 1; i <= 4; i++)
+                WorkoutSetEntry(
+                  id: 'dec5_$i',
+                  exerciseId: 'ex_bench',
+                  exerciseName: 'Press de banca',
+                  setNumber: i,
+                  isWarmup: false,
+                  weightKg: 80,
+                  reps: 8,
+                  restSeconds: 120,
+                  completed: true,
+                  completedAt: DateTime(2026, 12, 5, 17, 15 + i),
+                ),
+            ],
+          );
+
+          final repo = _InMemoryRepo(
+            AppState.seeded(
+              exercises: const [benchExercise, rowExercise],
+            ).copyWith(completedSessions: [dec5Session]),
+          );
+          final controller = TrazofitController(
+            repository: repo,
+            notifications: _FakeNotificationService(),
+            supabaseClient: null,
+            authRedirectUrl: 'trazofit://auth',
+          );
+          await controller.load();
+
+          expect(controller.state.weeklyWorkouts, equals(0));
+          expect(controller.state.weeklyVolume, equals(0));
+
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                trazofitControllerProvider.overrideWith((ref) => controller),
+              ],
+              child: MaterialApp(
+                theme: AppTheme.light(),
+                locale: const Locale('es'),
+                localizationsDelegates: const [
+                  AppTranslations.delegate,
+                  GlobalMaterialLocalizations.delegate,
+                  GlobalWidgetsLocalizations.delegate,
+                  GlobalCupertinoLocalizations.delegate,
+                ],
+                supportedLocales: const [Locale('es'), Locale('en')],
+                home: const HistoryPage(),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text('Esta semana (Lun–Dom) · 7–13 Dic'),
+            findsOneWidget,
+          );
+          expect(find.text('0 series efectivas'), findsOneWidget);
+          expect(find.text('0 kg'), findsOneWidget);
+          expect(find.text('0'), findsOneWidget);
+          expect(find.text('Torso Sábado'), findsOneWidget);
+
+          await tester.tap(find.byKey(const ValueKey('history_prev_week_btn')));
+          await tester.pumpAndSettle();
+
+          expect(find.text('Lun–Dom · 30 Nov – 6 Dic'), findsOneWidget);
+          expect(find.text('4 series efectivas'), findsOneWidget);
+          expect(find.text('1'), findsOneWidget);
+          expect(find.text('2.560 kg'), findsAtLeastNWidgets(1));
+
+          await tester.tap(find.byKey(const ValueKey('history_next_week_btn')));
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text('Esta semana (Lun–Dom) · 7–13 Dic'),
+            findsOneWidget,
+          );
+          expect(find.text('0 series efectivas'), findsOneWidget);
+        });
       },
     );
   });

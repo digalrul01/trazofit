@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math';
 
+import 'package:clock/clock.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -279,7 +280,13 @@ class _WorkoutsHistoryViewState extends ConsumerState<_WorkoutsHistoryView> {
     final tr = ref.watch(appTranslationsProvider);
     final sessions = state.completedSessions;
     final language = state.profile?.exerciseLanguage.code ?? 'es';
-    final selectedRef = DateTime.now().add(Duration(days: _weekOffset * 7));
+    final nowLocal = clock.now().toLocal();
+    final selectedRef = DateTime(
+      nowLocal.year,
+      nowLocal.month,
+      nowLocal.day + (_weekOffset * 7),
+      12,
+    );
     final bounds = calendarWeekBounds(selectedRef);
     final rangeText = _formatWeekRange(bounds.start, bounds.end, tr);
     final weekLabel = _weekOffset == 0
@@ -619,7 +626,7 @@ class WorkoutConsistencyHeatMap extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final tr = context.tr;
-    final now = referenceDate ?? DateTime.now();
+    final now = referenceDate ?? clock.now();
     final today = DateTime(now.year, now.month, now.day);
 
     // Últimos 3 meses en orden cronológico (izquierda -> derecha)
@@ -829,7 +836,7 @@ class _WorkoutConsistencyCalendarPageState
   @override
   void initState() {
     super.initState();
-    final now = widget.referenceDate ?? DateTime.now();
+    final now = widget.referenceDate ?? clock.now();
     final sessionYears = widget.sessions
         .map((s) => s.startedAt.toLocal().year)
         .toSet();
@@ -852,7 +859,7 @@ class _WorkoutConsistencyCalendarPageState
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final tr = context.tr;
-    final now = widget.referenceDate ?? DateTime.now();
+    final now = widget.referenceDate ?? clock.now();
     final today = DateTime(now.year, now.month, now.day);
 
     final periodStart = DateTime(_selectedYear, 1, 1);

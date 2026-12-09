@@ -244,6 +244,14 @@ void main() {
         expect(find.byIcon(Icons.open_in_new_rounded), findsNothing);
         expect(find.bySemanticsLabel(entry.expectedLabel), findsOneWidget);
 
+        final miniBarMaterial = tester.widget<Material>(
+          find.byKey(const ValueKey('active_workout_mini_bar')),
+        );
+        expect(miniBarMaterial.color, equals(AppColors.lightBackground));
+        final miniBarShape = miniBarMaterial.shape as RoundedRectangleBorder;
+        expect(miniBarShape.side.color, equals(AppColors.dataLime));
+        expect(miniBarShape.side.width, equals(2.0));
+
         await tester.tap(find.bySemanticsLabel(entry.expectedLabel));
         await tester.pumpAndSettle();
         expect(openedActiveWorkout, isTrue);

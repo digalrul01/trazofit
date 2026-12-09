@@ -1133,6 +1133,34 @@ void main() {
           confirmDiscardBtn.style?.foregroundColor?.resolve({}),
           AppColors.destructive,
         );
+        expect(
+          confirmDiscardBtn.style?.backgroundColor?.resolve({}),
+          AppColors.lightSurface,
+        );
+        final cancelDiscardBtn = tester.widget<TextButton>(
+          find.byKey(const ValueKey('cancel_discard_workout_button')),
+        );
+        expect(
+          cancelDiscardBtn.style?.foregroundColor?.resolve({}),
+          AppColors.lightTextPrimary,
+        );
+        expect(
+          cancelDiscardBtn.style?.backgroundColor?.resolve({}),
+          AppColors.lightSurface,
+        );
+        expect(find.text('Descartar Entreno'), findsOneWidget);
+        expect(find.text('Cancelar'), findsOneWidget);
+        final confirmRect = tester.getRect(
+          find.byKey(const ValueKey('confirm_discard_active_workout_button')),
+        );
+        final cancelRect = tester.getRect(
+          find.byKey(const ValueKey('cancel_discard_workout_button')),
+        );
+        expect(confirmRect.bottom, lessThanOrEqualTo(cancelRect.top));
+        expect(
+          confirmRect.width,
+          moreOrLessEquals(cancelRect.width, epsilon: 1.0),
+        );
       },
     );
   });

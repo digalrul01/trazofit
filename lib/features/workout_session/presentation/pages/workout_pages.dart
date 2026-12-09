@@ -512,34 +512,92 @@ Future<void> _showWorkoutRestSettingsSheet(
   );
 }
 
+Future<bool> _showDiscardWorkoutDialog(
+  BuildContext context, {
+  required Key confirmButtonKey,
+}) async {
+  final tr = context.tr;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) {
+      final tokens = AppDecorations.tokens(ctx);
+      final isDark = Theme.of(ctx).brightness == Brightness.dark;
+      final softSurface = isDark
+          ? AppColors.darkSurfaceElevated
+          : AppColors.lightSurface;
+      return AlertDialog(
+        backgroundColor: tokens.background,
+        title: Text(
+          tr.discardWorkoutConfirmTitle,
+          textAlign: TextAlign.center,
+          style: Theme.of(
+            ctx,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              tr.discardWorkoutConfirmMsg,
+              textAlign: TextAlign.center,
+              style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
+                color: tokens.textSecondary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton(
+                key: confirmButtonKey,
+                style: TextButton.styleFrom(
+                  backgroundColor: softSurface,
+                  foregroundColor: AppDecorations.destructiveInk(ctx),
+                  minimumSize: const Size(double.infinity, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                  textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: Text(tr.discardWorkoutShortBtn),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton(
+                key: const ValueKey('cancel_discard_workout_button'),
+                style: TextButton.styleFrom(
+                  backgroundColor: softSurface,
+                  foregroundColor: tokens.textPrimary,
+                  minimumSize: const Size(double.infinity, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                  textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: Text(tr.cancel),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+  return confirmed == true;
+}
+
 Future<void> _confirmDiscardActiveWorkout(
   BuildContext context,
   WidgetRef ref,
 ) async {
-  final tr = context.tr;
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(tr.discardWorkoutConfirmTitle),
-      content: Text(tr.discardWorkoutConfirmMsg),
-      actions: [
-        TextButton(
-          key: const ValueKey('confirm_discard_active_workout_button'),
-          style: TextButton.styleFrom(
-            foregroundColor: AppDecorations.destructiveInk(ctx),
-            textStyle: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text(tr.discardWorkoutBtn),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: Text(tr.keepTraining),
-        ),
-      ],
-    ),
+  final confirmed = await _showDiscardWorkoutDialog(
+    context,
+    confirmButtonKey: const ValueKey('confirm_discard_active_workout_button'),
   );
-  if (confirmed == true) {
+  if (confirmed) {
     await ref.read(trazofitControllerProvider.notifier).discardWorkout();
     ref.read(restTimerProvider.notifier).skip();
     if (context.mounted) context.go(AppRoutes.routines);
@@ -3332,30 +3390,11 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
   }
 
   Future<void> _confirmDiscardWorkout(BuildContext context) async {
-    final tr = context.tr;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr.discardWorkoutConfirmTitle),
-        content: Text(tr.discardWorkoutConfirmMsg),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(tr.keepTraining),
-          ),
-          TextButton(
-            key: const ValueKey('confirm_discard_summary_workout_button'),
-            style: TextButton.styleFrom(
-              foregroundColor: AppDecorations.destructiveInk(ctx),
-              textStyle: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(tr.discardWorkoutBtn),
-          ),
-        ],
-      ),
+    final confirmed = await _showDiscardWorkoutDialog(
+      context,
+      confirmButtonKey: const ValueKey('confirm_discard_summary_workout_button'),
     );
-    if (confirmed == true) {
+    if (confirmed) {
       await ref.read(trazofitControllerProvider.notifier).discardWorkout();
       ref.read(restTimerProvider.notifier).skip();
       if (context.mounted) {

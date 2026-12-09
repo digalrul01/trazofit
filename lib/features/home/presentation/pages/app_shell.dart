@@ -294,6 +294,7 @@ class _ActiveWorkoutMiniBarState extends ConsumerState<_ActiveWorkoutMiniBar> {
   @override
   Widget build(BuildContext context) {
     final tokens = AppDecorations.tokens(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final tr = context.tr;
     final session = widget.session;
     final rest = widget.rest;
@@ -317,10 +318,11 @@ class _ActiveWorkoutMiniBarState extends ConsumerState<_ActiveWorkoutMiniBar> {
         value: '$status, $exerciseName',
         onTap: widget.onTap,
         child: Material(
-          color: tokens.surface,
+          key: const ValueKey('active_workout_mini_bar'),
+          color: isDark ? tokens.surfaceElevated : tokens.background,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.card),
-            side: BorderSide(color: tokens.border, width: 1),
+            side: const BorderSide(color: AppColors.dataLime, width: 2.0),
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(AppRadius.card),
@@ -335,7 +337,7 @@ class _ActiveWorkoutMiniBarState extends ConsumerState<_ActiveWorkoutMiniBar> {
                   Icon(
                     Icons.fitness_center_rounded,
                     size: 28,
-                    color: tokens.textSecondary,
+                    color: tokens.textPrimary,
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
@@ -366,7 +368,7 @@ class _ActiveWorkoutMiniBarState extends ConsumerState<_ActiveWorkoutMiniBar> {
                   const SizedBox(width: AppSpacing.sm),
                   Icon(
                     Icons.keyboard_arrow_up_rounded,
-                    color: tokens.textSecondary,
+                    color: tokens.textPrimary,
                   ),
                 ],
               ),

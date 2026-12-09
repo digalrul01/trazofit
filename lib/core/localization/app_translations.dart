@@ -726,6 +726,8 @@ class AppTranslations {
       isEnglish ? 'Discard session' : 'Descartar sesión';
   String get discardWorkoutBtn =>
       isEnglish ? 'Discard workout' : 'Descartar entrenamiento';
+  String get discardWorkoutShortBtn =>
+      isEnglish ? 'Discard Workout' : 'Descartar Entreno';
   String get discardWorkoutConfirmTitle =>
       isEnglish ? 'Discard this workout?' : '¿Descartar este entrenamiento?';
   String get discardWorkoutConfirmMsg => isEnglish

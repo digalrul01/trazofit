@@ -316,22 +316,36 @@ void main() {
 
       await tester.tap(find.text('Descartar entrenamiento'));
       await tester.pumpAndSettle();
+      final discardConfirmBtn = find.byKey(
+        const ValueKey('confirm_discard_summary_workout_button'),
+      );
+      final cancelBtn = find.byKey(
+        const ValueKey('cancel_discard_workout_button'),
+      );
+      expect(discardConfirmBtn, findsOneWidget);
+      expect(cancelBtn, findsOneWidget);
       expect(
-        find.widgetWithText(FilledButton, 'Seguir entrenando'),
+        find.descendant(
+          of: discardConfirmBtn,
+          matching: find.text('Descartar Entreno'),
+        ),
         findsOneWidget,
       );
       expect(
         find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.widgetWithText(TextButton, 'Descartar entrenamiento'),
+          of: cancelBtn,
+          matching: find.text('Cancelar'),
         ),
         findsOneWidget,
       );
-      final keepButton = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Seguir entrenando'),
+      final discardRect = tester.getRect(discardConfirmBtn);
+      final cancelRect = tester.getRect(cancelBtn);
+      expect(discardRect.bottom, lessThanOrEqualTo(cancelRect.top));
+      expect(
+        discardRect.width,
+        moreOrLessEquals(cancelRect.width, epsilon: 1.0),
       );
-      expect(keepButton.onPressed, isNotNull);
-      await tester.tap(find.text('Seguir entrenando'));
+      await tester.tap(cancelBtn);
       await tester.pumpAndSettle();
 
       // Edit workout title before saving
