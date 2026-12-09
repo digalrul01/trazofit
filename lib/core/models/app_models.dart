@@ -1846,6 +1846,65 @@ class FoodProduct {
 
   bool get hasImage => imageUrl.trim().isNotEmpty;
 
+  FoodProduct copyWith({
+    String? id,
+    String? barcode,
+    String? name,
+    String? brand,
+    String? imageUrl,
+    double? caloriesPer100g,
+    double? proteinPer100g,
+    double? carbsPer100g,
+    double? fatPer100g,
+    double? servingQuantityG,
+    String? servingLabel,
+    double? sugarsPer100g,
+    bool clearSugars = false,
+    double? fiberPer100g,
+    double? saltPer100g,
+    bool clearSalt = false,
+    double? sodiumPer100g,
+    bool? isUserCreated,
+    String? localFrontImagePath,
+    String? localNutritionImagePath,
+    int? novaGroup,
+    String? nutriscoreGrade,
+    int? nutriscoreScore,
+    int? additivesCount,
+    double? saturatedFatPer100g,
+    bool clearSaturatedFat = false,
+  }) {
+    return FoodProduct(
+      id: id ?? this.id,
+      barcode: barcode ?? this.barcode,
+      name: name ?? this.name,
+      brand: brand ?? this.brand,
+      imageUrl: imageUrl ?? this.imageUrl,
+      caloriesPer100g: caloriesPer100g ?? this.caloriesPer100g,
+      proteinPer100g: proteinPer100g ?? this.proteinPer100g,
+      carbsPer100g: carbsPer100g ?? this.carbsPer100g,
+      fatPer100g: fatPer100g ?? this.fatPer100g,
+      servingQuantityG: servingQuantityG ?? this.servingQuantityG,
+      servingLabel: servingLabel ?? this.servingLabel,
+      sugarsPer100g:
+          clearSugars ? null : (sugarsPer100g ?? this.sugarsPer100g),
+      fiberPer100g: fiberPer100g ?? this.fiberPer100g,
+      saltPer100g: clearSalt ? null : (saltPer100g ?? this.saltPer100g),
+      sodiumPer100g: sodiumPer100g ?? this.sodiumPer100g,
+      isUserCreated: isUserCreated ?? this.isUserCreated,
+      localFrontImagePath: localFrontImagePath ?? this.localFrontImagePath,
+      localNutritionImagePath:
+          localNutritionImagePath ?? this.localNutritionImagePath,
+      novaGroup: novaGroup ?? this.novaGroup,
+      nutriscoreGrade: nutriscoreGrade ?? this.nutriscoreGrade,
+      nutriscoreScore: nutriscoreScore ?? this.nutriscoreScore,
+      additivesCount: additivesCount ?? this.additivesCount,
+      saturatedFatPer100g: clearSaturatedFat
+          ? null
+          : (saturatedFatPer100g ?? this.saturatedFatPer100g),
+    );
+  }
+
   Map<String, dynamic> toJson() {
     return {
       'id': id,

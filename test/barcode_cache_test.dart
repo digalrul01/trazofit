@@ -285,6 +285,135 @@ void main() {
       expect(cachedOffline?.source, BarcodeProductSource.localCache);
       expect(cachedOffline?.product.proteinPer100g, 8.5);
     });
+
+    test(
+        'legacy cache JSON without schemaVersion and all-zero sugars/salt/saturatedFat reads them as null and refreshes in background from Open Food Facts',
+        () async {
+      const legacyBarcode = '8499990001112';
+      SharedPreferences.setMockInitialValues({
+        'trazofit.barcode_cache.v1': jsonEncode({
+          legacyBarcode: {
+            'product': {
+              'id': legacyBarcode,
+              'barcode': legacyBarcode,
+              'name': 'Producto Legado',
+              'brand': 'Marca',
+              'imageUrl': '',
+              'caloriesPer100g': 220,
+              'proteinPer100g': 8,
+              'carbsPer100g': 30,
+              'fatPer100g': 7,
+              'servingQuantityG': 100,
+              'servingLabel': '100 g',
+              'sugarsPer100g': 0,
+              'fiberPer100g': 2,
+              'saltPer100g': 0,
+              'sodiumPer100g': 0,
+              'saturatedFatPer100g': 0,
+              'novaGroup': 3,
+              'nutriscoreGrade': 'c',
+              'additivesCount': 1,
+            },
+            'source': 'openfoodfacts',
+            'updatedAt': '2026-10-01T10:00:00Z',
+          },
+        }),
+      });
+
+      final local = IsarLocalBarcodeCache();
+      final legacyEntry = await local.getByBarcode(legacyBarcode);
+      expect(legacyEntry, isNotNull);
+      expect(legacyEntry!.schemaVersion, 1);
+      expect(legacyEntry.needsBackgroundRefresh, isTrue);
+      expect(legacyEntry.product.sugarsPer100g, isNull);
+      expect(legacyEntry.product.saltPer100g, isNull);
+      expect(legacyEntry.product.saturatedFatPer100g, isNull);
+
+      var offCalls = 0;
+      final offService = OpenFoodFactsService(
+        client: MockClient((request) async {
+          offCalls++;
+          return http.Response(
+            jsonEncode({
+              'status': 1,
+              'product': {
+                'code': legacyBarcode,
+                'product_name_es': 'Producto Legado Actualizado',
+                'brands': 'Marca',
+                'nutriments': {
+                  'energy-kcal_100g': 220,
+                  'proteins_100g': 8,
+                  'carbohydrates_100g': 30,
+                  'fat_100g': 7,
+                  'sugars_100g': 12.5,
+                  'salt_100g': 1.1,
+                  'saturated-fat_100g': 3.2,
+                },
+                'nova_group': 3,
+                'nutriscore_grade': 'c',
+              },
+            }),
+            200,
+          );
+        }),
+      );
+      final remote = _FakeRemoteBarcodeCache();
+      final service = BarcodeCacheService(
+        openFoodFacts: offService,
+        remoteCache: remote,
+        localCache: local,
+      );
+
+      // Immediate lookup returns cached product with unknown (null) unreliable macros
+      final firstLookup = await service.lookupByBarcode(legacyBarcode);
+      expect(firstLookup, isNotNull);
+      expect(firstLookup!.source, BarcodeProductSource.localCache);
+      expect(firstLookup.product.sugarsPer100g, isNull);
+      expect(firstLookup.product.saltPer100g, isNull);
+      expect(firstLookup.product.saturatedFatPer100g, isNull);
+
+      // Allow unawaited background refresh to complete
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(offCalls, 1);
+
+      final refreshedLocal = await local.getByBarcode(legacyBarcode);
+      expect(refreshedLocal, isNotNull);
+      expect(refreshedLocal!.schemaVersion, BarcodeCacheEntry.currentSchemaVersion);
+      expect(refreshedLocal.needsBackgroundRefresh, isFalse);
+      expect(refreshedLocal.product.sugarsPer100g, 12.5);
+      expect(refreshedLocal.product.saltPer100g, 1.1);
+      expect(refreshedLocal.product.saturatedFatPer100g, 3.2);
+
+      // New v2 entries with explicit 0.0 values keep 0.0 instead of turning null
+      const realZeroBarcode = '8499990002223';
+      const realZeroProduct = FoodProduct(
+        id: realZeroBarcode,
+        barcode: realZeroBarcode,
+        name: 'Agua Mineral',
+        brand: 'Fuente',
+        imageUrl: '',
+        caloriesPer100g: 0,
+        proteinPer100g: 0,
+        carbsPer100g: 0,
+        fatPer100g: 0,
+        servingQuantityG: 250,
+        servingLabel: '250 ml',
+        sugarsPer100g: 0.0,
+        saltPer100g: 0.0,
+        saturatedFatPer100g: 0.0,
+        novaGroup: 1,
+        nutriscoreGrade: 'a',
+      );
+      await local.save(BarcodeCacheEntry(product: realZeroProduct));
+      final restoredZero = await local.getByBarcode(realZeroBarcode);
+      expect(restoredZero, isNotNull);
+      expect(restoredZero!.schemaVersion, BarcodeCacheEntry.currentSchemaVersion);
+      expect(restoredZero.needsBackgroundRefresh, isFalse);
+      expect(restoredZero.product.sugarsPer100g, 0.0);
+      expect(restoredZero.product.saltPer100g, 0.0);
+      expect(restoredZero.product.saturatedFatPer100g, 0.0);
+    });
   });
 
   group('FoodLogEditorPage barcode cache UI & macro persistence', () {
