@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math';
 
+import 'package:clock/clock.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -46,6 +47,52 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
     super.dispose();
   }
 
+  Future<void> _confirmDeleteAllHistory(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final tr = context.tr;
+    final sessionsCount =
+        ref.read(trazofitControllerProvider).completedSessions.length;
+    if (sessionsCount <= 0) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(tr.noHistoryToDelete)));
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr.deleteAllHistoryConfirmTitle),
+        content: Text(tr.deleteAllHistoryConfirmBody(sessionsCount)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(tr.cancel),
+          ),
+          FilledButton(
+            key: const ValueKey('confirm_delete_all_history_btn'),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(tr.deleteAllHistoryConfirmBtn),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final deleted = await ref
+        .read(trazofitControllerProvider.notifier)
+        .deleteAllWorkoutHistory();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(tr.allHistoryDeletedSuccess(deleted))));
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -82,29 +129,62 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
             onSelected: (value) {
               if (value == 'delete_hevy_imports') {
                 confirmAndDeleteHevyImports(context, ref);
+              } else if (value == 'delete_all_history') {
+                _confirmDeleteAllHistory(context, ref);
               }
             },
-            itemBuilder: (ctx) => [
-              PopupMenuItem<String>(
-                value: 'delete_hevy_imports',
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.delete_sweep_outlined,
-                      size: 18,
-                      color: AppColors.error,
-                    ),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(
-                        context.tr.deleteHevyImportsAction,
-                        overflow: TextOverflow.ellipsis,
+            itemBuilder: (ctx) {
+              final errorColor = Theme.of(ctx).colorScheme.error;
+              return [
+                PopupMenuItem<String>(
+                  value: 'delete_hevy_imports',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.delete_sweep_outlined,
+                        size: 18,
+                        color: errorColor,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          context.tr.deleteHevyImportsAction,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: errorColor,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                PopupMenuItem<String>(
+                  key: const ValueKey('history_delete_all_menu_item'),
+                  value: 'delete_all_history',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.delete_forever_outlined,
+                        size: 18,
+                        color: errorColor,
+                      ),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          context.tr.deleteAllHistoryAction,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: errorColor,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ];
+            },
           ),
         ],
         bottom: PreferredSize(
@@ -170,56 +250,110 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
 }
 
 /// Vista de Entrenamientos
-class _WorkoutsHistoryView extends ConsumerWidget {
+class _WorkoutsHistoryView extends ConsumerStatefulWidget {
   const _WorkoutsHistoryView();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_WorkoutsHistoryView> createState() =>
+      _WorkoutsHistoryViewState();
+}
+
+class _WorkoutsHistoryViewState extends ConsumerState<_WorkoutsHistoryView> {
+  int _weekOffset = 0;
+
+  String _formatWeekRange(DateTime start, DateTime end, AppTranslations tr) {
+    final sMonth = tr.shortMonthNames[start.month - 1];
+    final eMonth = tr.shortMonthNames[end.month - 1];
+    if (start.month == end.month) {
+      return tr.isEnglish
+          ? '$sMonth ${start.day}–${end.day}'
+          : '${start.day}–${end.day} $sMonth';
+    }
+    return tr.isEnglish
+        ? '$sMonth ${start.day} – $eMonth ${end.day}'
+        : '${start.day} $sMonth – ${end.day} $eMonth';
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(trazofitControllerProvider);
     final tr = ref.watch(appTranslationsProvider);
     final sessions = state.completedSessions;
-    final hevyCount = sessions
-        .where((s) => isHevyImportedSession(s, routines: state.routines))
-        .length;
     final language = state.profile?.exerciseLanguage.code ?? 'es';
+    final nowLocal = clock.now().toLocal();
+    final selectedRef = DateTime(
+      nowLocal.year,
+      nowLocal.month,
+      nowLocal.day + (_weekOffset * 7),
+      12,
+    );
+    final bounds = calendarWeekBounds(selectedRef);
+    final rangeText = _formatWeekRange(bounds.start, bounds.end, tr);
+    final weekLabel = _weekOffset == 0
+        ? tr.historyWeekCurrentBadge(rangeText)
+        : tr.historyWeekPastBadge(rangeText);
+    final hasOlderSessions = sessions.any(
+      (s) => (s.completedAt ?? s.startedAt).toLocal().isBefore(bounds.start),
+    );
+    final displayedWorkouts = _weekOffset == 0
+        ? state.weeklyWorkouts
+        : state.weeklyWorkoutsAt(referenceDate: selectedRef);
+    final displayedVolume = _weekOffset == 0
+        ? state.weeklyVolume
+        : state.weeklyVolumeAt(referenceDate: selectedRef);
 
     return ListView(
+      key: const ValueKey('history_workouts_list'),
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
-        AppSpacing.lg,
+        AppSpacing.sm,
         AppSpacing.lg,
         120,
       ),
       children: [
         if (sessions.isNotEmpty) ...[
+          _HistoryWeekSelector(
+            label: weekLabel,
+            canGoPrevious: hasOlderSessions,
+            canGoNext: _weekOffset < 0,
+            onPrevious: () => setState(() => _weekOffset--),
+            onNext: () => setState(() => _weekOffset++),
+            onResetCurrent: _weekOffset < 0
+                ? () => setState(() => _weekOffset = 0)
+                : null,
+          ),
+          const SizedBox(height: AppSpacing.sm),
           Row(
             children: [
               Expanded(
                 child: MetricCard(
                   title: context.tr.weeklyWorkouts,
-                  value: '${state.weeklyWorkouts}',
+                  value: '$displayedWorkouts',
                   icon: Icons.calendar_month_outlined,
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: MetricCard(
-                  title: context.tr.isEnglish
-                      ? 'Weekly volume'
-                      : 'Volumen semana',
+                  title: tr.weeklyVolumeTitle,
                   value:
-                      '${formatGroupedInt(state.weeklyVolume.round(), isEnglish: tr.isEnglish)} kg',
+                      '${formatGroupedInt(displayedVolume.round(), isEnglish: tr.isEnglish)} kg',
                   icon: Icons.bar_chart_outlined,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.sm),
         ],
         WorkoutConsistencyHeatMap(sessions: sessions),
+        const SizedBox(height: AppSpacing.sm),
+        WeeklyMuscleHeatmapCard(
+          sessions: sessions,
+          exercises: state.exercises,
+          referenceDate: _weekOffset == 0 ? null : selectedRef,
+          isPastWeek: _weekOffset < 0,
+        ),
         const SizedBox(height: AppSpacing.md),
-        WeeklyMuscleHeatmapCard(sessions: sessions, exercises: state.exercises),
-        const SizedBox(height: AppSpacing.xl),
         if (sessions.isEmpty)
           EmptyState(
             title: context.tr.noWorkoutsTitle,
@@ -227,31 +361,28 @@ class _WorkoutsHistoryView extends ConsumerWidget {
           )
         else ...[
           AppSectionHeader(
-            title: tr.isEnglish ? 'Your sessions' : 'Tus sesiones',
-            subtitle: tr.isEnglish
-                ? 'Every workout is saved with duration, volume and PRs.'
-                : 'Cada entreno queda guardado con duración, volumen y PRs.',
-          ),
-          if (hevyCount > 0) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                key: const ValueKey('history_delete_hevy_btn'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.primary,
-                  side: BorderSide(
-                    color: AppDecorations.tokens(context).border,
-                    width: 1.5,
-                  ),
+            title: tr.yourSessionsTitle,
+            subtitle: tr.yourSessionsSubtitle,
+            action: Container(
+              key: const ValueKey('history_all_sessions_count'),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: AppDecorations.subtleBox(
+                context,
+                color: AppDecorations.progressTrack(context),
+                radius: 999,
+              ),
+              child: Text(
+                tr.allSessionsCountLabel(sessions.length),
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
-                onPressed: () => confirmAndDeleteHevyImports(context, ref),
-                icon: const Icon(Icons.delete_sweep_outlined, size: 18),
-                label: Text('${tr.deleteHevyImportsAction} ($hevyCount)'),
               ),
             ),
-          ],
-          const SizedBox(height: AppSpacing.md),
+          ),
+          const SizedBox(height: AppSpacing.sm),
           ...sessions.map((session) {
             final sessionPrs = sessionPersonalRecordsFor(session, sessions);
             final isFromHevy = isHevyImportedSession(
@@ -312,7 +443,7 @@ class _WorkoutsHistoryView extends ConsumerWidget {
                         ],
                       ),
                       subtitle: Text(
-                        '${session.startedAt.day}/${session.startedAt.month}/${session.startedAt.year} · ${formatDuration(session.elapsed)} · ${formatGroupedInt(session.totalVolume.round(), isEnglish: tr.isEnglish)} kg',
+                        '${session.startedAt.toLocal().day}/${session.startedAt.toLocal().month}/${session.startedAt.toLocal().year} · ${formatDuration(session.elapsed)} · ${formatGroupedInt(session.totalVolume.round(), isEnglish: tr.isEnglish)} kg',
                       ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -355,9 +486,10 @@ class _WorkoutsHistoryView extends ConsumerWidget {
                               'delete_history_session_${session.id}',
                             ),
                             tooltip: tr.deleteSessionAction,
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.delete_outline_rounded,
                               size: 20,
+                              color: Theme.of(context).colorScheme.error,
                             ),
                             onPressed: () => _confirmDeleteSingleSession(
                               context,
@@ -440,8 +572,8 @@ class _WorkoutsHistoryView extends ConsumerWidget {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.primary,
-              foregroundColor: Theme.of(ctx).colorScheme.onPrimary,
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(tr.deleteSessionAction),
@@ -462,6 +594,23 @@ class _WorkoutsHistoryView extends ConsumerWidget {
 }
 
 /// Tarjeta Heat Map de constancia de gimnasio (últimos 3 meses)
+Map<String, List<WorkoutSession>> _groupSessionsByLocalDay(
+  List<WorkoutSession> sessions,
+  DateTime periodStart,
+  DateTime periodEnd,
+) {
+  final sessionsByDay = <String, List<WorkoutSession>>{};
+  for (final session in sessions) {
+    final d = session.startedAt.toLocal();
+    final localDay = DateTime(d.year, d.month, d.day);
+    if (!localDay.isBefore(periodStart) && !localDay.isAfter(periodEnd)) {
+      final key = dateKey(localDay);
+      sessionsByDay.putIfAbsent(key, () => []).add(session);
+    }
+  }
+  return sessionsByDay;
+}
+
 class WorkoutConsistencyHeatMap extends StatelessWidget {
   const WorkoutConsistencyHeatMap({
     super.key,
@@ -477,7 +626,7 @@ class WorkoutConsistencyHeatMap extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final tr = context.tr;
-    final now = referenceDate ?? DateTime.now();
+    final now = referenceDate ?? clock.now();
     final today = DateTime(now.year, now.month, now.day);
 
     // Últimos 3 meses en orden cronológico (izquierda -> derecha)
@@ -487,17 +636,11 @@ class WorkoutConsistencyHeatMap extends StatelessWidget {
     });
     final periodStart = months.first;
     final periodEnd = DateTime(months.last.year, months.last.month + 1, 0);
-
-    // Agrupar sesiones por día local ('yyyy-MM-dd')
-    final sessionsByDay = <String, List<WorkoutSession>>{};
-    for (final session in sessions) {
-      final d = session.startedAt.toLocal();
-      final localDay = DateTime(d.year, d.month, d.day);
-      if (!localDay.isBefore(periodStart) && !localDay.isAfter(periodEnd)) {
-        final key = dateKey(localDay);
-        sessionsByDay.putIfAbsent(key, () => []).add(session);
-      }
-    }
+    final sessionsByDay = _groupSessionsByLocalDay(
+      sessions,
+      periodStart,
+      periodEnd,
+    );
 
     final trainedDaysCount = sessionsByDay.length;
     final restCellColor = isDark
@@ -507,104 +650,426 @@ class WorkoutConsistencyHeatMap extends StatelessWidget {
         ? AppColors.darkSurface
         : AppColors.lightProgressTrack.withValues(alpha: 0.45);
 
-    return Container(
-      decoration: AppDecorations.primaryCard(context),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  tr.consistencyTitle,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: const ValueKey('consistency_heatmap_card'),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => _WorkoutConsistencyCalendarPage(
+                sessions: sessions,
+                referenceDate: referenceDate,
               ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: AppDecorations.limePill(context, radius: 999),
-                child: Text(
-                  tr.workoutsIn3Months(trainedDaysCount),
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                    color: AppDecorations.onLime(context),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
+            ),
+          );
+        },
+        child: Container(
+          decoration: AppDecorations.primaryCard(context),
+          padding: const EdgeInsets.all(16),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (var m = 0; m < months.length; m++) ...[
-                if (m > 0) const SizedBox(width: 10),
-                Expanded(
-                  child: _MonthHeatMapBlock(
-                    monthStart: months[m],
-                    monthLabel: tr.shortMonthNames[months[m].month - 1],
-                    today: today,
-                    sessionsByDay: sessionsByDay,
-                    trainedColor: AppColors.dataLime,
-                    restColor: restCellColor,
-                    futureColor: futureCellColor,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      tr.consistencyTitle,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
                   ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: AppDecorations.limePill(context, radius: 999),
+                    child: Text(
+                      tr.workoutsIn3Months(trainedDaysCount),
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: AppDecorations.onLime(context),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var m = 0; m < months.length; m++) ...[
+                    if (m > 0) const SizedBox(width: 10),
+                    Expanded(
+                      child: _MonthHeatMapBlock(
+                        monthStart: months[m],
+                        monthLabel: tr.shortMonthNames[months[m].month - 1],
+                        today: today,
+                        sessionsByDay: sessionsByDay,
+                        trainedColor: AppColors.dataLime,
+                        restColor: restCellColor,
+                        futureColor: futureCellColor,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _ConsistencyLegendRow(
+                      trainedColor: AppColors.dataLime,
+                      restColor: restCellColor,
+                    ),
+                  ),
+                  Text(
+                    tr.consistencyExploreAction,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ConsistencyLegendRow extends StatelessWidget {
+  const _ConsistencyLegendRow({
+    required this.trainedColor,
+    required this.restColor,
+  });
+
+  final Color trainedColor;
+  final Color restColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tr = context.tr;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            color: trainedColor,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          tr.trainedLegend,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(width: 14),
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            color: restColor,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          tr.restLegend,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _WorkoutConsistencyCalendarPage extends StatefulWidget {
+  const _WorkoutConsistencyCalendarPage({
+    required this.sessions,
+    this.referenceDate,
+  });
+
+  final List<WorkoutSession> sessions;
+  final DateTime? referenceDate;
+
+  @override
+  State<_WorkoutConsistencyCalendarPage> createState() =>
+      _WorkoutConsistencyCalendarPageState();
+}
+
+class _WorkoutConsistencyCalendarPageState
+    extends State<_WorkoutConsistencyCalendarPage> {
+  late int _selectedYear;
+  late int _minYear;
+  late int _maxYear;
+  late List<int> _yearChips;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = widget.referenceDate ?? clock.now();
+    final sessionYears = widget.sessions
+        .map((s) => s.startedAt.toLocal().year)
+        .toSet();
+    final earliestYear = sessionYears.isEmpty
+        ? now.year - 2
+        : sessionYears.reduce((a, b) => a < b ? a : b);
+    final latestYear = sessionYears.isEmpty
+        ? now.year
+        : sessionYears.reduce((a, b) => a > b ? a : b);
+
+    _maxYear = latestYear > now.year ? latestYear : now.year;
+    _minYear = earliestYear < now.year - 5 ? earliestYear : now.year - 5;
+    _selectedYear = now.year;
+    _yearChips = {...sessionYears, now.year}.toList()
+      ..sort((a, b) => b.compareTo(a));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final tr = context.tr;
+    final now = widget.referenceDate ?? clock.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    final periodStart = DateTime(_selectedYear, 1, 1);
+    final periodEnd = DateTime(_selectedYear, 12, 31);
+    final sessionsByDay = _groupSessionsByLocalDay(
+      widget.sessions,
+      periodStart,
+      periodEnd,
+    );
+    final trainedDaysCount = sessionsByDay.length;
+
+    final restCellColor = isDark
+        ? AppColors.darkSurfaceElevated
+        : AppColors.lightProgressTrack;
+    final futureCellColor = isDark
+        ? AppColors.darkSurface
+        : AppColors.lightProgressTrack.withValues(alpha: 0.45);
+    final months = List.generate(
+      12,
+      (index) => DateTime(_selectedYear, index + 1, 1),
+    );
+
+    return Scaffold(
+      key: const ValueKey('consistency_calendar_page'),
+      appBar: AppBar(title: Text(tr.consistencyTitle)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        children: [
+          Container(
+            decoration: AppDecorations.primaryCard(context),
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    IconButton(
+                      key: const ValueKey('consistency_prev_year'),
+                      tooltip: tr.previousYearTooltip,
+                      onPressed: _selectedYear > _minYear
+                          ? () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _selectedYear--);
+                            }
+                          : null,
+                      icon: const Icon(Icons.chevron_left_rounded),
+                    ),
+                    Text(
+                      '$_selectedYear',
+                      key: const ValueKey('consistency_selected_year'),
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('consistency_next_year'),
+                      tooltip: tr.nextYearTooltip,
+                      onPressed: _selectedYear < _maxYear
+                          ? () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _selectedYear++);
+                            }
+                          : null,
+                      icon: const Icon(Icons.chevron_right_rounded),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: AppDecorations.limePill(context, radius: 999),
+                      child: Text(
+                        tr.workoutsInYear(trainedDaysCount, _selectedYear),
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: AppDecorations.onLime(context),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_yearChips.length > 1) ...[
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < _yearChips.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 8),
+                          _YearChoiceChip(
+                            year: _yearChips[i],
+                            selected: _yearChips[i] == _selectedYear,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _selectedYear = _yearChips[i]);
+                            },
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                _ConsistencyLegendRow(
+                  trainedColor: AppColors.dataLime,
+                  restColor: restCellColor,
                 ),
               ],
-            ],
+            ),
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  color: AppColors.dataLime,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                tr.trainedLegend,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  color: restCellColor,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                tr.restLegend,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
+          const SizedBox(height: 14),
+          Container(
+            decoration: AppDecorations.primaryCard(context),
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var row = 0; row < 4; row++) ...[
+                  if (row > 0) const SizedBox(height: 16),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (var col = 0; col < 3; col++) ...[
+                        if (col > 0) const SizedBox(width: 12),
+                        Expanded(
+                          child: _MonthHeatMapBlock(
+                            monthStart: months[row * 3 + col],
+                            monthLabel: tr.shortMonthNames[row * 3 + col],
+                            today: today,
+                            sessionsByDay: sessionsByDay,
+                            trainedColor: AppColors.dataLime,
+                            restColor: restCellColor,
+                            futureColor: futureCellColor,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+                if (trainedDaysCount == 0) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    tr.noWorkoutsInYear(_selectedYear),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _YearChoiceChip extends StatelessWidget {
+  const _YearChoiceChip({
+    required this.year,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final int year;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final bgColor = selected
+        ? (isDark ? AppColors.darkTextPrimary : AppColors.primary)
+        : (isDark
+              ? AppColors.darkSurfaceElevated
+              : theme.colorScheme.surfaceContainerLow);
+    final fgColor = selected
+        ? (isDark ? AppColors.ink : AppColors.onPrimary)
+        : theme.colorScheme.onSurface;
+    return InkWell(
+      key: ValueKey('consistency_year_chip_$year'),
+      borderRadius: BorderRadius.circular(999),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected
+                ? bgColor
+                : theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
+          ),
+        ),
+        child: Text(
+          '$year',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            fontFeatures: const [FontFeature.tabularFigures()],
+            color: fgColor,
+          ),
+        ),
       ),
     );
   }
@@ -735,18 +1200,98 @@ class _MonthHeatMapBlock extends StatelessWidget {
   }
 }
 
-/// Tarjeta neobrutalista de mapa de calor muscular semanal (últimos 7 días)
+class _HistoryWeekSelector extends StatelessWidget {
+  const _HistoryWeekSelector({
+    required this.label,
+    required this.canGoPrevious,
+    required this.canGoNext,
+    required this.onPrevious,
+    required this.onNext,
+    this.onResetCurrent,
+  });
+
+  final String label;
+  final bool canGoPrevious;
+  final bool canGoNext;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+  final VoidCallback? onResetCurrent;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tr = context.tr;
+    return Padding(
+      key: const ValueKey('history_week_selector'),
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Row(
+        children: [
+          IconButton(
+            key: const ValueKey('history_prev_week_btn'),
+            tooltip: tr.previousWeekTooltip,
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            padding: EdgeInsets.zero,
+            iconSize: 20,
+            onPressed: canGoPrevious ? onPrevious : null,
+            icon: const Icon(Icons.chevron_left_rounded),
+          ),
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: onResetCurrent,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
+                child: Tooltip(
+                  message: onResetCurrent != null
+                      ? tr.resetToCurrentWeekTooltip
+                      : '',
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('history_next_week_btn'),
+            tooltip: tr.nextWeekTooltip,
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            padding: EdgeInsets.zero,
+            iconSize: 20,
+            onPressed: canGoNext ? onNext : null,
+            icon: const Icon(Icons.chevron_right_rounded),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tarjeta neobrutalista de mapa de calor muscular semanal (Lun–Dom)
 class WeeklyMuscleHeatmapCard extends StatelessWidget {
   const WeeklyMuscleHeatmapCard({
     super.key,
     required this.sessions,
     required this.exercises,
     this.referenceDate,
+    this.isPastWeek = false,
   });
 
   final List<WorkoutSession> sessions;
   final List<Exercise> exercises;
   final DateTime? referenceDate;
+  final bool isPastWeek;
 
   @override
   Widget build(BuildContext context) {
@@ -821,7 +1366,9 @@ class WeeklyMuscleHeatmapCard extends StatelessWidget {
                 radius: 12,
               ),
               child: Text(
-                tr.weeklyMuscleHeatmapEmpty,
+                isPastWeek
+                    ? tr.weeklyMuscleHeatmapPastEmpty
+                    : tr.weeklyMuscleHeatmapEmpty,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.w700,
@@ -1019,9 +1566,10 @@ class _BodyWeightHistoryViewState
     final filteredMetrics = _filterByRange(allMetrics, _rangeFilter);
 
     return ListView(
+      key: const ValueKey('history_workouts_list'),
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
-        AppSpacing.lg,
+        AppSpacing.sm,
         AppSpacing.lg,
         120,
       ),
@@ -1122,12 +1670,15 @@ class _BodyWeightHistoryViewState
 
         // 4. Historial de registros (con opción de editar y borrar)
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              '${context.tr.isEnglish ? 'Logged entries' : 'Registros guardados'} (${allMetrics.length})',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
+            Expanded(
+              child: Text(
+                '${context.tr.isEnglish ? 'Logged entries' : 'Registros guardados'} (${allMetrics.length})',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
             TextButton.icon(
@@ -1411,25 +1962,33 @@ class _BodyWeightHistoryViewState
     TrazofitController controller,
     BodyMetric metric,
   ) async {
+    final tr = context.tr;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Eliminar registro'),
+        title: Text(tr.deleteWeightTitle),
         content: Text(
-          '¿Eliminar el registro de ${formatWeightKg(metric.weightKg, isEnglish: context.tr.isEnglish, trimWhole: false)} del día ${metric.day}?',
+          tr.deleteWeightConfirmBody(
+            formatWeightKg(
+              metric.weightKg,
+              isEnglish: tr.isEnglish,
+              trimWhole: false,
+            ),
+            metric.day,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
+            child: Text(tr.cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.primary,
-              foregroundColor: Theme.of(ctx).colorScheme.onPrimary,
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Eliminar'),
+            child: Text(tr.delete),
           ),
         ],
       ),
@@ -2058,12 +2617,12 @@ class _WeightRecordTile extends StatelessWidget {
             onPressed: onEdit,
           ),
           IconButton(
-            icon: const Icon(
+            icon: Icon(
               Icons.delete_outline,
               size: 18,
-              color: AppColors.error,
+              color: theme.colorScheme.error,
             ),
-            tooltip: 'Eliminar',
+            tooltip: context.tr.delete,
             onPressed: onDelete,
           ),
         ],

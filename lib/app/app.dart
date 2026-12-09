@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +21,8 @@ class TrazofitApp extends ConsumerStatefulWidget {
 }
 
 class _TrazofitAppState extends ConsumerState<TrazofitApp> {
+  final GlobalKey<ScaffoldMessengerState> _scaffoldMessengerKey =
+      GlobalKey<ScaffoldMessengerState>();
   GoRouter? _observedRouter;
   bool _navigatingToCsv = false;
 
@@ -74,9 +78,15 @@ class _TrazofitAppState extends ConsumerState<TrazofitApp> {
     }
 
     _navigatingToCsv = true;
+    WidgetsBinding.instance.scheduleFrame();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _navigatingToCsv = false;
       if (!mounted) return;
+      final latestState = ref.read(trazofitControllerProvider);
+      if (!latestState.bootstrapped ||
+          latestState.authMode != AuthMode.signedIn) {
+        return;
+      }
       final latestLoc = _currentLocation(router);
       if (blockedRoutes.contains(latestLoc)) return;
       final consumed = ref.read(incomingCsvProvider.notifier).consume();
@@ -84,6 +94,7 @@ class _TrazofitAppState extends ConsumerState<TrazofitApp> {
       router.push(
         AppRoutes.hevyImport,
         extra: {
+          'fromOnboarding': !latestState.onboardingCompleted,
           'initialCsv': consumed.csvContent,
           'filename': consumed.filename,
         },
@@ -95,6 +106,7 @@ class _TrazofitAppState extends ConsumerState<TrazofitApp> {
   Widget build(BuildContext context) {
     final router = ref.watch(appRouterProvider);
     _attachRouterListener(router);
+    ref.watch(activeWorkoutNotificationSyncProvider);
 
     final state = ref.watch(trazofitControllerProvider);
     final themeMode = ref.watch(themeModeProvider);
@@ -117,9 +129,52 @@ class _TrazofitAppState extends ConsumerState<TrazofitApp> {
         ref.read(incomingCsvProvider),
       );
     });
+    ref.listen<ExerciseCatalogLanguage>(
+      trazofitControllerProvider.select(
+        (s) => s.profile?.exerciseLanguage ?? s.deviceLanguage,
+      ),
+      (prev, next) {
+        if (prev == next) return;
+        try {
+          ref
+              .read(notificationServiceProvider)
+              .updateStrings(AppTranslations(next).notificationStrings);
+        } catch (_) {}
+      },
+    );
+    ref.listen<int>(
+      trazofitControllerProvider.select(
+        (s) => s.notificationPermissionPromptCount,
+      ),
+      (prev, next) {
+        if (next <= (prev ?? 0)) return;
+        final messenger = _scaffoldMessengerKey.currentState;
+        if (messenger == null) return;
+        final tr = AppTranslations(
+          ref.read(trazofitControllerProvider).profile?.exerciseLanguage ??
+              ref.read(trazofitControllerProvider).deviceLanguage,
+        );
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(tr.notificationPermissionDeniedWorkoutNotice),
+              action: SnackBarAction(
+                label: tr.openSettingsAction,
+                onPressed: () => unawaited(
+                  ref
+                      .read(notificationServiceProvider)
+                      .openNotificationSettings(),
+                ),
+              ),
+            ),
+          );
+      },
+    );
 
     return MaterialApp.router(
       title: 'Trazofit',
+      scaffoldMessengerKey: _scaffoldMessengerKey,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),

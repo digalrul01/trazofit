@@ -208,6 +208,11 @@ class HomePage extends ConsumerWidget {
                     targetCalories: state.nutritionGoal.calories,
                     todayProtein: todayTotals.proteinG,
                     targetProtein: state.nutritionGoal.proteinG,
+                    dailyMacrosMet: areDailyMacroTargetsMet(
+                      totals: todayTotals,
+                      goal: state.nutritionGoal,
+                      loggedEntriesCount: todayFoodLogs.length,
+                    ),
                     todayWaterMl: controller.waterForDay(DateTime.now()),
                     targetWaterMl: state.nutritionGoal.waterMl,
                     weeklyWorkouts: state.weeklyWorkouts,
@@ -289,7 +294,7 @@ class _HomeAdaptiveScrollViewState extends State<_HomeAdaptiveScrollView> {
   bool _allowOverflowScroll = false;
 
   void _syncOverflowState(ScrollMetrics metrics) {
-    final needsScroll = metrics.maxScrollExtent > 1.0;
+    final needsScroll = metrics.maxScrollExtent > 0.5;
     if (needsScroll == _allowOverflowScroll) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _allowOverflowScroll != needsScroll) {
@@ -460,6 +465,7 @@ class _HomeHeroCard extends StatelessWidget {
     required this.targetCalories,
     required this.todayProtein,
     required this.targetProtein,
+    this.dailyMacrosMet = false,
     required this.todayWaterMl,
     required this.targetWaterMl,
     required this.weeklyWorkouts,
@@ -479,6 +485,7 @@ class _HomeHeroCard extends StatelessWidget {
   final int targetCalories;
   final double todayProtein;
   final int targetProtein;
+  final bool dailyMacrosMet;
   final int todayWaterMl;
   final int targetWaterMl;
   final int weeklyWorkouts;
@@ -539,14 +546,20 @@ class _HomeHeroCard extends StatelessWidget {
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
-                          CircularProgressIndicator(
-                            value: calorieProgress,
-                            strokeWidth: 8,
-                            strokeCap: StrokeCap.round,
-                            backgroundColor:
-                                theme.colorScheme.surfaceContainerHighest,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              AppDecorations.accentInk(context),
+                          SizedBox.expand(
+                            child: CircularProgressIndicator(
+                              value: calorieProgress,
+                              strokeWidth: 8,
+                              strokeCap: calorieProgress > 0
+                                  ? StrokeCap.round
+                                  : StrokeCap.butt,
+                              trackGap: 0,
+                              padding: EdgeInsets.zero,
+                              backgroundColor:
+                                  theme.colorScheme.surfaceContainerHighest,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                AppDecorations.accentInk(context),
+                              ),
                             ),
                           ),
                           Padding(
@@ -639,6 +652,52 @@ class _HomeHeroCard extends StatelessWidget {
                           : weeklyWorkouts / targetWorkouts,
                       color: AppDecorations.tokens(context).carbs,
                     ),
+                    if (dailyMacrosMet) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        key: const ValueKey('home_daily_macros_met_badge'),
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.dataLime.withValues(
+                            alpha: AppDecorations.isDark(context) ? 0.14 : 0.24,
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: AppColors.dataLime.withValues(
+                              alpha: AppDecorations.isDark(context)
+                                  ? 0.45
+                                  : 0.70,
+                            ),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.check_circle_outline_rounded,
+                              size: 13,
+                              color: AppDecorations.accentInk(context),
+                            ),
+                            const SizedBox(width: 5),
+                            Expanded(
+                              child: Text(
+                                tr.dailyMacrosMetTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: theme.colorScheme.onSurface,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -732,6 +791,9 @@ class _HomeProgressMetric extends StatelessWidget {
           child: LinearProgressIndicator(
             value: progress.clamp(0, 1).toDouble(),
             minHeight: 6,
+            stopIndicatorRadius: 0,
+            trackGap: 0,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
             backgroundColor: theme.colorScheme.surfaceContainerHighest,
             valueColor: AlwaysStoppedAnimation<Color>(color),
           ),

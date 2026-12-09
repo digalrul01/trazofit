@@ -9,14 +9,16 @@ FoodProduct _makeProduct({
   String? nutriscoreGrade,
   int? nutriscoreScore,
   int additivesCount = 0,
+  List<String> additiveTags = const [],
+  List<String> categoryTags = const [],
   double caloriesPer100g = 200,
   double proteinPer100g = 10,
   double fatPer100g = 10,
   double carbsPer100g = 20,
-  double sugarsPer100g = 5,
+  double? sugarsPer100g = 5,
   double fiberPer100g = 2,
-  double saltPer100g = 0.5,
-  double saturatedFatPer100g = 2,
+  double? saltPer100g = 0.5,
+  double? saturatedFatPer100g = 2,
 }) {
   return FoodProduct(
     id: id,
@@ -38,6 +40,8 @@ FoodProduct _makeProduct({
     nutriscoreGrade: nutriscoreGrade,
     nutriscoreScore: nutriscoreScore,
     additivesCount: additivesCount,
+    additiveTags: additiveTags,
+    categoryTags: categoryTags,
   );
 }
 
@@ -45,7 +49,7 @@ void main() {
   const service = FoodQualityScoringService();
 
   group('FoodQualityScoringService', () {
-    test('healthy NOVA 1 + Nutri-Score A scores high (≥7) in Normal mode', () {
+    test('healthy NOVA 1 + Nutri-Score A scores high (>=7) in Normal mode', () {
       final product = _makeProduct(
         novaGroup: 1,
         nutriscoreGrade: 'a',
@@ -58,9 +62,8 @@ void main() {
       final result = service.score(product, FoodScoringMode.normal);
       expect(result.hasEnoughData, isTrue);
       expect(result.score, isNotNull);
-      expect(result.score!, greaterThanOrEqualTo(7.0));
+      expect(result.score!, greaterThanOrEqualTo(9.0));
       expect(result.tier, FoodQualityTier.good);
-      // Should have NOVA real food tag
       expect(result.tags.any((t) => t.contains('NOVA 1')), isTrue);
     });
 
@@ -81,8 +84,7 @@ void main() {
       expect(result.tags.any((t) => t.contains('NOVA 4')), isTrue);
     });
 
-    test('100% peanut butter scores moderate in Normal mode but good in Fitness mode', () {
-      // NOVA 1, Nutri-Score D (high fat), high protein, 0 additives
+    test('100% peanut butter (NOVA 1, Nutri-Score D) improves by one grade step in Fitness mode', () {
       final peanutButter = _makeProduct(
         id: 'peanut-butter',
         novaGroup: 1,
@@ -103,16 +105,9 @@ void main() {
 
       expect(normalResult.hasEnoughData, isTrue);
       expect(fitnessResult.hasEnoughData, isTrue);
-      // Normal mode: NOVA 1 no penalty, Nutri-Score D = -1, saturated fat 10g = -0.5
-      // Fitness mode: NOVA 1 so Nutri-Score D capped at -0.5; protein 25g ≥ 15 → +1
+      expect(normalResult.tier, FoodQualityTier.moderate);
+      expect(fitnessResult.nutritionalComponent?.grade, equals('c'));
       expect(normalResult.score!, lessThan(fitnessResult.score!));
-      expect(fitnessResult.score!, greaterThanOrEqualTo(7.0));
-      // Fitness mode should contain protein tag
-      expect(
-          fitnessResult.tags.any((t) =>
-              t.toLowerCase().contains('protein') ||
-              t.toLowerCase().contains('proteína')),
-          isTrue);
     });
 
     test(
@@ -141,7 +136,7 @@ void main() {
     );
 
     test(
-      'partial data with macros but missing NOVA and Nutri-Score scores fairly without false tanking',
+      'partial data with macros estimates Nutri-Score 2023 and caps score at 8.5 without false tanking',
       () {
         final product = _makeProduct(
           caloriesPer100g: 120,
@@ -164,8 +159,9 @@ void main() {
 
         expect(normal.hasEnoughData, isTrue);
         expect(normal.isPartialData, isTrue);
-        expect(normal.score, isNotNull);
-        expect(normal.score!, greaterThanOrEqualTo(7.0));
+        expect(normal.isEstimated, isTrue);
+        expect(normal.nutritionalComponent?.grade, equals('a'));
+        expect(normal.score!, inInclusiveRange(7.0, 8.5));
         expect(
           normal.reasons.any((r) => r.kind == FoodQualityReasonKind.info),
           isTrue,
@@ -173,7 +169,7 @@ void main() {
 
         expect(fitness.hasEnoughData, isTrue);
         expect(fitness.isPartialData, isTrue);
-        expect(fitness.score!, greaterThan(normal.score!));
+        expect(fitness.score!, equals(8.5));
         expect(
           fitness.reasons.any(
             (r) =>
@@ -186,7 +182,7 @@ void main() {
     );
 
     test(
-      'lean high-protein sliced turkey breast (NOVA 4, 2 benign additives) scores good in Normal and higher in Fitness',
+      'lean high-protein sliced turkey breast (NOVA 4, benign additives) scores higher in Fitness via NOVA4 floor + clean protein bonus',
       () {
         final turkeyNoAdditives = _makeProduct(
           caloriesPer100g: 95,
@@ -201,7 +197,7 @@ void main() {
           nutriscoreGrade: 'b',
           additivesCount: 0,
         );
-        final turkeyTwoAdditives = _makeProduct(
+        final turkeyTwoBenignAdditives = _makeProduct(
           caloriesPer100g: 95,
           proteinPer100g: 21,
           carbsPer100g: 1.5,
@@ -213,6 +209,7 @@ void main() {
           novaGroup: 4,
           nutriscoreGrade: 'b',
           additivesCount: 2,
+          additiveTags: const ['en:e300', 'en:e330'],
         );
 
         final normalClean = service.score(
@@ -220,18 +217,18 @@ void main() {
           FoodScoringMode.normal,
         );
         final normalTwo = service.score(
-          turkeyTwoAdditives,
+          turkeyTwoBenignAdditives,
           FoodScoringMode.normal,
         );
         final fitnessTwo = service.score(
-          turkeyTwoAdditives,
+          turkeyTwoBenignAdditives,
           FoodScoringMode.fitness,
         );
 
-        expect(normalTwo.score!, greaterThanOrEqualTo(6.5));
-        expect(normalTwo.score!, closeTo(normalClean.score!, 0.01));
+        expect(normalTwo.score!, equals(normalClean.score!));
+        expect(normalTwo.score!, greaterThanOrEqualTo(6.0));
         expect(fitnessTwo.score!, greaterThan(normalTwo.score!));
-        expect(fitnessTwo.score!, greaterThanOrEqualTo(8.5));
+        expect(fitnessTwo.score!, greaterThanOrEqualTo(7.0));
         expect(fitnessTwo.tier, FoodQualityTier.good);
         expect(
           fitnessTwo.reasons.any(
@@ -285,8 +282,7 @@ void main() {
       },
     );
 
-    test('score is clamped between 1.0 and 10.0', () {
-      // Worst possible product
+    test('score is clamped between 1.0 and 9.8', () {
       final worst = _makeProduct(
         novaGroup: 4,
         nutriscoreGrade: 'e',
@@ -299,7 +295,6 @@ void main() {
       final worstResult = service.score(worst, FoodScoringMode.normal);
       expect(worstResult.score!, greaterThanOrEqualTo(1.0));
 
-      // Best possible product
       final best = _makeProduct(
         novaGroup: 1,
         nutriscoreGrade: 'a',
@@ -312,7 +307,7 @@ void main() {
         caloriesPer100g: 100,
       );
       final bestResult = service.score(best, FoodScoringMode.fitness);
-      expect(bestResult.score!, lessThanOrEqualTo(10.0));
+      expect(bestResult.score!, lessThanOrEqualTo(9.8));
     });
 
     test('tags contain at most 3 items', () {
@@ -329,7 +324,7 @@ void main() {
     });
 
     test(
-      'cooked turkey breast 92% (89 kcal, 19.5g protein, 1.9g salt, NOVA 4, NS C, 5 additives) does not tank in Normal and scores good in Fitness',
+      'cooked turkey breast 92% (89 kcal, 19.5g protein, 1.9g salt, NOVA 4, NS C, 5 additives) boosts in Fitness mode',
       () {
         final turkey92 = _makeProduct(
           id: 'turkey-92',
@@ -354,11 +349,10 @@ void main() {
           isEnglish: true,
         );
 
-        expect(normal.score!, greaterThanOrEqualTo(6.0));
-        expect(normal.score!, lessThan(8.5));
+        expect(normal.score!, inInclusiveRange(4.0, 7.0));
         expect(fitness.score!, greaterThan(normal.score!));
-        expect(fitness.score!, greaterThanOrEqualTo(8.5));
-        expect(fitness.tier, FoodQualityTier.good);
+        expect(fitness.fitnessAdjustment?.nova4FloorApplied, isTrue);
+        expect(fitness.fitnessAdjustment?.scoreBonus, equals(0.5));
 
         expect(
           normal.reasons.any((r) => r.label.contains('Alta proteína magra')),
@@ -376,7 +370,7 @@ void main() {
     );
 
     test(
-      'sugary fatty protein snack (NOVA 4, NS D, 22g sugar, 10g sat fat) stays poor without lean-protein shield',
+      'sugary fatty protein snack (NOVA 4, NS D, 22g sugar, 10g sat fat) stays poor without clean-protein shield',
       () {
         final sugaryBar = _makeProduct(
           id: 'sugary-snack',

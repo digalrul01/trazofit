@@ -52,22 +52,12 @@ class _AppShellState extends ConsumerState<AppShell>
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<AppState>(trazofitControllerProvider, (_, next) {
-      unawaited(
-        ref.read(restTimerProvider.notifier).syncActiveWorkoutNotification(),
-      );
-    });
     final currentIndex = widget.currentIndex;
     final child = widget.child;
     final activeSession = ref.watch(trazofitControllerProvider).activeSession;
     final rest = ref.watch(restTimerProvider);
     final isActiveWorkoutRoute =
         GoRouterState.of(context).matchedLocation == AppRoutes.activeWorkout;
-    if (activeSession != null) {
-      unawaited(
-        ref.read(restTimerProvider.notifier).syncActiveWorkoutNotification(),
-      );
-    }
     final tr = ref.watch(appTranslationsProvider);
     final tokens = AppDecorations.tokens(context);
 
@@ -273,6 +263,7 @@ class _ActiveWorkoutMiniBarState extends ConsumerState<_ActiveWorkoutMiniBar> {
   @override
   Widget build(BuildContext context) {
     final tokens = AppDecorations.tokens(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final tr = context.tr;
     final session = widget.session;
     final rest = widget.rest;
@@ -288,56 +279,68 @@ class _ActiveWorkoutMiniBarState extends ConsumerState<_ActiveWorkoutMiniBar> {
         AppSpacing.md,
         AppSpacing.xs,
       ),
-      child: Material(
-        color: tokens.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          side: BorderSide(color: tokens.border, width: 1),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          onTap: widget.onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.fitness_center_rounded,
-                  size: 28,
-                  color: tokens.textSecondary,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        status,
-                        key: const ValueKey('active_workout_mini_status'),
-                        style: TextStyle(
-                          color: tokens.textPrimary,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      Text(
-                        exerciseName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: tokens.textSecondary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
+      child: Semantics(
+        container: true,
+        button: true,
+        excludeSemantics: true,
+        label: tr.openActiveWorkoutLabel,
+        value: '$status, $exerciseName',
+        onTap: widget.onTap,
+        child: Material(
+          key: const ValueKey('active_workout_mini_bar'),
+          color: isDark ? tokens.surfaceElevated : tokens.background,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            side: const BorderSide(color: AppColors.dataLime, width: 2.0),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            onTap: widget.onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.fitness_center_rounded,
+                    size: 28,
+                    color: tokens.textPrimary,
                   ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Icon(Icons.open_in_new_rounded, color: tokens.textSecondary),
-              ],
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          status,
+                          key: const ValueKey('active_workout_mini_status'),
+                          style: TextStyle(
+                            color: tokens.textPrimary,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          exerciseName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: tokens.textSecondary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Icon(
+                    Icons.keyboard_arrow_up_rounded,
+                    color: tokens.textPrimary,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

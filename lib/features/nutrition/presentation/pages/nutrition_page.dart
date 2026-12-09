@@ -160,6 +160,7 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
             _CompactNutritionHeaderCard(
               goal: goal,
               totals: totals,
+              hasLoggedMeals: allDayLogs.isNotEmpty,
               isDark: isDark,
               onEditGoals: () => showQuickNutritionGoalSheet(context, ref),
             ),
@@ -420,12 +421,14 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
   const _CompactNutritionHeaderCard({
     required this.goal,
     required this.totals,
+    required this.hasLoggedMeals,
     required this.isDark,
     required this.onEditGoals,
   });
 
   final NutritionGoal goal;
   final FoodMacroTotals totals;
+  final bool hasLoggedMeals;
   final bool isDark;
   final VoidCallback onEditGoals;
 
@@ -705,6 +708,49 @@ class _CompactNutritionHeaderCard extends StatelessWidget {
               ),
             ],
           ),
+          if (areDailyMacroTargetsMet(
+            totals: totals,
+            goal: goal,
+            loggedEntriesCount: hasLoggedMeals ? 1 : 0,
+          )) ...[
+            const SizedBox(height: 12),
+            Container(
+              key: const ValueKey('nutrition_daily_macros_met_banner'),
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.dataLime.withValues(
+                  alpha: isDark ? 0.14 : 0.22,
+                ),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AppColors.dataLime.withValues(
+                    alpha: isDark ? 0.45 : 0.70,
+                  ),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.check_circle_outline_rounded,
+                    size: 16,
+                    color: AppDecorations.accentInk(context),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      tr.dailyMacrosMetTitle,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -1471,7 +1517,7 @@ class _MealItemTile extends StatelessWidget {
             icon: Icon(
               Icons.close,
               size: 18,
-              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+              color: theme.colorScheme.error,
             ),
             tooltip: context.tr.delete,
             onPressed: onDelete,

@@ -28,6 +28,7 @@ import 'package:trazofit/features/nutrition/presentation/pages/nutrition_page.da
 import 'package:trazofit/features/nutrition/presentation/widgets/add_meal_sheet.dart';
 import 'package:trazofit/features/onboarding/presentation/pages/hevy_import_page.dart';
 import 'package:trazofit/features/profile/presentation/pages/profile_page.dart';
+import 'package:trazofit/features/workout_session/presentation/pages/workout_pages.dart';
 
 class _InMemoryRepo implements AppRepository {
   _InMemoryRepo(this.stored);
@@ -1392,20 +1393,16 @@ Hevy Legs,2 Dec 2026 18:00,2 Dec 2026 18:50,Barbell Bench Press,0,normal,90,6
       );
       await tester.pumpAndSettle();
 
-      final verticalScrollable = find.byWidgetPredicate(
-        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-      );
-      await tester.scrollUntilVisible(
+      // The bottom "Borrar importaciones de Hevy" button below "Tus sesiones"
+      // was removed; deleting Hevy imports stays available from the top menu.
+      expect(
         find.byKey(const ValueKey('history_delete_hevy_btn')),
-        250,
-        scrollable: verticalScrollable.first,
+        findsNothing,
       );
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('history_delete_hevy_btn')),
-      );
-      await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey('history_delete_hevy_btn')));
+      await tester.tap(find.byKey(const ValueKey('history_more_menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Borrar importaciones de Hevy'));
       await tester.pumpAndSettle();
       expect(find.text('¿Borrar sesiones importadas de Hevy?'), findsOneWidget);
 
@@ -1427,13 +1424,20 @@ Hevy Legs,2 Dec 2026 18:00,2 Dec 2026 18:50,Barbell Bench Press,0,normal,90,6
       );
 
       // Single-session delete on remaining manual workout
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('delete_history_session_manual_torso_2')),
+      final singleDeleteFinder = find.byKey(
+        const ValueKey('delete_history_session_manual_torso_2'),
       );
+      final verticalScrollable = find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+      );
+      await tester.scrollUntilVisible(
+        singleDeleteFinder,
+        250,
+        scrollable: verticalScrollable.first,
+      );
+      await tester.ensureVisible(singleDeleteFinder);
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('delete_history_session_manual_torso_2')),
-      );
+      await tester.tap(singleDeleteFinder);
       await tester.pumpAndSettle();
       expect(find.text('¿Eliminar sesión del historial?'), findsOneWidget);
       await tester.tap(find.text('Eliminar sesión'));
@@ -1463,6 +1467,563 @@ Hevy Legs,2 Dec 2026 18:00,2 Dec 2026 18:50,Barbell Bench Press,0,normal,90,6
         expect(session.sets[0].weightKg, equals(80.5));
         expect(session.sets[0].reps, equals(10));
         expect(session.totalVolume, equals(80.5 * 10 + 80 * 8));
+      },
+    );
+
+    test(
+      'parseHevyWorkoutsCsv parses semicolon Spanish CSV, decimal commas, US Dec/AM-PM dates and lbs with non-zero sets & volume',
+      () {
+        const esSemicolonCsv = '''
+Título;Fecha de inicio;Fecha de fin;Ejercicio;Serie;Tipo de serie;Peso (kg);Repeticiones
+Torso Fuerza;1 dic. 2026, 18:00;1 dic. 2026, 19:00;Bench Press (Barbell);0;normal;82,5;8
+Torso Fuerza;1 dic. 2026, 18:00;1 dic. 2026, 19:00;Bench Press (Barbell);1;normal;85,0;6
+''';
+        var seq = 0;
+        final esPreview = parseHevyWorkoutsCsv(
+          rawCsv: esSemicolonCsv,
+          exercises: const [benchExercise],
+          existingSessions: const [],
+          generateId: () => 'es_${++seq}',
+        );
+        expect(esPreview.newSessions.length, equals(1));
+        final esSession = esPreview.newSessions.single;
+        expect(esSession.startedAt.year, equals(2026));
+        expect(esSession.startedAt.month, equals(12));
+        expect(esSession.startedAt.day, equals(1));
+        expect(esSession.totalSets, equals(2));
+        expect(esSession.sets.every((s) => s.weightKg > 0 && s.reps > 0), isTrue);
+        expect(esSession.totalVolume, greaterThan(0));
+        expect(esSession.totalVolume, closeTo(82.5 * 8 + 85.0 * 6, 0.1));
+
+        const enLbsCsv = '''
+title,start_time,end_time,exercise_title,set_index,set_type,weight_kg,weight_lbs,reps
+Push Day,"Dec 1, 2026, 6:00 PM","Dec 1, 2026, 7:00 PM",Incline Dumbbell Press,0,normal,0,100,10
+Push Day,"Dec 1, 2026, 6:00 PM","Dec 1, 2026, 7:00 PM",Incline Dumbbell Press,1,normal,,100,8
+''';
+        final enPreview = parseHevyWorkoutsCsv(
+          rawCsv: enLbsCsv,
+          exercises: const [benchExercise],
+          existingSessions: const [],
+          generateId: () => 'en_${++seq}',
+        );
+        expect(enPreview.newSessions.length, equals(1));
+        final enSession = enPreview.newSessions.single;
+        expect(enSession.startedAt.hour, equals(18));
+        expect(enSession.totalSets, equals(2));
+        expect(enSession.sets[0].weightKg, closeTo(45.4, 0.2));
+        expect(enSession.totalVolume, greaterThan(800));
+      },
+    );
+
+    test(
+      'parseJsonImportPreview handles nested Hevy exercises/sets (kg, lbs, warmup) and decodeCsvBytes handles UTF-16LE BOM',
+      () {
+        final hevyJson = jsonEncode({
+          'workouts': [
+            {
+              'title': 'Upper Body Hevy JSON',
+              'start_time': '2026-11-20T18:00:00Z',
+              'end_time': '2026-11-20T19:00:00Z',
+              'exercises': [
+                {
+                  'title': 'Barbell Bench Press',
+                  'sets': [
+                    {'type': 'warmup', 'weight_kg': 40, 'reps': 10},
+                    {'type': 'normal', 'weight_kg': 82.5, 'reps': 8},
+                    {'type': 'normal', 'weight_lbs': 200, 'reps': 6},
+                  ],
+                },
+              ],
+            },
+          ],
+        });
+
+        var seq = 0;
+        final preview = parseJsonImportPreview(
+          rawJson: hevyJson,
+          exercises: const [benchExercise],
+          existingSessions: const [],
+          generateId: () => 'json_nested_${++seq}',
+        );
+
+        expect(preview.kind, equals(JsonImportKind.workoutSessions));
+        expect(preview.sessionsCount, equals(1));
+        final session = preview.newSessions.single;
+        expect(session.id, startsWith('hevy_'));
+        expect(session.sets.length, equals(3));
+        expect(session.sets[0].isWarmup, isTrue);
+        expect(session.sets[0].weightKg, equals(40.0));
+        expect(session.sets[0].reps, equals(10));
+        expect(session.sets[1].isWarmup, isFalse);
+        expect(session.sets[1].weightKg, equals(82.5));
+        expect(session.sets[2].weightKg, closeTo(90.7, 0.2));
+        expect(session.totalVolume, greaterThan(1500));
+
+        const utf16CsvText =
+            'title,start_time,hora_de_finalizacion,exercise_title,set_index,set_type,weight_kg,reps\n'
+            'Torso UTF16,2026-11-21 18:00,2026-11-21 18:55,Barbell Bench Press,0,normal,75,8\n';
+        final utf16LeBytes = <int>[0xFF, 0xFE];
+        for (final unit in utf16CsvText.codeUnits) {
+          utf16LeBytes
+            ..add(unit & 0xFF)
+            ..add((unit >> 8) & 0xFF);
+        }
+        final decoded = decodeCsvBytes(utf16LeBytes);
+        final utf16Preview = parseHevyWorkoutsCsv(
+          rawCsv: decoded,
+          exercises: const [benchExercise],
+          existingSessions: const [],
+          generateId: () => 'utf16_${++seq}',
+        );
+        expect(utf16Preview.newSessions.length, equals(1));
+        expect(utf16Preview.totalSetsToImport, equals(1));
+        expect(utf16Preview.newSessions.single.totalVolume, equals(600.0));
+      },
+    );
+
+    testWidgets(
+      'HevyImportPage persists imported nested JSON sets and non-zero volume through controller reload',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final repo = SharedPrefsAppRepository();
+        final controller = TrazofitController(
+          repository: repo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await tester.runAsync(() async {
+          await repo.save(
+            AppState.seeded(exercises: const [benchExercise]).copyWith(
+              completedSessions: const [],
+            ),
+          );
+          await controller.load();
+        });
+
+        final nestedHevyJson = jsonEncode({
+          'workouts': [
+            {
+              'title': 'Push Persist',
+              'start_time': '2026-11-22T17:30:00Z',
+              'end_time': '2026-11-22T18:30:00Z',
+              'exercises': [
+                {
+                  'exercise_title': 'Barbell Bench Press',
+                  'sets': [
+                    {'type': 'normal', 'weight_kg': 80, 'reps': 10},
+                    {'type': 'normal', 'weight_kg': 85, 'reps': 8},
+                  ],
+                },
+              ],
+            },
+          ],
+        });
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => controller),
+              importFilePickerProvider.overrideWithValue(
+                ({List<String> allowedExtensions = const ['csv', 'json']}) async =>
+                    PickedImportFile(
+                  filename: 'hevy_workouts.json',
+                  content: nestedHevyJson,
+                  extension: 'json',
+                ),
+              ),
+            ],
+            child: MaterialApp(
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const HevyImportPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Cargar archivo (.csv / .json)'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('1 entrenos · 2 series listas (0 duplicados omitidos)'),
+          findsOneWidget,
+        );
+
+        await tester.ensureVisible(find.text('Confirmar importación'));
+        await tester.tap(find.text('Confirmar importación'));
+        await tester.pumpAndSettle();
+
+        expect(controller.state.completedSessions.length, equals(1));
+        expect(
+          controller.state.completedSessions.single.totalVolume,
+          equals(80.0 * 10 + 85.0 * 8),
+        );
+
+        // Verify persistence after reloading from repository.
+        final reloaded = await tester.runAsync(() => repo.load());
+        expect(reloaded, isNotNull);
+        expect(reloaded!.completedSessions.length, equals(1));
+        expect(reloaded.completedSessions.single.sets.length, equals(2));
+        expect(reloaded.completedSessions.single.totalVolume, equals(1480.0));
+      },
+    );
+
+    test(
+      'parseJsonImportPreview groups flat row-per-set Hevy JSON (weights, reps, duration_seconds) with non-zero sets & volume',
+      () {
+        final flatRowsJson = jsonEncode([
+          {
+            'title': 'Pierna + Cardio',
+            'start_time': '1 dic 2026, 14:06',
+            'end_time': '1 dic 2026, 14:55',
+            'exercise_title': 'Sentadilla (Barra)',
+            'set_index': 0,
+            'set_type': 'normal',
+            'weight_kg': '20',
+            'reps': '6',
+          },
+          {
+            'title': 'Pierna + Cardio',
+            'start_time': '1 dic 2026, 14:06',
+            'end_time': '1 dic 2026, 14:55',
+            'exercise_title': 'Sentadilla (Barra)',
+            'set_index': 1,
+            'set_type': 'normal',
+            'weight_kg': '40',
+            'reps': '8',
+          },
+          {
+            'title': 'Pierna + Cardio',
+            'start_time': '1 dic 2026, 14:06',
+            'end_time': '1 dic 2026, 14:55',
+            'exercise_title': 'Bicicleta de Aire',
+            'set_index': 0,
+            'set_type': 'normal',
+            'duration_seconds': '270',
+            'distance_km': '1.2',
+          },
+        ]);
+
+        const squatCatalog = Exercise(
+          id: 'ex_squat',
+          name: 'Barbell Squat',
+          nameTranslations: {'es': 'Sentadilla con barra'},
+          muscleGroup: MuscleGroup.legs,
+          type: ExerciseType.strength,
+          description: '',
+          equipment: 'Barra',
+          instructions: [],
+          commonMistakes: [],
+          mediaLabel: '',
+          imageAsset: '',
+          primaryMuscles: ['quads', 'glutes'],
+        );
+
+        var seq = 0;
+        final preview = parseJsonImportPreview(
+          rawJson: flatRowsJson,
+          exercises: const [benchExercise, squatCatalog],
+          existingSessions: const [],
+          generateId: () => 'flat_${++seq}',
+        );
+
+        expect(preview.kind, equals(JsonImportKind.workoutSessions));
+        expect(preview.sessionsCount, equals(1));
+        expect(preview.totalSetsToImport, equals(3));
+
+        final session = preview.newSessions.single;
+        expect(session.routineName, equals('Pierna + Cardio'));
+        expect(session.startedAt.year, equals(2026));
+        expect(session.startedAt.month, equals(12));
+        expect(session.startedAt.day, equals(1));
+        expect(session.startedAt.hour, equals(14));
+        expect(session.startedAt.minute, equals(6));
+        expect(session.sets.length, equals(3));
+        expect(session.sets[0].exerciseId, equals('ex_squat'));
+        expect(session.sets[0].weightKg, equals(20.0));
+        expect(session.sets[0].reps, equals(6));
+        expect(session.sets[1].weightKg, equals(40.0));
+        expect(session.sets[1].reps, equals(8));
+        expect(session.sets[2].exerciseName, equals('Bicicleta de Aire'));
+        expect(session.sets[2].durationSeconds, equals(270));
+        expect(session.sets[2].distanceKm, equals(1.2));
+        expect(session.totalVolume, equals(20.0 * 6 + 40.0 * 8));
+
+        final metrics = computeWorkoutSummaryMetrics(session);
+        expect(metrics.totalVolumeKg, equals(440.0));
+        expect(metrics.completedSetsCount, equals(3));
+        expect(metrics.exercisesCount, equals(2));
+        expect(formatExerciseBestSet(metrics.exercises[1]), equals('4 min'));
+      },
+    );
+
+    testWidgets(
+      'TrazofitApp opens HevyImportPage directly from flat JSON file without staying on Inicio (ES & EN)',
+      (tester) async {
+        tester.view.physicalSize = const Size(960, 2000);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final flatJsonPayload = jsonEncode([
+          {
+            'title': 'Pierna Hevy',
+            'start_time': '1 dic 2026, 14:06',
+            'end_time': '1 dic 2026, 14:55',
+            'exercise_title': 'Sentadilla (Barra)',
+            'set_index': 0,
+            'set_type': 'normal',
+            'weight_kg': '20',
+            'reps': '6',
+          },
+          {
+            'title': 'Pierna Hevy',
+            'start_time': '1 dic 2026, 14:06',
+            'end_time': '1 dic 2026, 14:55',
+            'exercise_title': 'Bicicleta de Aire',
+            'set_index': 0,
+            'set_type': 'normal',
+            'duration_seconds': '270',
+          },
+        ]);
+
+        final baseState = AppState.seeded(exercises: const [benchExercise])
+            .copyWith(completedSessions: const []);
+        final repo = _InMemoryRepo(baseState);
+        final controller = TrazofitController(
+          repository: repo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        final incomingController = IncomingCsvController(autoInit: false)
+          ..receiveCsv(flatJsonPayload, filename: 'hevy_export.json');
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appConfigProvider.overrideWithValue(
+                const AppConfig.fromEnvironment(),
+              ),
+              trazofitControllerProvider.overrideWith((ref) => controller),
+              incomingCsvProvider.overrideWith((ref) => incomingController),
+              dismissedMonthlyReportsProvider.overrideWith(
+                (ref) => DismissedMonthlyReportsNotifier(loadFromPrefs: false),
+              ),
+            ],
+            child: const TrazofitApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(HevyImportPage), findsOneWidget);
+        expect(find.text('Archivo recibido: hevy_export.json'), findsOneWidget);
+        expect(
+          find.text('1 entrenos · 2 series listas (0 duplicados omitidos)'),
+          findsOneWidget,
+        );
+        expect(incomingController.state, isNull);
+
+        await tester.tap(find.text('Confirmar importación'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(HevyImportPage), findsNothing);
+        expect(controller.state.completedSessions.length, equals(1));
+        expect(controller.state.completedSessions.single.totalVolume, 120.0);
+        expect(
+          controller.state.exercises.any(
+            (e) =>
+                e.name == 'Bicicleta de Aire' && e.type == ExerciseType.cardio,
+          ),
+          isTrue,
+        );
+
+        // Switch app language to EN and deliver another warm JSON file while on Home.
+        await controller.setAppLanguage(ExerciseCatalogLanguage.english);
+        await tester.pumpAndSettle();
+
+        final enJsonPayload = jsonEncode([
+          {
+            'title': 'Upper EN',
+            'start_time': '2 Dec 2026 10:00',
+            'end_time': '2 Dec 2026 10:45',
+            'exercise_title': 'Barbell Bench Press',
+            'set_index': 0,
+            'set_type': 'normal',
+            'weight_lbs': '135',
+            'reps': '8',
+          },
+        ]);
+        incomingController.receiveCsv(enJsonPayload, filename: 'upper.json');
+        await tester.pumpAndSettle();
+
+        expect(find.byType(HevyImportPage), findsOneWidget);
+        expect(find.text('File received: upper.json'), findsOneWidget);
+        expect(
+          find.text('1 workouts · 1 sets ready (0 duplicates skipped)'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    test(
+      'parseHevyWorkoutsCsvAsync & importHevyWorkoutSessions process 800-row CSV off main isolate and cap bloated routine creation',
+      () async {
+        // Build an 800-set CSV spanning 14 distinct historical routine names
+        // plus generic "Workout" titles to verify isolate parsing & routine cap.
+        final csvBuffer = StringBuffer(
+          'title,start_time,end_time,exercise_title,set_index,set_type,weight_kg,reps\n',
+        );
+        for (var i = 0; i < 800; i++) {
+          final sessionIdx = i ~/ 5;
+          final day = 1 + (sessionIdx % 28);
+          final month = 1 + (sessionIdx ~/ 28) % 11;
+          final routineIdx = sessionIdx % 14;
+          final title = routineIdx == 13 ? 'Workout' : 'Rutina $routineIdx';
+          final startStr =
+              '2026-${month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')} 18:00';
+          final endStr =
+              '2026-${month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')} 18:45';
+          csvBuffer.writeln(
+            '$title,$startStr,$endStr,Barbell Bench Press,${i % 5},normal,80,8',
+          );
+        }
+        final largeCsv = csvBuffer.toString();
+        expect(largeCsv.length, greaterThan(12000));
+
+        final preview = await parseHevyWorkoutsCsvAsync(
+          rawCsv: largeCsv,
+          exercises: const [benchExercise],
+          existingSessions: const [],
+        );
+        expect(preview.totalSetsToImport, equals(800));
+        expect(preview.newSessions.length, greaterThan(100));
+        expect(
+          preview.newSessions.every((s) => s.totalVolume > 0),
+          isTrue,
+        );
+
+        final repo = _InMemoryRepo(
+          AppState.seeded(exercises: const [benchExercise]).copyWith(
+            routines: const [],
+            completedSessions: const [],
+          ),
+        );
+        final controller = TrazofitController(
+          repository: repo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        await controller.importHevyWorkoutSessions(preview.newSessions);
+        final importedSetsTotal = controller.state.completedSessions.fold<int>(
+          0,
+          (sum, s) => sum + s.sets.length,
+        );
+        expect(importedSetsTotal, equals(800));
+        // Caps bloated multi-month historical routine creation cleanly.
+        expect(controller.state.routines.length, lessThanOrEqualTo(6));
+        expect(
+          controller.state.routines.any((r) => r.name == 'Workout'),
+          isFalse,
+        );
+      },
+    );
+
+    testWidgets(
+      'HevyImportPage keeps multi-line large CSV out of TextField and imports cleanly without freeze',
+      (tester) async {
+        tester.view.physicalSize = const Size(960, 2000);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final csvBuffer = StringBuffer(
+          'title,start_time,end_time,exercise_title,set_index,set_type,weight_kg,reps\n',
+        );
+        for (var i = 0; i < 120; i++) {
+          final sessionIdx = i ~/ 4;
+          final day = 1 + (sessionIdx % 28);
+          final dStr = '2026-11-${day.toString().padLeft(2, '0')}';
+          csvBuffer.writeln(
+            'Torso Lote,$dStr 18:00,$dStr 18:45,Barbell Bench Press,${i % 4},normal,80,8',
+          );
+        }
+        final multiLineCsv = csvBuffer.toString();
+
+        final repo = _InMemoryRepo(
+          AppState.seeded(exercises: const [benchExercise]).copyWith(
+            routines: const [],
+            completedSessions: const [],
+          ),
+        );
+        final controller = TrazofitController(
+          repository: repo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => controller),
+              importFilePickerProvider.overrideWithValue(
+                ({List<String> allowedExtensions = const ['csv', 'json']}) async =>
+                    PickedImportFile(
+                  filename: 'workout_data.csv',
+                  content: multiLineCsv,
+                  extension: 'csv',
+                ),
+              ),
+            ],
+            child: MaterialApp(
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const HevyImportPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Cargar archivo (.csv / .json)'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Archivo recibido: workout_data.csv'), findsOneWidget);
+        expect(
+          find.textContaining('120 series listas (0 duplicados omitidos)'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('preparadas en memoria'), findsOneWidget);
+        // TextField stays empty rather than choking layout on huge raw CSV lines.
+        final textField = tester.widget<TextField>(find.byType(TextField));
+        expect(textField.controller?.text, isEmpty);
+
+        await tester.ensureVisible(find.text('Confirmar importación'));
+        await tester.tap(find.text('Confirmar importación'));
+        await tester.pumpAndSettle();
+
+        final importedSetsTotal = controller.state.completedSessions.fold<int>(
+          0,
+          (sum, s) => sum + s.sets.length,
+        );
+        expect(importedSetsTotal, equals(120));
       },
     );
   });

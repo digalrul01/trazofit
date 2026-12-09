@@ -40,6 +40,68 @@ class _AppTranslationsDelegate extends LocalizationsDelegate<AppTranslations> {
   bool shouldReload(_AppTranslationsDelegate old) => false;
 }
 
+class NotificationStrings {
+  const NotificationStrings({
+    required this.languageCode,
+    required this.activeWorkoutChannelName,
+    required this.activeWorkoutChannelDescription,
+    required this.restChannelName,
+    required this.restChannelDescription,
+    required this.restWindowsSubtitle,
+    required this.remindersChannelName,
+    required this.remindersChannelDescription,
+    required this.reminderWindowsSubtitle,
+    required this.restFinishedTitle,
+    required this.restFinishedBody,
+  });
+
+  final String languageCode;
+  final String activeWorkoutChannelName;
+  final String activeWorkoutChannelDescription;
+  final String restChannelName;
+  final String restChannelDescription;
+  final String restWindowsSubtitle;
+  final String remindersChannelName;
+  final String remindersChannelDescription;
+  final String reminderWindowsSubtitle;
+  final String restFinishedTitle;
+  final String restFinishedBody;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        other is NotificationStrings &&
+            other.languageCode == languageCode &&
+            other.activeWorkoutChannelName == activeWorkoutChannelName &&
+            other.activeWorkoutChannelDescription ==
+                activeWorkoutChannelDescription &&
+            other.restChannelName == restChannelName &&
+            other.restChannelDescription == restChannelDescription &&
+            other.restWindowsSubtitle == restWindowsSubtitle &&
+            other.remindersChannelName == remindersChannelName &&
+            other.remindersChannelDescription ==
+                remindersChannelDescription &&
+            other.reminderWindowsSubtitle == reminderWindowsSubtitle &&
+            other.restFinishedTitle == restFinishedTitle &&
+            other.restFinishedBody == restFinishedBody;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    languageCode,
+    activeWorkoutChannelName,
+    activeWorkoutChannelDescription,
+    restChannelName,
+    restChannelDescription,
+    restWindowsSubtitle,
+    remindersChannelName,
+    remindersChannelDescription,
+    reminderWindowsSubtitle,
+    restFinishedTitle,
+    restFinishedBody,
+  );
+}
+
 /// Diccionario completo de traducciones español/inglés para TrazoFit
 class AppTranslations {
   final ExerciseCatalogLanguage language;
@@ -66,6 +128,8 @@ class AppTranslations {
   String get tabProfile => isEnglish ? 'Profile' : 'Perfil';
   String get activeWorkoutMiniBar =>
       isEnglish ? 'Workout in progress' : 'Entreno en curso';
+  String get openActiveWorkoutLabel =>
+      isEnglish ? 'Open active workout' : 'Abrir entrenamiento activo';
   String get resumeWorkout =>
       isEnglish ? 'Resume workout' : 'Volver al entreno';
 
@@ -297,14 +361,19 @@ class AppTranslations {
   String get dataSourcesTitle =>
       isEnglish ? 'Data sources & credits' : 'Fuentes y atribuciones';
   String get dataSourcesSubtitle => isEnglish
-      ? 'Open data and exercise media credits.'
-      : 'Datos abiertos y créditos de medios de ejercicio.';
+      ? 'Open data, anatomical silhouettes and exercise media credits.'
+      : 'Datos abiertos, siluetas anatómicas y créditos de medios de ejercicio.';
   String get openFoodFactsAttribution => isEnglish
       ? 'Food product data: Open Food Facts, available under ODbL 1.0; individual database contents under DbCL. Product images have their own CC BY-SA terms. Source: world.openfoodfacts.org.'
       : 'Datos de productos: Open Food Facts, disponibles bajo ODbL 1.0; los contenidos individuales bajo DbCL. Las imágenes de producto tienen sus propias condiciones CC BY-SA. Fuente: world.openfoodfacts.org.';
   String get gymVisualAttribution => isEnglish
       ? 'Exercise media attribution: © Gym visual — gymvisual.com. Use only assets covered by the applicable license; confirm each bundled or remotely loaded asset before release.'
       : 'Atribución de medios de ejercicio: © Gym visual — gymvisual.com. Usa solo recursos cubiertos por la licencia aplicable y verifica cada recurso local o remoto antes de publicar.';
+  String get muscleMapAttribution => isEnglish
+      ? 'Anatomical muscle map silhouettes: Adapted from MuscleMap (Copyright © 2026 Melih Colpan), under the MIT License.'
+      : 'Siluetas anatómicas del mapa muscular: Adaptado de MuscleMap (Copyright © 2026 Melih Colpan), bajo Licencia MIT.';
+  String get openSourceLicensesAction =>
+      isEnglish ? 'View third-party licenses' : 'Ver licencias de terceros';
   String get editDetailsAndGoals =>
       isEnglish ? 'Edit details and goals' : 'Editar datos y objetivos';
   String get dailyNutritionGoalsTitle =>
@@ -376,6 +445,41 @@ class AppTranslations {
   String habitReminderDefaultBody(String title) => isEnglish
       ? 'Time to stay on track with ${title.toLowerCase()}.'
       : 'Momento de cumplir con ${title.toLowerCase()}.';
+  String get activeWorkoutChannelName =>
+      isEnglish ? 'Active workout' : 'Entrenamiento activo';
+  String get activeWorkoutChannelDescription => isEnglish
+      ? 'Status of your ongoing workout'
+      : 'Estado del entrenamiento en curso';
+  String get restChannelName => isEnglish ? 'Rest alerts' : 'Descansos';
+  String get restChannelDescription => isEnglish
+      ? 'Rest timer completion notifications'
+      : 'Avisos del temporizador de descanso';
+  String get restWindowsSubtitle => isEnglish ? 'Rest' : 'Descanso';
+  String get remindersChannelName =>
+      isEnglish ? 'Fitness reminders' : 'Recordatorios fitness';
+  String get remindersChannelDescription => isEnglish
+      ? 'Habit and workout reminders'
+      : 'Recordatorios de hábitos y entrenamientos';
+  String get reminderWindowsSubtitle =>
+      isEnglish ? 'Reminder' : 'Recordatorio';
+  String get notificationPermissionDeniedWorkoutNotice => isEnglish
+      ? 'Notifications are disabled. Enable them in Settings to see rest and active workout alerts.'
+      : 'Las notificaciones están desactivadas. Actívalas en Ajustes para ver los avisos de descanso y entreno.';
+  String get openSettingsAction => isEnglish ? 'Settings' : 'Ajustes';
+
+  NotificationStrings get notificationStrings => NotificationStrings(
+    languageCode: isEnglish ? 'en' : 'es',
+    activeWorkoutChannelName: activeWorkoutChannelName,
+    activeWorkoutChannelDescription: activeWorkoutChannelDescription,
+    restChannelName: restChannelName,
+    restChannelDescription: restChannelDescription,
+    restWindowsSubtitle: restWindowsSubtitle,
+    remindersChannelName: remindersChannelName,
+    remindersChannelDescription: remindersChannelDescription,
+    reminderWindowsSubtitle: reminderWindowsSubtitle,
+    restFinishedTitle: restFinishedTitle,
+    restFinishedBody: restFinishedBody,
+  );
 
   String get languageSectionTitle =>
       isEnglish ? 'Language and Preferences' : 'Idioma y Preferencias';
@@ -419,6 +523,34 @@ class AppTranslations {
   String get logOutConfirmMsg => isEnglish
       ? 'You will be logged out of this device and return to the login screen. Your cloud data remains backed up.'
       : 'Se cerrará tu sesión en este dispositivo y volverás a la pantalla de acceso. Tus datos en la nube seguirán respaldados.';
+  String get deleteAccount => isEnglish ? 'Delete account' : 'Eliminar cuenta';
+  String get deleteAccountConfirmTitle => isEnglish
+      ? 'Delete account permanently?'
+      : '¿Eliminar cuenta permanentemente?';
+  String get deleteAccountConfirmMsg => isEnglish
+      ? 'Your TrazoFit account, routines, workouts, nutrition logs and cloud backup will be permanently deleted. This action cannot be undone.'
+      : 'Se eliminarán permanentemente tu cuenta de TrazoFit, tus rutinas, entrenos, registros de nutrición y copia en la nube. Esta acción no se puede deshacer.';
+  String get deleteLocalAccountConfirmTitle => isEnglish
+      ? 'Delete local account data?'
+      : '¿Eliminar datos locales de la cuenta?';
+  String get deleteLocalAccountConfirmMsg => isEnglish
+      ? 'All routines, workouts, nutrition logs, body weights and preferences stored on this device will be permanently removed.'
+      : 'Se eliminarán de forma permanente tus rutinas, entrenos, registros de nutrición, pesos y preferencias guardados en este dispositivo.';
+  String get deleteAccountActionConfirm =>
+      isEnglish ? 'Delete permanently' : 'Eliminar definitivamente';
+  String get deletingAccount =>
+      isEnglish ? 'Deleting account...' : 'Eliminando cuenta...';
+  String get deleteAccountSuccess =>
+      isEnglish ? 'Account deleted.' : 'Cuenta eliminada.';
+  String get deleteAccountRpcMissingError => isEnglish
+      ? 'Complete deletion in Supabase Auth requires deploying the server RPC tf_delete_own_account. Your active session and data were kept intact.'
+      : 'La eliminación completa en Supabase Auth requiere tener configurada la función RPC tf_delete_own_account en el servidor. Tu sesión y tus datos se han mantenido intactos.';
+  String get deleteAccountFailedError => isEnglish
+      ? 'Could not complete account deletion. Your session and data remain intact.'
+      : 'No se pudo completar la eliminación de la cuenta. Tu sesión y tus datos siguen intactos.';
+  String deleteAccountFailedWithDetail(String detail) => isEnglish
+      ? '$deleteAccountFailedError\n\nDetail: $detail'
+      : '$deleteAccountFailedError\n\nDetalle: $detail';
   String get cancel => isEnglish ? 'Cancel' : 'Cancelar';
 
   // ==========================================
@@ -537,6 +669,20 @@ class AppTranslations {
       isEnglish ? 'High salt' : 'Alto en sal';
   String get foodQualityPartialBadge =>
       isEnglish ? 'Partial data' : 'Datos parciales';
+  String get foodQualityEstimatedBadge =>
+      isEnglish ? 'Estimated Nutri-Score' : 'Nutri-Score estimado';
+  String get foodComponentNutritionLabel =>
+      isEnglish ? 'Nutrition (60%)' : 'Nutrición (60%)';
+  String get foodComponentProcessingLabel =>
+      isEnglish ? 'Processing (25%)' : 'Procesado (25%)';
+  String get foodComponentAdditivesLabel =>
+      isEnglish ? 'Additives (15%)' : 'Aditivos (15%)';
+  String get foodReasonNutriScoreEstimatedInsufficient => isEnglish
+      ? 'Nutri-Score: insufficient data for beverage, fat, or cheese'
+      : 'Nutri-Score: datos insuficientes para bebida, grasa o queso';
+  String foodReasonNutriScoreEstimatedGrade(String grade) => isEnglish
+      ? 'Estimated Nutri-Score $grade (2023)'
+      : 'Nutri-Score $grade estimado (2023)';
   String get foodReasonRealFood =>
       isEnglish ? 'Minimally processed (NOVA 1)' : 'Mínimamente procesado (NOVA 1)';
   String get foodReasonProcessedNova3 =>
@@ -674,6 +820,8 @@ class AppTranslations {
       isEnglish ? 'Discard session' : 'Descartar sesión';
   String get discardWorkoutBtn =>
       isEnglish ? 'Discard workout' : 'Descartar entrenamiento';
+  String get discardWorkoutShortBtn =>
+      isEnglish ? 'Discard Workout' : 'Descartar Entreno';
   String get discardWorkoutConfirmTitle =>
       isEnglish ? 'Discard this workout?' : '¿Descartar este entrenamiento?';
   String get discardWorkoutConfirmMsg => isEnglish
@@ -753,6 +901,17 @@ class AppTranslations {
   String workoutsIn3Months(int count) => isEnglish
       ? '$count ${count == 1 ? 'workout' : 'workouts'} in 3 months'
       : '$count ${count == 1 ? 'entreno' : 'entrenos'} en 3 meses';
+  String workoutsInYear(int count, int year) => isEnglish
+      ? '$count ${count == 1 ? 'workout' : 'workouts'} in $year'
+      : '$count ${count == 1 ? 'entreno' : 'entrenos'} en $year';
+  String get consistencyExploreAction =>
+      isEnglish ? 'View full year' : 'Ver año completo';
+  String get previousYearTooltip =>
+      isEnglish ? 'Previous year' : 'Año anterior';
+  String get nextYearTooltip => isEnglish ? 'Next year' : 'Año siguiente';
+  String noWorkoutsInYear(int year) => isEnglish
+      ? 'No workouts recorded in $year.'
+      : 'Sin entrenos registrados en $year.';
   List<String> get shortMonthNames => isEnglish
       ? const [
           'Jan',
@@ -1014,14 +1173,54 @@ class AppTranslations {
   String get muscleHeatMedium => isEnglish ? 'Medium' : 'Media';
   String get muscleHeatHigh => isEnglish ? 'High' : 'Alta';
   String get weeklyMuscleHeatmapTitle => isEnglish
-      ? 'Weekly muscle heatmap (7 days)'
-      : 'Mapa muscular semanal (7 días)';
+      ? 'Weekly muscle heatmap (Mon–Sun)'
+      : 'Mapa muscular semanal (Lun–Dom)';
   String get weeklyMuscleHeatmapEmpty => isEnglish
-      ? 'Complete a workout in the last 7 days to see your weekly muscle load.'
-      : 'Completa un entrenamiento en los últimos 7 días para ver tu carga muscular semanal.';
+      ? 'Complete a workout this week (Mon–Sun) to see your weekly muscle load.'
+      : 'Completa un entrenamiento esta semana (Lun–Dom) para ver tu carga muscular semanal.';
+  String get weeklyMuscleHeatmapPastEmpty => isEnglish
+      ? 'No effective sets recorded in this Monday–Sunday week.'
+      : 'No hay series efectivas registradas en esta semana (Lun–Dom).';
+  String get weeklyVolumeTitle =>
+      isEnglish ? 'Weekly volume' : 'Volumen semana';
+  String get yourSessionsTitle => isEnglish ? 'Your sessions' : 'Tus sesiones';
+  String get yourSessionsSubtitle => isEnglish
+      ? 'Saved sessions with duration, volume and PRs.'
+      : 'Sesiones guardadas con duración, volumen y PRs.';
+  String allSessionsCountLabel(int count) =>
+      isEnglish ? '$count saved' : '$count guardadas';
+  String historyWeekCurrentBadge(String range) =>
+      isEnglish ? 'This week (Mon–Sun) · $range' : 'Esta semana (Lun–Dom) · $range';
+  String historyWeekPastBadge(String range) =>
+      isEnglish ? 'Mon–Sun · $range' : 'Lun–Dom · $range';
+  String get previousWeekTooltip =>
+      isEnglish ? 'Previous week' : 'Semana anterior';
+  String get nextWeekTooltip => isEnglish ? 'Next week' : 'Semana siguiente';
+  String get resetToCurrentWeekTooltip =>
+      isEnglish ? 'Back to current week' : 'Volver a esta semana';
+  String get deleteAllHistoryAction =>
+      isEnglish ? 'Delete all history' : 'Borrar todo el historial';
+  String get deleteAllHistoryConfirmTitle =>
+      isEnglish ? 'Delete all workout history?' : '¿Borrar todo el historial?';
+  String deleteAllHistoryConfirmBody(int count) => isEnglish
+      ? 'This will permanently delete all $count saved sessions and their sets from this device and your synced account. Your routines will not be deleted.'
+      : 'Se eliminarán permanentemente las $count sesiones guardadas y todas sus series tanto de este dispositivo como de tu cuenta sincronizada. Tus rutinas no se borrarán.';
+  String get deleteAllHistoryConfirmBtn =>
+      isEnglish ? 'Delete all' : 'Borrar todo';
+  String allHistoryDeletedSuccess(int count) => isEnglish
+      ? 'Deleted $count workout sessions.'
+      : 'Se eliminaron $count sesiones del historial.';
+  String get noHistoryToDelete => isEnglish
+      ? 'There are no saved workouts to delete.'
+      : 'No hay entrenamientos guardados para borrar.';
+  String get deleteWeightTitle =>
+      isEnglish ? 'Delete entry' : 'Eliminar registro';
+  String deleteWeightConfirmBody(String weightLabel, String day) => isEnglish
+      ? 'Delete the $weightLabel entry from $day?'
+      : '¿Eliminar el registro de $weightLabel del día $day?';
   String get topMusclesThisWeek => isEnglish ? 'Most worked' : 'Más trabajados';
   String get unstimulatedMusclesThisWeek =>
-      isEnglish ? 'No stimulus (7d)' : 'Sin estímulo (7d)';
+      isEnglish ? 'No stimulus (this week)' : 'Sin estímulo (semana)';
   String effectiveSetsCountLabel(int count) => isEnglish
       ? '$count ${count == 1 ? 'effective set' : 'effective sets'}'
       : '$count ${count == 1 ? 'serie efectiva' : 'series efectivas'}';
@@ -1124,11 +1323,11 @@ class AppTranslations {
       ? 'If every working set in your previous completed session reached the upper limit of your rep range, TrazoFit suggests +2.5 kg on barbells/machines or +1 rep on bodyweight and light dumbbells. You can adjust the target rep range live mid-workout.'
       : 'Si en la sesión anterior completaste el límite superior del rango en todas las series efectivas, TrazoFit sugiere +2,5 kg en barra/máquina o +1 rep en peso corporal o mancuerna ligera. Puedes ajustar el rango en directo.';
   String get faqQ3Advanced => isEnglish
-      ? 'How does the 7-day muscle heatmap score volume?'
-      : '¿Cómo interpreta el mapa de calor muscular los últimos 7 días?';
+      ? 'How does the weekly (Mon–Sun) muscle heatmap score volume?'
+      : '¿Cómo interpreta el mapa de calor muscular la semana (Lun–Dom)?';
   String get faqA3Advanced => isEnglish
-      ? 'Each completed effective set adds 1.0 point to primary target muscles and 0.5 points to secondary muscles over the trailing 7 days: < 4 eq. sets (Low), 4–9 (Medium), ≥ 10 (High).'
-      : 'Cada serie efectiva completada en los últimos 7 días suma 1,0 punto al músculo principal y 0,5 a los secundarios: < 4 series eq. (Baja), 4–9 (Media) y ≥ 10 (Alta).';
+      ? 'Each completed effective set adds 1.0 point to primary target muscles and 0.5 points to secondary muscles during the current week (Monday to Sunday): < 4 eq. sets (Low), 4–9 (Medium), ≥ 10 (High).'
+      : 'Cada serie efectiva completada esta semana (de lunes a domingo) suma 1,0 punto al músculo principal y 0,5 a los secundarios: < 4 series eq. (Baja), 4–9 (Media) y ≥ 10 (Alta).';
 
   String get faqProfileBusyTitle => isEnglish ? 'Short on time' : 'Poco tiempo';
   String get faqProfileBusySubtitle => isEnglish
@@ -1218,6 +1417,13 @@ class AppTranslations {
       : 'title,start_time,exercise_title,set_index,set_type,weight_kg,reps\nEmpuje,1 Dec 2026 18:00,Press de banca con barra,0,normal,80,8';
   String get hevyAnalyzeCsvAction =>
       isEnglish ? 'Preview import' : 'Analizar archivo';
+  String get hevyAnalyzingProgress =>
+      isEnglish ? 'Analyzing workouts...' : 'Analizando entrenamientos...';
+  String get hevyImportingProgress =>
+      isEnglish ? 'Importing workouts and sets...' : 'Importando sesiones y series...';
+  String hevyLargeFileNotice(int linesCount) => isEnglish
+      ? 'Large file loaded ($linesCount lines processed smoothly in memory).'
+      : 'Archivo grande cargado ($linesCount líneas preparadas en memoria para evitar bloqueos).';
   String get hevyConfirmImportAction =>
       isEnglish ? 'Confirm import' : 'Confirmar importación';
   String hevyPreviewSummary(int workouts, int sets, int duplicates) => isEnglish
@@ -1593,4 +1799,144 @@ class AppTranslations {
   ) => isEnglish
       ? '$mealName ($portionStr×) added to ${mealTypeName(mealType)}'
       : '$mealName ($portionStr×) añadido a ${mealTypeName(mealType)}';
+
+  // --- Routines List Quick Actions ---
+  String get routineActionsTooltip =>
+      isEnglish ? 'Routine actions' : 'Acciones de rutina';
+  String myRoutinesCountLabel(int count) =>
+      isEnglish ? 'My routines ($count)' : 'Mis rutinas ($count)';
+  String get duplicateRoutineAction =>
+      isEnglish ? 'Duplicate routine' : 'Duplicar rutina';
+  String get deleteRoutineAction =>
+      isEnglish ? 'Delete routine' : 'Eliminar rutina';
+  String get deleteRoutineConfirmTitle =>
+      isEnglish ? 'Delete routine?' : '¿Eliminar rutina?';
+  String deleteRoutineConfirmBody(String name) => isEnglish
+      ? '"$name" will be removed from your routines. Completed workouts in your history will remain intact.'
+      : 'Se eliminará "$name" de tus rutinas. Los entrenamientos ya completados en tu historial no se borrarán.';
+  String routineDeletedSuccess(String name) =>
+      isEnglish ? 'Routine "$name" deleted.' : 'Rutina "$name" eliminada.';
+
+  // --- Onboarding Personalization & Macro Plan ---
+  String get personalizeTitle =>
+      isEnglish ? 'Personalize TrazoFit' : 'Personaliza TrazoFit';
+  String onboardingStepCounter(int current, int total) =>
+      isEnglish ? 'Step $current of $total' : 'Paso $current de $total';
+  String get onboardingBasicTitle =>
+      isEnglish ? 'Your baseline' : 'Tus datos base';
+  String get onboardingBasicSubtitle => isEnglish
+      ? 'Only what we need to calculate realistic daily targets for you.'
+      : 'Solo lo necesario para calcular objetivos reales para ti.';
+  String get visibleNameLabel => isEnglish ? 'Display name' : 'Nombre visible';
+  String get visibleNameMinError => isEnglish
+      ? 'Name needs at least 2 characters.'
+      : 'El nombre necesita al menos 2 caracteres.';
+  String get genderLabel => isEnglish ? 'Gender' : 'Género';
+  String get ageLabel => isEnglish ? 'Age' : 'Edad';
+  String get heightCmLabel => isEnglish ? 'Height (cm)' : 'Altura (cm)';
+  String get invalidOnboardingMetricsError => isEnglish
+      ? 'Enter valid age (13–100), height (100–250 cm), and weight (25–350 kg).'
+      : 'Introduce valores válidos de edad (13–100), altura (100–250 cm) y peso (25–350 kg).';
+  String get onboardingGoalTitle =>
+      isEnglish ? 'Goal & training' : 'Objetivo y frecuencia';
+  String get onboardingGoalSubtitle => isEnglish
+      ? 'Pick your fitness goal and weekly workout frequency.'
+      : 'Elige tu objetivo físico y cuántos días entrenarás a la semana.';
+  String get goalPaceLabel => isEnglish ? 'Goal pace' : 'Ritmo deseado';
+  String get dailyActivityOutOfGymLabel => isEnglish
+      ? 'Daily activity (outside the gym)'
+      : 'Actividad diaria (fuera del gimnasio)';
+  String trainingDaysPerWeekValue(int days) => isEnglish
+      ? 'Weekly frequency: $days ${days == 1 ? 'day' : 'days'}'
+      : 'Frecuencia semanal: $days ${days == 1 ? 'día' : 'días'}';
+  String get usualTrainingTimeLabel =>
+      isEnglish ? 'Typical training time' : 'Hora habitual de entreno';
+  String get onboardingMacrosTitle =>
+      isEnglish ? 'Your daily macro plan' : 'Tu plan diario calculado';
+  String get onboardingMacrosSubtitle => isEnglish
+      ? 'Calculated from your details and goal. You can fine-tune each target before continuing.'
+      : 'Calculado según tus datos y objetivo. Puedes ajustar cada valor antes de seguir.';
+  String onboardingFormulaSummary(
+    String bmr,
+    String tdee,
+    String adjustmentLabel,
+    String proteinPerKg,
+  ) => isEnglish
+      ? 'BMR $bmr kcal · TDEE $tdee kcal · Adj. $adjustmentLabel · Protein $proteinPerKg g/kg'
+      : 'TMB $bmr kcal · Gasto $tdee kcal · Ajuste $adjustmentLabel · Proteína $proteinPerKg g/kg';
+  String get onboardingCaloriesFieldLabel =>
+      isEnglish ? 'Calories (kcal)' : 'Calorías (kcal)';
+  String get onboardingProteinFieldLabel =>
+      isEnglish ? 'Protein (g)' : 'Proteína (g)';
+  String get onboardingCarbsFieldLabel =>
+      isEnglish ? 'Carbs (g)' : 'Carbohidratos (g)';
+  String get onboardingFatsFieldLabel => isEnglish ? 'Fats (g)' : 'Grasas (g)';
+  String get recalculateFromDataAction =>
+      isEnglish ? 'Recalculate from my details' : 'Recalcular según mis datos';
+  String get waterLitersFieldLabel => isEnglish ? 'Water (L)' : 'Agua (L)';
+  String get dailyMacrosMetTitle => isEnglish
+      ? 'Daily macro targets completed'
+      : 'Objetivos de macros del día cumplidos';
+  String get dailyMacrosMetSubtitle => isEnglish
+      ? 'You reached your protein, carbs and fat goals for today.'
+      : 'Has alcanzado tus metas de proteína, carbohidratos y grasas de hoy.';
+  String get confirmPlanAction =>
+      isEnglish ? 'Confirm plan' : 'Confirmar plan';
+  String get onboardingFinishBadge => isEnglish ? 'PLAN READY' : 'PLAN LISTO';
+  String onboardingFinishTitle(String name) =>
+      isEnglish ? 'All set, $name!' : '¡Todo listo, $name!';
+  String get onboardingFinishSubtitle => isEnglish
+      ? 'Your TrazoFit profile and daily nutrition targets are ready. Time to train and track your progress.'
+      : 'Hemos guardado tu perfil y tus objetivos diarios en TrazoFit. Ya puedes empezar a entrenar y registrar tu progreso.';
+  String get continueToAppAction =>
+      isEnglish ? 'Continue to app' : 'Continuar a la app';
+  String get importFromHevyOptionalAction => isEnglish
+      ? 'Coming from Hevy? Import workouts'
+      : '¿Vienes de Hevy? Importar datos';
+  String get backAction => isEnglish ? 'Back' : 'Atrás';
+  String get nextAction => isEnglish ? 'Next' : 'Siguiente';
+
+  // --- Adapted Routine Generator ---
+  String get generateAdaptedRoutineAction =>
+      isEnglish ? 'Generate tailored routine' : 'Generar rutina adaptada';
+  String get generatorTitle =>
+      isEnglish ? 'Tailored routine generator' : 'Generador de rutinas';
+  String get generatorSubtitle => isEnglish
+      ? 'Build editable routines matched to your schedule, level, and equipment.'
+      : 'Crea rutinas editables adaptadas a tus días, tiempo y material disponible.';
+  String get generatorDaysLabel =>
+      isEnglish ? 'Days per week' : 'Días a la semana';
+  String get generatorSessionTimeLabel =>
+      isEnglish ? 'Time per session' : 'Tiempo por sesión';
+  String generatorMinutesOption(int minutes) => '$minutes min';
+  String get generatorExperienceLabel =>
+      isEnglish ? 'Training experience' : 'Experiencia';
+  String get generatorExpLt6m => isEnglish ? '< 6 months' : '< 6 meses';
+  String get generatorExp6to24m =>
+      isEnglish ? '6–24 months' : '6–24 meses';
+  String get generatorExpGt2y => isEnglish ? '> 2 years' : '> 2 años';
+  String get generatorEquipmentLabel =>
+      isEnglish ? 'Available equipment' : 'Equipamiento disponible';
+  String get generatorEquipBodyweight =>
+      isEnglish ? 'Bodyweight' : 'Peso corporal';
+  String get generatorEquipDumbbells => isEnglish ? 'Dumbbells' : 'Mancuernas';
+  String get generatorEquipBarbell => isEnglish ? 'Barbell' : 'Barra';
+  String get generatorEquipMachines =>
+      isEnglish ? 'Machines & cables' : 'Máquinas y poleas';
+  String get generatorEquipBandsKb =>
+      isEnglish ? 'Bands / Kettlebell' : 'Bandas / Kettlebell';
+  String get generatorPresetFullGym =>
+      isEnglish ? 'Full gym' : 'Gimnasio completo';
+  String get generatorPresetHome => isEnglish ? 'Home basic' : 'Casa básico';
+  String get generatorPreviewHeader =>
+      isEnglish ? 'Generated plan preview' : 'Vista previa del plan';
+  String generatorRoutineSummary(int exercises, int sets, int minutes) =>
+      isEnglish
+      ? '$exercises exercises · $sets sets · ~$minutes min'
+      : '$exercises ejercicios · $sets series · ~$minutes min';
+  String get generatorSaveRoutinesAction =>
+      isEnglish ? 'Save to My Routines' : 'Guardar en mis rutinas';
+  String generatorSavedBanner(int count) => isEnglish
+      ? '$count editable ${count == 1 ? 'routine' : 'routines'} added to your list.'
+      : '${count == 1 ? '1 rutina editable añadida' : '$count rutinas editables añadidas'} a tu lista.';
 }

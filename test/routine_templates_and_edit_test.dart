@@ -343,5 +343,144 @@ Remo con barra | 4x8-10 | 2m
         expect(find.byType(ActiveWorkoutPage), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'RoutinesPage opens clean bottom sheet for routine actions (Edit, Duplicate, Delete with confirmation)',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final routine = Routine(
+          id: 'r_torso',
+          name: 'Torso (Fuerza) Día 1',
+          notes: '',
+          isTemplate: false,
+          updatedAt: DateTime(2026, 12, 8),
+          exercises: const [
+            RoutineExercise(
+              id: 're_bench',
+              exerciseId: 'ex_bench',
+              order: 0,
+              warmupSets: 0,
+              workingSets: 3,
+              targetReps: 8,
+              restSeconds: 120,
+              notes: '',
+            ),
+            RoutineExercise(
+              id: 're_row',
+              exerciseId: 'ex_row',
+              order: 1,
+              warmupSets: 0,
+              workingSets: 3,
+              targetReps: 10,
+              restSeconds: 120,
+              notes: '',
+            ),
+          ],
+        );
+
+        final repo = _InMemoryRepo(
+          AppState.seeded(
+            exercises: const [squat, bench, row, calf],
+          ).copyWith(routines: [routine]),
+        );
+        final controller = TrazofitController(
+          repository: repo,
+          notifications: _FakeNotificationService(),
+          supabaseClient: null,
+          authRedirectUrl: 'trazofit://auth',
+        );
+        await controller.load();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trazofitControllerProvider.overrideWith((ref) => controller),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              locale: const Locale('es'),
+              localizationsDelegates: const [
+                AppTranslations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('es'), Locale('en')],
+              home: const RoutinesPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Mis rutinas (1)'), findsOneWidget);
+        expect(
+          find.text(
+            '${bench.nameForLanguage('es')}, ${row.nameForLanguage('es')}',
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(PopupMenuButton<String>), findsNothing);
+
+        // Open clean routine actions bottom sheet
+        await tester.tap(find.byKey(const ValueKey('routine_menu_r_torso')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Torso (Fuerza) Día 1'), findsNWidgets(2));
+        expect(find.text('Editar rutina'), findsOneWidget);
+        expect(find.text('Duplicar rutina'), findsOneWidget);
+        expect(find.text('Eliminar rutina'), findsOneWidget);
+
+        // Duplicate routine via bottom sheet
+        await tester.tap(
+          find.byKey(const ValueKey('routine_sheet_duplicate_r_torso')),
+        );
+        await tester.pumpAndSettle();
+        expect(controller.state.routines.length, equals(2));
+        expect(find.text('Mis rutinas (2)'), findsOneWidget);
+
+        // Open sheet again and trigger Edit
+        await tester.tap(find.byKey(const ValueKey('routine_menu_r_torso')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('routine_sheet_edit_r_torso')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(RoutineEditorPage), findsOneWidget);
+        await tester.tap(find.byIcon(Icons.arrow_back));
+        await tester.pumpAndSettle();
+
+        // Open sheet and trigger Delete -> shows confirmation first
+        await tester.tap(find.byKey(const ValueKey('routine_menu_r_torso')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('routine_sheet_delete_r_torso')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('¿Eliminar rutina?'), findsOneWidget);
+        expect(controller.state.routines.length, equals(2));
+
+        // Cancel preserves both routines
+        await tester.tap(find.text('Cancelar'));
+        await tester.pumpAndSettle();
+        expect(controller.state.routines.length, equals(2));
+
+        // Confirm delete removes target routine
+        await tester.tap(find.byKey(const ValueKey('routine_menu_r_torso')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('routine_sheet_delete_r_torso')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Eliminar'));
+        await tester.pumpAndSettle();
+
+        expect(controller.state.routines.length, equals(1));
+        expect(find.text('Mis rutinas (1)'), findsOneWidget);
+      },
+    );
   });
 }

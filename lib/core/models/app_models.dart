@@ -1,3 +1,5 @@
+import 'package:clock/clock.dart';
+
 import '../formatting/app_number_format.dart';
 import '../nutrition/nutrition_recommendations.dart';
 
@@ -855,6 +857,8 @@ class WorkoutSetEntry {
     required this.restSeconds,
     required this.completed,
     required this.completedAt,
+    this.durationSeconds = 0,
+    this.distanceKm = 0.0,
   });
 
   final String id;
@@ -867,6 +871,8 @@ class WorkoutSetEntry {
   final int restSeconds;
   final bool completed;
   final DateTime? completedAt;
+  final int durationSeconds;
+  final double distanceKm;
 
   double get volume => completed ? weightKg * reps : 0;
 
@@ -882,6 +888,8 @@ class WorkoutSetEntry {
     bool? completed,
     DateTime? completedAt,
     bool clearCompletedAt = false,
+    int? durationSeconds,
+    double? distanceKm,
   }) {
     return WorkoutSetEntry(
       id: id ?? this.id,
@@ -894,6 +902,8 @@ class WorkoutSetEntry {
       restSeconds: restSeconds ?? this.restSeconds,
       completed: completed ?? this.completed,
       completedAt: clearCompletedAt ? null : completedAt ?? this.completedAt,
+      durationSeconds: durationSeconds ?? this.durationSeconds,
+      distanceKm: distanceKm ?? this.distanceKm,
     );
   }
 
@@ -909,6 +919,8 @@ class WorkoutSetEntry {
       'restSeconds': restSeconds,
       'completed': completed,
       'completedAt': completedAt?.toIso8601String(),
+      if (durationSeconds > 0) 'durationSeconds': durationSeconds,
+      if (distanceKm > 0) 'distanceKm': distanceKm,
     };
   }
 
@@ -923,7 +935,10 @@ class WorkoutSetEntry {
       reps: (json['reps'] as num?)?.toInt() ?? 0,
       restSeconds: (json['restSeconds'] as num?)?.toInt() ?? 90,
       completed: json['completed'] as bool? ?? false,
-      completedAt: DateTime.tryParse(json['completedAt']?.toString() ?? ''),
+      completedAt:
+          DateTime.tryParse(json['completedAt']?.toString() ?? '')?.toLocal(),
+      durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 0,
+      distanceKm: (json['distanceKm'] as num?)?.toDouble() ?? 0.0,
     );
   }
 }
@@ -1084,9 +1099,11 @@ class WorkoutSession {
       id: json['id']?.toString() ?? '',
       routineId: json['routineId']?.toString() ?? '',
       routineName: json['routineName']?.toString() ?? 'Entrenamiento',
-      startedAt: DateTime.tryParse(json['startedAt']?.toString() ?? '') ??
+      startedAt: DateTime.tryParse(json['startedAt']?.toString() ?? '')
+              ?.toLocal() ??
           DateTime.now(),
-      completedAt: DateTime.tryParse(json['completedAt']?.toString() ?? ''),
+      completedAt:
+          DateTime.tryParse(json['completedAt']?.toString() ?? '')?.toLocal(),
       sets: (json['sets'] as List? ?? const [])
           .map((item) => WorkoutSetEntry.fromJson(Map<String, dynamic>.from(item)))
           .toList(),
@@ -1786,9 +1803,9 @@ class FoodProduct {
     required this.fatPer100g,
     required this.servingQuantityG,
     required this.servingLabel,
-    this.sugarsPer100g = 0,
+    this.sugarsPer100g,
     this.fiberPer100g = 0,
-    this.saltPer100g = 0,
+    this.saltPer100g,
     this.sodiumPer100g = 0,
     this.isUserCreated = false,
     this.localFrontImagePath = '',
@@ -1797,7 +1814,9 @@ class FoodProduct {
     this.nutriscoreGrade,
     this.nutriscoreScore,
     this.additivesCount = 0,
-    this.saturatedFatPer100g = 0,
+    this.additiveTags = const [],
+    this.categoryTags = const [],
+    this.saturatedFatPer100g,
   });
 
   final String id;
@@ -1811,9 +1830,9 @@ class FoodProduct {
   final double fatPer100g;
   final double servingQuantityG;
   final String servingLabel;
-  final double sugarsPer100g;
+  final double? sugarsPer100g;
   final double fiberPer100g;
-  final double saltPer100g;
+  final double? saltPer100g;
   final double sodiumPer100g;
   final bool isUserCreated;
   final String localFrontImagePath;
@@ -1823,11 +1842,76 @@ class FoodProduct {
   final String? nutriscoreGrade;
   final int? nutriscoreScore;
   final int additivesCount;
-  final double saturatedFatPer100g;
+  final List<String> additiveTags;
+  final List<String> categoryTags;
+  final double? saturatedFatPer100g;
 
   bool get hasBarcode => barcode.trim().isNotEmpty;
 
   bool get hasImage => imageUrl.trim().isNotEmpty;
+
+  FoodProduct copyWith({
+    String? id,
+    String? barcode,
+    String? name,
+    String? brand,
+    String? imageUrl,
+    double? caloriesPer100g,
+    double? proteinPer100g,
+    double? carbsPer100g,
+    double? fatPer100g,
+    double? servingQuantityG,
+    String? servingLabel,
+    double? sugarsPer100g,
+    bool clearSugars = false,
+    double? fiberPer100g,
+    double? saltPer100g,
+    bool clearSalt = false,
+    double? sodiumPer100g,
+    bool? isUserCreated,
+    String? localFrontImagePath,
+    String? localNutritionImagePath,
+    int? novaGroup,
+    String? nutriscoreGrade,
+    int? nutriscoreScore,
+    int? additivesCount,
+    List<String>? additiveTags,
+    List<String>? categoryTags,
+    double? saturatedFatPer100g,
+    bool clearSaturatedFat = false,
+  }) {
+    return FoodProduct(
+      id: id ?? this.id,
+      barcode: barcode ?? this.barcode,
+      name: name ?? this.name,
+      brand: brand ?? this.brand,
+      imageUrl: imageUrl ?? this.imageUrl,
+      caloriesPer100g: caloriesPer100g ?? this.caloriesPer100g,
+      proteinPer100g: proteinPer100g ?? this.proteinPer100g,
+      carbsPer100g: carbsPer100g ?? this.carbsPer100g,
+      fatPer100g: fatPer100g ?? this.fatPer100g,
+      servingQuantityG: servingQuantityG ?? this.servingQuantityG,
+      servingLabel: servingLabel ?? this.servingLabel,
+      sugarsPer100g:
+          clearSugars ? null : (sugarsPer100g ?? this.sugarsPer100g),
+      fiberPer100g: fiberPer100g ?? this.fiberPer100g,
+      saltPer100g: clearSalt ? null : (saltPer100g ?? this.saltPer100g),
+      sodiumPer100g: sodiumPer100g ?? this.sodiumPer100g,
+      isUserCreated: isUserCreated ?? this.isUserCreated,
+      localFrontImagePath: localFrontImagePath ?? this.localFrontImagePath,
+      localNutritionImagePath:
+          localNutritionImagePath ?? this.localNutritionImagePath,
+      novaGroup: novaGroup ?? this.novaGroup,
+      nutriscoreGrade: nutriscoreGrade ?? this.nutriscoreGrade,
+      nutriscoreScore: nutriscoreScore ?? this.nutriscoreScore,
+      additivesCount: additivesCount ?? this.additivesCount,
+      additiveTags: additiveTags ?? this.additiveTags,
+      categoryTags: categoryTags ?? this.categoryTags,
+      saturatedFatPer100g: clearSaturatedFat
+          ? null
+          : (saturatedFatPer100g ?? this.saturatedFatPer100g),
+    );
+  }
 
   Map<String, dynamic> toJson() {
     return {
@@ -1853,11 +1937,20 @@ class FoodProduct {
       'nutriscoreGrade': nutriscoreGrade,
       'nutriscoreScore': nutriscoreScore,
       'additivesCount': additivesCount,
+      'additiveTags': additiveTags,
+      'categoryTags': categoryTags,
       'saturatedFatPer100g': saturatedFatPer100g,
     };
   }
 
   factory FoodProduct.fromJson(Map<String, dynamic> json) {
+    List<String> parseStringList(dynamic raw) {
+      if (raw is List) {
+        return raw.map((item) => item.toString()).toList();
+      }
+      return const [];
+    }
+
     return FoodProduct(
       id: json['id']?.toString() ?? '',
       barcode: json['barcode']?.toString() ?? '',
@@ -1870,9 +1963,9 @@ class FoodProduct {
       fatPer100g: (json['fatPer100g'] as num?)?.toDouble() ?? 0,
       servingQuantityG: (json['servingQuantityG'] as num?)?.toDouble() ?? 100,
       servingLabel: json['servingLabel']?.toString() ?? '100 g',
-      sugarsPer100g: (json['sugarsPer100g'] as num?)?.toDouble() ?? 0,
+      sugarsPer100g: (json['sugarsPer100g'] as num?)?.toDouble(),
       fiberPer100g: (json['fiberPer100g'] as num?)?.toDouble() ?? 0,
-      saltPer100g: (json['saltPer100g'] as num?)?.toDouble() ?? 0,
+      saltPer100g: (json['saltPer100g'] as num?)?.toDouble(),
       sodiumPer100g: (json['sodiumPer100g'] as num?)?.toDouble() ?? 0,
       isUserCreated: json['isUserCreated'] as bool? ?? false,
       localFrontImagePath: json['localFrontImagePath']?.toString() ?? '',
@@ -1882,8 +1975,10 @@ class FoodProduct {
       nutriscoreGrade: json['nutriscoreGrade']?.toString(),
       nutriscoreScore: (json['nutriscoreScore'] as num?)?.toInt(),
       additivesCount: (json['additivesCount'] as num?)?.toInt() ?? 0,
+      additiveTags: parseStringList(json['additiveTags']),
+      categoryTags: parseStringList(json['categoryTags']),
       saturatedFatPer100g:
-          (json['saturatedFatPer100g'] as num?)?.toDouble() ?? 0,
+          (json['saturatedFatPer100g'] as num?)?.toDouble(),
     );
   }
 }
@@ -2006,6 +2101,24 @@ class FoodMacroTotals {
     carbsG: 0,
     fatG: 0,
   );
+}
+
+/// Returns `true` when logged daily totals satisfy all positive macro goals
+/// (`proteinG`, `carbsG`, `fatG`) with at least one logged entry for the day.
+bool areDailyMacroTargetsMet({
+  required FoodMacroTotals totals,
+  required NutritionGoal goal,
+  int loggedEntriesCount = 1,
+}) {
+  if (loggedEntriesCount <= 0) return false;
+  final hasMacroTarget =
+      goal.proteinG > 0 || goal.carbsG > 0 || goal.fatG > 0;
+  if (!hasMacroTarget) return false;
+  final proteinMet =
+      goal.proteinG <= 0 || totals.proteinG.round() >= goal.proteinG;
+  final carbsMet = goal.carbsG <= 0 || totals.carbsG.round() >= goal.carbsG;
+  final fatMet = goal.fatG <= 0 || totals.fatG.round() >= goal.fatG;
+  return proteinMet && carbsMet && fatMet;
 }
 
 class CustomMealIngredient {
@@ -2184,6 +2297,7 @@ class AppState {
     this.lastSyncedAt,
     this.syncError,
     this.dismissedNutritionSuggestionKey,
+    this.notificationPermissionPromptCount = 0,
   });
 
   final bool bootstrapped;
@@ -2218,22 +2332,20 @@ class AppState {
   final DateTime? lastSyncedAt;
   final String? syncError;
   final String? dismissedNutritionSuggestionKey;
+  final int notificationPermissionPromptCount;
 
   bool get isAuthenticated => authMode == AuthMode.signedIn;
 
   bool get onboardingCompleted => profile?.onboardingCompleted ?? false;
 
-  /// Sessions completed within the trailing 7-day calendar window ending today
-  /// (`[today - 6 days 00:00, today 23:59:59.999]`), aligned with [calculateWeeklyMuscleHeatmap].
+  /// Sessions completed within the current Monday–Sunday calendar week
+  /// (`[Monday 00:00, Sunday 23:59:59.999]`), aligned with [calculateWeeklyMuscleHeatmap].
   List<WorkoutSession> weeklySessionsInWindow({DateTime? referenceDate}) {
-    final ref = (referenceDate ?? DateTime.now()).toLocal();
-    final windowEnd = DateTime(ref.year, ref.month, ref.day, 23, 59, 59, 999);
-    final windowStart =
-        DateTime(ref.year, ref.month, ref.day).subtract(const Duration(days: 6));
+    final bounds = calendarWeekBounds(referenceDate);
     return completedSessions.where((session) {
       if (!session.isCompleted) return false;
       final dt = (session.completedAt ?? session.startedAt).toLocal();
-      return !dt.isBefore(windowStart) && !dt.isAfter(windowEnd);
+      return !dt.isBefore(bounds.start) && !dt.isAfter(bounds.end);
     }).toList();
   }
 
@@ -2291,6 +2403,7 @@ class AppState {
     bool clearSyncError = false,
     String? dismissedNutritionSuggestionKey,
     bool clearDismissedNutritionSuggestionKey = false,
+    int? notificationPermissionPromptCount,
   }) {
     return AppState(
       bootstrapped: bootstrapped ?? this.bootstrapped,
@@ -2332,6 +2445,9 @@ class AppState {
           ? null
           : dismissedNutritionSuggestionKey ??
               this.dismissedNutritionSuggestionKey,
+      notificationPermissionPromptCount:
+          notificationPermissionPromptCount ??
+          this.notificationPermissionPromptCount,
     );
   }
 
@@ -4095,4 +4211,26 @@ NutritionGoal calculateNutritionGoal(UserProfile profile) {
 /// Formats a hydration volume stored in milliliters cleanly in liters (`0,0 L`, `1,25 L`, `3,6 L` in ES).
 String formatWaterLiters(int ml, {bool isEnglish = false}) {
   return formatWaterLitersNumber(ml, isEnglish: isEnglish);
+}
+
+/// Returns the local Monday 00:00:00.000 through Sunday 23:59:59.999
+/// calendar week bounds containing [referenceDate] (default: now).
+/// Resets cleanly every Monday at 00:00 local time.
+({DateTime start, DateTime end}) calendarWeekBounds([DateTime? referenceDate]) {
+  final ref = (referenceDate ?? clock.now()).toLocal();
+  final weekStart = DateTime(
+    ref.year,
+    ref.month,
+    ref.day - (ref.weekday - DateTime.monday),
+  );
+  final weekEnd = DateTime(
+    weekStart.year,
+    weekStart.month,
+    weekStart.day + 6,
+    23,
+    59,
+    59,
+    999,
+  );
+  return (start: weekStart, end: weekEnd);
 }

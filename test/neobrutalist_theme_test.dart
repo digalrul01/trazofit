@@ -62,7 +62,7 @@ void main() {
   });
 
   testWidgets(
-    'AppTheme.light applies monochrome palette tokens and pill geometry',
+    'AppTheme.light applies monochrome black/white palette tokens and pill geometry with dataLime preserved',
     (tester) async {
       expect(AppColors.lightBackground, equals(const Color(0xFFFFFFFF)));
       expect(AppColors.lightSurface, equals(const Color(0xFFF5F5F4)));
@@ -71,6 +71,7 @@ void main() {
       expect(AppColors.lightTextSecondary, equals(const Color(0xFF57534E)));
       expect(AppColors.primary, equals(const Color(0xFF0A0A0A)));
       expect(AppColors.primaryDark, equals(const Color(0xFF0A0A0A)));
+      expect(AppColors.onPrimary, equals(const Color(0xFFFFFFFF)));
       expect(AppColors.dataLime, equals(const Color(0xFFB4F000)));
       expect(AppColors.protein, equals(const Color(0xFF0A0A0A)));
       expect(AppColors.carbs, equals(const Color(0xFF57534E)));

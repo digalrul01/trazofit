@@ -571,10 +571,11 @@ void main() {
     );
 
     test(
-      'AppState weeklyWorkoutsAt & weeklyVolumeAt align with rolling 7-day heatmap including same-day sessions',
+      'AppState weeklyWorkoutsAt & weeklyVolumeAt follow Monday–Sunday calendar week and reset on Monday',
       () {
-        // Monday Dec 7, 2026 at 21:20
-        final refNow = DateTime(2026, 12, 7, 21, 20);
+        // Sunday Dec 6, 2026 vs Monday Dec 7, 2026
+        final sundayNight = DateTime(2026, 12, 6, 21, 20);
+        final mondayNight = DateTime(2026, 12, 7, 21, 20);
         final todayMorning = buildCompletedSession(
           id: 'dec_7_am',
           start: DateTime(2026, 12, 7, 9, 0),
@@ -598,10 +599,15 @@ void main() {
           exercises: const [bench],
         ).copyWith(completedSessions: [todayMorning, prevDec, olderNov]);
 
-        expect(state.weeklyWorkoutsAt(referenceDate: refNow), equals(2));
+        expect(state.weeklyWorkoutsAt(referenceDate: sundayNight), equals(1));
         expect(
-          state.weeklyVolumeAt(referenceDate: refNow),
-          equals(todayMorning.totalVolume + prevDec.totalVolume),
+          state.weeklyVolumeAt(referenceDate: sundayNight),
+          equals(prevDec.totalVolume),
+        );
+        expect(state.weeklyWorkoutsAt(referenceDate: mondayNight), equals(1));
+        expect(
+          state.weeklyVolumeAt(referenceDate: mondayNight),
+          equals(todayMorning.totalVolume),
         );
       },
     );

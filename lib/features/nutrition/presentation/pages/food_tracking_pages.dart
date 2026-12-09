@@ -1220,9 +1220,9 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
       fatPer100g: _number(_fat.text),
       servingQuantityG: serving <= 0 ? 100 : serving,
       servingLabel: '${(serving <= 0 ? 100 : serving).toStringAsFixed(0)} g',
-      sugarsPer100g: _number(_sugars.text),
+      sugarsPer100g: _optionalNumber(_sugars.text),
       fiberPer100g: _number(_fiber.text),
-      saltPer100g: _number(_salt.text),
+      saltPer100g: _optionalNumber(_salt.text),
       sodiumPer100g: _number(_sodium.text),
       isUserCreated: true,
       localFrontImagePath: _frontImagePath,
@@ -1239,6 +1239,12 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
 
   double _number(String value, {double fallback = 0}) {
     return double.tryParse(value.trim().replaceAll(',', '.')) ?? fallback;
+  }
+
+  double? _optionalNumber(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    return double.tryParse(trimmed.replaceAll(',', '.'));
   }
 }
 
@@ -1917,15 +1923,27 @@ class _FoodLogEditorPageState extends ConsumerState<FoodLogEditorPage> {
             Wrap(
               spacing: AppSpacing.sm,
               runSpacing: AppSpacing.sm,
-              children: MealTypeLabel.inDayOrder
-                  .map(
-                    (meal) => ChoiceChip(
-                      label: Text(context.tr.mealTypeName(meal)),
-                      selected: _mealType == meal,
-                      onSelected: (_) => setState(() => _mealType = meal),
-                    ),
-                  )
-                  .toList(),
+              children: MealTypeLabel.inDayOrder.map((meal) {
+                final isSelected = _mealType == meal;
+                final t = AppDecorations.tokens(context);
+                return ChoiceChip(
+                  label: Text(context.tr.mealTypeName(meal)),
+                  selected: isSelected,
+                  showCheckmark: false,
+                  backgroundColor: t.surface,
+                  selectedColor: t.limeFill,
+                  side: BorderSide(
+                    color: isSelected ? t.limeFill : t.border,
+                    width: 1.0,
+                  ),
+                  labelStyle: TextStyle(
+                    fontSize: 13,
+                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w700,
+                    color: isSelected ? t.onLime : t.textPrimary,
+                  ),
+                  onSelected: (_) => setState(() => _mealType = meal),
+                );
+              }).toList(),
             ),
             const SizedBox(height: AppSpacing.lg),
 
@@ -2525,13 +2543,21 @@ class _QuickAmount extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppDecorations.tokens(context);
     return ActionChip(
+      backgroundColor: t.surface,
+      side: BorderSide(color: t.border, width: 1.0),
+      labelStyle: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w700,
+        color: t.textPrimary,
+      ),
       label: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 160),
         child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
       onPressed: onTap,
-      avatar: const Icon(Icons.add, size: 16),
+      avatar: Icon(Icons.add, size: 16, color: t.textPrimary),
     );
   }
 }

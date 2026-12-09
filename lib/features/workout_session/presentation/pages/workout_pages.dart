@@ -1,17 +1,14 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
@@ -65,15 +62,9 @@ class ActiveWorkoutPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.listen<AppState>(trazofitControllerProvider, (_, _) {
-      unawaited(
-        ref.read(restTimerProvider.notifier).syncActiveWorkoutNotification(),
-      );
-    });
     final state = ref.watch(trazofitControllerProvider);
     final controller = ref.read(trazofitControllerProvider.notifier);
     final session = state.activeSession;
-    final rest = ref.watch(restTimerProvider);
 
     if (session == null) {
       return Scaffold(
@@ -94,9 +85,6 @@ class ActiveWorkoutPage extends ConsumerWidget {
         ),
       );
     }
-    unawaited(
-      ref.read(restTimerProvider.notifier).syncActiveWorkoutNotification(),
-    );
 
     final exerciseIds = <String>[];
     for (final set in session.sets) {
@@ -175,7 +163,10 @@ class ActiveWorkoutPage extends ConsumerWidget {
                   final sets = session.sets
                       .where((set) => set.exerciseId == exerciseId)
                       .toList();
-                  final exercise = controller.exerciseById(exerciseId);
+                  final exercise = controller.resolveExercise(
+                    exerciseId,
+                    fallbackName: sets.firstOrNull?.exerciseName,
+                  );
                   if (exercise == null) {
                     return const SizedBox.shrink();
                   }
@@ -190,7 +181,7 @@ class ActiveWorkoutPage extends ConsumerWidget {
           ],
         ),
       ),
-      bottomNavigationBar: rest.active ? _RestBar(rest: rest) : null,
+      bottomNavigationBar: const _ActiveWorkoutRestBar(),
     );
   }
 
@@ -512,34 +503,92 @@ Future<void> _showWorkoutRestSettingsSheet(
   );
 }
 
+Future<bool> _showDiscardWorkoutDialog(
+  BuildContext context, {
+  required Key confirmButtonKey,
+}) async {
+  final tr = context.tr;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) {
+      final tokens = AppDecorations.tokens(ctx);
+      final isDark = Theme.of(ctx).brightness == Brightness.dark;
+      final softSurface = isDark
+          ? AppColors.darkSurfaceElevated
+          : AppColors.lightSurface;
+      return AlertDialog(
+        backgroundColor: tokens.background,
+        title: Text(
+          tr.discardWorkoutConfirmTitle,
+          textAlign: TextAlign.center,
+          style: Theme.of(
+            ctx,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              tr.discardWorkoutConfirmMsg,
+              textAlign: TextAlign.center,
+              style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
+                color: tokens.textSecondary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton(
+                key: confirmButtonKey,
+                style: TextButton.styleFrom(
+                  backgroundColor: softSurface,
+                  foregroundColor: AppDecorations.destructiveInk(ctx),
+                  minimumSize: const Size(double.infinity, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                  textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: Text(tr.discardWorkoutShortBtn),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton(
+                key: const ValueKey('cancel_discard_workout_button'),
+                style: TextButton.styleFrom(
+                  backgroundColor: softSurface,
+                  foregroundColor: tokens.textPrimary,
+                  minimumSize: const Size(double.infinity, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                  textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: Text(tr.cancel),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+  return confirmed == true;
+}
+
 Future<void> _confirmDiscardActiveWorkout(
   BuildContext context,
   WidgetRef ref,
 ) async {
-  final tr = context.tr;
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(tr.discardWorkoutConfirmTitle),
-      content: Text(tr.discardWorkoutConfirmMsg),
-      actions: [
-        TextButton(
-          key: const ValueKey('confirm_discard_active_workout_button'),
-          style: TextButton.styleFrom(
-            foregroundColor: AppDecorations.destructiveInk(ctx),
-            textStyle: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text(tr.discardWorkoutBtn),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: Text(tr.keepTraining),
-        ),
-      ],
-    ),
+  final confirmed = await _showDiscardWorkoutDialog(
+    context,
+    confirmButtonKey: const ValueKey('confirm_discard_active_workout_button'),
   );
-  if (confirmed == true) {
+  if (confirmed) {
     await ref.read(trazofitControllerProvider.notifier).discardWorkout();
     ref.read(restTimerProvider.notifier).skip();
     if (context.mounted) context.go(AppRoutes.routines);
@@ -581,29 +630,28 @@ _WorkoutMuscleDistribution _workoutMuscleDistribution(
 
   for (final set in session.sets.where((item) => item.completed)) {
     final exercise = controller.exerciseById(set.exerciseId);
-    if (exercise == null) continue;
-
-    final primaryNames = exercise.primaryMuscles.isNotEmpty
-        ? exercise.primaryMuscles
-        : [
-            exercise.target.trim().isNotEmpty
-                ? exercise.target
-                : exercise.muscleGroup.name,
-          ];
-    final primaryIds = mapMuscleNamesToSvgIds(
-      primaryNames,
-      fallbackGroup: exercise.muscleGroup,
+    final (:primaryIds, :secondaryIds) = resolveSetSvgRegions(
+      set: set,
+      exercise: exercise,
     );
-    final secondaryNames = exercise.secondaryMuscles
-        .where(
-          (name) => !primaryNames.any(
-            (primary) => primary.toLowerCase() == name.toLowerCase(),
-          ),
-        )
-        .toList();
-    final secondaryIds = mapMuscleNamesToSvgIds(
-      secondaryNames,
-    ).difference(primaryIds);
+    final primaryNames = exercise != null
+        ? (exercise.primaryMuscles.isNotEmpty
+              ? exercise.primaryMuscles
+              : [
+                  exercise.target.trim().isNotEmpty
+                      ? exercise.target
+                      : exercise.muscleGroup.label,
+                ])
+        : [resolveExerciseMuscleGroup(set, null).label];
+    final secondaryNames = exercise == null
+        ? const <String>[]
+        : exercise.secondaryMuscles
+              .where(
+                (name) => !primaryNames.any(
+                  (primary) => primary.toLowerCase() == name.toLowerCase(),
+                ),
+              )
+              .toList();
 
     for (final name in primaryNames) {
       addMuscle(name, 1);
@@ -1721,8 +1769,8 @@ class _ExerciseBlock extends ConsumerWidget {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.primary,
-              foregroundColor: Theme.of(ctx).colorScheme.onPrimary,
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(tr.removeExerciseAction),
@@ -2245,6 +2293,8 @@ class _SetRowState extends ConsumerState<_SetRow> {
                                     targetRange.max,
                                   ),
                                   onPressed: () async {
+                                    FocusManager.instance.primaryFocus
+                                        ?.unfocus();
                                     final rest = await ref
                                         .read(
                                           trazofitControllerProvider.notifier,
@@ -2259,6 +2309,8 @@ class _SetRowState extends ConsumerState<_SetRow> {
                                       return;
                                     }
                                     if (mounted) {
+                                      _repsController.text =
+                                          '${targetRange.max}';
                                       ref
                                           .read(restTimerProvider.notifier)
                                           .start(rest);
@@ -2348,6 +2400,19 @@ class _SetRowState extends ConsumerState<_SetRow> {
         ),
       ),
     );
+  }
+}
+
+class _ActiveWorkoutRestBar extends ConsumerWidget {
+  const _ActiveWorkoutRestBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rest = ref.watch(restTimerProvider);
+    if (!rest.active) {
+      return const SizedBox.shrink();
+    }
+    return _RestBar(rest: rest);
   }
 }
 
@@ -2470,7 +2535,11 @@ class ExerciseBreakdownItem {
 /// Calcula volumen total, series completadas, ejercicios y mejor serie por ejercicio.
 WorkoutSummaryMetrics computeWorkoutSummaryMetrics(WorkoutSession session) {
   final completedSets = session.sets
-      .where((item) => item.completed && item.reps > 0)
+      .where(
+        (item) =>
+            item.completed &&
+            (item.reps > 0 || item.durationSeconds > 0 || item.distanceKm > 0),
+      )
       .toList();
   final totalVolume = completedSets.fold<double>(
     0,
@@ -2547,6 +2616,14 @@ String formatExerciseBestSet(
 }) {
   final reps = item.bestSet.reps;
   final weight = item.bestSet.weightKg;
+  if (reps <= 0 && item.bestSet.durationSeconds > 0) {
+    final durLabel = formatSummaryDuration(
+      Duration(seconds: item.bestSet.durationSeconds),
+    );
+    return item.completedSets > 1
+        ? '${item.completedSets}×$durLabel'
+        : durLabel;
+  }
   if (weight <= 0) {
     return '${item.completedSets}×$reps';
   }
@@ -2650,14 +2727,12 @@ class WorkoutSummaryPage extends ConsumerStatefulWidget {
 }
 
 class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
-  final GlobalKey _shareCardKey = GlobalKey();
   final _picker = ImagePicker();
   late final TextEditingController _titleController;
   late final TextEditingController _commentController;
   late final DateTime _frozenEndAt;
   String _photoPath = '';
   bool _isSaving = false;
-  bool _isSharing = false;
 
   bool get _isPendingSave => widget.sessionId == 'active';
 
@@ -2733,8 +2808,9 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
         ? AppColors.darkBorder
         : AppColors.ink.withValues(alpha: 0.14);
     final onLimeColor = AppDecorations.onLime(context);
+    final localStarted = session.startedAt.toLocal();
     final dateText =
-        '${session.startedAt.day.toString().padLeft(2, '0')}/${session.startedAt.month.toString().padLeft(2, '0')}/${session.startedAt.year}';
+        '${localStarted.day.toString().padLeft(2, '0')}/${localStarted.month.toString().padLeft(2, '0')}/${localStarted.year}';
 
     return Scaffold(
       appBar: AppBar(title: Text(tr.workoutSummaryTitle)),
@@ -2747,11 +2823,8 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
             AppSpacing.xl,
           ),
           children: [
-            RepaintBoundary(
-              key: _shareCardKey,
-              child: Column(
-                children: [
-                  // Compact summary content is also the single share image.
+            Column(
+              children: [
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: AppDecorations.primaryCard(context),
@@ -3045,7 +3118,6 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                     ),
                   ),
                 ],
-              ),
             ),
             const SizedBox(height: AppSpacing.lg),
 
@@ -3230,41 +3302,6 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _isSharing
-                          ? null
-                          : () => _shareSummaryImage(session.routineName),
-                      icon: _isSharing
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.image_outlined, size: 18),
-                      label: Text(tr.shareImageBtn),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _copySummaryText(
-                        session: session,
-                        elapsed: elapsed,
-                        metrics: metrics,
-                        records: summaryRecords,
-                        streakWeeks: streakWeeks,
-                        tr: tr,
-                      ),
-                      icon: const Icon(Icons.copy_rounded, size: 18),
-                      label: Text(tr.copyTextBtn),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
@@ -3320,30 +3357,11 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
   }
 
   Future<void> _confirmDiscardWorkout(BuildContext context) async {
-    final tr = context.tr;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr.discardWorkoutConfirmTitle),
-        content: Text(tr.discardWorkoutConfirmMsg),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(tr.keepTraining),
-          ),
-          TextButton(
-            key: const ValueKey('confirm_discard_summary_workout_button'),
-            style: TextButton.styleFrom(
-              foregroundColor: AppDecorations.destructiveInk(ctx),
-              textStyle: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(tr.discardWorkoutBtn),
-          ),
-        ],
-      ),
+    final confirmed = await _showDiscardWorkoutDialog(
+      context,
+      confirmButtonKey: const ValueKey('confirm_discard_summary_workout_button'),
     );
-    if (confirmed == true) {
+    if (confirmed) {
       await ref.read(trazofitControllerProvider.notifier).discardWorkout();
       ref.read(restTimerProvider.notifier).skip();
       if (context.mounted) {
@@ -3373,74 +3391,6 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
       return;
     }
     setState(() => _photoPath = target.path);
-  }
-
-  Future<void> _shareSummaryImage(String sessionTitle) async {
-    if (_isSharing) return;
-    setState(() => _isSharing = true);
-    final tr = context.tr;
-    try {
-      final boundary =
-          _shareCardKey.currentContext?.findRenderObject()
-              as RenderRepaintBoundary?;
-      if (boundary == null) {
-        throw StateError('Workout summary image is not rendered.');
-      }
-      final image = await boundary.toImage(pixelRatio: 2.5);
-      final data = await image.toByteData(format: ui.ImageByteFormat.png);
-      image.dispose();
-      if (data == null) {
-        throw StateError('Failed to encode workout summary image.');
-      }
-      final directory = await getTemporaryDirectory();
-      final file = File(
-        '${directory.path}/trazofit_workout_${widget.sessionId}_summary.png',
-      );
-      await file.writeAsBytes(data.buffer.asUint8List());
-      await Share.shareXFiles([
-        XFile(file.path),
-      ], text: '$sessionTitle — TRAZOFIT');
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('${tr.shareImageError} ($error)')));
-    } finally {
-      if (mounted) setState(() => _isSharing = false);
-    }
-  }
-
-  Future<void> _copySummaryText({
-    required WorkoutSession session,
-    required Duration elapsed,
-    required WorkoutSummaryMetrics metrics,
-    required List<_WorkoutSummaryRecord> records,
-    required int streakWeeks,
-    required AppTranslations tr,
-  }) async {
-    final text = StringBuffer()
-      ..writeln('${session.routineName} — TRAZOFIT')
-      ..writeln(
-        '${formatSummaryDuration(elapsed)} · ${formatSummaryVolume(metrics.totalVolumeKg, isEnglish: tr.isEnglish)} · ${metrics.completedSetsCount} ${tr.setsUnit}',
-      )
-      ..writeln(
-        '${tr.weeklyStreakTitle}: $streakWeeks ${tr.consecutiveWeeksLabel(streakWeeks)}',
-      )
-      ..writeln('${tr.recordsLabel}:');
-    if (records.isEmpty) {
-      text.writeln(tr.noRecordsLabel);
-    } else {
-      for (final record in records) {
-        text.writeln(
-          '• ${record.exerciseName} — ${record.metric} — ${record.value}',
-        );
-      }
-    }
-    await Clipboard.setData(ClipboardData(text: text.toString().trim()));
-    if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(tr.workoutSummaryCopied)));
   }
 
   Future<void> _saveSummary(WorkoutSession session) async {

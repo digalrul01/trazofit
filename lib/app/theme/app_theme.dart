@@ -32,9 +32,9 @@ abstract final class AppColors {
   static const fat = Color(0xFFA8A29E);
   static const water = Color(0xFF57534E);
   static const warning = Color(0xFF57534E);
-  static const error = Color(0xFF57534E);
   static const destructive = Color(0xFFDC2626);
   static const destructiveDark = Color(0xFFF87171);
+  static const error = destructive;
   static const errorSurface = Color(0xFFF5F5F4);
   static const success = primary;
   static const successGreen = primaryDark;
@@ -342,7 +342,72 @@ abstract final class AppRadius {
   static const pill = 999.0;
 }
 
+class _ChipLabelTextStyle extends TextStyle
+    implements WidgetStateProperty<TextStyle> {
+  _ChipLabelTextStyle({
+    required TextStyle base,
+    required this.unselectedColor,
+    required this.selectedColor,
+  }) : super(
+         fontSize: base.fontSize,
+         fontWeight: FontWeight.w700,
+         fontFamily: base.fontFamily,
+         fontFamilyFallback: base.fontFamilyFallback,
+         letterSpacing: base.letterSpacing,
+         height: base.height,
+         color: WidgetStateColor.resolveWith(
+           (states) => states.contains(WidgetState.selected)
+               ? selectedColor
+               : unselectedColor,
+         ),
+       );
+
+  final Color unselectedColor;
+  final Color selectedColor;
+
+  @override
+  TextStyle resolve(Set<WidgetState> states) {
+    final isSelected = states.contains(WidgetState.selected);
+    return copyWith(
+      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w700,
+      color: isSelected ? selectedColor : unselectedColor,
+    );
+  }
+}
+
 abstract final class AppTheme {
+  static ChipThemeData _buildChipTheme(AppThemeTokens t) {
+    final baseLabel = GoogleFonts.plusJakartaSans(
+      fontSize: 13,
+      fontWeight: FontWeight.w700,
+    );
+    return ChipThemeData(
+      shape: const StadiumBorder(),
+      color: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return t.limeFill;
+        }
+        return t.surface;
+      }),
+      backgroundColor: t.surface,
+      selectedColor: t.limeFill,
+      checkmarkColor: t.onLime,
+      side: BorderSide(color: t.border, width: 1.0),
+      iconTheme: IconThemeData(color: t.textPrimary, size: 18),
+      labelStyle: _ChipLabelTextStyle(
+        base: baseLabel,
+        unselectedColor: t.textPrimary,
+        selectedColor: t.onLime,
+      ),
+      secondaryLabelStyle: GoogleFonts.plusJakartaSans(
+        fontSize: 13,
+        fontWeight: FontWeight.w800,
+        color: t.onLime,
+      ),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    );
+  }
   static TextTheme _buildTextTheme({
     required Brightness brightness,
     required Color textPrimary,
@@ -457,8 +522,8 @@ abstract final class AppTheme {
       onSurfaceVariant: AppColors.darkTextSecondary,
       outline: AppColors.darkBorder,
       outlineVariant: AppColors.darkBorder,
-      error: AppColors.error,
-      onError: AppColors.lightBackground,
+      error: AppColors.destructiveDark,
+      onError: AppColors.darkBackground,
     );
 
     final textTheme = _buildTextTheme(
@@ -648,7 +713,7 @@ abstract final class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+          borderSide: BorderSide(color: t.textPrimary, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -657,22 +722,11 @@ abstract final class AppTheme {
         labelStyle: TextStyle(color: t.textSecondary),
         hintStyle: TextStyle(color: t.textSecondary),
       ),
-      chipTheme: ChipThemeData(
-        shape: const StadiumBorder(),
-        backgroundColor: t.surface,
-        selectedColor: t.limeFill,
-        side: BorderSide(color: t.border, width: 1.0),
-        labelStyle: GoogleFonts.plusJakartaSans(
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-          color: t.textPrimary,
-        ),
-        secondaryLabelStyle: GoogleFonts.plusJakartaSans(
-          fontSize: 13,
-          fontWeight: FontWeight.w800,
-          color: t.onLime,
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      chipTheme: _buildChipTheme(t),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        stopIndicatorRadius: 0,
+        trackGap: 0,
+        circularTrackPadding: EdgeInsets.zero,
       ),
     );
   }
@@ -696,8 +750,8 @@ abstract final class AppTheme {
       onSurfaceVariant: AppColors.lightTextSecondary,
       outline: AppColors.lightBorder,
       outlineVariant: AppColors.lightBorder,
-      error: AppColors.error,
-      onError: AppColors.lightBackground,
+      error: AppColors.destructive,
+      onError: AppColors.onPrimary,
     );
 
     final textTheme = _buildTextTheme(
@@ -893,22 +947,11 @@ abstract final class AppTheme {
         labelStyle: TextStyle(color: t.textSecondary),
         hintStyle: TextStyle(color: t.textSecondary),
       ),
-      chipTheme: ChipThemeData(
-        shape: const StadiumBorder(),
-        backgroundColor: t.surface,
-        selectedColor: t.limeFill,
-        side: BorderSide(color: t.border, width: 1.0),
-        labelStyle: GoogleFonts.plusJakartaSans(
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-          color: t.textPrimary,
-        ),
-        secondaryLabelStyle: GoogleFonts.plusJakartaSans(
-          fontSize: 13,
-          fontWeight: FontWeight.w800,
-          color: t.onLime,
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      chipTheme: _buildChipTheme(t),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        stopIndicatorRadius: 0,
+        trackGap: 0,
+        circularTrackPadding: EdgeInsets.zero,
       ),
     );
   }

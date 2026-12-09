@@ -17,6 +17,7 @@ import '../../../../shared/widgets/exercise_media_image.dart';
 import '../../../home/presentation/controllers/app_controller.dart';
 import '../../../workout_session/presentation/pages/workout_pages.dart';
 import '../../domain/routine_templates.dart';
+import 'routine_generator_page.dart';
 
 class RoutinesPage extends ConsumerStatefulWidget {
   const RoutinesPage({super.key});
@@ -82,18 +83,6 @@ class _RoutinesPageState extends ConsumerState<RoutinesPage> {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: () => _showRoutineTemplatesSheet(context, ref),
-                      icon: const Icon(Icons.library_add_outlined, size: 18),
-                      label: Text(
-                        tr.templatesTabLabel,
-                        maxLines: 1,
-                        softWrap: false,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: FilledButton.icon(
                       onPressed: () => _openRoutineEditor(context),
                       icon: const Icon(Icons.add, size: 18),
                       label: Text(
@@ -103,37 +92,95 @@ class _RoutinesPageState extends ConsumerState<RoutinesPage> {
                       ),
                     ),
                   ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _showRoutineTemplatesSheet(context, ref),
+                      icon: const Icon(Icons.library_add_outlined, size: 18),
+                      label: Text(
+                        tr.templatesTabLabel,
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
+                    ),
+                  ),
                 ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('routines_open_generator_btn'),
+                  onPressed: () => _openRoutineGenerator(context),
+                  icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
+                  label: Text(tr.generateAdaptedRoutineAction),
+                ),
               ),
             ],
             const SizedBox(height: AppSpacing.lg),
             if (!state.bootstrapped)
               const _RoutineSkeletonList()
             else if (routines.isEmpty)
-              EmptyState(
-                title: tr.noRoutinesTitle,
-                message: tr.noRoutinesMsg,
-                action: Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.sm,
-                  alignment: WrapAlignment.center,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: () => _showRoutineTemplatesSheet(context, ref),
-                      icon: const Icon(Icons.library_add_outlined, size: 18),
-                      label: Text(tr.loadTemplateAction),
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.sm),
+                child: EmptyState(
+                  title: tr.noRoutinesTitle,
+                  message: tr.noRoutinesMsg,
+                  action: Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.sm),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 320),
+                      child: Column(
+                        key: const ValueKey('routines_empty_actions_column'),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          OutlinedButton.icon(
+                            key: const ValueKey('routines_open_generator_btn'),
+                            onPressed: () => _openRoutineGenerator(context),
+                            icon: const Icon(
+                              Icons.auto_fix_high_rounded,
+                              size: 18,
+                            ),
+                            label: Text(tr.generateAdaptedRoutineAction),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          OutlinedButton.icon(
+                            key: const ValueKey('routines_load_template_btn'),
+                            onPressed: () =>
+                                _showRoutineTemplatesSheet(context, ref),
+                            icon: const Icon(
+                              Icons.library_add_outlined,
+                              size: 18,
+                            ),
+                            label: Text(tr.loadTemplateAction),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          FilledButton(
+                            key: const ValueKey('routines_create_empty_btn'),
+                            onPressed: () => _openRoutineEditor(context),
+                            child: Text(tr.createRoutine),
+                          ),
+                        ],
+                      ),
                     ),
-                    FilledButton(
-                      onPressed: () => _openRoutineEditor(context),
-                      child: Text(tr.createRoutine),
-                    ),
-                  ],
+                  ),
                 ),
               )
             else if (filtered.isEmpty)
               EmptyState(title: tr.noResultsTitle, message: tr.noResultsMsg)
-            else
+            else ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Text(
+                  tr.myRoutinesCountLabel(filtered.length),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
               ...filtered.map((routine) => _RoutineListCard(routine: routine)),
+            ],
           ],
         ),
       ),
@@ -150,6 +197,24 @@ class _RoutineListCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = context.tr;
     final theme = Theme.of(context);
+    final controller = ref.read(trazofitControllerProvider.notifier);
+    final state = ref.watch(trazofitControllerProvider);
+    final language = state.profile?.exerciseLanguage.code ?? 'es';
+    final previewNames = routine.exercises
+        .take(3)
+        .map(
+          (item) =>
+              controller
+                  .resolveExercise(item.exerciseId)
+                  ?.nameForLanguage(language) ??
+              '',
+        )
+        .where((name) => name.isNotEmpty)
+        .toList();
+    final countsLabel = tr.isEnglish
+        ? '${routine.exercises.length} exercises · ${routine.totalSets} sets'
+        : '${routine.exercises.length} ejercicios · ${routine.totalSets} series';
+
     return Container(
       key: ValueKey('routine_card_${routine.id}'),
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -192,9 +257,7 @@ class _RoutineListCard extends ConsumerWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            tr.isEnglish
-                                ? '${routine.exercises.length} exercises · ${routine.totalSets} sets'
-                                : '${routine.exercises.length} ejercicios · ${routine.totalSets} series',
+                            countsLabel,
                             style: theme.textTheme.bodySmall?.copyWith(
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
@@ -204,12 +267,31 @@ class _RoutineListCard extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: theme.colorScheme.onSurfaceVariant,
+                    IconButton(
+                      key: ValueKey('routine_menu_${routine.id}'),
+                      tooltip: tr.routineActionsTooltip,
+                      onPressed: () {
+                        unawaited(HapticFeedback.selectionClick());
+                        _showRoutineActionsSheet(context, ref, routine);
+                      },
+                      icon: Icon(
+                        Icons.more_horiz_rounded,
+                        color: theme.colorScheme.onSurface,
+                      ),
                     ),
                   ],
                 ),
+                if (previewNames.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    previewNames.join(', '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.md),
                 SizedBox(
                   width: double.infinity,
@@ -236,6 +318,191 @@ class _RoutineListCard extends ConsumerWidget {
   }
 }
 
+Future<void> _showRoutineActionsSheet(
+  BuildContext context,
+  WidgetRef ref,
+  Routine routine, {
+  VoidCallback? onDeleted,
+  VoidCallback? onDuplicated,
+}) async {
+  final tr = context.tr;
+  final theme = Theme.of(context);
+  final t = AppDecorations.tokens(context);
+  final destructiveColor = AppDecorations.destructiveInk(context);
+
+  final selected = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    useSafeArea: true,
+    builder: (sheetContext) => SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          0,
+          AppSpacing.lg,
+          AppSpacing.lg,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              routine.name,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Container(
+              decoration: BoxDecoration(
+                color: AppDecorations.isDark(sheetContext)
+                    ? t.surface
+                    : t.background,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                border: Border.all(color: t.border, width: 1),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _RoutineActionSheetRow(
+                    key: ValueKey('routine_sheet_edit_${routine.id}'),
+                    icon: Icons.edit_outlined,
+                    label: tr.editRoutineAction,
+                    color: t.textPrimary,
+                    onTap: () => Navigator.of(sheetContext).pop('edit'),
+                  ),
+                  Divider(height: 1, thickness: 1, color: t.border),
+                  _RoutineActionSheetRow(
+                    key: ValueKey('routine_sheet_duplicate_${routine.id}'),
+                    icon: Icons.copy_rounded,
+                    label: tr.duplicateRoutineAction,
+                    color: t.textPrimary,
+                    onTap: () => Navigator.of(sheetContext).pop('duplicate'),
+                  ),
+                  Divider(height: 1, thickness: 1, color: t.border),
+                  _RoutineActionSheetRow(
+                    key: ValueKey('routine_sheet_delete_${routine.id}'),
+                    icon: Icons.close_rounded,
+                    label: tr.deleteRoutineAction,
+                    color: destructiveColor,
+                    isDestructive: true,
+                    onTap: () => Navigator.of(sheetContext).pop('delete'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  if (selected == null || !context.mounted) return;
+  unawaited(HapticFeedback.selectionClick());
+  if (selected == 'edit') {
+    _openRoutineEditor(context, routineId: routine.id);
+  } else if (selected == 'duplicate') {
+    await ref
+        .read(trazofitControllerProvider.notifier)
+        .duplicateRoutine(routine.id);
+    if (context.mounted) {
+      onDuplicated?.call();
+    }
+  } else if (selected == 'delete') {
+    final deleted = await _confirmAndDeleteRoutine(context, ref, routine);
+    if (deleted && context.mounted) {
+      onDeleted?.call();
+    }
+  }
+}
+
+class _RoutineActionSheetRow extends StatelessWidget {
+  const _RoutineActionSheetRow({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+    this.isDestructive = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  final bool isDestructive;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: 15,
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: color),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: color,
+                  fontWeight: isDestructive ? FontWeight.w700 : FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+Future<bool> _confirmAndDeleteRoutine(
+  BuildContext context,
+  WidgetRef ref,
+  Routine routine,
+) async {
+  final tr = context.tr;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(tr.deleteRoutineConfirmTitle),
+      content: Text(tr.deleteRoutineConfirmBody(routine.name)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(tr.cancel),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(ctx).colorScheme.error,
+            foregroundColor: Theme.of(ctx).colorScheme.onError,
+          ),
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(tr.delete),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return false;
+  await ref.read(trazofitControllerProvider.notifier).deleteRoutine(routine.id);
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(tr.routineDeletedSuccess(routine.name))),
+    );
+  }
+  return true;
+}
+
 void _openRoutineDetail(BuildContext context, String routineId) {
   if (GoRouter.maybeOf(context) != null) {
     context.push('/routines/$routineId');
@@ -259,6 +526,18 @@ void _openRoutineEditor(BuildContext context, {String? routineId}) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => RoutineEditorPage(routineId: routineId),
+      ),
+    );
+  }
+}
+
+void _openRoutineGenerator(BuildContext context) {
+  if (GoRouter.maybeOf(context) != null) {
+    context.push(AppRoutes.generateRoutine);
+  } else {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const RoutineGeneratorPage(),
       ),
     );
   }
@@ -580,22 +859,31 @@ class RoutineDetailPage extends ConsumerWidget {
             onPressed: () => _openRoutineEditor(context, routineId: routine.id),
             icon: const Icon(Icons.edit_outlined),
           ),
-          PopupMenuButton<String>(
-            onSelected: (value) async {
+          IconButton(
+            tooltip: tr.routineActionsTooltip,
+            onPressed: () {
               unawaited(HapticFeedback.selectionClick());
-              if (value == 'duplicate') {
-                await controller.duplicateRoutine(routine.id);
-                if (context.mounted) context.pop();
-              }
-              if (value == 'delete') {
-                await controller.deleteRoutine(routine.id);
-                if (context.mounted) context.go(AppRoutes.routines);
-              }
+              _showRoutineActionsSheet(
+                context,
+                ref,
+                routine,
+                onDuplicated: () {
+                  if (GoRouter.maybeOf(context) != null) {
+                    context.pop();
+                  } else {
+                    Navigator.of(context).pop();
+                  }
+                },
+                onDeleted: () {
+                  if (GoRouter.maybeOf(context) != null) {
+                    context.go(AppRoutes.routines);
+                  } else {
+                    Navigator.of(context).pop();
+                  }
+                },
+              );
             },
-            itemBuilder: (_) => [
-              PopupMenuItem(value: 'duplicate', child: Text(tr.duplicate)),
-              PopupMenuItem(value: 'delete', child: Text(tr.delete)),
-            ],
+            icon: const Icon(Icons.more_horiz_rounded),
           ),
         ],
       ),
@@ -639,24 +927,7 @@ class RoutineDetailPage extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.md),
             ...items.map((item) {
-              final exercise =
-                  controller.exerciseById(item.exerciseId) ??
-                  (item.exerciseId.startsWith('hevy_')
-                      ? Exercise(
-                          id: item.exerciseId,
-                          name: item.exerciseId
-                              .substring(5)
-                              .replaceAll('_', ' '),
-                          muscleGroup: MuscleGroup.fullBody,
-                          type: ExerciseType.strength,
-                          description: '',
-                          equipment: 'Hevy',
-                          instructions: const [],
-                          commonMistakes: const [],
-                          mediaLabel: '',
-                          imageAsset: '',
-                        )
-                      : null);
+              final exercise = controller.resolveExercise(item.exerciseId);
               if (exercise == null) {
                 return const SizedBox.shrink();
               }
@@ -1376,12 +1647,15 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
                   0,
                 ),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      tr.isEnglish ? 'Search exercise' : 'Buscar ejercicio',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
+                    Expanded(
+                      child: Text(
+                        tr.isEnglish ? 'Search exercise' : 'Buscar ejercicio',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                     IconButton(
@@ -1421,7 +1695,10 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
               const SizedBox(height: AppSpacing.sm),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: 2,
+                ),
                 child: Row(
                   children: [
                     Padding(
@@ -1453,6 +1730,7 @@ class _ExerciseSearchModalState extends State<_ExerciseSearchModal> {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.lg,
+                    vertical: 2,
                   ),
                   child: Row(
                     children: [
@@ -1634,88 +1912,120 @@ class _ExercisePickerTile extends StatelessWidget {
               width: 1.0,
             ),
           ),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AnimatedContainer(
-                  key: ValueKey('exercise_accent_bar_${exercise.id}'),
-                  duration: const Duration(milliseconds: 160),
-                  width: isHighlighted ? 5 : 0,
-                  color: isHighlighted ? t.limeFill : Colors.transparent,
-                ),
-                Expanded(
-                  child: ListTile(
-                    onTap: onConfigure,
-                    leading: _ExerciseAvatar(exercise: exercise),
-                    title: Text(
-                      exercise.nameForLanguage(language),
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+          child: Stack(
+            children: [
+              InkWell(
+                key: ValueKey('exercise_picker_tile_${exercise.id}'),
+                onTap: onConfigure,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    isHighlighted ? 17 : 14,
+                    12,
+                    10,
+                    12,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      _ExerciseAvatar(exercise: exercise),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              exercise.nameForLanguage(language),
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                height: 1.22,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${exercise.muscleGroup.label} · ${exercise.equipment}',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontSize: 13,
+                                height: 1.25,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    subtitle: Text(
-                      '${exercise.muscleGroup.label} · ${exercise.equipment}',
-                      style: theme.textTheme.bodySmall?.copyWith(fontSize: 13),
-                    ),
-                    trailing: isAdded
-                        ? InkWell(
-                            onTap: onConfigure,
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              decoration: AppDecorations.limePill(
-                                context,
-                                radius: 999,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.check_rounded,
-                                    size: 15,
+                      const SizedBox(width: 8),
+                      if (isAdded)
+                        InkWell(
+                          onTap: onConfigure,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: AppDecorations.limePill(
+                              context,
+                              radius: 999,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.check_rounded,
+                                  size: 15,
+                                  color: AppDecorations.onLime(context),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${addedItem!.workingSets}×${addedItem!.targetRepsLabel}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
                                     color: AppDecorations.onLime(context),
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
                                   ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    '${addedItem!.workingSets}×${addedItem!.targetRepsLabel}',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppDecorations.onLime(context),
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )
-                        : IconButton(
-                            key: ValueKey('batch_select_${exercise.id}'),
-                            constraints: const BoxConstraints(
-                              minWidth: 48,
-                              minHeight: 48,
-                            ),
-                            onPressed: onToggleBatchSelect,
-                            icon: Icon(
-                              isBatchSelected
-                                  ? Icons.check_circle_rounded
-                                  : Icons.add_circle_outline_rounded,
-                              color: isBatchSelected
-                                  ? AppDecorations.accentGreenInk(context)
-                                  : t.textSecondary,
-                              size: 24,
+                                ),
+                              ],
                             ),
                           ),
+                        )
+                      else
+                        IconButton(
+                          key: ValueKey('batch_select_${exercise.id}'),
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          onPressed: onToggleBatchSelect,
+                          icon: Icon(
+                            isBatchSelected
+                                ? Icons.check_circle_rounded
+                                : Icons.add_circle_outline_rounded,
+                            color: isBatchSelected
+                                ? AppDecorations.accentGreenInk(context)
+                                : t.textSecondary,
+                            size: 24,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                child: IgnorePointer(
+                  child: AnimatedContainer(
+                    key: ValueKey('exercise_accent_bar_${exercise.id}'),
+                    duration: const Duration(milliseconds: 160),
+                    width: isHighlighted ? 5 : 0,
+                    color: isHighlighted ? t.limeFill : Colors.transparent,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -2542,7 +2852,10 @@ class _RoutineEditorItem extends StatelessWidget {
                 ),
                 IconButton(
                   onPressed: onRemove,
-                  icon: const Icon(Icons.delete_outline),
+                  icon: Icon(
+                    Icons.delete_outline,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
                 ),
               ],
             ),

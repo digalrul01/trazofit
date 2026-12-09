@@ -241,23 +241,29 @@ class _FoodQualityCardState extends ConsumerState<FoodQualityCard> {
                             ),
                           ),
                         ),
-                        if (result.isPartialData) ...[
+                        if (result.isPartialData || result.isEstimated) ...[
                           const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 1.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.surfaceContainerHighest,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              context.tr.foodQualityPartialBadge,
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: theme.colorScheme.onSurfaceVariant,
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                result.isEstimated && !result.isPartialData
+                                    ? context.tr.foodQualityEstimatedBadge
+                                    : context.tr.foodQualityPartialBadge,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
                           ),
@@ -280,6 +286,18 @@ class _FoodQualityCardState extends ConsumerState<FoodQualityCard> {
               ),
             ],
           ),
+
+          // Desglose de 3 componentes (Nutrición 60%, Procesado 25%, Aditivos 15%)
+          if (result.nutritionalComponent != null &&
+              result.processingComponent != null &&
+              result.additivesComponent != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            _FoodQualityComponentsBreakdown(
+              nutritional: result.nutritionalComponent!,
+              processing: result.processingComponent!,
+              additives: result.additivesComponent!,
+            ),
+          ],
 
           // Etiquetas rápidas (hasta 3)
           if (result.tags.isNotEmpty) ...[
@@ -449,6 +467,107 @@ class _FoodQualityCardState extends ConsumerState<FoodQualityCard> {
           ],
         ],
       ),
+    );
+  }
+}
+
+class _FoodQualityComponentsBreakdown extends StatelessWidget {
+  const _FoodQualityComponentsBreakdown({
+    required this.nutritional,
+    required this.processing,
+    required this.additives,
+  });
+
+  final NutritionalComponent nutritional;
+  final ProcessingComponent processing;
+  final AdditivesComponent additives;
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = context.tr;
+    return Column(
+      key: const ValueKey('food_quality_components_breakdown'),
+      children: [
+        _ComponentProgressBar(
+          label: tr.foodComponentNutritionLabel,
+          score: nutritional.score,
+          suffix: nutritional.isEstimated ? tr.foodQualityEstimatedBadge : null,
+        ),
+        const SizedBox(height: 6),
+        _ComponentProgressBar(
+          label: tr.foodComponentProcessingLabel,
+          score: processing.score,
+        ),
+        const SizedBox(height: 6),
+        _ComponentProgressBar(
+          label: tr.foodComponentAdditivesLabel,
+          score: additives.score,
+        ),
+      ],
+    );
+  }
+}
+
+class _ComponentProgressBar extends StatelessWidget {
+  const _ComponentProgressBar({
+    required this.label,
+    required this.score,
+    this.suffix,
+  });
+
+  final String label;
+  final double score;
+  final String? suffix;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = AppDecorations.tokens(context);
+    final barColor = score >= 70
+        ? AppColors.dataLime
+        : score >= 45
+        ? tokens.textPrimary
+        : theme.colorScheme.error;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                suffix == null ? label : '$label · $suffix',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            Text(
+              '${score.round()}/100',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 3),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          child: LinearProgressIndicator(
+            value: (score / 100.0).clamp(0.0, 1.0),
+            minHeight: 5,
+            backgroundColor: AppDecorations.progressTrack(context),
+            valueColor: AlwaysStoppedAnimation<Color>(barColor),
+          ),
+        ),
+      ],
     );
   }
 }

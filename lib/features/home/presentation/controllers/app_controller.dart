@@ -48,6 +48,77 @@ final restTimerClockProvider = Provider<DateTime Function()>(
       () => clock.now(),
 );
 
+typedef ActiveWorkoutNotificationKey = ({
+  bool hasActiveSession,
+  String? exerciseName,
+  int setNumber,
+  int totalExerciseSets,
+  int completedSets,
+  String languageCode,
+});
+
+WorkoutSetEntry? _resolveNotificationTargetSet(WorkoutSession session) {
+  final lastCompletedIndex = session.sets.lastIndexWhere(
+    (set) => set.completed,
+  );
+  return session.sets
+          .skip(lastCompletedIndex + 1)
+          .where((set) => !set.completed)
+          .firstOrNull ??
+      session.sets.where((set) => !set.completed).firstOrNull ??
+      session.sets.lastOrNull;
+}
+
+final activeWorkoutNotificationSyncProvider = Provider<void>((ref) {
+  void sync() {
+    unawaited(
+      ref.read(restTimerProvider.notifier).syncActiveWorkoutNotification(),
+    );
+  }
+
+  ref.listen<ActiveWorkoutNotificationKey>(
+    trazofitControllerProvider.select((state) {
+      final languageCode =
+          (state.profile?.exerciseLanguage ?? state.deviceLanguage).code;
+      final session = state.activeSession;
+      if (session == null) {
+        return (
+          hasActiveSession: false,
+          exerciseName: null,
+          setNumber: 0,
+          totalExerciseSets: 0,
+          completedSets: 0,
+          languageCode: languageCode,
+        );
+      }
+      final nextSet = _resolveNotificationTargetSet(session);
+      final totalExerciseSets = nextSet == null
+          ? 0
+          : session.sets
+                .where((set) => set.exerciseId == nextSet.exerciseId)
+                .length;
+      return (
+        hasActiveSession: true,
+        exerciseName: nextSet?.exerciseName,
+        setNumber: nextSet?.setNumber ?? 0,
+        totalExerciseSets: totalExerciseSets,
+        completedSets: session.completedSets,
+        languageCode: languageCode,
+      );
+    }),
+    (_, _) => sync(),
+    fireImmediately: true,
+  );
+
+  ref.listen<(bool, int?)>(
+    restTimerProvider.select(
+      (rest) => (rest.running, rest.targetEndTime?.millisecondsSinceEpoch),
+    ),
+    (_, _) => sync(),
+    fireImmediately: false,
+  );
+});
+
 final restTimerProvider =
     StateNotifierProvider<RestTimerController, RestTimerState>((ref) {
       return RestTimerController(
@@ -82,24 +153,23 @@ class TrazofitController extends StateNotifier<AppState> {
   final String _authRedirectUrl;
   final _uuid = const Uuid();
   Timer? _syncTimer;
+  Future<void>? _loadFuture;
+  Future<void>? _syncFuture;
+  Future<void> _saveQueue = Future<void>.value();
+  int _localMutationVersion = 0;
+  bool _notificationPermissionDeniedAlerted = false;
+
+  Future<void> _cancelOrphanActiveWorkoutNotification() async {
+    try {
+      await _notifications.cancelActiveWorkout();
+    } catch (error) {
+      debugPrint('Could not cancel orphan active workout notification: $error');
+    }
+  }
 
   static const _deviceLanguagePrefKey = 'trazofit_app_language';
   static const _weightUnitPrefKey = 'trazofit_weight_unit';
   static const _distanceUnitPrefKey = 'trazofit_distance_unit';
-
-  Future<ExerciseCatalogLanguage?> _loadDeviceLanguage() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final code = prefs.getString(_deviceLanguagePrefKey);
-      if (code == ExerciseCatalogLanguage.english.code) {
-        return ExerciseCatalogLanguage.english;
-      }
-      if (code == ExerciseCatalogLanguage.spanish.code) {
-        return ExerciseCatalogLanguage.spanish;
-      }
-    } catch (_) {}
-    return null;
-  }
 
   Future<void> _saveDeviceLanguage(ExerciseCatalogLanguage language) async {
     try {
@@ -108,31 +178,11 @@ class TrazofitController extends StateNotifier<AppState> {
     } catch (_) {}
   }
 
-  Future<WeightUnit?> _loadWeightUnit() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_weightUnitPrefKey);
-      if (raw == WeightUnit.lbs.name) return WeightUnit.lbs;
-      if (raw == WeightUnit.kg.name) return WeightUnit.kg;
-    } catch (_) {}
-    return null;
-  }
-
   Future<void> _saveWeightUnit(WeightUnit unit) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_weightUnitPrefKey, unit.name);
     } catch (_) {}
-  }
-
-  Future<DistanceUnit?> _loadDistanceUnit() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_distanceUnitPrefKey);
-      if (raw == DistanceUnit.mi.name) return DistanceUnit.mi;
-      if (raw == DistanceUnit.km.name) return DistanceUnit.km;
-    } catch (_) {}
-    return null;
   }
 
   Future<void> _saveDistanceUnit(DistanceUnit unit) async {
@@ -153,11 +203,44 @@ class TrazofitController extends StateNotifier<AppState> {
     );
   }
 
-  Future<void> load() async {
-    final loaded = await _repository.load();
-    final savedLang = await _loadDeviceLanguage();
-    final savedWeightUnit = await _loadWeightUnit();
-    final savedDistanceUnit = await _loadDistanceUnit();
+  Future<void> load() {
+    final inFlight = _loadFuture;
+    if (inFlight != null) {
+      return inFlight;
+    }
+    final future = _performLoad();
+    _loadFuture = future;
+    return future.whenComplete(() {
+      if (identical(_loadFuture, future)) {
+        _loadFuture = null;
+      }
+    });
+  }
+
+  Future<void> _performLoad() async {
+    final versionAtStart = _localMutationVersion;
+    final results = await Future.wait<Object?>([
+      _repository.load(),
+      SharedPreferences.getInstance().then<SharedPreferences?>((p) => p).catchError((_) => null),
+    ]);
+    final loaded = results[0]! as AppState;
+    final prefs = results[1] as SharedPreferences?;
+
+    final langCode = prefs?.getString(_deviceLanguagePrefKey);
+    final savedLang = langCode == ExerciseCatalogLanguage.english.code
+        ? ExerciseCatalogLanguage.english
+        : (langCode == ExerciseCatalogLanguage.spanish.code
+              ? ExerciseCatalogLanguage.spanish
+              : null);
+    final weightUnitRaw = prefs?.getString(_weightUnitPrefKey);
+    final savedWeightUnit = weightUnitRaw == WeightUnit.lbs.name
+        ? WeightUnit.lbs
+        : (weightUnitRaw == WeightUnit.kg.name ? WeightUnit.kg : null);
+    final distanceUnitRaw = prefs?.getString(_distanceUnitPrefKey);
+    final savedDistanceUnit = distanceUnitRaw == DistanceUnit.mi.name
+        ? DistanceUnit.mi
+        : (distanceUnitRaw == DistanceUnit.km.name ? DistanceUnit.km : null);
+
     final effectiveLanguage =
         savedLang ?? loaded.profile?.exerciseLanguage ?? loaded.deviceLanguage;
     final effectiveWeightUnit =
@@ -192,6 +275,7 @@ class TrazofitController extends StateNotifier<AppState> {
         weightUnit: effectiveWeightUnit,
         distanceUnit: effectiveDistanceUnit,
       );
+      unawaited(_cancelOrphanActiveWorkoutNotification());
       return;
     }
 
@@ -208,7 +292,7 @@ class TrazofitController extends StateNotifier<AppState> {
         .where((m) => m.id != 'seed-meal-1' && m.id != 'seed-meal-2')
         .toList();
 
-    state = loaded.copyWith(
+    final nextState = loaded.copyWith(
       bootstrapped: true,
       authMode: initialAuthMode,
       profile: profile,
@@ -221,8 +305,43 @@ class TrazofitController extends StateNotifier<AppState> {
       clearError: true,
     );
 
+    // Emit local state immediately so the first useful screen renders without waiting for cloud sync.
+    if (_localMutationVersion == versionAtStart) {
+      state = nextState;
+    } else {
+      state = nextState.copyWith(
+        activeSession: state.activeSession ?? nextState.activeSession,
+        routines: state.routines.isNotEmpty ? state.routines : nextState.routines,
+      );
+    }
+    if (state.activeSession == null) {
+      unawaited(_cancelOrphanActiveWorkoutNotification());
+    }
     if (initialAuthMode == AuthMode.signedIn && _syncService != null) {
-      await syncWithSupabase();
+      final versionBeforeSync = _localMutationVersion;
+      final syncedState = await _syncDraftWithSupabase(state);
+      if (!state.isAuthenticated) {
+        return;
+      }
+      if (_localMutationVersion != versionBeforeSync) {
+        state = state.copyWith(
+          isSyncing: false,
+          lastSyncedAt: syncedState.lastSyncedAt ?? state.lastSyncedAt,
+          syncError: syncedState.syncError,
+          clearSyncError: syncedState.syncError == null,
+        );
+        _scheduleSync();
+      } else {
+        state = syncedState.copyWith(
+          activeSession: state.activeSession ?? syncedState.activeSession,
+          notificationPermissionPromptCount:
+              state.notificationPermissionPromptCount,
+        );
+        await _enqueueSave(state.copyWith(bootstrapped: true));
+      }
+      if (state.activeSession == null) {
+        unawaited(_cancelOrphanActiveWorkoutNotification());
+      }
     }
   }
 
@@ -280,31 +399,33 @@ class TrazofitController extends StateNotifier<AppState> {
       }
 
       // Isolate accounts: drop any residual local state before pulling
-      // only the authenticated user's records from Supabase.
+      // only the authenticated user's records from Supabase, and only commit
+      // signedIn state once sync resolves so AppRouter never flashes onboarding.
       await _repository.clear();
-      state = _cleanSignedOutSnapshot().copyWith(
+      var nextState = _cleanSignedOutSnapshot().copyWith(
         authMode: AuthMode.signedIn,
         clearPendingVerificationEmail: true,
         clearNotice: true,
         clearError: true,
       );
-      await syncWithSupabase();
-      if (state.profile == null) {
-        state = state.copyWith(
+      nextState = await _syncDraftWithSupabase(nextState);
+      if (nextState.profile == null) {
+        nextState = nextState.copyWith(
           profile: _newProfile(
             email: normalizedEmail,
             name: normalizedEmail.split('@').first,
-          ).copyWith(exerciseLanguage: state.deviceLanguage),
+          ).copyWith(exerciseLanguage: nextState.deviceLanguage),
         );
-        await _repository.save(state);
-      } else if (state.profile!.exerciseLanguage != state.deviceLanguage) {
-        state = state.copyWith(
-          profile: state.profile!.copyWith(
-            exerciseLanguage: state.deviceLanguage,
+      } else if (nextState.profile!.exerciseLanguage !=
+          nextState.deviceLanguage) {
+        nextState = nextState.copyWith(
+          profile: nextState.profile!.copyWith(
+            exerciseLanguage: nextState.deviceLanguage,
           ),
         );
-        await _repository.save(state);
       }
+      state = nextState;
+      await _repository.save(state);
     });
   }
 
@@ -345,10 +466,12 @@ class TrazofitController extends StateNotifier<AppState> {
           ).copyWith(
             id: signedUpUser?.id ?? _uuid.v4(),
             exerciseLanguage: state.deviceLanguage,
+            onboardingCompleted: false,
+            updatedAt: clock.now().toUtc(),
           );
       final nutritionGoal = calculateNutritionGoal(profile);
 
-      state = cleanBase.copyWith(
+      var nextState = cleanBase.copyWith(
         authMode: AuthMode.signedIn,
         profile: profile,
         nutritionGoal: nutritionGoal,
@@ -356,8 +479,9 @@ class TrazofitController extends StateNotifier<AppState> {
         clearNotice: true,
         clearError: true,
       );
+      nextState = await _syncDraftWithSupabase(nextState);
+      state = nextState;
       await _repository.save(state);
-      await syncWithSupabase();
     });
   }
 
@@ -398,22 +522,23 @@ class TrazofitController extends StateNotifier<AppState> {
       final email =
           user.email ?? state.pendingVerificationEmail ?? 'user@trazofit.local';
       await _repository.clear();
-      state = _cleanSignedOutSnapshot().copyWith(
+      var nextState = _cleanSignedOutSnapshot().copyWith(
         authMode: AuthMode.signedIn,
         clearPendingVerificationEmail: true,
         noticeMessage: 'Correo verificado. Ya puedes entrenar.',
         clearError: true,
       );
-      await syncWithSupabase();
-      if (state.profile == null) {
-        state = state.copyWith(
+      nextState = await _syncDraftWithSupabase(nextState);
+      if (nextState.profile == null) {
+        nextState = nextState.copyWith(
           profile: _newProfile(
             email: email,
             name: email.split('@').first,
-          ).copyWith(exerciseLanguage: state.deviceLanguage),
+          ).copyWith(exerciseLanguage: nextState.deviceLanguage),
         );
-        await _repository.save(state);
       }
+      state = nextState;
+      await _repository.save(state);
     }
   }
 
@@ -455,6 +580,7 @@ class TrazofitController extends StateNotifier<AppState> {
   /// SharedPreferences, and resets Riverpod state while keeping device prefs.
   Future<void> signOut() async {
     _syncTimer?.cancel();
+    _notificationPermissionDeniedAlerted = false;
     if (_supabaseClient != null) {
       try {
         await _supabaseClient.auth.signOut();
@@ -469,22 +595,104 @@ class TrazofitController extends StateNotifier<AppState> {
 
   Future<void> logout() => signOut();
 
-  Future<void> syncWithSupabase() async {
+  /// Permanently deletes the Supabase user account and cloud data (via RPC
+  /// when signed in to Supabase) along with all local Isar and
+  /// SharedPreferences data.
+  ///
+  /// Stops before clearing local state or signing out if cloud deletion
+  /// fails so the active session is never left half-broken.
+  Future<AccountDeletionResult> deleteAccount() async {
+    final hasCloudUser =
+        _supabaseClient != null && _supabaseClient.auth.currentUser != null;
+    if (hasCloudUser) {
+      if (_syncService == null) {
+        return const AccountDeletionResult(
+          status: AccountDeletionStatus.authRpcUnavailable,
+        );
+      }
+      final result = await _syncService.deleteAccountAndData();
+      if (!result.isSuccess) {
+        return result;
+      }
+    }
+
+    _syncTimer?.cancel();
+    _notificationPermissionDeniedAlerted = false;
+    if (_supabaseClient != null) {
+      try {
+        await _supabaseClient.auth.signOut(scope: SignOutScope.local);
+      } catch (e, st) {
+        debugPrint(
+          'TrazofitController.deleteAccount local signOut error: $e\n$st',
+        );
+      }
+    }
+    await _repository.clear();
+    state = _cleanSignedOutSnapshot();
+    await _repository.save(state);
+    return const AccountDeletionResult(status: AccountDeletionStatus.deleted);
+  }
+
+  Future<AppState> _syncDraftWithSupabase(AppState baseState) async {
+    if (_syncService == null ||
+        (!baseState.isAuthenticated && !_syncService.hasActiveUser)) {
+      return baseState;
+    }
+    try {
+      final syncedState = await _syncService.sync(baseState);
+      return syncedState.copyWith(isSyncing: false, clearSyncError: true);
+    } catch (e, st) {
+      debugPrint('TrazofitController._syncDraftWithSupabase error: $e\n$st');
+      return baseState.copyWith(
+        isSyncing: false,
+        syncError: 'Error al sincronizar con la nube.',
+      );
+    }
+  }
+
+  Future<void> syncWithSupabase() {
+    final inFlight = _syncFuture;
+    if (inFlight != null) {
+      return inFlight;
+    }
+    final future = _performSyncWithSupabase();
+    _syncFuture = future;
+    return future.whenComplete(() {
+      if (identical(_syncFuture, future)) {
+        _syncFuture = null;
+      }
+    });
+  }
+
+  Future<void> _performSyncWithSupabase() async {
     if (_syncService == null ||
         (!state.isAuthenticated && !_syncService.hasActiveUser)) {
       return;
     }
-    state = state.copyWith(isSyncing: true, clearSyncError: true);
-    try {
-      final syncedState = await _syncService.sync(state);
-      state = syncedState.copyWith(isSyncing: false, clearSyncError: true);
-      await _repository.save(state);
-    } catch (e, st) {
-      debugPrint('TrazofitController.syncWithSupabase error: $e\n$st');
+    final versionBeforeSync = _localMutationVersion;
+    final snapshot = state;
+    state = snapshot.copyWith(isSyncing: true, clearSyncError: true);
+    final nextState = await _syncDraftWithSupabase(snapshot);
+    if (!state.isAuthenticated && !_syncService.hasActiveUser) {
+      return;
+    }
+    if (_localMutationVersion != versionBeforeSync) {
       state = state.copyWith(
         isSyncing: false,
-        syncError: 'Error al sincronizar con la nube.',
+        lastSyncedAt: nextState.lastSyncedAt ?? state.lastSyncedAt,
+        syncError: nextState.syncError,
+        clearSyncError: nextState.syncError == null,
       );
+      _scheduleSync();
+      return;
+    }
+    state = nextState.copyWith(
+      activeSession: state.activeSession,
+      notificationPermissionPromptCount:
+          state.notificationPermissionPromptCount,
+    );
+    if (nextState.syncError == null) {
+      await _enqueueSave(state.copyWith(bootstrapped: true));
     }
   }
 
@@ -522,6 +730,7 @@ class TrazofitController extends StateNotifier<AppState> {
     required String trainingTime,
     WeightUnit? weightUnit,
     DistanceUnit? distanceUnit,
+    NutritionGoal? nutritionGoal,
   }) async {
     final effectiveWeightUnit = weightUnit ?? state.weightUnit;
     final effectiveDistanceUnit = distanceUnit ?? state.distanceUnit;
@@ -551,25 +760,26 @@ class TrazofitController extends StateNotifier<AppState> {
       onboardingCompleted: true,
       updatedAt: nowUtc,
     );
-    final nutritionGoal = calculateNutritionGoal(profile);
+    final effectiveGoal = nutritionGoal ?? calculateNutritionGoal(profile);
     final today = dateKey(DateTime.now());
     state = state.copyWith(
       authMode: AuthMode.signedIn,
       profile: profile,
-      nutritionGoal: nutritionGoal,
+      nutritionGoal: effectiveGoal,
       weightUnit: effectiveWeightUnit,
       distanceUnit: effectiveDistanceUnit,
       bodyMetrics: [
         ...state.bodyMetrics.where((m) => m.day != today),
         BodyMetric(day: today, weightKg: weightKg),
       ],
+      habits: _syncNutritionHabitTargets(state.habits, effectiveGoal),
       clearError: true,
     );
     await _persist();
     if (_syncService != null && state.isAuthenticated) {
       _syncTimer?.cancel();
       await _syncService.pushSingleBodyWeight(weightKg: weightKg, day: today);
-      await _syncService.pushProfile(profile, nutritionGoal);
+      await _syncService.pushProfile(profile, effectiveGoal);
     }
   }
 
@@ -662,6 +872,45 @@ class TrazofitController extends StateNotifier<AppState> {
     return state.exercises.where((exercise) => exercise.id == id).firstOrNull;
   }
 
+  static String formatFallbackExerciseName(String exerciseId) {
+    var raw = exerciseId.trim();
+    if (raw.startsWith('hevy_')) {
+      raw = raw.substring(5);
+    }
+    raw = raw.replaceAll('_', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (raw.isEmpty) {
+      return 'Ejercicio';
+    }
+    return raw[0].toUpperCase() + raw.substring(1);
+  }
+
+  Exercise? resolveExercise(String exerciseId, {String? fallbackName}) {
+    final catalogMatch = exerciseById(exerciseId);
+    if (catalogMatch != null) {
+      return catalogMatch;
+    }
+    final cleanedId = exerciseId.trim();
+    if (cleanedId.isEmpty) {
+      return null;
+    }
+    final resolvedName =
+        (fallbackName != null && fallbackName.trim().isNotEmpty)
+        ? fallbackName.trim()
+        : formatFallbackExerciseName(cleanedId);
+    return Exercise(
+      id: cleanedId,
+      name: resolvedName,
+      muscleGroup: MuscleGroup.fullBody,
+      type: ExerciseType.strength,
+      description: '',
+      equipment: cleanedId.startsWith('hevy_') ? 'Hevy' : '',
+      instructions: const [],
+      commonMistakes: const [],
+      mediaLabel: '',
+      imageAsset: '',
+    );
+  }
+
   Routine? routineById(String id) {
     return state.routines.where((routine) => routine.id == id).firstOrNull;
   }
@@ -721,6 +970,29 @@ class TrazofitController extends StateNotifier<AppState> {
     return routine;
   }
 
+  Future<List<Routine>> saveGeneratedRoutines(List<Routine> routines) async {
+    if (routines.isEmpty) return const [];
+    final now = DateTime.now();
+    final created = routines
+        .map(
+          (routine) => routine.copyWith(
+            id: _uuid.v4(),
+            isTemplate: false,
+            updatedAt: now,
+            exercises: routine.exercises
+                .map((item) => item.copyWith(id: _uuid.v4()))
+                .toList(),
+          ),
+        )
+        .toList();
+    state = state.copyWith(
+      routines: [...state.routines, ...created],
+      clearError: true,
+    );
+    await _persist();
+    return created;
+  }
+
   Future<Routine?> importStructuredRoutine(String rawText) async {
     final isEnglish =
         (state.profile?.exerciseLanguage ?? state.deviceLanguage) ==
@@ -740,37 +1012,37 @@ class TrazofitController extends StateNotifier<AppState> {
   }
 
   Future<WorkoutSession?> startWorkout(String routineId) async {
+    if (!state.bootstrapped && _loadFuture != null) {
+      await _loadFuture;
+    }
     final routine = routineById(routineId);
     if (routine == null) {
       return null;
     }
+    var permissionDeniedNotice = false;
     try {
       await _notifications.requestWorkoutNotificationPermission();
     } catch (error) {
       debugPrint('Could not request workout notification permission: $error');
     }
+    try {
+      if (!_notifications.lastWorkoutNotificationPermissionGranted &&
+          !_notificationPermissionDeniedAlerted) {
+        _notificationPermissionDeniedAlerted = true;
+        permissionDeniedNotice = true;
+      }
+    } catch (_) {}
     final sets = <WorkoutSetEntry>[];
     final exerciseRepRanges = <String, WorkoutRepRange>{};
     final exerciseLanguage = state.profile?.exerciseLanguage.code ?? 'es';
     final orderedExercises = [...routine.exercises]
       ..sort((a, b) => a.order.compareTo(b.order));
     for (final item in orderedExercises) {
-      final exercise =
-          exerciseById(item.exerciseId) ??
-          (item.exerciseId.startsWith('hevy_')
-              ? Exercise(
-                  id: item.exerciseId,
-                  name: item.exerciseId.substring(5).replaceAll('_', ' '),
-                  muscleGroup: MuscleGroup.fullBody,
-                  type: ExerciseType.strength,
-                  description: '',
-                  equipment: 'Hevy',
-                  instructions: const [],
-                  commonMistakes: const [],
-                  mediaLabel: '',
-                  imageAsset: '',
-                )
-              : null);
+      final last = lastCompletedSetForExercise(item.exerciseId);
+      final exercise = resolveExercise(
+        item.exerciseId,
+        fallbackName: last?.exerciseName,
+      );
       if (exercise == null) {
         continue;
       }
@@ -778,7 +1050,6 @@ class TrazofitController extends StateNotifier<AppState> {
         min: item.targetRepsMin,
         max: item.targetRepsMax,
       );
-      final last = lastCompletedSetForExercise(exercise.id);
       final total = item.warmupSets + item.workingSets;
       for (var index = 0; index < total; index++) {
         final warmup = index < item.warmupSets;
@@ -812,7 +1083,13 @@ class TrazofitController extends StateNotifier<AppState> {
       notes: '',
       exerciseRepRanges: exerciseRepRanges,
     );
-    state = state.copyWith(activeSession: session, clearError: true);
+    state = state.copyWith(
+      activeSession: session,
+      clearError: true,
+      notificationPermissionPromptCount: permissionDeniedNotice
+          ? state.notificationPermissionPromptCount + 1
+          : state.notificationPermissionPromptCount,
+    );
     await _persist();
     return session;
   }
@@ -2052,14 +2329,18 @@ class TrazofitController extends StateNotifier<AppState> {
     for (final session in routineMerge.updatedSessions) {
       for (final set in session.sets) {
         if (existingExerciseIds.add(set.exerciseId)) {
+          final isCardio =
+              set.weightKg <= 0 &&
+              set.reps <= 0 &&
+              (set.durationSeconds > 0 || set.distanceKm > 0);
           addedExercises.add(
             Exercise(
               id: set.exerciseId,
               name: set.exerciseName,
               muscleGroup: MuscleGroup.fullBody,
-              type: ExerciseType.strength,
+              type: isCardio ? ExerciseType.cardio : ExerciseType.strength,
               description: '',
-              equipment: 'Barra',
+              equipment: isCardio ? 'Cardio' : 'Barra',
               instructions: const [],
               commonMistakes: const [],
               mediaLabel: '',
@@ -2128,6 +2409,22 @@ class TrazofitController extends StateNotifier<AppState> {
     state = state.copyWith(completedSessions: remaining, clearError: true);
     await _persist();
     return true;
+  }
+
+  /// Permanently deletes all completed workout sessions locally (Isar & state)
+  /// and in Supabase when authenticated so they do not return on next sync.
+  Future<int> deleteAllWorkoutHistory() async {
+    final deletedCount = state.completedSessions.length;
+    if (_syncService != null &&
+        (state.isAuthenticated || _syncService.hasActiveUser)) {
+      await _syncService.deleteAllWorkoutHistory();
+    }
+    if (deletedCount == 0) {
+      return 0;
+    }
+    state = state.copyWith(completedSessions: const [], clearError: true);
+    await _persist();
+    return deletedCount;
   }
 
   Future<void> updateFoodLogEntry({
@@ -2239,6 +2536,7 @@ class TrazofitController extends StateNotifier<AppState> {
             fiberPer100g: product.fiberPer100g,
             saltPer100g: product.saltPer100g,
             sodiumPer100g: product.sodiumPer100g,
+            saturatedFatPer100g: product.saturatedFatPer100g,
             isUserCreated: true,
             localFrontImagePath: product.localFrontImagePath,
             localNutritionImagePath: product.localNutritionImagePath,
@@ -2353,8 +2651,18 @@ class TrazofitController extends StateNotifier<AppState> {
     });
   }
 
+  Future<void> _enqueueSave(AppState snapshot) {
+    final task = _saveQueue.then((_) => _repository.save(snapshot));
+    _saveQueue = task.catchError((Object error, StackTrace stackTrace) {
+      debugPrint('TrazofitController._enqueueSave error: $error\n$stackTrace');
+    });
+    return task;
+  }
+
   Future<void> _persist() async {
-    await _repository.save(state.copyWith(bootstrapped: true));
+    _localMutationVersion++;
+    final snapshot = state.copyWith(bootstrapped: true);
+    await _enqueueSave(snapshot);
     _scheduleSync();
   }
 
@@ -2568,16 +2876,7 @@ class RestTimerController extends StateNotifier<RestTimerState> {
       return;
     }
 
-    final lastCompletedIndex = session.sets.lastIndexWhere(
-      (set) => set.completed,
-    );
-    final nextSet =
-        session.sets
-            .skip(lastCompletedIndex + 1)
-            .where((set) => !set.completed)
-            .firstOrNull ??
-        session.sets.where((set) => !set.completed).firstOrNull ??
-        session.sets.lastOrNull;
+    final nextSet = _resolveNotificationTargetSet(session);
     if (nextSet == null) {
       await _notifications.cancelActiveWorkout();
       return;
@@ -2592,6 +2891,7 @@ class RestTimerController extends StateNotifier<RestTimerState> {
     } on UnimplementedError {
       return;
     }
+    _notifications.updateTranslations(tr);
     final weight = nextSet.weightKg > 0
         ? '${nextSet.weightKg == nextSet.weightKg.roundToDouble() ? nextSet.weightKg.toInt() : nextSet.weightKg.toStringAsFixed(1)} kg'
         : tr.bodyweightBadge;

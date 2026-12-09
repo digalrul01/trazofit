@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS public.tf_profiles (
   fat_goal_g int NOT NULL DEFAULT 70 CHECK (fat_goal_g >= 0 AND fat_goal_g <= 400),
   carbs_goal_g int NOT NULL DEFAULT 290 CHECK (carbs_goal_g >= 0 AND carbs_goal_g <= 1200),
   water_goal_ml int NOT NULL DEFAULT 2600 CHECK (water_goal_ml >= 500 AND water_goal_ml <= 10000),
-  onboarding_completed boolean NOT NULL DEFAULT true,
+  onboarding_completed boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   deleted_at timestamptz DEFAULT NULL
@@ -226,7 +226,8 @@ BEGIN
     protein_goal_g,
     fat_goal_g,
     carbs_goal_g,
-    water_goal_ml
+    water_goal_ml,
+    onboarding_completed
   ) VALUES (
     NEW.id,
     NEW.email,
@@ -236,7 +237,8 @@ BEGIN
     150,
     70,
     290,
-    2600
+    2600,
+    false
   )
   ON CONFLICT (user_id) DO NOTHING;
   RETURN NEW;
@@ -447,6 +449,98 @@ CREATE POLICY "tf_barcode_cache_insert_authenticated" ON public.tf_barcode_cache
 DROP POLICY IF EXISTS "tf_barcode_cache_update_authenticated" ON public.tf_barcode_cache;
 CREATE POLICY "tf_barcode_cache_update_authenticated" ON public.tf_barcode_cache
   FOR UPDATE USING (auth.uid() IS NOT NULL) WITH CHECK (auth.uid() IS NOT NULL);
+
+-- ============================================================================
+-- 7. RPC DE ELIMINACIÓN DE CUENTA PROPIA (Prefijo tf_)
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.tf_delete_own_account()
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  fk_rec record;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '42501';
+  END IF;
+
+  IF to_regclass('public.tf_barcode_cache') IS NOT NULL THEN
+    UPDATE public.tf_barcode_cache SET updated_by = NULL WHERE updated_by = v_uid;
+  END IF;
+
+  IF to_regclass('public.tf_workout_sets') IS NOT NULL THEN
+    DELETE FROM public.tf_workout_sets WHERE user_id = v_uid;
+  END IF;
+  IF to_regclass('public.tf_workout_sessions') IS NOT NULL THEN
+    DELETE FROM public.tf_workout_sessions WHERE user_id = v_uid;
+  END IF;
+  IF to_regclass('public.tf_food_logs') IS NOT NULL THEN
+    DELETE FROM public.tf_food_logs WHERE user_id = v_uid;
+  END IF;
+  IF to_regclass('public.tf_custom_meals') IS NOT NULL THEN
+    DELETE FROM public.tf_custom_meals WHERE user_id = v_uid;
+  END IF;
+  IF to_regclass('public.tf_water_logs') IS NOT NULL THEN
+    DELETE FROM public.tf_water_logs WHERE user_id = v_uid;
+  END IF;
+  IF to_regclass('public.tf_body_weights') IS NOT NULL THEN
+    DELETE FROM public.tf_body_weights WHERE user_id = v_uid;
+  END IF;
+  IF to_regclass('public.tf_routines') IS NOT NULL THEN
+    DELETE FROM public.tf_routines WHERE user_id = v_uid;
+  END IF;
+  IF to_regclass('public.tf_profiles') IS NOT NULL THEN
+    DELETE FROM public.tf_profiles WHERE user_id = v_uid;
+  END IF;
+
+  -- Limpia dinámicamente cualquier tabla adicional en public (p. ej. profiles(id),
+  -- weight_logs, body_weight_entries) que referencie a auth.users(id), sin fallar
+  -- por nombres de columna heredados ni restricciones sin CASCADE.
+  FOR fk_rec IN
+    SELECT
+      n.nspname AS schema_name,
+      c.relname AS table_name,
+      a.attname AS column_name,
+      con.confdeltype AS del_action
+    FROM pg_constraint con
+    JOIN pg_class c ON c.oid = con.conrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = con.conkey[1]
+    WHERE con.contype = 'f'
+      AND con.confrelid = 'auth.users'::regclass
+      AND n.nspname = 'public'
+      AND c.relname <> 'tf_barcode_cache'
+      AND array_length(con.conkey, 1) = 1
+  LOOP
+    IF fk_rec.del_action = 'n' THEN
+      EXECUTE format(
+        'UPDATE %I.%I SET %I = NULL WHERE %I = $1',
+        fk_rec.schema_name,
+        fk_rec.table_name,
+        fk_rec.column_name,
+        fk_rec.column_name
+      ) USING v_uid;
+    ELSE
+      EXECUTE format(
+        'DELETE FROM %I.%I WHERE %I = $1',
+        fk_rec.schema_name,
+        fk_rec.table_name,
+        fk_rec.column_name
+      ) USING v_uid;
+    END IF;
+  END LOOP;
+
+  DELETE FROM auth.users WHERE id = v_uid;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.tf_delete_own_account() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.tf_delete_own_account() TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
 
 -- ============================================================================
 -- FIN DE SCRIPT

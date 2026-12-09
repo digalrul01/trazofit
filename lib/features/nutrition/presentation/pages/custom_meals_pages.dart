@@ -353,6 +353,7 @@ class _CustomMealsPageState extends ConsumerState<CustomMealsPage> {
             onPressed: () => Navigator.of(ctx).pop(true),
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
             ),
             child: const Text('Eliminar'),
           ),

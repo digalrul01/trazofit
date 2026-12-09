@@ -275,6 +275,8 @@ void main() {
         expect(find.text('Récords'), findsOneWidget);
         expect(find.text('Primera vez'), findsOneWidget);
         expect(find.text('Mapa muscular'), findsOneWidget);
+        expect(find.text('Compartir imagen'), findsNothing);
+        expect(find.text('Copiar texto'), findsNothing);
 
         final saveButton = find.text('Guardar y finalizar');
         expect(saveButton, findsOneWidget);
@@ -396,6 +398,131 @@ void main() {
         await tester.tap(trainedCell);
         await tester.pump();
         expect(find.text('01/12/2026 · Push A'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Tapping WorkoutConsistencyHeatMap opens 12-month view with year switcher and TrazoFit colors',
+      (tester) async {
+        final refDate = DateTime(2026, 12, 10);
+        final sessions = [
+          WorkoutSession(
+            id: 's_2026',
+            routineId: 'r1',
+            routineName: 'Torso 2026',
+            startedAt: DateTime(2026, 12, 1, 18, 0),
+            completedAt: DateTime(2026, 12, 1, 18, 45),
+            sets: const [],
+            notes: '',
+          ),
+          WorkoutSession(
+            id: 's_2025',
+            routineId: 'r2',
+            routineName: 'Pierna 2025',
+            startedAt: DateTime(2025, 5, 10, 18, 0),
+            completedAt: DateTime(2025, 5, 10, 18, 45),
+            sets: const [],
+            notes: '',
+          ),
+          WorkoutSession(
+            id: 's_2024',
+            routineId: 'r3',
+            routineName: 'Full Body 2024',
+            startedAt: DateTime(2024, 2, 14, 18, 0),
+            completedAt: DateTime(2024, 2, 14, 18, 45),
+            sets: const [],
+            notes: '',
+          ),
+        ];
+
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('es'),
+            theme: AppTheme.light(),
+            localizationsDelegates: const [
+              AppTranslations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('es'), Locale('en')],
+            home: Scaffold(
+              body: Padding(
+                padding: const EdgeInsets.all(16),
+                child: WorkoutConsistencyHeatMap(
+                  sessions: sessions,
+                  referenceDate: refDate,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Ver año completo'), findsOneWidget);
+        await tester.tap(find.text('Constancia en el gimnasio'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('consistency_calendar_page')),
+          findsOneWidget,
+        );
+        expect(find.text('1 entreno en 2026'), findsOneWidget);
+        for (final month in const [
+          'Ene',
+          'Feb',
+          'Mar',
+          'Abr',
+          'May',
+          'Jun',
+          'Jul',
+          'Ago',
+          'Sep',
+          'Oct',
+          'Nov',
+          'Dic',
+        ]) {
+          expect(find.text(month), findsOneWidget);
+        }
+
+        final cell2026 = find.byKey(const ValueKey('heatmap_day_2026-12-01'));
+        final container2026 = tester.widget<Container>(cell2026);
+        expect(
+          (container2026.decoration as BoxDecoration).color,
+          equals(AppColors.dataLime),
+        );
+
+        // Navigate back one year to 2025 via arrow button.
+        await tester.tap(find.byKey(const ValueKey('consistency_prev_year')));
+        await tester.pumpAndSettle();
+        expect(find.text('1 entreno en 2025'), findsOneWidget);
+        final cell2025 = find.byKey(const ValueKey('heatmap_day_2025-05-10'));
+        final container2025 = tester.widget<Container>(cell2025);
+        expect(
+          (container2025.decoration as BoxDecoration).color,
+          equals(AppColors.dataLime),
+        );
+
+        // Rest day in 2025 stays neutral (not lime).
+        final rest2025 = find.byKey(const ValueKey('heatmap_day_2025-05-11'));
+        final restContainer = tester.widget<Container>(rest2025);
+        expect(
+          (restContainer.decoration as BoxDecoration).color,
+          equals(AppColors.lightProgressTrack),
+        );
+
+        // Jump directly to 2024 using the year chip.
+        await tester.tap(
+          find.byKey(const ValueKey('consistency_year_chip_2024')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('1 entreno en 2024'), findsOneWidget);
+        final cell2024 = find.byKey(const ValueKey('heatmap_day_2024-02-14'));
+        final container2024 = tester.widget<Container>(cell2024);
+        expect(
+          (container2024.decoration as BoxDecoration).color,
+          equals(AppColors.dataLime),
+        );
       },
     );
   });

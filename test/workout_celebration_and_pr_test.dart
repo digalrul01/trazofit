@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -316,22 +315,36 @@ void main() {
 
       await tester.tap(find.text('Descartar entrenamiento'));
       await tester.pumpAndSettle();
+      final discardConfirmBtn = find.byKey(
+        const ValueKey('confirm_discard_summary_workout_button'),
+      );
+      final cancelBtn = find.byKey(
+        const ValueKey('cancel_discard_workout_button'),
+      );
+      expect(discardConfirmBtn, findsOneWidget);
+      expect(cancelBtn, findsOneWidget);
       expect(
-        find.widgetWithText(FilledButton, 'Seguir entrenando'),
+        find.descendant(
+          of: discardConfirmBtn,
+          matching: find.text('Descartar Entreno'),
+        ),
         findsOneWidget,
       );
       expect(
         find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.widgetWithText(TextButton, 'Descartar entrenamiento'),
+          of: cancelBtn,
+          matching: find.text('Cancelar'),
         ),
         findsOneWidget,
       );
-      final keepButton = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Seguir entrenando'),
+      final discardRect = tester.getRect(discardConfirmBtn);
+      final cancelRect = tester.getRect(cancelBtn);
+      expect(discardRect.bottom, lessThanOrEqualTo(cancelRect.top));
+      expect(
+        discardRect.width,
+        moreOrLessEquals(cancelRect.width, epsilon: 1.0),
       );
-      expect(keepButton.onPressed, isNotNull);
-      await tester.tap(find.text('Seguir entrenando'));
+      await tester.tap(cancelBtn);
       await tester.pumpAndSettle();
 
       // Edit workout title before saving
@@ -352,22 +365,11 @@ void main() {
   );
 
   testWidgets(
-    'WorkoutSummaryPage shows one compact share view with muscles and records',
+    'WorkoutSummaryPage shows summary with muscles and records without share or copy buttons',
     (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() => tester.view.resetPhysicalSize());
-
-      String? copiedText;
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (call) async {
-          if (call.method == 'Clipboard.setData') {
-            copiedText = (call.arguments as Map)['text'] as String?;
-          }
-          return null;
-        },
-      );
 
       final base = AppState.seeded();
       final ex = base.exercises.first;
@@ -423,13 +425,8 @@ void main() {
       expect(find.text('Récords'), findsOneWidget);
       expect(find.text('Primera vez'), findsOneWidget);
       expect(find.text('Mayor peso'), findsNothing);
-      expect(find.text('Compartir imagen'), findsOneWidget);
-
-      await tester.tap(find.text('Copiar texto'));
-      await tester.pumpAndSettle();
-      expect(copiedText, isNotNull);
-      expect(copiedText, contains('Empuje Pesado — TRAZOFIT'));
-      expect(copiedText, contains('Primera vez'));
+      expect(find.text('Compartir imagen'), findsNothing);
+      expect(find.text('Copiar texto'), findsNothing);
     },
   );
 

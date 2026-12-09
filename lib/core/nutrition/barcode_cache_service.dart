@@ -39,15 +39,21 @@ class BarcodeLookupResult {
 
 /// Serializes a cached barcode entry for `public.tf_barcode_cache`.
 class BarcodeCacheEntry {
+  static const int currentSchemaVersion = 2;
+
   const BarcodeCacheEntry({
     required this.product,
     this.source = 'openfoodfacts',
     this.updatedAt,
+    this.schemaVersion = currentSchemaVersion,
+    this.needsBackgroundRefresh = false,
   });
 
   final FoodProduct product;
   final String source;
   final DateTime? updatedAt;
+  final int schemaVersion;
+  final bool needsBackgroundRefresh;
 
   bool get isUserCorrected => source == 'user_corrected';
 
@@ -62,12 +68,17 @@ class BarcodeCacheEntry {
       'protein_per_100g': product.proteinPer100g < 0 ? 0.0 : product.proteinPer100g,
       'carbs_per_100g': product.carbsPer100g < 0 ? 0.0 : product.carbsPer100g,
       'fat_per_100g': product.fatPer100g < 0 ? 0.0 : product.fatPer100g,
-      'sugars_per_100g': product.sugarsPer100g < 0 ? 0.0 : product.sugarsPer100g,
+      'sugars_per_100g': (product.sugarsPer100g ?? 0) < 0
+          ? 0.0
+          : (product.sugarsPer100g ?? 0),
       'fiber_per_100g': product.fiberPer100g < 0 ? 0.0 : product.fiberPer100g,
-      'salt_per_100g': product.saltPer100g < 0 ? 0.0 : product.saltPer100g,
+      'salt_per_100g': (product.saltPer100g ?? 0) < 0
+          ? 0.0
+          : (product.saltPer100g ?? 0),
       'sodium_per_100g': product.sodiumPer100g < 0 ? 0.0 : product.sodiumPer100g,
-      'saturated_fat_per_100g':
-          product.saturatedFatPer100g < 0 ? 0.0 : product.saturatedFatPer100g,
+      'saturated_fat_per_100g': (product.saturatedFatPer100g ?? 0) < 0
+          ? 0.0
+          : (product.saturatedFatPer100g ?? 0),
       'serving_quantity_g':
           product.servingQuantityG > 0 ? product.servingQuantityG : 100.0,
       'serving_label': product.servingLabel.trim().isEmpty
@@ -102,12 +113,12 @@ class BarcodeCacheEntry {
       servingQuantityG: safeServingG,
       servingLabel:
           servingLabel.isNotEmpty ? servingLabel : '${safeServingG.round()} g',
-      sugarsPer100g: (row['sugars_per_100g'] as num?)?.toDouble() ?? 0,
+      sugarsPer100g: (row['sugars_per_100g'] as num?)?.toDouble(),
       fiberPer100g: (row['fiber_per_100g'] as num?)?.toDouble() ?? 0,
-      saltPer100g: (row['salt_per_100g'] as num?)?.toDouble() ?? 0,
+      saltPer100g: (row['salt_per_100g'] as num?)?.toDouble(),
       sodiumPer100g: (row['sodium_per_100g'] as num?)?.toDouble() ?? 0,
       saturatedFatPer100g:
-          (row['saturated_fat_per_100g'] as num?)?.toDouble() ?? 0,
+          (row['saturated_fat_per_100g'] as num?)?.toDouble(),
       novaGroup: (row['nova_group'] as num?)?.toInt(),
       nutriscoreGrade: row['nutriscore_grade']?.toString(),
       nutriscoreScore: (row['nutriscore_score'] as num?)?.toInt(),
@@ -221,15 +232,32 @@ class IsarLocalBarcodeCache implements LocalBarcodeCache {
       if (productJson is! Map) {
         return null;
       }
-      final product =
+      final rawSchema = (json['schemaVersion'] as num?)?.toInt();
+      final schemaVersion = rawSchema ?? 1;
+      var product =
           FoodProduct.fromJson(Map<String, dynamic>.from(productJson));
       final source = (json['source'] ?? 'openfoodfacts').toString();
       final updatedAt =
           DateTime.tryParse((json['updatedAt'] ?? '').toString());
+      final hasUnreliableLegacyZeroes =
+          schemaVersion < BarcodeCacheEntry.currentSchemaVersion &&
+          product.sugarsPer100g == 0 &&
+          product.saltPer100g == 0 &&
+          product.saturatedFatPer100g == 0;
+      if (hasUnreliableLegacyZeroes) {
+        product = product.copyWith(
+          clearSugars: true,
+          clearSalt: true,
+          clearSaturatedFat: true,
+        );
+      }
       return BarcodeCacheEntry(
         product: product,
         source: source,
         updatedAt: updatedAt,
+        schemaVersion: schemaVersion,
+        needsBackgroundRefresh:
+            hasUnreliableLegacyZeroes && source != 'user_corrected',
       );
     } catch (_) {
       return null;
@@ -245,6 +273,7 @@ class IsarLocalBarcodeCache implements LocalBarcodeCache {
     final map = await _readMap();
     map.remove(clean);
     map[clean] = {
+      'schemaVersion': entry.schemaVersion,
       'product': entry.product.toJson(),
       'source': entry.source,
       'updatedAt': (entry.updatedAt ?? DateTime.now().toUtc()).toIso8601String(),
@@ -366,6 +395,9 @@ class BarcodeCacheService {
     // 2. Check local device cache before remote Open Food Facts API (faster & offline-ready).
     final localHit = await _safeGetLocal(clean);
     if (localHit != null) {
+      if (localHit.needsBackgroundRefresh) {
+        unawaited(_refreshLegacyEntryFromOpenFoodFacts(clean));
+      }
       return BarcodeLookupResult(
         product: localHit.product,
         source: BarcodeProductSource.localCache,
@@ -378,38 +410,13 @@ class BarcodeCacheService {
     if (fromOff == null) {
       return null;
     }
-    final normalized = fromOff.barcode.trim().isEmpty
-        ? FoodProduct(
-            id: clean,
-            barcode: clean,
-            name: fromOff.name,
-            brand: fromOff.brand,
-            imageUrl: fromOff.imageUrl,
-            caloriesPer100g: fromOff.caloriesPer100g,
-            proteinPer100g: fromOff.proteinPer100g,
-            carbsPer100g: fromOff.carbsPer100g,
-            fatPer100g: fromOff.fatPer100g,
-            servingQuantityG: fromOff.servingQuantityG,
-            servingLabel: fromOff.servingLabel,
-            sugarsPer100g: fromOff.sugarsPer100g,
-            fiberPer100g: fromOff.fiberPer100g,
-            saltPer100g: fromOff.saltPer100g,
-            sodiumPer100g: fromOff.sodiumPer100g,
-            isUserCreated: fromOff.isUserCreated,
-            localFrontImagePath: fromOff.localFrontImagePath,
-            localNutritionImagePath: fromOff.localNutritionImagePath,
-            novaGroup: fromOff.novaGroup,
-            nutriscoreGrade: fromOff.nutriscoreGrade,
-            nutriscoreScore: fromOff.nutriscoreScore,
-            additivesCount: fromOff.additivesCount,
-            saturatedFatPer100g: fromOff.saturatedFatPer100g,
-          )
-        : fromOff;
+    final normalized = _normalizeBarcode(fromOff, clean);
 
     final entry = BarcodeCacheEntry(
       product: normalized,
       source: 'openfoodfacts',
       updatedAt: DateTime.now().toUtc(),
+      schemaVersion: BarcodeCacheEntry.currentSchemaVersion,
     );
     await _safeSaveLocal(entry);
     await _safeUpsertRemote(entry);
@@ -417,6 +424,32 @@ class BarcodeCacheService {
       product: normalized,
       source: BarcodeProductSource.openFoodFacts,
     );
+  }
+
+  FoodProduct _normalizeBarcode(FoodProduct product, String cleanBarcode) {
+    if (product.barcode.trim().isNotEmpty) {
+      return product;
+    }
+    return product.copyWith(id: cleanBarcode, barcode: cleanBarcode);
+  }
+
+  Future<void> _refreshLegacyEntryFromOpenFoodFacts(String cleanBarcode) async {
+    try {
+      final fromOff = await _openFoodFacts.findByBarcode(cleanBarcode);
+      if (fromOff == null) {
+        return;
+      }
+      final entry = BarcodeCacheEntry(
+        product: _normalizeBarcode(fromOff, cleanBarcode),
+        source: 'openfoodfacts',
+        updatedAt: DateTime.now().toUtc(),
+        schemaVersion: BarcodeCacheEntry.currentSchemaVersion,
+      );
+      await _safeSaveLocal(entry);
+      await _safeUpsertRemote(entry);
+    } catch (_) {
+      // Offline or transient Open Food Facts errors keep the local fallback intact.
+    }
   }
 
   /// Persists a user-corrected or newly scanned [product] into local & Supabase cache.

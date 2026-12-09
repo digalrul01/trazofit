@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/import/incoming_csv_service.dart';
 import '../../core/models/app_models.dart';
 import '../../core/nutrition/barcode_cache_service.dart';
 import '../../core/notifications/notification_service.dart';
@@ -21,6 +22,7 @@ import '../../features/onboarding/presentation/pages/onboarding_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/recipes/presentation/pages/recipes_pages.dart';
 import '../../features/reports/presentation/pages/monthly_report_page.dart';
+import '../../features/routines/presentation/pages/routine_generator_page.dart';
 import '../../features/routines/presentation/pages/routines_pages.dart';
 import '../../features/workout_session/presentation/pages/workout_pages.dart';
 
@@ -37,6 +39,7 @@ abstract final class AppRoutes {
   static const recipes = '/recipes';
   static const exercises = '/exercises';
   static const newRoutine = '/routines/new';
+  static const generateRoutine = '/routines/generate';
   static const activeWorkout = '/workout/active';
   static const foodScanner = '/nutrition/scan';
   static const foodSearch = '/nutrition/search';
@@ -67,6 +70,26 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: AppRoutes.home,
     refreshListenable: refreshNotifier,
+    onException: (context, state, router) {
+      final appState = ref.read(trazofitControllerProvider);
+      final uri = state.uri;
+      final pathLower = uri.path.toLowerCase();
+      final isIncomingFileUri = uri.scheme == 'content' ||
+          uri.scheme == 'file' ||
+          pathLower.endsWith('.csv') ||
+          pathLower.endsWith('.json') ||
+          (ref.read(incomingCsvProvider)?.isNotEmpty ?? false);
+      if (appState.authMode == AuthMode.signedOut) {
+        router.go(AppRoutes.welcome);
+      } else if (isIncomingFileUri) {
+        router.go(
+          AppRoutes.hevyImport,
+          extra: {'fromOnboarding': !appState.onboardingCompleted},
+        );
+      } else {
+        router.go(AppRoutes.home);
+      }
+    },
     redirect: (context, goState) {
       final appState = ref.read(trazofitControllerProvider);
       final loc = goState.matchedLocation;
@@ -76,6 +99,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           loc == AppRoutes.welcome || loc == AppRoutes.auth;
       if (appState.authMode == AuthMode.signedOut) {
         return isSignedOutRoute ? null : AppRoutes.welcome;
+      }
+
+      final uri = goState.uri;
+      final pathLower = uri.path.toLowerCase();
+      if (uri.scheme == 'content' ||
+          uri.scheme == 'file' ||
+          pathLower.endsWith('.csv') ||
+          pathLower.endsWith('.json')) {
+        return AppRoutes.hevyImport;
       }
 
       final isOnboardingRoute =
@@ -183,6 +215,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.newRoutine,
         builder: (context, state) => const RoutineEditorPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.generateRoutine,
+        builder: (context, state) => const RoutineGeneratorPage(),
       ),
       GoRoute(
         path: '/routines/:routineId',

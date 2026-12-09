@@ -56,7 +56,7 @@ Future<PickedImportFile?> pickImportFileFromSystem({
       : (rawName.contains('.') ? rawName.split('.').last.toLowerCase() : '');
   final content = bytes == null
       ? ''
-      : decodeCsvBytes(bytes, allowMalformed: resolvedExt == 'json');
+      : await decodeCsvBytesAsync(bytes, allowMalformed: resolvedExt == 'json');
 
   return PickedImportFile(
     filename: rawName.isNotEmpty ? rawName : 'import.$resolvedExt',

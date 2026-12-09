@@ -93,6 +93,13 @@ class MainActivity : FlutterActivity() {
                     }
                 }
             }
+            Intent.ACTION_SEND_MULTIPLE -> {
+                val streamList = @Suppress("DEPRECATION")
+                intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
+                val firstUri = streamList?.firstOrNull()
+                    ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+                firstUri?.let { readUriAsCsv(it) }
+            }
             Intent.ACTION_VIEW -> {
                 val dataUri = intent.data
                     ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
@@ -112,25 +119,39 @@ class MainActivity : FlutterActivity() {
             } ?: return null
 
             if (rawBytes.isEmpty()) return null
-            val bytes = if (rawBytes.size >= 3 &&
-                rawBytes[0] == 0xEF.toByte() &&
-                rawBytes[1] == 0xBB.toByte() &&
-                rawBytes[2] == 0xBF.toByte()
-            ) {
-                rawBytes.copyOfRange(3, rawBytes.size)
-            } else {
-                rawBytes
-            }
+            val text = when {
+                rawBytes.size >= 2 &&
+                    rawBytes[0] == 0xFF.toByte() &&
+                    rawBytes[1] == 0xFE.toByte() -> {
+                    String(rawBytes.copyOfRange(2, rawBytes.size), Charsets.UTF_16LE)
+                }
+                rawBytes.size >= 2 &&
+                    rawBytes[0] == 0xFE.toByte() &&
+                    rawBytes[1] == 0xFF.toByte() -> {
+                    String(rawBytes.copyOfRange(2, rawBytes.size), Charsets.UTF_16BE)
+                }
+                else -> {
+                    val bytes = if (rawBytes.size >= 3 &&
+                        rawBytes[0] == 0xEF.toByte() &&
+                        rawBytes[1] == 0xBB.toByte() &&
+                        rawBytes[2] == 0xBF.toByte()
+                    ) {
+                        rawBytes.copyOfRange(3, rawBytes.size)
+                    } else {
+                        rawBytes
+                    }
 
-            val text = try {
-                Charsets.UTF_8.newDecoder()
-                    .onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT)
-                    .decode(ByteBuffer.wrap(bytes))
-                    .toString()
-            } catch (_: Exception) {
-                String(bytes, Charsets.ISO_8859_1)
-            }
+                    try {
+                        Charsets.UTF_8.newDecoder()
+                            .onMalformedInput(CodingErrorAction.REPORT)
+                            .onUnmappableCharacter(CodingErrorAction.REPORT)
+                            .decode(ByteBuffer.wrap(bytes))
+                            .toString()
+                    } catch (_: Exception) {
+                        String(bytes, Charsets.ISO_8859_1)
+                    }
+                }
+            }.replace("\u0000", "")
             if (text.isBlank()) return null
 
             val filename = resolveDisplayName(uri)
