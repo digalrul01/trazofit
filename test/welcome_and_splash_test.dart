@@ -109,8 +109,9 @@ void main() {
     expect(find.byType(HomePage), findsNothing);
     final background = tester.widget<ColoredBox>(find.byType(ColoredBox));
     expect(background.color, AppTheme.dark().scaffoldBackgroundColor);
-    expect(find.byType(TrazoMark), findsOneWidget);
-    expect(find.text('TRAZOFIT'), findsOneWidget);
+    expect(find.byType(TrazoMark), findsNothing);
+    expect(find.byType(TrazoFitWordmark), findsNothing);
+    expect(find.text('TRAZOFIT'), findsNothing);
   });
 
   testWidgets('router redirects signed-out users to welcome after bootstrap', (

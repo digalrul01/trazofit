@@ -1,17 +1,14 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
@@ -2730,14 +2727,12 @@ class WorkoutSummaryPage extends ConsumerStatefulWidget {
 }
 
 class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
-  final GlobalKey _shareCardKey = GlobalKey();
   final _picker = ImagePicker();
   late final TextEditingController _titleController;
   late final TextEditingController _commentController;
   late final DateTime _frozenEndAt;
   String _photoPath = '';
   bool _isSaving = false;
-  bool _isSharing = false;
 
   bool get _isPendingSave => widget.sessionId == 'active';
 
@@ -2828,11 +2823,8 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
             AppSpacing.xl,
           ),
           children: [
-            RepaintBoundary(
-              key: _shareCardKey,
-              child: Column(
-                children: [
-                  // Compact summary content is also the single share image.
+            Column(
+              children: [
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: AppDecorations.primaryCard(context),
@@ -3126,7 +3118,6 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
                     ),
                   ),
                 ],
-              ),
             ),
             const SizedBox(height: AppSpacing.lg),
 
@@ -3311,41 +3302,6 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _isSharing
-                          ? null
-                          : () => _shareSummaryImage(session.routineName),
-                      icon: _isSharing
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.image_outlined, size: 18),
-                      label: Text(tr.shareImageBtn),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _copySummaryText(
-                        session: session,
-                        elapsed: elapsed,
-                        metrics: metrics,
-                        records: summaryRecords,
-                        streakWeeks: streakWeeks,
-                        tr: tr,
-                      ),
-                      icon: const Icon(Icons.copy_rounded, size: 18),
-                      label: Text(tr.copyTextBtn),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
@@ -3435,74 +3391,6 @@ class _WorkoutSummaryPageState extends ConsumerState<WorkoutSummaryPage> {
       return;
     }
     setState(() => _photoPath = target.path);
-  }
-
-  Future<void> _shareSummaryImage(String sessionTitle) async {
-    if (_isSharing) return;
-    setState(() => _isSharing = true);
-    final tr = context.tr;
-    try {
-      final boundary =
-          _shareCardKey.currentContext?.findRenderObject()
-              as RenderRepaintBoundary?;
-      if (boundary == null) {
-        throw StateError('Workout summary image is not rendered.');
-      }
-      final image = await boundary.toImage(pixelRatio: 2.5);
-      final data = await image.toByteData(format: ui.ImageByteFormat.png);
-      image.dispose();
-      if (data == null) {
-        throw StateError('Failed to encode workout summary image.');
-      }
-      final directory = await getTemporaryDirectory();
-      final file = File(
-        '${directory.path}/trazofit_workout_${widget.sessionId}_summary.png',
-      );
-      await file.writeAsBytes(data.buffer.asUint8List());
-      await Share.shareXFiles([
-        XFile(file.path),
-      ], text: '$sessionTitle — TRAZOFIT');
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('${tr.shareImageError} ($error)')));
-    } finally {
-      if (mounted) setState(() => _isSharing = false);
-    }
-  }
-
-  Future<void> _copySummaryText({
-    required WorkoutSession session,
-    required Duration elapsed,
-    required WorkoutSummaryMetrics metrics,
-    required List<_WorkoutSummaryRecord> records,
-    required int streakWeeks,
-    required AppTranslations tr,
-  }) async {
-    final text = StringBuffer()
-      ..writeln('${session.routineName} — TRAZOFIT')
-      ..writeln(
-        '${formatSummaryDuration(elapsed)} · ${formatSummaryVolume(metrics.totalVolumeKg, isEnglish: tr.isEnglish)} · ${metrics.completedSetsCount} ${tr.setsUnit}',
-      )
-      ..writeln(
-        '${tr.weeklyStreakTitle}: $streakWeeks ${tr.consecutiveWeeksLabel(streakWeeks)}',
-      )
-      ..writeln('${tr.recordsLabel}:');
-    if (records.isEmpty) {
-      text.writeln(tr.noRecordsLabel);
-    } else {
-      for (final record in records) {
-        text.writeln(
-          '• ${record.exerciseName} — ${record.metric} — ${record.value}',
-        );
-      }
-    }
-    await Clipboard.setData(ClipboardData(text: text.toString().trim()));
-    if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(tr.workoutSummaryCopied)));
   }
 
   Future<void> _saveSummary(WorkoutSession session) async {

@@ -275,6 +275,8 @@ void main() {
         expect(find.text('Récords'), findsOneWidget);
         expect(find.text('Primera vez'), findsOneWidget);
         expect(find.text('Mapa muscular'), findsOneWidget);
+        expect(find.text('Compartir imagen'), findsNothing);
+        expect(find.text('Copiar texto'), findsNothing);
 
         final saveButton = find.text('Guardar y finalizar');
         expect(saveButton, findsOneWidget);
