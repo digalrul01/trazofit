@@ -100,7 +100,7 @@ class SharedPrefsAppRepository implements AppRepository {
     Routine migrateRoutine(Routine routine) {
       final migratedItems = routine.exercises
           .map((item) => item.copyWith(exerciseId: remapExerciseId(item.exerciseId)))
-          .where((item) => catalogById.containsKey(item.exerciseId))
+          .where((item) => item.exerciseId.trim().isNotEmpty)
           .toList();
       return routine.copyWith(exercises: migratedItems);
     }

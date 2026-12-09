@@ -204,7 +204,9 @@ class _RoutineListCard extends ConsumerWidget {
         .take(3)
         .map(
           (item) =>
-              controller.exerciseById(item.exerciseId)?.nameForLanguage(language) ??
+              controller
+                  .resolveExercise(item.exerciseId)
+                  ?.nameForLanguage(language) ??
               '',
         )
         .where((name) => name.isNotEmpty)
@@ -925,24 +927,7 @@ class RoutineDetailPage extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.md),
             ...items.map((item) {
-              final exercise =
-                  controller.exerciseById(item.exerciseId) ??
-                  (item.exerciseId.startsWith('hevy_')
-                      ? Exercise(
-                          id: item.exerciseId,
-                          name: item.exerciseId
-                              .substring(5)
-                              .replaceAll('_', ' '),
-                          muscleGroup: MuscleGroup.fullBody,
-                          type: ExerciseType.strength,
-                          description: '',
-                          equipment: 'Hevy',
-                          instructions: const [],
-                          commonMistakes: const [],
-                          mediaLabel: '',
-                          imageAsset: '',
-                        )
-                      : null);
+              final exercise = controller.resolveExercise(item.exerciseId);
               if (exercise == null) {
                 return const SizedBox.shrink();
               }

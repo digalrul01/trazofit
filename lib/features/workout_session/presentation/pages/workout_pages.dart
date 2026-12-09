@@ -65,15 +65,9 @@ class ActiveWorkoutPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.listen<AppState>(trazofitControllerProvider, (_, _) {
-      unawaited(
-        ref.read(restTimerProvider.notifier).syncActiveWorkoutNotification(),
-      );
-    });
     final state = ref.watch(trazofitControllerProvider);
     final controller = ref.read(trazofitControllerProvider.notifier);
     final session = state.activeSession;
-    final rest = ref.watch(restTimerProvider);
 
     if (session == null) {
       return Scaffold(
@@ -94,9 +88,6 @@ class ActiveWorkoutPage extends ConsumerWidget {
         ),
       );
     }
-    unawaited(
-      ref.read(restTimerProvider.notifier).syncActiveWorkoutNotification(),
-    );
 
     final exerciseIds = <String>[];
     for (final set in session.sets) {
@@ -175,7 +166,10 @@ class ActiveWorkoutPage extends ConsumerWidget {
                   final sets = session.sets
                       .where((set) => set.exerciseId == exerciseId)
                       .toList();
-                  final exercise = controller.exerciseById(exerciseId);
+                  final exercise = controller.resolveExercise(
+                    exerciseId,
+                    fallbackName: sets.firstOrNull?.exerciseName,
+                  );
                   if (exercise == null) {
                     return const SizedBox.shrink();
                   }
@@ -190,7 +184,7 @@ class ActiveWorkoutPage extends ConsumerWidget {
           ],
         ),
       ),
-      bottomNavigationBar: rest.active ? _RestBar(rest: rest) : null,
+      bottomNavigationBar: const _ActiveWorkoutRestBar(),
     );
   }
 
@@ -2302,6 +2296,8 @@ class _SetRowState extends ConsumerState<_SetRow> {
                                     targetRange.max,
                                   ),
                                   onPressed: () async {
+                                    FocusManager.instance.primaryFocus
+                                        ?.unfocus();
                                     final rest = await ref
                                         .read(
                                           trazofitControllerProvider.notifier,
@@ -2316,6 +2312,8 @@ class _SetRowState extends ConsumerState<_SetRow> {
                                       return;
                                     }
                                     if (mounted) {
+                                      _repsController.text =
+                                          '${targetRange.max}';
                                       ref
                                           .read(restTimerProvider.notifier)
                                           .start(rest);
@@ -2405,6 +2403,19 @@ class _SetRowState extends ConsumerState<_SetRow> {
         ),
       ),
     );
+  }
+}
+
+class _ActiveWorkoutRestBar extends ConsumerWidget {
+  const _ActiveWorkoutRestBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rest = ref.watch(restTimerProvider);
+    if (!rest.active) {
+      return const SizedBox.shrink();
+    }
+    return _RestBar(rest: rest);
   }
 }
 
