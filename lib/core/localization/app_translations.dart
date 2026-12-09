@@ -669,6 +669,20 @@ class AppTranslations {
       isEnglish ? 'High salt' : 'Alto en sal';
   String get foodQualityPartialBadge =>
       isEnglish ? 'Partial data' : 'Datos parciales';
+  String get foodQualityEstimatedBadge =>
+      isEnglish ? 'Estimated Nutri-Score' : 'Nutri-Score estimado';
+  String get foodComponentNutritionLabel =>
+      isEnglish ? 'Nutrition (60%)' : 'Nutrición (60%)';
+  String get foodComponentProcessingLabel =>
+      isEnglish ? 'Processing (25%)' : 'Procesado (25%)';
+  String get foodComponentAdditivesLabel =>
+      isEnglish ? 'Additives (15%)' : 'Aditivos (15%)';
+  String get foodReasonNutriScoreEstimatedInsufficient => isEnglish
+      ? 'Nutri-Score: insufficient data for beverage, fat, or cheese'
+      : 'Nutri-Score: datos insuficientes para bebida, grasa o queso';
+  String foodReasonNutriScoreEstimatedGrade(String grade) => isEnglish
+      ? 'Estimated Nutri-Score $grade (2023)'
+      : 'Nutri-Score $grade estimado (2023)';
   String get foodReasonRealFood =>
       isEnglish ? 'Minimally processed (NOVA 1)' : 'Mínimamente procesado (NOVA 1)';
   String get foodReasonProcessedNova3 =>

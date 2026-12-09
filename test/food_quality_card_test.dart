@@ -163,7 +163,17 @@ void main() {
 
       expect(find.text('Why this score'), findsOneWidget);
       expect(find.text('Partial data'), findsWidgets);
-      expect(find.textContaining('NOVA and Nutri-Score missing'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('food_quality_components_breakdown')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Nutrition (60%)'), findsOneWidget);
+      expect(find.textContaining('Processing (25%)'), findsOneWidget);
+      expect(find.textContaining('Additives (15%)'), findsOneWidget);
+      expect(
+        find.textContaining('Partial data: NOVA group not reported'),
+        findsOneWidget,
+      );
       expect(
         find.text('Fitness boost: high protein density'),
         findsOneWidget,
@@ -198,13 +208,20 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Por qué esta nota'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('food_quality_components_breakdown')),
+        findsOneWidget,
+      );
+      expect(find.text('Nutrición (60%)'), findsOneWidget);
+      expect(find.text('Procesado (25%)'), findsOneWidget);
+      expect(find.text('Aditivos (15%)'), findsOneWidget);
       expect(find.textContaining('Alta proteína magra'), findsOneWidget);
       expect(find.textContaining('impacto moderado'), findsOneWidget);
 
       await tester.tap(find.text('Fitness'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Buena calidad'), findsOneWidget);
+      expect(find.text('Calidad media'), findsOneWidget);
       expect(find.textContaining('Extra Fitness'), findsWidgets);
     },
   );

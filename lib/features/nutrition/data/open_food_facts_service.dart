@@ -16,7 +16,7 @@ class OpenFoodFactsService {
 
   static const _host = 'world.openfoodfacts.org';
   static const _fields =
-      'code,product_name,product_name_es,generic_name,brands,image_front_small_url,image_url,nutriments,serving_quantity,serving_size,nova_group,nutriscore_grade,nutriscore_score,additives_tags';
+      'code,product_name,product_name_es,generic_name,brands,image_front_small_url,image_url,nutriments,serving_quantity,serving_size,nova_group,nutriscore_grade,nutriscore_score,additives_tags,categories_tags';
 
   Future<FoodProduct?> findByBarcode(String barcode) async {
     final clean = barcode.trim();
@@ -128,11 +128,21 @@ class OpenFoodFactsService {
       nutriscoreGrade: json['nutriscore_grade']?.toString().toLowerCase(),
       nutriscoreScore: (json['nutriscore_score'] as num?)?.toInt(),
       additivesCount: (json['additives_tags'] as List?)?.length ?? 0,
+      additiveTags: _stringTags(json['additives_tags']),
+      categoryTags: _stringTags(json['categories_tags']),
       saturatedFatPer100g: _nullableNumber(
         nutriments,
         const ['saturated-fat_100g', 'saturated-fat'],
       ),
     );
+  }
+
+  List<String> _stringTags(dynamic raw) {
+    if (raw is! List) return const [];
+    return raw
+        .map((item) => item.toString().trim().toLowerCase())
+        .where((item) => item.isNotEmpty)
+        .toList();
   }
 
   String _firstText(Map<String, dynamic> json, List<String> keys) {

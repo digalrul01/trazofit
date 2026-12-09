@@ -1814,6 +1814,8 @@ class FoodProduct {
     this.nutriscoreGrade,
     this.nutriscoreScore,
     this.additivesCount = 0,
+    this.additiveTags = const [],
+    this.categoryTags = const [],
     this.saturatedFatPer100g,
   });
 
@@ -1840,6 +1842,8 @@ class FoodProduct {
   final String? nutriscoreGrade;
   final int? nutriscoreScore;
   final int additivesCount;
+  final List<String> additiveTags;
+  final List<String> categoryTags;
   final double? saturatedFatPer100g;
 
   bool get hasBarcode => barcode.trim().isNotEmpty;
@@ -1871,6 +1875,8 @@ class FoodProduct {
     String? nutriscoreGrade,
     int? nutriscoreScore,
     int? additivesCount,
+    List<String>? additiveTags,
+    List<String>? categoryTags,
     double? saturatedFatPer100g,
     bool clearSaturatedFat = false,
   }) {
@@ -1899,6 +1905,8 @@ class FoodProduct {
       nutriscoreGrade: nutriscoreGrade ?? this.nutriscoreGrade,
       nutriscoreScore: nutriscoreScore ?? this.nutriscoreScore,
       additivesCount: additivesCount ?? this.additivesCount,
+      additiveTags: additiveTags ?? this.additiveTags,
+      categoryTags: categoryTags ?? this.categoryTags,
       saturatedFatPer100g: clearSaturatedFat
           ? null
           : (saturatedFatPer100g ?? this.saturatedFatPer100g),
@@ -1929,11 +1937,20 @@ class FoodProduct {
       'nutriscoreGrade': nutriscoreGrade,
       'nutriscoreScore': nutriscoreScore,
       'additivesCount': additivesCount,
+      'additiveTags': additiveTags,
+      'categoryTags': categoryTags,
       'saturatedFatPer100g': saturatedFatPer100g,
     };
   }
 
   factory FoodProduct.fromJson(Map<String, dynamic> json) {
+    List<String> parseStringList(dynamic raw) {
+      if (raw is List) {
+        return raw.map((item) => item.toString()).toList();
+      }
+      return const [];
+    }
+
     return FoodProduct(
       id: json['id']?.toString() ?? '',
       barcode: json['barcode']?.toString() ?? '',
@@ -1958,6 +1975,8 @@ class FoodProduct {
       nutriscoreGrade: json['nutriscoreGrade']?.toString(),
       nutriscoreScore: (json['nutriscoreScore'] as num?)?.toInt(),
       additivesCount: (json['additivesCount'] as num?)?.toInt() ?? 0,
+      additiveTags: parseStringList(json['additiveTags']),
+      categoryTags: parseStringList(json['categoryTags']),
       saturatedFatPer100g:
           (json['saturatedFatPer100g'] as num?)?.toDouble(),
     );

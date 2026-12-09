@@ -69,6 +69,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/data/
     - assets/images/
     - assets/images/pepe_press_banca_mov/
     - assets/exercises/

@@ -1,0 +1,128 @@
+[
+  {
+    "code": "E300",
+    "nameEs": "Ácido ascórbico (Vitamina C)",
+    "nameEn": "Ascorbic acid (Vitamin C)",
+    "riskLevel": "benign",
+    "source": "EFSA ANS Panel (2015), EFSA Journal 2015;13(5):4087"
+  },
+  {
+    "code": "E330",
+    "nameEs": "Ácido cítrico",
+    "nameEn": "Citric acid",
+    "riskLevel": "benign",
+    "source": "SCF (1991) / Commission Regulation (EU) No 231/2012"
+  },
+  {
+    "code": "E322",
+    "nameEs": "Lecitinas",
+    "nameEn": "Lecithins",
+    "riskLevel": "benign",
+    "source": "EFSA ANS Panel (2017), EFSA Journal 2017;15(4):4742"
+  },
+  {
+    "code": "E412",
+    "nameEs": "Goma guar",
+    "nameEn": "Guar gum",
+    "riskLevel": "benign",
+    "source": "EFSA ANS Panel (2017), EFSA Journal 2017;15(2):4669"
+  },
+  {
+    "code": "E415",
+    "nameEs": "Goma xantana",
+    "nameEn": "Xanthan gum",
+    "riskLevel": "benign",
+    "source": "EFSA ANS Panel (2017), EFSA Journal 2017;15(7):4909"
+  },
+  {
+    "code": "E440",
+    "nameEs": "Pectinas",
+    "nameEn": "Pectins",
+    "riskLevel": "benign",
+    "source": "EFSA ANS Panel (2017), EFSA Journal 2017;15(7):4866"
+  },
+  {
+    "code": "E951",
+    "nameEs": "Aspartamo",
+    "nameEn": "Aspartame",
+    "riskLevel": "low",
+    "source": "EFSA ANS Panel (2013), EFSA Journal 2013;11(12):3496"
+  },
+  {
+    "code": "E102",
+    "nameEs": "Tartrazina",
+    "nameEn": "Tartrazine",
+    "riskLevel": "moderate",
+    "source": "Regulation (EC) No 1333/2008, Annex V"
+  },
+  {
+    "code": "E104",
+    "nameEs": "Amarillo de quinoleína",
+    "nameEn": "Quinoline Yellow",
+    "riskLevel": "moderate",
+    "source": "Regulation (EC) No 1333/2008, Annex V"
+  },
+  {
+    "code": "E110",
+    "nameEs": "Amarillo ocaso FCF",
+    "nameEn": "Sunset Yellow FCF",
+    "riskLevel": "moderate",
+    "source": "Regulation (EC) No 1333/2008, Annex V"
+  },
+  {
+    "code": "E122",
+    "nameEs": "Azorrubina (Carmoisina)",
+    "nameEn": "Azorubine (Carmoisine)",
+    "riskLevel": "moderate",
+    "source": "Regulation (EC) No 1333/2008, Annex V"
+  },
+  {
+    "code": "E124",
+    "nameEs": "Rojo cochinilla A (Ponceau 4R)",
+    "nameEn": "Ponceau 4R",
+    "riskLevel": "moderate",
+    "source": "Regulation (EC) No 1333/2008, Annex V"
+  },
+  {
+    "code": "E129",
+    "nameEs": "Rojo Allura AC",
+    "nameEn": "Allura Red AC",
+    "riskLevel": "moderate",
+    "source": "Regulation (EC) No 1333/2008, Annex V"
+  },
+  {
+    "code": "E320",
+    "nameEs": "BHA (Butilhidroxianisol)",
+    "nameEn": "BHA (Butylated hydroxyanisole)",
+    "riskLevel": "moderate",
+    "source": "EFSA ANS Panel (2011), EFSA Journal 2011;9(10):2392"
+  },
+  {
+    "code": "E321",
+    "nameEs": "BHT (Butilhidroxitolueno)",
+    "nameEn": "BHT (Butylated hydroxytoluene)",
+    "riskLevel": "moderate",
+    "source": "EFSA ANS Panel (2012), EFSA Journal 2012;10(3):2588"
+  },
+  {
+    "code": "E171",
+    "nameEs": "Dióxido de titanio",
+    "nameEn": "Titanium dioxide",
+    "riskLevel": "high",
+    "source": "EFSA FAF Panel (2021), EFSA Journal 2021;19(5):6585 & Commission Regulation (EU) 2022/63"
+  },
+  {
+    "code": "E250",
+    "nameEs": "Nitrito sódico",
+    "nameEn": "Sodium nitrite",
+    "riskLevel": "high",
+    "source": "EFSA ANS Panel (2017), EFSA Journal 2017;15(6):4786"
+  },
+  {
+    "code": "E252",
+    "nameEs": "Nitrato potásico",
+    "nameEn": "Potassium nitrate",
+    "riskLevel": "high",
+    "source": "EFSA ANS Panel (2017), EFSA Journal 2017;15(6):4787"
+  }
+]
