@@ -107,6 +107,7 @@ class _TrazofitAppState extends ConsumerState<TrazofitApp> {
   Widget build(BuildContext context) {
     final router = ref.watch(appRouterProvider);
     _attachRouterListener(router);
+    ref.watch(activeWorkoutNotificationSyncProvider);
 
     final state = ref.watch(trazofitControllerProvider);
     final themeMode = ref.watch(themeModeProvider);

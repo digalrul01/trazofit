@@ -35,14 +35,6 @@ class _AppShellState extends ConsumerState<AppShell>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (ref.read(trazofitControllerProvider).activeSession != null) {
-        unawaited(
-          ref.read(restTimerProvider.notifier).syncActiveWorkoutNotification(),
-        );
-      }
-    });
   }
 
   @override
@@ -60,29 +52,6 @@ class _AppShellState extends ConsumerState<AppShell>
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<(WorkoutSession?, ExerciseCatalogLanguage)>(
-      trazofitControllerProvider.select(
-        (state) => (
-          state.activeSession,
-          state.profile?.exerciseLanguage ?? state.deviceLanguage,
-        ),
-      ),
-      (previous, next) {
-        if (previous == next) return;
-        unawaited(
-          ref.read(restTimerProvider.notifier).syncActiveWorkoutNotification(),
-        );
-      },
-    );
-    ref.listen<(bool, DateTime?)>(
-      restTimerProvider.select((rest) => (rest.running, rest.targetEndTime)),
-      (previous, next) {
-        if (previous == next) return;
-        unawaited(
-          ref.read(restTimerProvider.notifier).syncActiveWorkoutNotification(),
-        );
-      },
-    );
     final currentIndex = widget.currentIndex;
     final child = widget.child;
     final activeSession = ref.watch(trazofitControllerProvider).activeSession;

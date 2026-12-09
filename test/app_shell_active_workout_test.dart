@@ -30,6 +30,8 @@ class _InMemoryRepo implements AppRepository {
 class _CountingNotifications implements NotificationService {
   int showActiveWorkoutCalls = 0;
   int cancelActiveWorkoutCalls = 0;
+  String? lastTitle;
+  String? lastBody;
 
   @override
   Future<void> showActiveWorkout({
@@ -38,6 +40,8 @@ class _CountingNotifications implements NotificationService {
     DateTime? targetEndTime,
   }) async {
     showActiveWorkoutCalls++;
+    lastTitle = title;
+    lastBody = body;
   }
 
   @override
@@ -63,6 +67,18 @@ WorkoutSession _sampleActiveSession() {
         exerciseId: 'bench_press',
         exerciseName: 'Press de banca',
         setNumber: 1,
+        isWarmup: false,
+        weightKg: 60,
+        reps: 8,
+        restSeconds: 90,
+        completed: false,
+        completedAt: null,
+      ),
+      WorkoutSetEntry(
+        id: 'set-2',
+        exerciseId: 'bench_press',
+        exerciseName: 'Press de banca',
+        setNumber: 2,
         isWarmup: false,
         weightKg: 60,
         reps: 8,
@@ -107,8 +123,70 @@ void main() {
     );
   }
 
+  test(
+    'activeWorkoutNotificationSyncProvider syncs on fireImmediately and ignores weight/reps keystroke edits',
+    () async {
+      final notifications = _CountingNotifications();
+      final seeded = AppState.seeded().copyWith(
+        activeSession: _sampleActiveSession(),
+      );
+      final controller = TrazofitController(
+        repository: _InMemoryRepo(seeded),
+        notifications: notifications,
+        supabaseClient: null,
+        authRedirectUrl: 'trazofit://auth',
+      );
+      await controller.load();
+
+      final container = ProviderContainer(
+        overrides: [
+          notificationServiceProvider.overrideWithValue(notifications),
+          trazofitControllerProvider.overrideWith((ref) => controller),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      // fireImmediately: true syncs right away when observed at app root.
+      container.read(activeWorkoutNotificationSyncProvider);
+      await Future<void>.delayed(Duration.zero);
+      expect(notifications.showActiveWorkoutCalls, equals(1));
+      expect(notifications.lastTitle, equals('Press de banca'));
+      expect(notifications.lastBody, contains('Serie 1 de 2'));
+
+      // Editing weight or reps does NOT re-trigger notification sync on every keystroke.
+      await controller.updateWorkoutSet(
+        setId: 'set-1',
+        weightKg: 65,
+        reps: 10,
+      );
+      await controller.updateWorkoutSet(
+        setId: 'set-1',
+        weightKg: 67.5,
+        reps: 11,
+      );
+      await controller.addWater('2026-05-01', 250);
+      await Future<void>.delayed(Duration.zero);
+      expect(notifications.showActiveWorkoutCalls, equals(1));
+
+      // Completing a set advances setNumber to 2 -> triggers sync.
+      await controller.completeWorkoutSet('set-1', 67.5, 11);
+      await Future<void>.delayed(Duration.zero);
+      expect(notifications.showActiveWorkoutCalls, equals(2));
+      expect(notifications.lastBody, contains('Serie 2 de 2'));
+
+      // Discarding active session cancels notification ID 9002.
+      final cancelsBefore = notifications.cancelActiveWorkoutCalls;
+      await controller.discardWorkout();
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        notifications.cancelActiveWorkoutCalls,
+        greaterThan(cancelsBefore),
+      );
+    },
+  );
+
   testWidgets(
-    'AppShell syncs active workout notification via ref.listen rather than on every build',
+    'AppShell.build does not trigger notification sync on mounts or ticks',
     (tester) async {
       final notifications = _CountingNotifications();
       final seeded = AppState.seeded().copyWith(
@@ -133,10 +211,6 @@ void main() {
                 path: AppRoutes.home,
                 builder: (context, state) => const SizedBox.expand(),
               ),
-              GoRoute(
-                path: AppRoutes.routines,
-                builder: (context, state) => const SizedBox.expand(),
-              ),
             ],
           ),
         ],
@@ -150,33 +224,16 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.pump();
-
-      final initialCalls = notifications.showActiveWorkoutCalls;
-      expect(initialCalls, 1);
-
-      // Advance the mini-bar's 1-second ticker and trigger unrelated state
-      // rebuilds: notification sync must not re-fire from build().
       await tester.pump(const Duration(seconds: 5));
       await controller.addWater('2026-05-01', 250);
       await tester.pump();
-      expect(notifications.showActiveWorkoutCalls, initialCalls);
 
-      // Updating the active workout session triggers ref.listen cleanly.
-      await controller.completeWorkoutSet('set-1', 62.5, 8);
-      await tester.pump();
-      expect(notifications.showActiveWorkoutCalls, greaterThan(initialCalls));
-
-      // Discarding the active session cancels notification via ref.listen.
-      final cancelsBefore = notifications.cancelActiveWorkoutCalls;
-      await controller.discardWorkout();
-      await tester.pump();
-      expect(notifications.cancelActiveWorkoutCalls, greaterThan(cancelsBefore));
+      expect(notifications.showActiveWorkoutCalls, equals(0));
     },
   );
 
   testWidgets(
-    'Active workout mini-bar displays up arrow icon and localized Semantics label (ES and EN)',
+    'Active workout mini-bar displays lime border, up arrow icon, and localized Semantics label (ES and EN)',
     (tester) async {
       for (final entry in [
         (

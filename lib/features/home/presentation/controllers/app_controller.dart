@@ -48,6 +48,77 @@ final restTimerClockProvider = Provider<DateTime Function()>(
       () => clock.now(),
 );
 
+typedef ActiveWorkoutNotificationKey = ({
+  bool hasActiveSession,
+  String? exerciseName,
+  int setNumber,
+  int totalExerciseSets,
+  int completedSets,
+  String languageCode,
+});
+
+WorkoutSetEntry? _resolveNotificationTargetSet(WorkoutSession session) {
+  final lastCompletedIndex = session.sets.lastIndexWhere(
+    (set) => set.completed,
+  );
+  return session.sets
+          .skip(lastCompletedIndex + 1)
+          .where((set) => !set.completed)
+          .firstOrNull ??
+      session.sets.where((set) => !set.completed).firstOrNull ??
+      session.sets.lastOrNull;
+}
+
+final activeWorkoutNotificationSyncProvider = Provider<void>((ref) {
+  void sync() {
+    unawaited(
+      ref.read(restTimerProvider.notifier).syncActiveWorkoutNotification(),
+    );
+  }
+
+  ref.listen<ActiveWorkoutNotificationKey>(
+    trazofitControllerProvider.select((state) {
+      final languageCode =
+          (state.profile?.exerciseLanguage ?? state.deviceLanguage).code;
+      final session = state.activeSession;
+      if (session == null) {
+        return (
+          hasActiveSession: false,
+          exerciseName: null,
+          setNumber: 0,
+          totalExerciseSets: 0,
+          completedSets: 0,
+          languageCode: languageCode,
+        );
+      }
+      final nextSet = _resolveNotificationTargetSet(session);
+      final totalExerciseSets = nextSet == null
+          ? 0
+          : session.sets
+                .where((set) => set.exerciseId == nextSet.exerciseId)
+                .length;
+      return (
+        hasActiveSession: true,
+        exerciseName: nextSet?.exerciseName,
+        setNumber: nextSet?.setNumber ?? 0,
+        totalExerciseSets: totalExerciseSets,
+        completedSets: session.completedSets,
+        languageCode: languageCode,
+      );
+    }),
+    (_, _) => sync(),
+    fireImmediately: true,
+  );
+
+  ref.listen<(bool, int?)>(
+    restTimerProvider.select(
+      (rest) => (rest.running, rest.targetEndTime?.millisecondsSinceEpoch),
+    ),
+    (_, _) => sync(),
+    fireImmediately: false,
+  );
+});
+
 final restTimerProvider =
     StateNotifierProvider<RestTimerController, RestTimerState>((ref) {
       return RestTimerController(
@@ -2688,16 +2759,7 @@ class RestTimerController extends StateNotifier<RestTimerState> {
       return;
     }
 
-    final lastCompletedIndex = session.sets.lastIndexWhere(
-      (set) => set.completed,
-    );
-    final nextSet =
-        session.sets
-            .skip(lastCompletedIndex + 1)
-            .where((set) => !set.completed)
-            .firstOrNull ??
-        session.sets.where((set) => !set.completed).firstOrNull ??
-        session.sets.lastOrNull;
+    final nextSet = _resolveNotificationTargetSet(session);
     if (nextSet == null) {
       await _notifications.cancelActiveWorkout();
       return;
