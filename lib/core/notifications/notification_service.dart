@@ -5,16 +5,35 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
-class NotificationService {
-  NotificationService();
+import '../localization/app_translations.dart';
+import '../models/app_models.dart';
 
-  final FlutterLocalNotificationsPlugin _plugin =
-      FlutterLocalNotificationsPlugin();
+class NotificationService {
+  NotificationService({
+    FlutterLocalNotificationsPlugin? plugin,
+    AppTranslations? translations,
+    TargetPlatform? platformOverride,
+  }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin(),
+       _translations =
+           translations ?? AppTranslations(ExerciseCatalogLanguage.spanish),
+       _platformOverride = platformOverride;
+
+  final FlutterLocalNotificationsPlugin _plugin;
+  final TargetPlatform? _platformOverride;
+  AppTranslations _translations;
 
   bool _initialized = false;
+  Future<void>? _initializing;
   String? _activeWorkoutSignature;
   static bool _pendingWorkoutTap = false;
   static void Function()? _activeWorkoutTapHandler;
+
+  TargetPlatform get _effectivePlatform =>
+      _platformOverride ?? defaultTargetPlatform;
+
+  void updateTranslations(AppTranslations translations) {
+    _translations = translations;
+  }
 
   static void setActiveWorkoutTapHandler(void Function()? handler) {
     _activeWorkoutTapHandler = handler;
@@ -24,11 +43,22 @@ class NotificationService {
     }
   }
 
-  Future<void> initialize() async {
+  Future<void> initialize() {
     if (_initialized || kIsWeb) {
-      return;
+      return Future<void>.value();
     }
+    final inFlight = _initializing;
+    if (inFlight != null) {
+      return inFlight;
+    }
+    final future = _performInitialize().whenComplete(() {
+      _initializing = null;
+    });
+    _initializing = future;
+    return future;
+  }
 
+  Future<void> _performInitialize() async {
     tz.initializeTimeZones();
 
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
@@ -71,7 +101,7 @@ class NotificationService {
   }
 
   Future<void> requestWorkoutNotificationPermission() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    if (kIsWeb || _effectivePlatform != TargetPlatform.android) return;
     await initialize();
     final preferences = await SharedPreferences.getInstance();
     const requestKey = 'workout_notification_permission_requested';
@@ -88,10 +118,12 @@ class NotificationService {
     required String body,
     DateTime? targetEndTime,
   }) async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
-    final signature = '$title\u0000$body\u0000${targetEndTime?.millisecondsSinceEpoch}';
+    if (kIsWeb || _effectivePlatform != TargetPlatform.android) return;
+    final signature =
+        '$title\u0000$body\u0000${targetEndTime?.millisecondsSinceEpoch}';
     if (signature == _activeWorkoutSignature) return;
     await initialize();
+    final tr = _translations;
     await _plugin.show(
       id: activeWorkoutNotificationId,
       title: title,
@@ -100,8 +132,8 @@ class NotificationService {
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           'workout_active',
-          'Entrenamiento activo',
-          channelDescription: 'Estado del entrenamiento en curso',
+          tr.activeWorkoutChannelName,
+          channelDescription: tr.activeWorkoutChannelDescription,
           importance: Importance.low,
           priority: Priority.low,
           ongoing: true,
@@ -125,18 +157,38 @@ class NotificationService {
   }
 
   NotificationDetails _workoutRestDetails() {
-    return const NotificationDetails(
+    final tr = _translations;
+    return NotificationDetails(
       android: AndroidNotificationDetails(
         'workout_rest',
-        'Descansos',
-        channelDescription: 'Avisos del temporizador de descanso',
+        tr.restChannelName,
+        channelDescription: tr.restChannelDescription,
         importance: Importance.high,
         priority: Priority.high,
       ),
-      iOS: DarwinNotificationDetails(),
-      macOS: DarwinNotificationDetails(),
+      iOS: const DarwinNotificationDetails(),
+      macOS: const DarwinNotificationDetails(),
       windows: WindowsNotificationDetails(
-        subtitle: 'Descanso',
+        subtitle: tr.restWindowsSubtitle,
+        duration: WindowsNotificationDuration.short,
+      ),
+    );
+  }
+
+  NotificationDetails _reminderDetails() {
+    final tr = _translations;
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        'fitness_reminders',
+        tr.remindersChannelName,
+        channelDescription: tr.remindersChannelDescription,
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+      ),
+      iOS: const DarwinNotificationDetails(),
+      macOS: const DarwinNotificationDetails(),
+      windows: WindowsNotificationDetails(
+        subtitle: tr.reminderWindowsSubtitle,
         duration: WindowsNotificationDuration.short,
       ),
     );
@@ -144,10 +196,11 @@ class NotificationService {
 
   Future<void> showWorkoutRestDone({String? title, String? body}) async {
     await initialize();
+    final tr = _translations;
     await _plugin.show(
       id: workoutRestNotificationId,
-      title: title ?? 'Descanso terminado',
-      body: body ?? 'Vamos a por la siguiente serie.',
+      title: title ?? tr.restFinishedTitle,
+      body: body ?? tr.restFinishedBody,
       notificationDetails: _workoutRestDetails(),
     );
   }
@@ -161,6 +214,7 @@ class NotificationService {
       return;
     }
     await initialize();
+    final tr = _translations;
     final target = tz.TZDateTime.from(scheduledAt, tz.local);
     final now = tz.TZDateTime.now(tz.local);
     if (!target.isAfter(now)) {
@@ -168,8 +222,8 @@ class NotificationService {
     }
     await _plugin.zonedSchedule(
       id: workoutRestNotificationId,
-      title: title ?? 'Descanso terminado',
-      body: body ?? 'Vamos a por la siguiente serie.',
+      title: title ?? tr.restFinishedTitle,
+      body: body ?? tr.restFinishedBody,
       scheduledDate: target,
       notificationDetails: _workoutRestDetails(),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -210,21 +264,7 @@ class NotificationService {
       title: title,
       body: body,
       scheduledDate: scheduled,
-      notificationDetails: const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'fitness_reminders',
-          'Recordatorios fitness',
-          channelDescription: 'Recordatorios de hábitos y entrenamientos',
-          importance: Importance.defaultImportance,
-          priority: Priority.defaultPriority,
-        ),
-        iOS: DarwinNotificationDetails(),
-        macOS: DarwinNotificationDetails(),
-        windows: WindowsNotificationDetails(
-          subtitle: 'Recordatorio',
-          duration: WindowsNotificationDuration.short,
-        ),
-      ),
+      notificationDetails: _reminderDetails(),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       matchDateTimeComponents: DateTimeComponents.time,
     );
@@ -260,21 +300,7 @@ class NotificationService {
       title: title,
       body: body,
       scheduledDate: scheduled,
-      notificationDetails: const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'fitness_reminders',
-          'Recordatorios fitness',
-          channelDescription: 'Recordatorios de hábitos y entrenamientos',
-          importance: Importance.defaultImportance,
-          priority: Priority.defaultPriority,
-        ),
-        iOS: DarwinNotificationDetails(),
-        macOS: DarwinNotificationDetails(),
-        windows: WindowsNotificationDetails(
-          subtitle: 'Recordatorio',
-          duration: WindowsNotificationDuration.short,
-        ),
-      ),
+      notificationDetails: _reminderDetails(),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
     );

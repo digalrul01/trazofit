@@ -1220,9 +1220,9 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
       fatPer100g: _number(_fat.text),
       servingQuantityG: serving <= 0 ? 100 : serving,
       servingLabel: '${(serving <= 0 ? 100 : serving).toStringAsFixed(0)} g',
-      sugarsPer100g: _number(_sugars.text),
+      sugarsPer100g: _optionalNumber(_sugars.text),
       fiberPer100g: _number(_fiber.text),
-      saltPer100g: _number(_salt.text),
+      saltPer100g: _optionalNumber(_salt.text),
       sodiumPer100g: _number(_sodium.text),
       isUserCreated: true,
       localFrontImagePath: _frontImagePath,
@@ -1239,6 +1239,12 @@ class _CreateFoodProductPageState extends ConsumerState<CreateFoodProductPage> {
 
   double _number(String value, {double fallback = 0}) {
     return double.tryParse(value.trim().replaceAll(',', '.')) ?? fallback;
+  }
+
+  double? _optionalNumber(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    return double.tryParse(trimmed.replaceAll(',', '.'));
   }
 }
 

@@ -66,6 +66,8 @@ class AppTranslations {
   String get tabProfile => isEnglish ? 'Profile' : 'Perfil';
   String get activeWorkoutMiniBar =>
       isEnglish ? 'Workout in progress' : 'Entreno en curso';
+  String get openActiveWorkoutLabel =>
+      isEnglish ? 'Open active workout' : 'Abrir entrenamiento activo';
   String get resumeWorkout =>
       isEnglish ? 'Resume workout' : 'Volver al entreno';
 
@@ -381,6 +383,23 @@ class AppTranslations {
   String habitReminderDefaultBody(String title) => isEnglish
       ? 'Time to stay on track with ${title.toLowerCase()}.'
       : 'Momento de cumplir con ${title.toLowerCase()}.';
+  String get activeWorkoutChannelName =>
+      isEnglish ? 'Active workout' : 'Entrenamiento activo';
+  String get activeWorkoutChannelDescription => isEnglish
+      ? 'Status of your ongoing workout'
+      : 'Estado del entrenamiento en curso';
+  String get restChannelName => isEnglish ? 'Rest alerts' : 'Descansos';
+  String get restChannelDescription => isEnglish
+      ? 'Rest timer completion notifications'
+      : 'Avisos del temporizador de descanso';
+  String get restWindowsSubtitle => isEnglish ? 'Rest' : 'Descanso';
+  String get remindersChannelName =>
+      isEnglish ? 'Fitness reminders' : 'Recordatorios fitness';
+  String get remindersChannelDescription => isEnglish
+      ? 'Habit and workout reminders'
+      : 'Recordatorios de hábitos y entrenamientos';
+  String get reminderWindowsSubtitle =>
+      isEnglish ? 'Reminder' : 'Recordatorio';
 
   String get languageSectionTitle =>
       isEnglish ? 'Language and Preferences' : 'Idioma y Preferencias';

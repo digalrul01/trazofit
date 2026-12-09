@@ -1801,9 +1801,9 @@ class FoodProduct {
     required this.fatPer100g,
     required this.servingQuantityG,
     required this.servingLabel,
-    this.sugarsPer100g = 0,
+    this.sugarsPer100g,
     this.fiberPer100g = 0,
-    this.saltPer100g = 0,
+    this.saltPer100g,
     this.sodiumPer100g = 0,
     this.isUserCreated = false,
     this.localFrontImagePath = '',
@@ -1812,7 +1812,7 @@ class FoodProduct {
     this.nutriscoreGrade,
     this.nutriscoreScore,
     this.additivesCount = 0,
-    this.saturatedFatPer100g = 0,
+    this.saturatedFatPer100g,
   });
 
   final String id;
@@ -1826,9 +1826,9 @@ class FoodProduct {
   final double fatPer100g;
   final double servingQuantityG;
   final String servingLabel;
-  final double sugarsPer100g;
+  final double? sugarsPer100g;
   final double fiberPer100g;
-  final double saltPer100g;
+  final double? saltPer100g;
   final double sodiumPer100g;
   final bool isUserCreated;
   final String localFrontImagePath;
@@ -1838,7 +1838,7 @@ class FoodProduct {
   final String? nutriscoreGrade;
   final int? nutriscoreScore;
   final int additivesCount;
-  final double saturatedFatPer100g;
+  final double? saturatedFatPer100g;
 
   bool get hasBarcode => barcode.trim().isNotEmpty;
 
@@ -1885,9 +1885,9 @@ class FoodProduct {
       fatPer100g: (json['fatPer100g'] as num?)?.toDouble() ?? 0,
       servingQuantityG: (json['servingQuantityG'] as num?)?.toDouble() ?? 100,
       servingLabel: json['servingLabel']?.toString() ?? '100 g',
-      sugarsPer100g: (json['sugarsPer100g'] as num?)?.toDouble() ?? 0,
+      sugarsPer100g: (json['sugarsPer100g'] as num?)?.toDouble(),
       fiberPer100g: (json['fiberPer100g'] as num?)?.toDouble() ?? 0,
-      saltPer100g: (json['saltPer100g'] as num?)?.toDouble() ?? 0,
+      saltPer100g: (json['saltPer100g'] as num?)?.toDouble(),
       sodiumPer100g: (json['sodiumPer100g'] as num?)?.toDouble() ?? 0,
       isUserCreated: json['isUserCreated'] as bool? ?? false,
       localFrontImagePath: json['localFrontImagePath']?.toString() ?? '',
@@ -1898,7 +1898,7 @@ class FoodProduct {
       nutriscoreScore: (json['nutriscoreScore'] as num?)?.toInt(),
       additivesCount: (json['additivesCount'] as num?)?.toInt() ?? 0,
       saturatedFatPer100g:
-          (json['saturatedFatPer100g'] as num?)?.toDouble() ?? 0,
+          (json['saturatedFatPer100g'] as num?)?.toDouble(),
     );
   }
 }

@@ -2326,6 +2326,7 @@ class TrazofitController extends StateNotifier<AppState> {
             fiberPer100g: product.fiberPer100g,
             saltPer100g: product.saltPer100g,
             sodiumPer100g: product.sodiumPer100g,
+            saturatedFatPer100g: product.saturatedFatPer100g,
             isUserCreated: true,
             localFrontImagePath: product.localFrontImagePath,
             localNutritionImagePath: product.localNutritionImagePath,
@@ -2679,6 +2680,7 @@ class RestTimerController extends StateNotifier<RestTimerState> {
     } on UnimplementedError {
       return;
     }
+    _notifications.updateTranslations(tr);
     final weight = nextSet.weightKg > 0
         ? '${nextSet.weightKg == nextSet.weightKg.roundToDouble() ? nextSet.weightKg.toInt() : nextSet.weightKg.toStringAsFixed(1)} kg'
         : tr.bodyweightBadge;
