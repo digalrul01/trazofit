@@ -72,3 +72,48 @@ lib/
 ├── core/        # Modelos, repositorios, servicios (notificaciones, caché, sync) y base de datos
 ├── features/    # Módulos funcionales (inicio, rutinas, entrenamiento, nutrición, historial, perfil)
 └── main.dart    # Punto de entrada de la aplicación
+
+---
+
+## 🚀 Primeros Pasos
+
+### Prerrequisitos
+- **[Flutter SDK](https://docs.flutter.dev/get-started/install)** y Dart SDK configurados.
+- **Dispositivo o emulador:** Android o iOS listo para pruebas.
+
+### Instalación
+
+1. **Clonar el repositorio:**
+   ```bash
+   git clone https://github.com/digalrul01/trazofit.git
+   cd trazofit
+   ```
+
+2. **Instalar dependencias:**
+   ```bash
+   flutter pub get
+   ```
+
+3. **Generar código** (si aplica tras cambios en modelos o generadores):
+   ```bash
+   dart run build_runner build --delete-conflicting-outputs
+   ```
+
+4. **Verificar análisis y tests:**
+   ```bash
+   flutter analyze --no-fatal-infos
+   flutter test
+   ```
+
+5. **Ejecutar la app:**
+   ```bash
+   flutter run
+   ```
+
+---
+
+## ⚖️ Aviso Legal y Licencia
+
+- **Uso informativo:** Los cálculos nutricionales, estimaciones de calidad alimentaria y métricas de entrenamiento son orientativos y no sustituyen el criterio médico, sanitario o nutricional profesional.
+- **Atribuciones:** Los datos de productos alimenticios provienen de fuentes como [Open Food Facts](https://world.openfoodfacts.org), y los recursos de terceros conservan sus respectivas licencias y avisos.
+- **Licencia:** Revisa el archivo [`LICENSE`](LICENSE) en la raíz del repositorio para conocer los términos de uso del código.
