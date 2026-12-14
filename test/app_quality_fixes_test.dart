@@ -489,7 +489,7 @@ void main() {
       );
 
       test(
-        'calculateMonthlyReport excludes warmups and 0-rep sets from volume & effective sets',
+        'calculateMonthlyReport includes completed warmups in volume but not effective sets',
         () {
           const bench = Exercise(
             id: 'bench_press',
@@ -558,7 +558,8 @@ void main() {
           expect(report.workoutsCount, equals(1));
           expect(report.totalDuration.inMinutes, equals(50));
           expect(report.effectiveSetsCount, equals(1));
-          expect(report.totalVolumeKg, equals(640.0));
+          expect(report.totalVolumeKg, equals(1040.0));
+          expect(report.topExercises.single.volumeKg, equals(1040.0));
         },
       );
 
@@ -774,8 +775,8 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          expect(find.text('75,4 kg'), findsOneWidget);
-          expect(find.text('-0,6 kg'), findsOneWidget);
+          expect(find.text('75,40 kg'), findsOneWidget);
+          expect(find.text('-0,60 kg'), findsOneWidget);
           expect(find.text('Tendencia'), findsNothing);
           expect(
             find.byKey(const ValueKey('home_daily_summary')),
@@ -807,8 +808,8 @@ void main() {
           expect(find.text('Proteína'), findsOneWidget);
           expect(find.text('Agua'), findsOneWidget);
           expect(find.text('Entrenos semana'), findsOneWidget);
-          expect(find.text('75,4 kg'), findsOneWidget);
-          expect(find.text('-0,6 kg'), findsOneWidget);
+          expect(find.text('75,40 kg'), findsOneWidget);
+          expect(find.text('-0,60 kg'), findsOneWidget);
           expect(find.byType(AppBar), findsNothing);
           expect(find.text('TRAZOFIT'), findsOneWidget);
           expect(find.text('Hola, Atleta'), findsOneWidget);
@@ -845,7 +846,7 @@ void main() {
       );
 
       testWidgets(
-        'HomePage renders reactive profile photo when photoUrl changes and formats near-zero delta as 0,0 kg without -0,0 kg',
+        'HomePage renders reactive profile photo and preserves small weight changes to two decimals',
         (tester) async {
           tester.view.physicalSize = const Size(1080, 2400);
           tester.view.devicePixelRatio = 2.0;
@@ -909,9 +910,7 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          // Near-zero negative delta (-0.02) normalizes to 0,0 kg (never -0,0 kg)
-          expect(find.text('0,0 kg'), findsOneWidget);
-          expect(find.text('-0,0 kg'), findsNothing);
+          expect(find.text('-0,02 kg'), findsOneWidget);
 
           // Initially no photo -> shows initial 'D'
           expect(find.text('D'), findsOneWidget);

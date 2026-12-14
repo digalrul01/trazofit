@@ -163,7 +163,12 @@ void main() {
       expect(workoutsFile.content, contains('"Buen entreno\nSubir 2.5 kg"'));
 
       final weightsFile = buildExportFile(
-        state: AppState.seeded().copyWith(bodyMetrics: const [sampleWeight]),
+        state: AppState.seeded().copyWith(
+          bodyMetrics: const [
+            sampleWeight,
+            BodyMetric(day: '2026-11-30', weightKg: 78.42),
+          ],
+        ),
         format: DataExportFormat.bodyWeightsCsv,
         now: DateTime(2026, 12, 2),
       );
@@ -173,6 +178,7 @@ void main() {
         weightsFile.content,
         contains('2026-12-01,78.4,"En ayunas, ""sin café""\nDescanso 8h"'),
       );
+      expect(weightsFile.content, contains('2026-11-30,78.42,'));
     });
 
     test('exportAndShare writes file to temp dir, shares via shareXFiles, and falls back to clipboard',

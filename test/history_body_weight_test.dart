@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fl_chart/fl_chart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:trazofit/app/theme/app_theme.dart';
 import 'package:trazofit/core/localization/app_translations.dart';
@@ -94,7 +95,62 @@ void main() {
     expect(find.text('1M'), findsOneWidget);
     expect(find.text('3M'), findsOneWidget);
     expect(find.text('Todo'), findsOneWidget);
-    expect(find.text('72,0'), findsAtLeastNWidgets(1));
+    expect(find.text('72,00'), findsAtLeastNWidgets(1));
+  });
+
+  testWidgets(
+      'body weight keeps two decimals in summary, records, edit form and chart tooltip',
+      (tester) async {
+    final metrics = [
+      BodyMetric(day: '2026-11-20', weightKg: 72.34),
+      BodyMetric(day: '2026-11-27', weightKg: 72.88),
+    ];
+
+    await tester.pumpWidget(buildTestWidget(bodyMetrics: metrics));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Peso corporal'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('72,88'), findsOneWidget);
+    expect(find.textContaining('+0,54 kg esta sem.'), findsOneWidget);
+
+    final chartFinder = find.byType(LineChart);
+    await tester.scrollUntilVisible(
+      chartFinder,
+      250,
+      scrollable: find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+      ).first,
+    );
+    final chart = tester.widget<LineChart>(chartFinder);
+    final sideTitles = chart.data.titlesData.leftTitles.sideTitles;
+    expect(sideTitles.interval, equals(0.5));
+    expect(chart.data.minY, lessThan(72.34));
+    expect(chart.data.maxY, greaterThan(72.88));
+    expect(
+      (chart.data.maxY - chart.data.minY) / sideTitles.interval!,
+      lessThanOrEqualTo(6),
+    );
+
+    final bar = chart.data.lineBarsData.single;
+    final tooltip = chart.data.lineTouchData.touchTooltipData.getTooltipItems([
+      LineBarSpot(bar, 0, bar.spots.first),
+    ]).single!;
+    expect(tooltip.children!.single.text, equals('72,34 kg'));
+
+    await tester.scrollUntilVisible(
+      find.text('72,88 kg'),
+      250,
+      scrollable: find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+      ).first,
+    );
+    await tester.tap(find.byTooltip('Editar').first);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+      equals('72,88'),
+    );
   });
 
   testWidgets(

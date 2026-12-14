@@ -1504,7 +1504,7 @@ class _BodyWeightHistoryViewState
                     tr.scaleWeightSaved(
                       formatLocaleDecimal(
                         weight,
-                        decimals: 1,
+                        decimals: 2,
                         isEnglish: tr.isEnglish,
                       ),
                     ),
@@ -1772,7 +1772,13 @@ class _BodyWeightHistoryViewState
     bool isEditing = false,
   }) async {
     final weightCtrl = TextEditingController(
-      text: initialWeight?.toStringAsFixed(1) ?? '',
+      text: initialWeight == null
+          ? ''
+          : formatLocaleDecimal(
+              initialWeight,
+              decimals: 2,
+              isEnglish: context.tr.isEnglish,
+            ),
     );
     final notesCtrl = TextEditingController(text: initialNotes);
     DateTime selectedDate = initialDate ?? DateTime.now();
@@ -1933,7 +1939,7 @@ class _BodyWeightHistoryViewState
                   if (ctx.mounted) {
                     final formattedWeight = formatLocaleDecimal(
                       weight,
-                      decimals: 1,
+                      decimals: 2,
                       isEnglish: context.tr.isEnglish,
                     );
                     Navigator.of(ctx).pop();
@@ -1972,6 +1978,7 @@ class _BodyWeightHistoryViewState
             formatWeightKg(
               metric.weightKg,
               isEnglish: tr.isEnglish,
+              decimals: 2,
               trimWhole: false,
             ),
             metric.day,
@@ -2041,7 +2048,7 @@ class _WeightHeroCard extends StatelessWidget {
     } else if (weeklyChange! > 0) {
       final changeStr = formatLocaleDecimal(
         weeklyChange!,
-        decimals: 1,
+        decimals: 2,
         isEnglish: isEn,
       );
       changeText = isEn ? '+$changeStr kg this wk' : '+$changeStr kg esta sem.';
@@ -2050,7 +2057,7 @@ class _WeightHeroCard extends StatelessWidget {
     } else if (weeklyChange! < 0) {
       final changeStr = formatLocaleDecimal(
         weeklyChange!,
-        decimals: 1,
+        decimals: 2,
         isEnglish: isEn,
       );
       changeText = isEn ? '$changeStr kg this wk' : '$changeStr kg esta sem.';
@@ -2086,7 +2093,7 @@ class _WeightHeroCard extends StatelessWidget {
                 currentWeight != null
                     ? formatLocaleDecimal(
                         currentWeight!,
-                        decimals: 1,
+                        decimals: 2,
                         isEnglish: isEn,
                       )
                     : '--',
@@ -2242,7 +2249,7 @@ class _BleScaleBanner extends StatelessWidget {
         final weightStr = bleState.currentReading != null
             ? formatLocaleDecimal(
                 bleState.currentReading!.weightKg,
-                decimals: 1,
+                decimals: 2,
                 isEnglish: context.tr.isEnglish,
               )
             : '--';
@@ -2258,7 +2265,7 @@ class _BleScaleBanner extends StatelessWidget {
         final weightStr = bleState.currentReading != null
             ? formatLocaleDecimal(
                 bleState.currentReading!.weightKg,
-                decimals: 1,
+                decimals: 2,
                 isEnglish: context.tr.isEnglish,
               )
             : '--';
@@ -2385,6 +2392,17 @@ class _WeightLineChart extends StatelessWidget {
     final minWeight = weights.reduce(min);
     final maxWeight = weights.reduce(max);
     final yMargin = max(0.5, (maxWeight - minWeight) * 0.2);
+    final requestedMinY = max(0.0, minWeight - yMargin);
+    final requestedMaxY = maxWeight + yMargin;
+    final yInterval = _weightChartInterval(requestedMaxY - requestedMinY);
+    final minY = max(
+      0.0,
+      (requestedMinY / yInterval).floorToDouble() * yInterval -
+          yInterval / 2,
+    );
+    final maxY =
+        (requestedMaxY / yInterval).ceilToDouble() * yInterval +
+        yInterval / 2;
 
     final spots = metrics.asMap().entries.map((entry) {
       return FlSpot(entry.key.toDouble(), entry.value.weightKg);
@@ -2392,8 +2410,8 @@ class _WeightLineChart extends StatelessWidget {
 
     return LineChart(
       LineChartData(
-        minY: max(0, minWeight - yMargin),
-        maxY: maxWeight + yMargin,
+        minY: minY,
+        maxY: maxY,
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
             tooltipBorderRadius: BorderRadius.circular(8),
@@ -2410,6 +2428,7 @@ class _WeightLineChart extends StatelessWidget {
                       text: formatWeightKg(
                         spot.y,
                         isEnglish: context.tr.isEnglish,
+                        decimals: 2,
                         trimWhole: false,
                       ),
                       style: const TextStyle(
@@ -2436,6 +2455,7 @@ class _WeightLineChart extends StatelessWidget {
             sideTitles: SideTitles(
               showTitles: true,
               reservedSize: 38,
+              interval: yInterval,
               getTitlesWidget: (val, meta) {
                 return Text(
                   formatLocaleDecimal(
@@ -2518,6 +2538,17 @@ class _WeightLineChart extends StatelessWidget {
       ),
     );
   }
+}
+
+double _weightChartInterval(double yRange) {
+  final targetInterval = max(0.5, yRange / 5);
+  final magnitude =
+      pow(10, (log(targetInterval) / log(10)).floor()).toDouble();
+  for (final factor in [1.0, 2.0, 2.5, 5.0, 10.0]) {
+    final interval = magnitude * factor;
+    if (interval >= targetInterval) return interval;
+  }
+  return targetInterval;
 }
 
 /// Fila individual de registro de peso
@@ -2606,6 +2637,7 @@ class _WeightRecordTile extends StatelessWidget {
             formatWeightKg(
               metric.weightKg,
               isEnglish: context.tr.isEnglish,
+              decimals: 2,
               trimWhole: false,
             ),
             style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),

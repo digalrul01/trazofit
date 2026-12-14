@@ -874,7 +874,15 @@ class WorkoutSetEntry {
   final int durationSeconds;
   final double distanceKm;
 
-  double get volume => completed ? weightKg * reps : 0;
+  /// Completed-set volume is the recorded external load multiplied by reps.
+  ///
+  /// Warmups count toward total volume, but body mass is never inferred for
+  /// bodyweight movements and unilateral reps are used as entered.
+  double get volume => calculateSetVolumeKg(
+        weightKg: weightKg,
+        reps: reps,
+        completed: completed,
+      );
 
   WorkoutSetEntry copyWith({
     String? id,
@@ -941,6 +949,17 @@ class WorkoutSetEntry {
       distanceKm: (json['distanceKm'] as num?)?.toDouble() ?? 0.0,
     );
   }
+}
+
+double calculateSetVolumeKg({
+  required double weightKg,
+  required int reps,
+  required bool completed,
+}) {
+  if (!completed || reps <= 0 || !weightKg.isFinite || weightKg <= 0) {
+    return 0;
+  }
+  return weightKg * reps;
 }
 
 /// Target repetition range for an exercise inside an active or completed
