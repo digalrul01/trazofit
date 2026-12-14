@@ -64,6 +64,90 @@ void main() {
 
   group('WorkoutSummaryPage & metrics calculation', () {
     test(
+      'uses recorded load times completed reps consistently for total volume',
+      () {
+        final session = WorkoutSession(
+          id: 'volume-rule',
+          routineId: 'r1',
+          routineName: 'Fuerza',
+          startedAt: DateTime(2026, 12, 1, 10),
+          completedAt: DateTime(2026, 12, 1, 11),
+          notes: '',
+          sets: const [
+            WorkoutSetEntry(
+              id: 'warmup',
+              exerciseId: 'squat',
+              exerciseName: 'Sentadilla',
+              setNumber: 1,
+              isWarmup: true,
+              weightKg: 30,
+              reps: 10,
+              restSeconds: 60,
+              completed: true,
+              completedAt: null,
+            ),
+            WorkoutSetEntry(
+              id: 'ballast',
+              exerciseId: 'pullup',
+              exerciseName: 'Dominada con lastre',
+              setNumber: 1,
+              isWarmup: false,
+              weightKg: 8.5,
+              reps: 12,
+              restSeconds: 90,
+              completed: true,
+              completedAt: null,
+            ),
+            WorkoutSetEntry(
+              id: 'unilateral',
+              exerciseId: 'curl',
+              exerciseName: 'Curl unilateral con mancuerna',
+              setNumber: 1,
+              isWarmup: false,
+              weightKg: 20,
+              reps: 10,
+              restSeconds: 90,
+              completed: true,
+              completedAt: null,
+            ),
+            WorkoutSetEntry(
+              id: 'bodyweight-only',
+              exerciseId: 'pushup',
+              exerciseName: 'Flexiones',
+              setNumber: 1,
+              isWarmup: false,
+              weightKg: 0,
+              reps: 12,
+              restSeconds: 60,
+              completed: true,
+              completedAt: null,
+            ),
+            WorkoutSetEntry(
+              id: 'unchecked',
+              exerciseId: 'squat',
+              exerciseName: 'Sentadilla',
+              setNumber: 2,
+              isWarmup: false,
+              weightKg: 100,
+              reps: 10,
+              restSeconds: 90,
+              completed: false,
+              completedAt: null,
+            ),
+          ],
+        );
+
+        expect(session.sets[0].volume, equals(300));
+        expect(session.sets[1].volume, equals(102));
+        expect(session.sets[2].volume, equals(200));
+        expect(session.sets[3].volume, equals(0));
+        expect(session.sets[4].volume, equals(0));
+        expect(session.totalVolume, equals(602));
+        expect(computeWorkoutSummaryMetrics(session).totalVolumeKg, equals(602));
+      },
+    );
+
+    test(
       'computeWorkoutSummaryMetrics calculates volume, sets, exercises and best set',
       () {
         final session = WorkoutSession(

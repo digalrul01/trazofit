@@ -1516,6 +1516,29 @@ Push Day,"Dec 1, 2026, 6:00 PM","Dec 1, 2026, 7:00 PM",Incline Dumbbell Press,1,
     );
 
     test(
+      'Hevy CSV volume preserves decimal load, includes completed warmups and skips unchecked sets',
+      () {
+        const csv = '''
+title,start_time,end_time,exercise_title,set_index,set_type,weight_kg,reps,completed
+Push,2026-12-01 18:00,2026-12-01 19:00,Barbell Bench Press,1,normal,80.25,4,true
+Push,2026-12-01 18:00,2026-12-01 19:00,Barbell Bench Press,2,warmup,30.25,10,true
+Push,2026-12-01 18:00,2026-12-01 19:00,Barbell Bench Press,3,normal,100.55,4,false
+''';
+        final preview = parseHevyWorkoutsCsv(
+          rawCsv: csv,
+          exercises: const [benchExercise],
+          existingSessions: const [],
+          generateId: () => 'volume_csv',
+        );
+
+        final session = preview.newSessions.single;
+        expect(session.sets.first.weightKg, equals(80.25));
+        expect(session.sets.last.completed, isFalse);
+        expect(session.totalVolume, equals(80.25 * 4 + 30.25 * 10));
+      },
+    );
+
+    test(
       'parseJsonImportPreview handles nested Hevy exercises/sets (kg, lbs, warmup) and decodeCsvBytes handles UTF-16LE BOM',
       () {
         final hevyJson = jsonEncode({
@@ -1529,7 +1552,7 @@ Push Day,"Dec 1, 2026, 6:00 PM","Dec 1, 2026, 7:00 PM",Incline Dumbbell Press,1,
                   'title': 'Barbell Bench Press',
                   'sets': [
                     {'type': 'warmup', 'weight_kg': 40, 'reps': 10},
-                    {'type': 'normal', 'weight_kg': 82.5, 'reps': 8},
+                    {'type': 'normal', 'weight_kg': 82.53, 'reps': 8},
                     {'type': 'normal', 'weight_lbs': 200, 'reps': 6},
                   ],
                 },
@@ -1555,7 +1578,7 @@ Push Day,"Dec 1, 2026, 6:00 PM","Dec 1, 2026, 7:00 PM",Incline Dumbbell Press,1,
         expect(session.sets[0].weightKg, equals(40.0));
         expect(session.sets[0].reps, equals(10));
         expect(session.sets[1].isWarmup, isFalse);
-        expect(session.sets[1].weightKg, equals(82.5));
+        expect(session.sets[1].weightKg, equals(82.53));
         expect(session.sets[2].weightKg, closeTo(90.7, 0.2));
         expect(session.totalVolume, greaterThan(1500));
 
@@ -1686,7 +1709,7 @@ Push Day,"Dec 1, 2026, 6:00 PM","Dec 1, 2026, 7:00 PM",Incline Dumbbell Press,1,
             'exercise_title': 'Sentadilla (Barra)',
             'set_index': 0,
             'set_type': 'normal',
-            'weight_kg': '20',
+            'weight_kg': '20.53',
             'reps': '6',
           },
           {
@@ -1696,8 +1719,9 @@ Push Day,"Dec 1, 2026, 6:00 PM","Dec 1, 2026, 7:00 PM",Incline Dumbbell Press,1,
             'exercise_title': 'Sentadilla (Barra)',
             'set_index': 1,
             'set_type': 'normal',
-            'weight_kg': '40',
+            'weight_kg': '40.25',
             'reps': '8',
+            'completed': false,
           },
           {
             'title': 'Pierna + Cardio',
@@ -1747,18 +1771,19 @@ Push Day,"Dec 1, 2026, 6:00 PM","Dec 1, 2026, 7:00 PM",Incline Dumbbell Press,1,
         expect(session.startedAt.minute, equals(6));
         expect(session.sets.length, equals(3));
         expect(session.sets[0].exerciseId, equals('ex_squat'));
-        expect(session.sets[0].weightKg, equals(20.0));
         expect(session.sets[0].reps, equals(6));
-        expect(session.sets[1].weightKg, equals(40.0));
+        expect(session.sets[0].weightKg, equals(20.53));
+        expect(session.sets[1].weightKg, equals(40.25));
+        expect(session.sets[1].completed, isFalse);
         expect(session.sets[1].reps, equals(8));
         expect(session.sets[2].exerciseName, equals('Bicicleta de Aire'));
         expect(session.sets[2].durationSeconds, equals(270));
         expect(session.sets[2].distanceKm, equals(1.2));
-        expect(session.totalVolume, equals(20.0 * 6 + 40.0 * 8));
+        expect(session.totalVolume, equals(20.53 * 6));
 
         final metrics = computeWorkoutSummaryMetrics(session);
-        expect(metrics.totalVolumeKg, equals(440.0));
-        expect(metrics.completedSetsCount, equals(3));
+        expect(metrics.totalVolumeKg, equals(20.53 * 6));
+        expect(metrics.completedSetsCount, equals(2));
         expect(metrics.exercisesCount, equals(2));
         expect(formatExerciseBestSet(metrics.exercises[1]), equals('4 min'));
       },

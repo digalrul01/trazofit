@@ -855,13 +855,14 @@ class _HomeSummaryCards extends StatelessWidget {
               title: tr.tabBodyWeight,
               value: latestWeight == null
                   ? '— ${weightUnit.symbol}'
-                  : '${formatLocaleDecimal(weightUnit.fromKg(latestWeight!), decimals: 1, isEnglish: tr.isEnglish)} ${weightUnit.symbol}',
+                  : '${formatLocaleDecimal(weightUnit.fromKg(latestWeight!), decimals: 2, isEnglish: tr.isEnglish)} ${weightUnit.symbol}',
               detail: weightChange == null
                   ? (tr.isEnglish ? 'No recent change' : 'Sin cambio reciente')
                   : formatSignedWeightDelta(
                       weightChange!,
                       unit: weightUnit,
                       isEnglish: tr.isEnglish,
+                      decimals: 2,
                     ),
               action: tr.logBodyWeightAction,
               minHeight: minCardHeight,

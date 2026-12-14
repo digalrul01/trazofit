@@ -320,6 +320,13 @@ HevyImportPreview parseHevyWorkoutsCsv({
     'tipo_de_serie',
     'tipo',
   ]);
+  final completedCol = findCol([
+    'completed',
+    'is_completed',
+    'is_set_completed',
+    'completada',
+    'serie_completada',
+  ]);
   final weightKgCol = findCol(
     [
       'weight_kg',
@@ -426,6 +433,7 @@ HevyImportPreview parseHevyWorkoutsCsv({
     final durationSeconds = _parseCsvInt(cellAt(row, durationCol)) ?? 0;
     final distanceKm = _parseCsvDouble(cellAt(row, distanceCol)) ?? 0.0;
     final isWarmup = _isWarmupLabel(cellAt(row, setTypeCol));
+    final completed = _parseImportedCompleted(cellAt(row, completedCol));
 
     final rawSetIndex = int.tryParse(cellAt(row, setIndexCol));
     final exerciseId = exerciseIndex.resolve(exerciseName);
@@ -449,9 +457,10 @@ HevyImportPreview parseHevyWorkoutsCsv({
         exerciseName: exerciseName,
         rawSetNumber: rawSetIndex ?? (acc.rawEntries.length + 1),
         isWarmup: isWarmup,
-        weightKg: max<double>(0, double.parse(weightKg.toStringAsFixed(1))),
+        weightKg: max<double>(0, weightKg),
         reps: max(0, reps),
         completedAt: acc.completedAt,
+        completed: completed,
         durationSeconds: max(0, durationSeconds),
         distanceKm: max<double>(0, distanceKm),
       ),
@@ -946,7 +955,7 @@ List<WorkoutSetEntry> _buildNormalizedSets(
         weightKg: seed.weightKg,
         reps: seed.reps,
         restSeconds: 90,
-        completed: true,
+        completed: seed.completed,
         completedAt: seed.completedAt,
         durationSeconds: seed.durationSeconds,
         distanceKm: seed.distanceKm,
@@ -1098,6 +1107,30 @@ double? _parseCsvDouble(String raw) {
   return double.tryParse(cleaned);
 }
 
+bool _parseImportedCompleted(dynamic raw, {bool fallback = true}) {
+  if (raw is bool) return raw;
+  if (raw is num) return raw != 0;
+  switch (raw?.toString().trim().toLowerCase()) {
+    case 'true':
+    case '1':
+    case 'yes':
+    case 'si':
+    case 'sí':
+    case 'completed':
+    case 'complete':
+    case 'completada':
+      return true;
+    case 'false':
+    case '0':
+    case 'no':
+    case 'incomplete':
+    case 'incompleta':
+      return false;
+    default:
+      return fallback;
+  }
+}
+
 int? _parseCsvInt(String raw) {
   final trimmed = raw.trim();
   if (trimmed.isEmpty) return null;
@@ -1145,6 +1178,7 @@ class _ParsedSetSeed {
     required this.weightKg,
     required this.reps,
     required this.completedAt,
+    required this.completed,
     this.durationSeconds = 0,
     this.distanceKm = 0.0,
   });
@@ -1156,6 +1190,7 @@ class _ParsedSetSeed {
   final double weightKg;
   final int reps;
   final DateTime completedAt;
+  final bool completed;
   final int durationSeconds;
   final double distanceKm;
 }
@@ -1516,6 +1551,9 @@ JsonImportPreview _parseFlatHevyRowJsonList({
         _isWarmupLabel(
           (row['set_type'] ?? row['setType'] ?? row['type'] ?? '').toString(),
         );
+    final completed = _parseImportedCompleted(
+      row['completed'] ?? row['is_completed'],
+    );
     final rawSetIndex = _parseCsvInt(
       (row['set_index'] ??
               row['setIndex'] ??
@@ -1545,9 +1583,10 @@ JsonImportPreview _parseFlatHevyRowJsonList({
         exerciseName: exerciseName,
         rawSetNumber: rawSetIndex ?? (acc.rawEntries.length + 1),
         isWarmup: isWarmup,
-        weightKg: max<double>(0, double.parse(weightKg.toStringAsFixed(1))),
+        weightKg: max<double>(0, weightKg),
         reps: max(0, reps),
         completedAt: acc.completedAt,
+        completed: completed,
         durationSeconds: max(0, durationSeconds),
         distanceKm: max<double>(0, distanceKm),
       ),
@@ -1698,10 +1737,12 @@ WorkoutSession _parseSingleWorkoutSessionJson({
         exerciseName: exerciseName,
         setNumber: setNum,
         isWarmup: isWarmup,
-        weightKg: max<double>(0, double.parse(weightKg.toStringAsFixed(1))),
+        weightKg: max<double>(0, weightKg),
         reps: max(0, reps),
         restSeconds: restSeconds,
-        completed: setMap['completed'] as bool? ?? true,
+        completed: _parseImportedCompleted(
+          setMap['completed'] ?? setMap['is_completed'],
+        ),
         completedAt: completedAt,
         durationSeconds: max(0, durationSeconds),
         distanceKm: max<double>(0, distanceKm),

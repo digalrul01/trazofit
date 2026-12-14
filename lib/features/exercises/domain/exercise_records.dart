@@ -59,6 +59,9 @@ double estimateOneRepMaxEpley(double weightKg, int reps) {
 }
 
 /// Computes Hevy-style personal records for [exerciseId] across [completedSessions].
+///
+/// PR-specific set and session volume excludes warmups, unlike all-set workout
+/// totals, because only working sets qualify for these records.
 ExercisePersonalRecords calculateExercisePersonalRecords(
   List<WorkoutSession> completedSessions,
   String exerciseId,

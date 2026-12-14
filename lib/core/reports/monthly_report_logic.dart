@@ -315,7 +315,7 @@ MonthlyReportData calculateMonthlyReport({
   for (final session in currentSessions) {
     final seenInSession = <String>{};
     for (final set in session.sets) {
-      if (!set.completed || set.isWarmup || set.reps <= 0) continue;
+      if (!set.completed || set.reps <= 0) continue;
       final key = set.exerciseId.isNotEmpty ? set.exerciseId : set.exerciseName;
       final ex = exerciseById[set.exerciseId];
       final resolvedName = ex?.nameForLanguage(languageCode) ?? set.exerciseName;
@@ -327,8 +327,10 @@ MonthlyReportData calculateMonthlyReport({
       if (seenInSession.add(key)) {
         acc.sessionsCount++;
       }
-      acc.effectiveSetsCount++;
+      // Total tonnage includes warmups; effective-set counts do not.
       acc.volumeKg += set.volume;
+      if (set.isWarmup) continue;
+      acc.effectiveSetsCount++;
 
       final group = resolveExerciseMuscleGroup(set, ex);
       muscleSetCounts[group] = (muscleSetCounts[group] ?? 0) + 1;
@@ -469,10 +471,9 @@ List<WorkoutSession> _sessionsInRange(
       totalSeconds += secs;
     }
     for (final set in s.sets) {
-      if (!set.completed || set.isWarmup || set.reps <= 0) {
-        continue;
-      }
+      if (!set.completed) continue;
       volumeKg += set.volume;
+      if (set.isWarmup || set.reps <= 0) continue;
       effectiveSets++;
     }
   }
