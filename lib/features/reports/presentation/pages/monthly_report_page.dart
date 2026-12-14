@@ -122,7 +122,7 @@ class _MonthlyReportPageState extends ConsumerState<MonthlyReportPage> {
     }
     if (report.nutritionAndWeight.hasWeight) {
       buffer.writeln(
-        '• ${tr.bodyWeightTrendLabel}: ${formatWeightKg(report.nutritionAndWeight.endWeightKg!, isEnglish: tr.isEnglish, trimWhole: false)}',
+        '• ${tr.bodyWeightTrendLabel}: ${formatWeightKg(report.nutritionAndWeight.endWeightKg!, isEnglish: tr.isEnglish, decimals: 2, trimWhole: false)}',
       );
     }
     return buffer.toString().trim();
@@ -943,14 +943,15 @@ class _MonthlyNutritionBodyCard extends StatelessWidget {
                         summary.startWeightKg != null &&
                             summary.endWeightKg != null &&
                             summary.startWeightKg != summary.endWeightKg
-                        ? '${formatLocaleDecimal(summary.startWeightKg!, decimals: 1, isEnglish: tr.isEnglish)} → ${formatWeightKg(summary.endWeightKg!, isEnglish: tr.isEnglish, trimWhole: false)}'
+                        ? '${formatLocaleDecimal(summary.startWeightKg!, decimals: 2, isEnglish: tr.isEnglish)} → ${formatWeightKg(summary.endWeightKg!, isEnglish: tr.isEnglish, decimals: 2, trimWhole: false)}'
                         : formatWeightKg(
                             summary.endWeightKg!,
                             isEnglish: tr.isEnglish,
+                            decimals: 2,
                             trimWhole: false,
                           ),
                     delta: summary.weightDeltaKg != null
-                        ? '${summary.weightDeltaKg! >= 0 ? '+' : ''}${formatWeightKg(summary.weightDeltaKg!, isEnglish: tr.isEnglish, trimWhole: false)}'
+                        ? '${summary.weightDeltaKg! >= 0 ? '+' : ''}${formatWeightKg(summary.weightDeltaKg!, isEnglish: tr.isEnglish, decimals: 2, trimWhole: false)}'
                         : null,
                     isDark: isDark,
                   ),

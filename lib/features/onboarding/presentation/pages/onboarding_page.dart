@@ -84,9 +84,9 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         ? profile.weightKg
         : 75.0;
     final displayWeight = unit.fromKg(initialKg);
-    _weight.text = formatCompactLocaleNumber(
+    _weight.text = formatLocaleDecimal(
       displayWeight,
-      decimals: displayWeight % 1 == 0 ? 0 : 1,
+      decimals: 2,
       isEnglish: isEnglish,
     );
   }
@@ -373,9 +373,9 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                     if (parsed != null && parsed > 0) {
                       final canonicalKg = weightUnit.toKg(parsed);
                       final converted = nextUnit.fromKg(canonicalKg);
-                      _weight.text = formatCompactLocaleNumber(
+                      _weight.text = formatLocaleDecimal(
                         converted,
-                        decimals: 1,
+                        decimals: 2,
                         isEnglish: isEnglish,
                       );
                     }

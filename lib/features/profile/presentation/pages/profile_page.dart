@@ -270,6 +270,8 @@ class ProfilePage extends ConsumerWidget {
                         profile.weightKg,
                         unit: state.weightUnit,
                         isEnglish: context.tr.isEnglish,
+                        decimals: 2,
+                        trimWhole: false,
                       ),
                     ),
                     const Divider(height: 1),
@@ -505,7 +507,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       text: (profile?.heightCm ?? 175).toStringAsFixed(0),
     );
     _weight = TextEditingController(
-      text: (profile?.weightKg ?? 75).toStringAsFixed(1),
+      text: (profile?.weightKg ?? 75).toStringAsFixed(2),
     );
     _trainingDays = TextEditingController(
       text: '${profile?.trainingDaysPerWeek ?? 4}',

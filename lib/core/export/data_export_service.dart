@@ -206,7 +206,7 @@ String _formatNumber(double value) {
   if (value.truncateToDouble() == value) {
     return value.toStringAsFixed(0);
   }
-  return value.toStringAsFixed(1);
+  return value.toString();
 }
 
 final dataExportServiceProvider = Provider<DataExportService>((ref) {
